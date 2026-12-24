@@ -403,8 +403,49 @@ namespace dialogs {
         if (gui.button(gui.wx + 520 - 110, gui.wy + 260 - 42, 96, 30, i18n.t("btn.close"))) { app.modal = 0; }
     }
 
+    forge _flt_bak: stone = 0;
+    forge _flt_bak_bytes: stone = 0;
+    forge _flt_prev_on: bool = true;
+    forge _flt_lf1: crystal = -99999.0;
+    forge _flt_lf2: crystal = -99999.0;
+    forge _flt_lf3: crystal = -99999.0;
+    forge _flt_lk: stone = -1;
+
+    vein _flt_apply_now() -> void {
+        if (filter_kind == 0) { filters.hsv(f1, f2, f3); }
+        else if (filter_kind == 1) {
+            if (f1 != 0.0) { filters.brightness(f1); }
+            if (f2 != 0.0) { filters.contrast(f2); }
+        }
+        else if (filter_kind == 2) { filters.threshold(sys.roundi(f1)); }
+        else if (filter_kind == 3) { filters.posterize(sys.roundi(f1)); }
+        else if (filter_kind == 4) { filters.blur(sys.roundi(f1)); }
+        else { filters.pixelate(sys.roundi(f1)); }
+    }
+
+    vein _flt_restore_bak() -> void {
+        if (_flt_bak != 0 && _flt_bak_bytes == doc.bytes()) {
+            sys.copy(doc.cur(), _flt_bak, _flt_bak_bytes);
+            doc.touch_all();
+        }
+    }
+
+    vein _flt_drop_bak() -> void {
+        sys.free(_flt_bak);
+        _flt_bak = 0;
+        _flt_bak_bytes = 0;
+        _flt_lk = -1;
+    }
+
     vein _filter() -> void {
-        gui.window("Ajuste de Filtro", 460, 250);
+        if (_flt_bak == 0 || _flt_bak_bytes != doc.bytes() || _flt_lk != filter_kind) {
+            _flt_drop_bak();
+            _flt_bak_bytes = doc.bytes();
+            _flt_bak = sys.clone(doc.cur(), _flt_bak_bytes);
+            _flt_lk = filter_kind;
+            _flt_lf1 = -99999.0;
+        }
+        gui.window("Ajuste de Filtro (Prévia ao Vivo)", 460, 250);
         forge x = gui.wx + 20;
         forge y = gui.wy + 56;
         forge w = 420;
@@ -430,21 +471,30 @@ namespace dialogs {
             gui.heading(x, y, "Efeito Pixel Art");
             f1 = gui.slider(x, y + 36, w, "Tamanho do Bloco", f1, 2.0, 64.0, 0);
         }
+        forge np = gui.checkbox(x, gui.wy + 250 - 38, "Prévia ao vivo", _flt_prev_on);
+        if (np != _flt_prev_on) {
+            _flt_prev_on = np;
+            if (!_flt_prev_on) { _flt_restore_bak(); }
+            else { _flt_lf1 = -99999.0; }
+        }
+        if (_flt_prev_on && (f1 != _flt_lf1 || f2 != _flt_lf2 || f3 != _flt_lf3)) {
+            _flt_restore_bak();
+            _flt_apply_now();
+            _flt_lf1 = f1; _flt_lf2 = f2; _flt_lf3 = f3;
+        }
         if (gui.button_sel(gui.wx + 460 - 220, gui.wy + 250 - 44, 100, 30, i18n.t("btn.apply"), true)) {
+            _flt_restore_bak();
             history.push();
-            if (filter_kind == 0) { filters.hsv(f1, f2, f3); }
-            else if (filter_kind == 1) {
-                if (f1 != 0.0) { filters.brightness(f1); }
-                if (f2 != 0.0) { filters.contrast(f2); }
-            }
-            else if (filter_kind == 2) { filters.threshold(sys.roundi(f1)); }
-            else if (filter_kind == 3) { filters.posterize(sys.roundi(f1)); }
-            else if (filter_kind == 4) { filters.blur(sys.roundi(f1)); }
-            else { filters.pixelate(sys.roundi(f1)); }
+            _flt_apply_now();
+            _flt_drop_bak();
             app.set_status("Filtro aplicado");
             app.modal = 0;
         }
-        if (gui.button(gui.wx + 460 - 112, gui.wy + 250 - 44, 100, 30, i18n.t("btn.cancel"))) { app.modal = 0; }
+        if (gui.button(gui.wx + 460 - 112, gui.wy + 250 - 44, 100, 30, i18n.t("btn.cancel"))) {
+            _flt_restore_bak();
+            _flt_drop_bak();
+            app.modal = 0;
+        }
     }
 
     // paleta rapida (clique direito no canvas)

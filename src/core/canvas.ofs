@@ -260,14 +260,8 @@ namespace doc {
     }
 
     // ── composicao ──────────────────────────────────────────────────────
-    // compoe as camadas visiveis [from, to) no retangulo dado, em 'out'
-    vein compose_into(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone) -> void {
-        forge simple = true;
-        forge li = from;
-        while (li < to) {
-            if (L_vis[li] != 0 && L_blend[li] != 0) { simple = false; }
-            li++;
-        }
+    // trabalhador puro de uma faixa horizontal [y0, y1) (seguro para threads plume)
+    vein _compose_band(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone, simple: bool) -> void {
         forge y = y0;
         while (y < y1) {
             forge row = y * width;
@@ -332,6 +326,23 @@ namespace doc {
                 }
             }
             y++;
+        }
+    }
+
+    // compoe as camadas visiveis [from, to) no retangulo dado, em 'out'
+    // usa composicao multithread (4 faixas via plume) em areas grandes no Desktop!
+    vein compose_into(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone) -> void {
+        forge simple = true;
+        forge li = from;
+        while (li < to) {
+            if (L_vis[li] != 0 && L_blend[li] != 0) { simple = false; }
+            li++;
+        }
+        forge area = (x1 - x0) * (y1 - y0);
+        if (mt.enabled && area >= 65536 && (y1 - y0) >= 64) {
+            mt.compose_4(out, from, to, x0, y0, x1, y1, simple);
+        } else {
+            _compose_band(out, from, to, x0, y0, x1, y1, simple);
         }
     }
 
@@ -800,34 +811,114 @@ namespace doc {
     vein mirror_vertical() -> void { _remap(6, width, height, 0, 0); }
 
     // escala bilinear de todas as camadas (o original usava Lanczos3)
+    // filtro Lanczos3 (a = 3): sinc(x) * sinc(x/3)
+    vein _lanczos3(x0: crystal) -> crystal {
+        forge x = sys.absf(x0);
+        if (x < 0.00001) { return 1.0; }
+        if (x >= 3.0) { return 0.0; }
+        forge px = x * sys.PI;
+        forge px3 = px / 3.0;
+        return (sin(px) / px) * (sin(px3) / px3);
+    }
+
+    // redimensionamento de alta qualidade (Lanczos3 separavel 2 passos com alfa pre-multiplicado)
     vein resize_image(nw0: stone, nh0: stone) -> void {
         forge nw = sys.clampi(nw0, 1, 16384);
         forge nh = sys.clampi(nh0, 1, 16384);
         forge w = width;
         forge h = height;
+        forge sx_scale = sys.maxf((w * 1.0) / (nw * 1.0), 1.0);
+        forge sy_scale = sys.maxf((h * 1.0) / (nh * 1.0), 1.0);
+        forge rad_x = 3.0 * sx_scale;
+        forge rad_y = 3.0 * sy_scale;
         forge li = 0;
         while (li < count()) {
             forge src = L_px[li];
-            forge dst = sys.zalloc(nw * nh * 4);
+            forge mid = sys.zalloc(nw * h * 4);
+            // passo 1: horizontal (w -> nw)
             forge y = 0;
-            while (y < nh) {
-                forge fy = sys.clampf((y + 0.5) * h / nh - 0.5, 0.0, h - 1.0);
-                forge y0 = fy as stone;
-                forge y1 = sys.mini(y0 + 1, h - 1);
-                forge ty = fy - y0;
+            while (y < h) {
                 forge x = 0;
                 while (x < nw) {
-                    forge fx = sys.clampf((x + 0.5) * w / nw - 0.5, 0.0, w - 1.0);
-                    forge x0 = fx as stone;
-                    forge x1 = sys.mini(x0 + 1, w - 1);
-                    forge tx = fx - x0;
-                    forge top = color.lerp(sys.rd32(src, y0 * w + x0), sys.rd32(src, y0 * w + x1), tx);
-                    forge bot = color.lerp(sys.rd32(src, y1 * w + x0), sys.rd32(src, y1 * w + x1), tx);
-                    sys.wr32(dst, y * nw + x, color.lerp(top, bot, ty));
+                    forge cx = (x + 0.5) * (w * 1.0) / (nw * 1.0) - 0.5;
+                    forge i0 = sys.maxi(sys.floori(cx - rad_x), 0);
+                    forge i1 = sys.mini(sys.ceili(cx + rad_x), w - 1);
+                    forge wr = 0.0; forge wg = 0.0; forge wb = 0.0; forge wa = 0.0; forge ws = 0.0;
+                    forge sx = i0;
+                    while (sx <= i1) {
+                        forge wt = _lanczos3((sx - cx) / sx_scale);
+                        if (wt != 0.0) {
+                            forge p = sys.rd32(src, y * w + sx);
+                            forge pa = ((p >> 24) & 255) / 255.0;
+                            forge pr = ((p >> 16) & 255) * pa;
+                            forge pg = ((p >> 8) & 255) * pa;
+                            forge pb = (p & 255) * pa;
+                            wr = wr + pr * wt;
+                            wg = wg + pg * wt;
+                            wb = wb + pb * wt;
+                            wa = wa + pa * wt;
+                            ws = ws + wt;
+                        }
+                        sx++;
+                    }
+                    if (ws > 0.00001) {
+                        forge oa = sys.clampf(wa / ws, 0.0, 1.0);
+                        forge orr = 0; forge ogg = 0; forge obb = 0;
+                        if (oa > 0.0005) {
+                            forge inv_a = 1.0 / (oa * ws);
+                            orr = sys.clampi(sys.roundi(wr * inv_a), 0, 255);
+                            ogg = sys.clampi(sys.roundi(wg * inv_a), 0, 255);
+                            obb = sys.clampi(sys.roundi(wb * inv_a), 0, 255);
+                        }
+                        sys.wr32(mid, y * nw + x, color.argb(sys.clampi(sys.roundi(oa * 255.0), 0, 255), orr, ogg, obb));
+                    }
                     x++;
                 }
                 y++;
             }
+            // passo 2: vertical (h -> nh)
+            forge dst = sys.zalloc(nw * nh * 4);
+            y = 0;
+            while (y < nh) {
+                forge cy = (y + 0.5) * (h * 1.0) / (nh * 1.0) - 0.5;
+                forge j0 = sys.maxi(sys.floori(cy - rad_y), 0);
+                forge j1 = sys.mini(sys.ceili(cy + rad_y), h - 1);
+                forge x = 0;
+                while (x < nw) {
+                    forge wr = 0.0; forge wg = 0.0; forge wb = 0.0; forge wa = 0.0; forge ws = 0.0;
+                    forge sy = j0;
+                    while (sy <= j1) {
+                        forge wt = _lanczos3((sy - cy) / sy_scale);
+                        if (wt != 0.0) {
+                            forge p = sys.rd32(mid, sy * nw + x);
+                            forge pa = ((p >> 24) & 255) / 255.0;
+                            forge pr = ((p >> 16) & 255) * pa;
+                            forge pg = ((p >> 8) & 255) * pa;
+                            forge pb = (p & 255) * pa;
+                            wr = wr + pr * wt;
+                            wg = wg + pg * wt;
+                            wb = wb + pb * wt;
+                            wa = wa + pa * wt;
+                            ws = ws + wt;
+                        }
+                        sy++;
+                    }
+                    if (ws > 0.00001) {
+                        forge oa = sys.clampf(wa / ws, 0.0, 1.0);
+                        forge orr = 0; forge ogg = 0; forge obb = 0;
+                        if (oa > 0.0005) {
+                            forge inv_a = 1.0 / (oa * ws);
+                            orr = sys.clampi(sys.roundi(wr * inv_a), 0, 255);
+                            ogg = sys.clampi(sys.roundi(wg * inv_a), 0, 255);
+                            obb = sys.clampi(sys.roundi(wb * inv_a), 0, 255);
+                        }
+                        sys.wr32(dst, y * nw + x, color.argb(sys.clampi(sys.roundi(oa * 255.0), 0, 255), orr, ogg, obb));
+                    }
+                    x++;
+                }
+                y++;
+            }
+            sys.free(mid);
             sys.free(src);
             L_px[li] = dst;
             li++;

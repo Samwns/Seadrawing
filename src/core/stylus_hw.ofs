@@ -1,0 +1,15 @@
+// Seadrawing — stylus_hw (fallback generico sem backend especifico de SO).
+// O compilador OFS 3.0 escolhe automaticamente:
+//   stylus_hw_linux.ofs   (Linux XInput2 + evdev)
+//   stylus_hw_windows.ofs (Windows Win32 WM_POINTER / GetPointerPenInfo)
+//   stylus_hw_android.ofs (Android NDK AMotionEvent)
+
+namespace stylus_hw {
+    vein init() -> void {}
+    vein poll() -> void {}
+    vein set_hide_cursor(hide: bool) -> void {}
+    vein hold_z() -> bool { return false; }
+    vein hold_space() -> bool { return false; }
+    vein mid_down() -> bool { return false; }
+    vein right_down() -> bool { return false; }
+}

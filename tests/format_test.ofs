@@ -60,21 +60,20 @@ core main() {
     forge nl = ofs_array_len(psd.L_px);
     // a camada do ImageMagick e a imagem opaca reduzida (49x31) no canto, com canais ZIP
     check("PSD com camadas (canais ZIP): " + nl + " camada(s)", okp && nl == 1 && ((mem.rd32(psd.L_px[0], 0) >> 24) & 255) == 255 && ((mem.rd32(psd.L_px[0], 60 * 97 + 96) >> 24) & 255) == 0);
-    forge wp = image.load("fmt/a.webp");
-    check("WebP recusado com mensagem clara", wp == 0);
+    cmp("a.webp", 0);
     // gravar em todos os formatos de saida
     forge src = image.load("fmt/src.png");
     forge w = image.width;
     forge h = image.height;
-    forge outs: Array<obsidian> = ["png", "jpg", "bmp", "tga", "qoi", "ppm", "psd"];
+    forge outs: Array<obsidian> = ["png", "jpg", "webp", "bmp", "tga", "qoi", "ppm", "psd"];
     forge i = 0;
-    while (i < 7) {
+    while (i < 8) {
         check("grava ." + outs[i], image.save("fmt/out." + outs[i], src, w, h));
         i++;
     }
     // e rele o que gravou
     i = 0;
-    while (i < 7) {
+    while (i < 8) {
         forge back = image.load("fmt/out." + outs[i]);
         check("rele ." + outs[i], back != 0 && image.width == w && image.height == h);
         i++;

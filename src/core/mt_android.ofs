@@ -1,0 +1,9 @@
+// Seadrawing — mt_android: composicao single-thread segura no NativeActivity Android.
+
+namespace mt {
+    forge enabled: bool = false;
+
+    vein compose_4(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone, simple: bool) -> void {
+        doc._compose_band(out, from, to, x0, y0, x1, y1, simple);
+    }
+}

@@ -12,7 +12,7 @@
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.3.4"
+  version "0.4.0"
   icon "assets/icon_512.png"
   orientation auto
   permission android.permission.MANAGE_EXTERNAL_STORAGE storage
@@ -359,11 +359,14 @@ screen config pad=0 gap=0
 
     frame.painel
       title sd.lbl_tablet_title()
+      text sd.stylus_status_text()
       tabs
         tab "Automático" selected=sd.tablet_mode_is(0) -> sd.set_tablet_mode(0)
         tab "Modo Tablet" selected=sd.tablet_mode_is(1) -> sd.set_tablet_mode(1)
         tab "Modo Celular" selected=sd.tablet_mode_is(2) -> sd.set_tablet_mode(2)
       toggle "Dinâmica de Pressão / Velocidade (Caneta)" value=sd.pressure_dyn -> sd.set_pressure_dyn(item)
+      toggle "Inclinação da Caneta (Tilt -> Ângulo/Ponta)" value=sd.stylus_tilt_on() -> sd.set_stylus_tilt(item)
+      slider "Sensibilidade de Pressão (Curva %)" value=sd.stylus_curve_pct() min=40 max=220 -> sd.set_stylus_curve(item)
       toggle "Rejeição de Palma (Ignora toques extras)" value=sd.palm_reject -> sd.set_palm_reject(item)
 
     frame.painel
@@ -621,6 +624,10 @@ screen filtros pad=0 gap=0
 
     if sd.fx_tab_is(0)
       frame.painel
+        title sd.fx_prev_title()
+        canvas draw=sd.paint_fx_preview touch=sd.touch_fx_preview height=192
+
+      frame.painel
         title "Efeitos Instantâneos (Camada Ativa)"
         row
           button "Inverter Cores" -> sd.fx_invert
@@ -681,6 +688,7 @@ screen filtros pad=0 gap=0
         button.primario "Salvar Projeto (.sdraw)" icon="save" -> sd.save_sdraw_here
         button "Exportar Timelapse (Vídeo MP4 / GIF)" icon="play" -> sd.export_timelapse
         button "Exportar PNG (com transparência)" icon="image" -> sd.export_format_png
+        button "Exportar WebP (Lossless com alfa)" icon="image" -> sd.export_format_webp
         button "Exportar JPEG" icon="image" -> sd.export_format_jpg
         button "Exportar PSD (com camadas)" icon="file" -> sd.export_format_psd
         if sd.is_desktop()

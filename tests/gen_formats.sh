@@ -25,7 +25,7 @@ magick src.png -depth 8 -compress rle a_pb.tif
 magick opaque.png -depth 8 -compress lzw -define tiff:predictor=2 a_pred.tif
 magick src.png -depth 8 \( opaque.png -resize 50% \) a.psd
 magick src.png -define webp:lossless=true a.webp
-for f in a.png a.jpg a.gif a24.bmp a32.bmp a8.bmp a.tga arle.tga a.qoi a.ppm a.pgm a.ico a.tif a_lzw.tif a_pb.tif a_pred.tif; do
+for f in a.png a.jpg a.gif a24.bmp a32.bmp a8.bmp a.tga arle.tga a.qoi a.ppm a.pgm a.ico a.tif a_lzw.tif a_pb.tif a_pred.tif a.webp; do
   magick "${f}[0]" -depth 8 "RGBA:${f}.rgba"
 done
 # referencia do PSD: a leitura do proprio ImageMagick (composta misturada com

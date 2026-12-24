@@ -1,0 +1,22 @@
+// Seadrawing — mt: composicao multithread de camadas usando threads nativas `plume` do OFS 3.0.
+// Em Linux (clone+futex) e Windows (CreateThread+SRWLOCK), divide a composicao de tela cheia
+// em 4 faixas horizontais disjuntas em paralelo, sem alocacoes nem corrida de dados.
+// No Android, o compilador escolhe automaticamente `mt_android.ofs` (single-thread seguro).
+
+namespace mt {
+    forge enabled: bool = true;
+
+    vein compose_4(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone, simple: bool) -> void {
+        forge h = y1 - y0;
+        forge m1 = y0 + h / 4;
+        forge m2 = y0 + h / 2;
+        forge m3 = y0 + (h * 3) / 4;
+        forge t1 = plume(geode () -> void { doc._compose_band(out, from, to, x0, m1, x1, m2, simple); });
+        forge t2 = plume(geode () -> void { doc._compose_band(out, from, to, x0, m2, x1, m3, simple); });
+        forge t3 = plume(geode () -> void { doc._compose_band(out, from, to, x0, m3, x1, y1, simple); });
+        doc._compose_band(out, from, to, x0, y0, x1, m1, simple);
+        t1.join();
+        t2.join();
+        t3.join();
+    }
+}

@@ -16,67 +16,67 @@ extern vein getpid() -> i32
 extern vein ofs_getenv(name: obsidian) -> obsidian
 
 namespace clipboard {
-    forge tool: stone = -1        // 0 wl-clipboard, 1 xclip, 2 nenhum
-    forge last_error: obsidian = ""
+    forge tool: stone = -1;        // 0 wl-clipboard, 1 xclip, 2 nenhum
+    forge last_error: obsidian = "";
 
     vein _detect() -> void {
-        if (tool >= 0) { return }
-        forge wl = ofs_getenv("WAYLAND_DISPLAY")
-        if (wl != null && ofs_str_len(filedialog.run("command -v wl-copy")) > 0 && ofs_str_len(filedialog.run("command -v wl-paste")) > 0) { tool = 0 }
-        else if (ofs_str_len(filedialog.run("command -v xclip")) > 0) { tool = 1 }
-        else { tool = 2 }
+        if (tool >= 0) { return; }
+        forge wl = ofs_getenv("WAYLAND_DISPLAY");
+        if (wl != null && ofs_str_len(filedialog.run("command -v wl-copy")) > 0 && ofs_str_len(filedialog.run("command -v wl-paste")) > 0) { tool = 0; }
+        else if (ofs_str_len(filedialog.run("command -v xclip")) > 0) { tool = 1; }
+        else { tool = 2; }
     }
 
     vein available() -> bool {
-        _detect()
-        return tool != 2
+        _detect();
+        return tool != 2;
     }
 
     vein _tmp() -> obsidian {
-        forge d = ofs_getenv("XDG_RUNTIME_DIR")
-        if (d == null || ofs_str_len(d) == 0) { d = "/tmp" }
-        return d + "/ofs_clip_" + getpid() + ".png"
+        forge d = ofs_getenv("XDG_RUNTIME_DIR");
+        if (d == null || ofs_str_len(d) == 0) { d = "/tmp"; }
+        return d + "/ofs_clip_" + getpid() + ".png";
     }
 
     vein copy_image(px: stone, w: stone, h: stone) -> bool {
-        last_error = ""
-        _detect()
-        if (tool == 2) { last_error = "sem wl-copy nem xclip instalados"; return false }
-        forge f = _tmp()
-        if (!pngw.save(f, px, w, h)) { last_error = "nao gravou o PNG temporario"; return false }
-        forge q = filedialog.quote(f)
-        forge rc: stone = 0
+        last_error = "";
+        _detect();
+        if (tool == 2) { last_error = "sem wl-copy nem xclip instalados"; return false; }
+        forge f = _tmp();
+        if (!pngw.save(f, px, w, h)) { last_error = "nao gravou o PNG temporario"; return false; }
+        forge q = filedialog.quote(f);
+        forge rc: stone = 0;
         if (tool == 0) {
-            rc = system("wl-copy --type image/png < " + q + " && rm -f " + q) as stone
+            rc = system("wl-copy --type image/png < " + q + " && rm -f " + q) as stone;
         } else {
             // xclip fica em segundo plano servindo a selecao
-            rc = system("(xclip -selection clipboard -t image/png -i " + q + "; rm -f " + q + ") >/dev/null 2>&1 &") as stone
+            rc = system("(xclip -selection clipboard -t image/png -i " + q + "; rm -f " + q + ") >/dev/null 2>&1 &") as stone;
         }
-        if (rc != 0) { last_error = "a ferramenta de area de transferencia falhou"; return false }
-        return true
+        if (rc != 0) { last_error = "a ferramenta de area de transferencia falhou"; return false; }
+        return true;
     }
 
     vein paste_image() -> stone {
-        last_error = ""
-        _detect()
-        if (tool == 2) { last_error = "sem wl-paste nem xclip instalados"; return 0 }
-        forge f = _tmp()
-        forge q = filedialog.quote(f)
-        forge rc: stone = 0
+        last_error = "";
+        _detect();
+        if (tool == 2) { last_error = "sem wl-paste nem xclip instalados"; return 0; }
+        forge f = _tmp();
+        forge q = filedialog.quote(f);
+        forge rc: stone = 0;
         if (tool == 0) {
             // primeiro um tipo de imagem que exista na area de transferencia
-            forge t = filedialog.run("wl-paste --list-types 2>/dev/null | grep -m1 '^image/'")
-            if (ofs_str_len(t) == 0) { last_error = "a area de transferencia nao tem imagem"; return 0 }
-            rc = system("wl-paste --no-newline --type " + filedialog.quote(t) + " > " + q + " 2>/dev/null") as stone
+            forge t = filedialog.run("wl-paste --list-types 2>/dev/null | grep -m1 '^image/'");
+            if (ofs_str_len(t) == 0) { last_error = "a area de transferencia nao tem imagem"; return 0; }
+            rc = system("wl-paste --no-newline --type " + filedialog.quote(t) + " > " + q + " 2>/dev/null") as stone;
         } else {
-            forge t2 = filedialog.run("xclip -selection clipboard -t TARGETS -o 2>/dev/null | grep -m1 '^image/'")
-            if (ofs_str_len(t2) == 0) { last_error = "a area de transferencia nao tem imagem"; return 0 }
-            rc = system("xclip -selection clipboard -t " + filedialog.quote(t2) + " -o > " + q + " 2>/dev/null") as stone
+            forge t2 = filedialog.run("xclip -selection clipboard -t TARGETS -o 2>/dev/null | grep -m1 '^image/'");
+            if (ofs_str_len(t2) == 0) { last_error = "a area de transferencia nao tem imagem"; return 0; }
+            rc = system("xclip -selection clipboard -t " + filedialog.quote(t2) + " -o > " + q + " 2>/dev/null") as stone;
         }
-        if (rc != 0) { last_error = "nao foi possivel ler a area de transferencia"; return 0 }
-        forge b = image.load(f)
-        system("rm -f " + q)
-        if (b == 0) { last_error = image.last_error }
-        return b
+        if (rc != 0) { last_error = "nao foi possivel ler a area de transferencia"; return 0; }
+        forge b = image.load(f);
+        system("rm -f " + q);
+        if (b == 0) { last_error = image.last_error; }
+        return b;
     }
 }

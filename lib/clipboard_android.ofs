@@ -1,0 +1,9 @@
+// lib/clipboard_android — stub limpo no Android (usa area de transferencia interna de pixels).
+attach {F:image.ofs}
+
+namespace clipboard {
+    forge last_error: obsidian = "";
+    vein available() -> bool { return false; }
+    vein copy_image(px: stone, w: stone, h: stone) -> bool { return false; }
+    vein paste_image() -> stone { return 0; }
+}

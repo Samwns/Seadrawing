@@ -5,6 +5,8 @@
 // 24 ferramentas, 9 presets de pincel, 14 modos de mesclagem, filtros, texto e galeria .sdraw.
 
 attach {F:../seadrawing_oal_core.ofs}
+attach {F:../core/stylus_hw.ofs}
+attach {F:../../lib/clipboard.ofs}
 
 namespace sd {
     // ── telas (ordem exata em seadrawing.oal) ────────────────────────────
@@ -55,7 +57,7 @@ namespace sd {
         "Zoom (Segurar Z)", "Referência", "Laço Livre"
     ];
 
-    forge APP_VERSION: obsidian = "0.3.4";
+    forge APP_VERSION: obsidian = "0.4.0";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -558,6 +560,23 @@ namespace sd {
 
     vein lbl_tablet_title() -> obsidian {
         return tr("Tablet & Mesa Digitalizadora", "Tablet & Stylus Support", "Tableta y Lápiz Digital", "Tablette & Stylet", "Tablet & Stift", "Tablet & Penna");
+    }
+
+    forge _st_base_angle: crystal = 0.0;
+    forge _st_base_round: crystal = 1.0;
+    forge _win_mid_was: bool = false;
+    forge _win_r_was: bool = false;
+
+    vein stylus_status_text() -> obsidian { return stylus.status_text(); }
+    vein stylus_curve_pct() -> stone { return sys.roundi(stylus.curve * 100.0); }
+    vein set_stylus_curve(v: stone) -> void {
+        stylus.curve = sys.clampf((v * 1.0) / 100.0, 0.35, 2.5);
+        oal.redraw();
+    }
+    vein stylus_tilt_on() -> bool { return stylus.tilt_enabled; }
+    vein set_stylus_tilt(on: bool) -> void {
+        stylus.tilt_enabled = on;
+        oal.refresh();
     }
 
     vein lbl_updates_title() -> obsidian {
@@ -1359,6 +1378,8 @@ namespace sd {
     vein init() -> void {
         if (ready) { return; }
         ready = true;
+        stylus_hw.init();
+        stylus.palm_reject = palm_reject;
         _setup_dirs();
         _prefs_load();
         _apply_theme();
@@ -1384,6 +1405,15 @@ namespace sd {
                 _start_replay_mode();
                 _replay_seek_to(0.72);
                 replay_paused = true;
+            } else if (sys.eq(auto, "demo_fx")) {
+                _dev_create_tl_demo();
+                fx_tab = 0;
+                fx_hue = 120;
+                fx_sat = 145;
+                _fxp_kind = 3;
+                _fxp_dirty = true;
+                _fxp_split = 0.5;
+                oal.go(S_FILTROS);
             } else if (sys.eq(auto, "demo_sel")) {
                 _start_doc(1024, 768, 4294967295, "Seleção & AA");
                 presets.apply(0);
@@ -2691,6 +2721,7 @@ namespace sd {
     vein export_format_png() -> void { _export_ext("png"); }
     vein export_format_jpg() -> void { _export_ext("jpg"); }
     vein export_format_psd() -> void { _export_ext("psd"); }
+    vein export_format_webp() -> void { _export_ext("webp"); }
 
     vein save_as_dialog() -> void {
         if (!has_doc()) { return; }
@@ -2862,7 +2893,15 @@ namespace sd {
     vein sel_copy() -> void {
         if (!has_doc()) { return; }
         if (doc.copy_selection()) {
-            oal.toast(tr("Seleção copiada (Ctrl+V para colar)", "Selection copied (Ctrl+V to paste)", "Selección copiada", "Sélection copiée", "Auswahl kopiert", "Selezione copiata"));
+            forge sys_ok = false;
+            if (clipboard.available() && doc.sel_clip_buf != 0) {
+                sys_ok = clipboard.copy_image(doc.sel_clip_buf, doc.sel_clip_w, doc.sel_clip_h);
+            }
+            if (sys_ok) {
+                oal.toast(tr("Copiado para a área de transferência do sistema!", "Copied to system clipboard!", "Copiado al portapapeles del sistema", "Copié dans le presse-papiers système", "In die System-Zwischenablage kopiert", "Copiato negli appunti di sistema"));
+            } else {
+                oal.toast(tr("Seleção copiada (Ctrl+V para colar)", "Selection copied (Ctrl+V to paste)", "Selección copiada", "Sélection copiée", "Auswahl kopiert", "Selezione copiata"));
+            }
         } else {
             oal.toast(tr("Nada selecionado para copiar", "Nothing to copy", "Nada para copiar", "Rien à copier", "Nichts zum Kopieren", "Nulla da copiare"));
         }
@@ -2872,6 +2911,9 @@ namespace sd {
         if (!has_doc()) { return; }
         history.push();
         if (doc.cut_selection()) {
+            if (clipboard.available() && doc.sel_clip_buf != 0) {
+                clipboard.copy_image(doc.sel_clip_buf, doc.sel_clip_w, doc.sel_clip_h);
+            }
             _tl_capture(true);
             _vp_valid = false;
             oal.toast(tr("Seleção recortada", "Selection cut", "Selección cortada", "Sélection coupée", "Auswahl ausgeschnitten", "Selezione tagliata"));
@@ -2881,6 +2923,46 @@ namespace sd {
 
     vein sel_paste() -> void {
         if (!has_doc()) { return; }
+        // verifica primeiro imagem externa na area de transferencia do sistema (wl-paste / xclip / Win32 DIB)
+        forge ext_px = 0;
+        if (clipboard.available()) {
+            ext_px = clipboard.paste_image();
+        }
+        if (ext_px != 0 && image.width > 0 && image.height > 0) {
+            history.push();
+            forge cw = image.width;
+            forge ch = image.height;
+            doc.add_layer("Colado");
+            forge dst = doc.cur();
+            forge ox = sys.maxi((doc.width - cw) / 2, 0);
+            forge oy = sys.maxi((doc.height - ch) / 2, 0);
+            doc.clear_selection();
+            doc.sel = sys.zalloc(doc.npix());
+            doc.sel_kind = 3;
+            forge py = 0;
+            while (py < ch && oy + py < doc.height) {
+                forge px = 0;
+                while (px < cw && ox + px < doc.width) {
+                    forge c = sys.rd32(ext_px, py * cw + px);
+                    if (((c >> 24) & 255) > 0) {
+                        forge di = (oy + py) * doc.width + (ox + px);
+                        sys.wr32(dst, di, c);
+                        sys.wr8(doc.sel, di, 1);
+                    }
+                    px++;
+                }
+                py++;
+            }
+            sys.free(ext_px);
+            doc.update_sel_bounds();
+            doc.touch_all();
+            tool = T_MOVE;
+            _tl_capture(true);
+            _vp_valid = false;
+            oal.toast(tr("Imagem colada do sistema em nova camada!", "Pasted image from system clipboard!", "Imagen pegada del sistema", "Image collée du presse-papiers", "Bild aus Zwischenablage eingefügt", "Immagine incollata dagli appunti"));
+            oal.redraw();
+            return;
+        }
         history.push();
         if (doc.paste_clipboard()) {
             tool = T_MOVE;
@@ -3383,14 +3465,248 @@ namespace sd {
     vein fx_scanlines() -> void { history.push(); filters.scanlines(4, 110); _tl_capture(true); oal.toast("Scanlines aplicadas"); oal.back(); }
     vein fx_checker() -> void { history.push(); filters.checkerboard(16, fg | 4278190080, bg | 4278190080); _tl_capture(true); oal.toast("Xadrez gerado"); oal.back(); }
 
-    vein set_fx_blur(v: stone) -> void { fx_blur_r = sys.clampi(v, 1, 20); oal.redraw(); }
-    vein set_fx_bright(v: stone) -> void { fx_bright = sys.clampi(v, -100, 100); oal.redraw(); }
-    vein set_fx_contrast(v: stone) -> void { fx_contrast = sys.clampi(v, -100, 100); oal.redraw(); }
-    vein set_fx_hue(v: stone) -> void { fx_hue = sys.clampi(v, -180, 180); oal.redraw(); }
-    vein set_fx_sat(v: stone) -> void { fx_sat = sys.clampi(v, 0, 200); oal.redraw(); }
-    vein set_fx_post(v: stone) -> void { fx_post = sys.clampi(v, 2, 16); oal.redraw(); }
-    vein set_fx_pix(v: stone) -> void { fx_pix = sys.clampi(v, 2, 32); oal.redraw(); }
-    vein set_fx_thresh(v: stone) -> void { fx_thresh = sys.clampi(v, 0, 255); oal.redraw(); }
+    // ── previa em tempo real dos filtros (Antes | Depois arrastavel) ─────
+    forge _fxp_src: stone = 0;
+    forge _fxp_dst: stone = 0;
+    forge _fxp_w: stone = 0;
+    forge _fxp_h: stone = 0;
+    forge _fxp_ver: stone = -1;
+    forge _fxp_kind: stone = 1;       // 1 blur, 2 bc, 3 hsv, 4 post, 5 pix, 6 thresh
+    forge _fxp_dirty: bool = true;
+    forge _fxp_split: crystal = 0.5;
+    forge _fxp_box_x: stone = 0;
+    forge _fxp_box_w: stone = 300;
+
+    vein fx_prev_title() -> obsidian {
+        forge nm = tr("Desfoque", "Blur", "Desenfoque", "Flou", "Weichzeichner", "Sfocatura");
+        if (_fxp_kind == 2) { nm = tr("Brilho & Contraste", "Brightness & Contrast", "Brillo y Contraste", "Luminosité/Contraste", "Helligkeit & Kontrast", "Luminosità/Contrasto"); }
+        else if (_fxp_kind == 3) { nm = "HSV"; }
+        else if (_fxp_kind == 4) { nm = tr("Posterizar", "Posterize", "Posterizar", "Postériser", "Tontrennung", "Posterizza"); }
+        else if (_fxp_kind == 5) { nm = tr("Pixelizar", "Pixelate", "Pixelar", "Pixéliser", "Verpixeln", "Pixel"); }
+        else if (_fxp_kind == 6) { nm = tr("Limiar", "Threshold", "Umbral", "Seuil", "Schwellenwert", "Soglia"); }
+        return tr("Prévia em Tempo Real · ", "Live Preview · ", "Vista Previa · ", "Aperçu en Direct · ", "Live-Vorschau · ", "Anteprima Live · ") + nm + " (" + tr("Antes | Depois", "Before | After", "Antes | Después", "Avant | Après", "Vorher | Nachher", "Prima | Dopo") + ")";
+    }
+
+    vein _fxp_ensure_src() -> void {
+        if (!has_doc()) { return; }
+        forge comp = doc.render();
+        if (_fxp_src != 0 && _fxp_ver == doc.version) { return; }
+        forge maxd = 260;
+        forge pw = doc.width;
+        forge ph = doc.height;
+        if (pw > maxd || ph > maxd) {
+            if (pw >= ph) { ph = sys.maxi((ph * maxd) / pw, 1); pw = maxd; }
+            else { pw = sys.maxi((pw * maxd) / ph, 1); ph = maxd; }
+        }
+        sys.free(_fxp_src);
+        sys.free(_fxp_dst);
+        _fxp_w = pw;
+        _fxp_h = ph;
+        _fxp_src = sys.zalloc(pw * ph * 4);
+        _fxp_dst = sys.zalloc(pw * ph * 4);
+        forge y = 0;
+        while (y < ph) {
+            forge sy = (y * doc.height) / ph;
+            forge x = 0;
+            while (x < pw) {
+                forge sx = (x * doc.width) / pw;
+                sys.wr32(_fxp_src, y * pw + x, sys.rd32(comp, sy * doc.width + sx));
+                x++;
+            }
+            y++;
+        }
+        _fxp_ver = doc.version;
+        _fxp_dirty = true;
+    }
+
+    vein _fxp_compute() -> void {
+        _fxp_ensure_src();
+        if (_fxp_src == 0 || !_fxp_dirty) { return; }
+        _fxp_dirty = false;
+        forge w = _fxp_w;
+        forge h = _fxp_h;
+        forge n = w * h;
+        sys.copy(_fxp_dst, _fxp_src, n * 4);
+
+        if (_fxp_kind == 1) {
+            // Desfoque rapido (2 passadas H + V)
+            forge rad = sys.clampi((fx_blur_r * w) / sys.maxi(doc.width, 1), 1, 14);
+            forge tmp = sys.zalloc(n * 4);
+            forge y = 0;
+            while (y < h) {
+                forge x = 0;
+                while (x < w) {
+                    forge sr = 0; forge sg = 0; forge sb = 0; forge sa = 0; forge cnt = 0;
+                    forge k = 0 - rad;
+                    while (k <= rad) {
+                        forge xx = sys.clampi(x + k, 0, w - 1);
+                        forge p = sys.rd32(_fxp_src, y * w + xx);
+                        sa = sa + color.a(p); sr = sr + color.r(p); sg = sg + color.g(p); sb = sb + color.b(p);
+                        cnt++;
+                        k++;
+                    }
+                    sys.wr32(tmp, y * w + x, color.argb(sa / cnt, sr / cnt, sg / cnt, sb / cnt));
+                    x++;
+                }
+                y++;
+            }
+            y = 0;
+            while (y < h) {
+                forge x = 0;
+                while (x < w) {
+                    forge sr = 0; forge sg = 0; forge sb = 0; forge sa = 0; forge cnt = 0;
+                    forge k = 0 - rad;
+                    while (k <= rad) {
+                        forge yy = sys.clampi(y + k, 0, h - 1);
+                        forge p = sys.rd32(tmp, yy * w + x);
+                        sa = sa + color.a(p); sr = sr + color.r(p); sg = sg + color.g(p); sb = sb + color.b(p);
+                        cnt++;
+                        k++;
+                    }
+                    sys.wr32(_fxp_dst, y * w + x, color.argb(sa / cnt, sr / cnt, sg / cnt, sb / cnt));
+                    x++;
+                }
+                y++;
+            }
+            sys.free(tmp);
+        } else if (_fxp_kind == 2) {
+            forge br = (fx_bright * 255.0) / 100.0;
+            forge ct = 1.0 + (fx_contrast * 1.0) / 100.0;
+            forge i = 0;
+            while (i < n) {
+                forge p = sys.rd32(_fxp_src, i);
+                forge r = sys.clampi(sys.roundi(((color.r(p) - 128.0) * ct) + 128.0 + br), 0, 255);
+                forge g = sys.clampi(sys.roundi(((color.g(p) - 128.0) * ct) + 128.0 + br), 0, 255);
+                forge b = sys.clampi(sys.roundi(((color.b(p) - 128.0) * ct) + 128.0 + br), 0, 255);
+                sys.wr32(_fxp_dst, i, color.argb(color.a(p), r, g, b));
+                i++;
+            }
+        } else if (_fxp_kind == 3) {
+            forge dh = fx_hue * 1.0;
+            forge sm = fx_sat / 100.0;
+            forge i = 0;
+            while (i < n) {
+                forge p = sys.rd32(_fxp_src, i);
+                color.to_hsv(p);
+                forge nh = color.hh + dh;
+                while (nh < 0.0) { nh = nh + 360.0; }
+                while (nh >= 360.0) { nh = nh - 360.0; }
+                forge ns = sys.clampf(color.hs * sm, 0.0, 1.0);
+                sys.wr32(_fxp_dst, i, color.from_hsv(nh, ns, color.hv, color.a(p)));
+                i++;
+            }
+        } else if (_fxp_kind == 4) {
+            forge lv = sys.clampi(fx_post, 2, 16);
+            forge i = 0;
+            while (i < n) {
+                forge p = sys.rd32(_fxp_src, i);
+                forge r = ((color.r(p) * lv) / 256) * 255 / (lv - 1);
+                forge g = ((color.g(p) * lv) / 256) * 255 / (lv - 1);
+                forge b = ((color.b(p) * lv) / 256) * 255 / (lv - 1);
+                sys.wr32(_fxp_dst, i, color.argb(color.a(p), r, g, b));
+                i++;
+            }
+        } else if (_fxp_kind == 5) {
+            forge blk = sys.maxi((fx_pix * w) / sys.maxi(doc.width, 1), 2);
+            forge y = 0;
+            while (y < h) {
+                forge x = 0;
+                while (x < w) {
+                    forge by = (y / blk) * blk;
+                    forge bx = (x / blk) * blk;
+                    sys.wr32(_fxp_dst, y * w + x, sys.rd32(_fxp_src, by * w + bx));
+                    x++;
+                }
+                y++;
+            }
+        } else if (_fxp_kind == 6) {
+            forge i = 0;
+            while (i < n) {
+                forge p = sys.rd32(_fxp_src, i);
+                forge lum = (color.r(p) * 77 + color.g(p) * 150 + color.b(p) * 29) >> 8;
+                forge v = 0;
+                if (lum >= fx_thresh) { v = 255; }
+                sys.wr32(_fxp_dst, i, color.argb(color.a(p), v, v, v));
+                i++;
+            }
+        }
+    }
+
+    vein paint_fx_preview(x: stone, y: stone, w: stone, h: stone) -> void {
+        forge cv = oal.cv();
+        raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, oal.dp(10) as crystal, _c_card_hi());
+        _fxp_compute();
+        if (_fxp_src == 0 || _fxp_w <= 0 || _fxp_h <= 0) { return; }
+        forge pad = oal.dp(8);
+        forge aw = w - pad * 2;
+        forge ah = h - pad * 2;
+        forge dw = aw;
+        forge dh = (aw * _fxp_h) / _fxp_w;
+        if (dh > ah) {
+            dh = ah;
+            dw = (ah * _fxp_w) / _fxp_h;
+        }
+        forge ox = x + (w - dw) / 2;
+        forge oy = y + (h - dh) / 2;
+        _fxp_box_x = ox - x;
+        _fxp_box_w = dw;
+        forge split_x = ox + sys.roundi(dw * _fxp_split);
+
+        forge py = 0;
+        while (py < dh) {
+            forge sy = (py * _fxp_h) / dh;
+            forge px = 0;
+            while (px < dw) {
+                forge sx = (px * _fxp_w) / dw;
+                forge p = sys.rd32(_fxp_src, sy * _fxp_w + sx);
+                if (ox + px >= split_x) { p = sys.rd32(_fxp_dst, sy * _fxp_w + sx); }
+                forge a = color.a(p);
+                forge out_rgb = color.rgb(p);
+                if (a < 255) {
+                    forge chk = 15658734;
+                    if ((((px / 8) + (py / 8)) & 1) == 1) { chk = 13421772; }
+                    out_rgb = color.rgb(color.over(4278190080 | chk, p));
+                }
+                canvas.set_pixel(cv, ox + px, oy + py, out_rgb);
+                px++;
+            }
+            py++;
+        }
+        // divisor arrastavel Antes | Depois com etiquetas de alto contraste
+        canvas.fill_rect(cv, split_x - 2, oy, 4, dh, 1119518);
+        canvas.fill_rect(cv, split_x - 1, oy, 2, dh, 11109119);
+        raster.fill_circle(cv, split_x as crystal, (oy + dh / 2) as crystal, oal.dp(10) as crystal, 1119518);
+        raster.fill_circle(cv, split_x as crystal, (oy + dh / 2) as crystal, oal.dp(8) as crystal, 11109119);
+        raster.fill_circle(cv, split_x as crystal, (oy + dh / 2) as crystal, oal.dp(3) as crystal, 16777215);
+        forge px_pad = oal.dp(6);
+        forge bh = oal.dp(18);
+        forge by = oy + oal.dp(6);
+        forge a_lbl = tr("Antes", "Before", "Antes", "Avant", "Vorher", "Prima");
+        forge alw = ttf.width(oal.font_bold(), oal.dp(10), a_lbl);
+        raster.fill_round_rect(cv, (ox + oal.dp(6)) as crystal, by as crystal, (alw + px_pad * 2) as crystal, bh as crystal, oal.dp(6) as crystal, 1119518);
+        ttf.draw(cv, oal.font_bold(), oal.dp(10), ox + oal.dp(6) + px_pad, by + oal.dp(13), a_lbl, 16777215);
+        forge d_lbl = tr("Depois", "After", "Después", "Après", "Nachher", "Dopo");
+        forge dlw = ttf.width(oal.font_bold(), oal.dp(10), d_lbl);
+        forge dx_pill = ox + dw - dlw - px_pad * 2 - oal.dp(6);
+        raster.fill_round_rect(cv, dx_pill as crystal, by as crystal, (dlw + px_pad * 2) as crystal, bh as crystal, oal.dp(6) as crystal, 1119518);
+        ttf.draw(cv, oal.font_bold(), oal.dp(10), dx_pill + px_pad, by + oal.dp(13), d_lbl, 11109119);
+    }
+
+    vein touch_fx_preview(kind: stone, finger: stone, tx: stone, ty: stone) -> void {
+        if ((kind == 0 || kind == 1) && _fxp_box_w > 10) {
+            _fxp_split = sys.clampf(((tx - _fxp_box_x) * 1.0) / (_fxp_box_w * 1.0), 0.05, 0.95);
+            oal.redraw();
+        }
+    }
+
+    vein set_fx_blur(v: stone) -> void { fx_blur_r = sys.clampi(v, 1, 20); _fxp_kind = 1; _fxp_dirty = true; oal.redraw(); }
+    vein set_fx_bright(v: stone) -> void { fx_bright = sys.clampi(v, -100, 100); _fxp_kind = 2; _fxp_dirty = true; oal.redraw(); }
+    vein set_fx_contrast(v: stone) -> void { fx_contrast = sys.clampi(v, -100, 100); _fxp_kind = 2; _fxp_dirty = true; oal.redraw(); }
+    vein set_fx_hue(v: stone) -> void { fx_hue = sys.clampi(v, -180, 180); _fxp_kind = 3; _fxp_dirty = true; oal.redraw(); }
+    vein set_fx_sat(v: stone) -> void { fx_sat = sys.clampi(v, 0, 200); _fxp_kind = 3; _fxp_dirty = true; oal.redraw(); }
+    vein set_fx_post(v: stone) -> void { fx_post = sys.clampi(v, 2, 16); _fxp_kind = 4; _fxp_dirty = true; oal.redraw(); }
+    vein set_fx_pix(v: stone) -> void { fx_pix = sys.clampi(v, 2, 32); _fxp_kind = 5; _fxp_dirty = true; oal.redraw(); }
+    vein set_fx_thresh(v: stone) -> void { fx_thresh = sys.clampi(v, 0, 255); _fxp_kind = 6; _fxp_dirty = true; oal.redraw(); }
 
     vein apply_fx_blur() -> void { history.push(); filters.blur(fx_blur_r); _tl_capture(true); oal.toast("Desfoque aplicado"); oal.back(); }
     vein apply_fx_bc() -> void {
@@ -4658,6 +4974,11 @@ namespace sd {
     }
 
     vein tick() -> void {
+        stylus_hw.poll();
+        stylus.palm_reject = palm_reject;
+        if (!oal.mobile_ui) {
+            stylus_hw.set_hide_cursor(want_hide_os_cursor());
+        }
         if (oal.screen != S_ESTUDIO) {
             if (oal._tr_on || oal._anim_busy) {
                 oal.set_animating(true);
@@ -4678,6 +4999,25 @@ namespace sd {
         }
         forge now = sys.now_ms();
         forge still = false;
+
+        // Windows / backends com teclado e botoes nativos via stylus_hw (Z Zoom, Space/Meio Pan, Direito Conta-gotas)
+        if (!oal.mobile_ui && has_doc() && !replay_active) {
+            if (stylus_hw.hold_z()) { set_hold_z(true); }
+            else if (hold_z && stylus_hw.mid_down() == false && _win_mid_was == false) {
+                // no Windows, libera hold_z ao soltar Z (no Linux main.ofs ja sincroniza hold_z)
+                if (sys.eq(stylus.backend, "Win32 Pointer")) { set_hold_z(false); }
+            }
+            if (stylus_hw.hold_space()) { set_hold_space(true); }
+            else if (hold_space && sys.eq(stylus.backend, "Win32 Pointer")) { set_hold_space(false); }
+            forge wm = stylus_hw.mid_down();
+            if (wm && !_win_mid_was) { on_mid_down(oal._ptr_x, oal._ptr_y); }
+            else if (wm && _win_mid_was) { on_mid_move(oal._ptr_x, oal._ptr_y); }
+            else if (!wm && _win_mid_was) { on_mid_up(); }
+            _win_mid_was = wm;
+            forge wr = stylus_hw.right_down();
+            if (wr && !_win_r_was) { on_right_down(oal._ptr_x, oal._ptr_y); }
+            _win_r_was = wr;
+        }
 
         if (bal_dir != 0) {
             forge dur = 240.0;
@@ -8220,31 +8560,8 @@ namespace sd {
     }
 
     vein _patch_at(x: crystal, y: crystal) -> void {
-        forge r = sys.maxf(brush.size / 2.0, 1.0);
-        forge b = doc.cur();
-        forge w = doc.width;
-        forge h = doc.height;
-        forge sa = 0; forge sr = 0; forge sg = 0; forge sb = 0; forge n = 0;
-        forge k = 0;
-        while (k < 24) {
-            forge a = k * sys.PI / 12.0;
-            forge px = (x + cos(a) * r * 1.35) as stone;
-            forge py = (y + sin(a) * r * 1.35) as stone;
-            if (px >= 0 && py >= 0 && px < w && py < h) {
-                forge p = sys.rd32(b, py * w + px);
-                sa = sa + color.a(p); sr = sr + color.r(p); sg = sg + color.g(p); sb = sb + color.b(p);
-                n++;
-            }
-            k++;
-        }
-        if (n == 0) { return; }
-        forge keep = brush.col;
-        forge ke = brush.eraser;
-        brush.col = color.argb(sa / n, sr / n, sg / n, sb / n);
-        brush.eraser = false;
-        brush.stamp(x, y, 1.0);
-        brush.col = keep;
-        brush.eraser = ke;
+        forge r = sys.maxf(brush.size / 2.0, 3.0);
+        shapes.inpaint_patch(x, y, r);
     }
 
     vein _tool_down(lx: stone, ly: stone) -> void {
@@ -8293,9 +8610,15 @@ namespace sd {
             _tl_dist = 0.0;
             _vel_last_ms = sys.now_ms();
             _vel_p = 0.85;
-            brush.pressure_on = pressure_dyn;
+            stylus_hw.poll();
+            _st_base_angle = brush.angle;
+            _st_base_round = brush.roundness;
+            forge p_init = stylus.effective_pressure(_vel_p, pressure_dyn);
+            brush.pressure_on = pressure_dyn || stylus.is_hw_fresh();
             brush.col = cur_color();
-            brush.eraser = tool == T_ERASER;
+            brush.eraser = (tool == T_ERASER) || stylus.eraser_override;
+            brush.angle = stylus.effective_angle(_st_base_angle);
+            brush.roundness = stylus.effective_roundness(_st_base_round);
             // garante micro-suavizacao AA nas bordas do pincel (evita serrilhado bruto)
             if (aa_view && brush.hardness > 0.94 && doc.width > 320) {
                 brush.hardness = 0.94;
@@ -8305,7 +8628,7 @@ namespace sd {
             } else {
                 stab_on = (stabilizer > 0);
                 brush.stroke_begin(tool == T_MULTIHAND, symmetry);
-                brush.stroke_add_p(dx, dy, _vel_p);
+                brush.stroke_add_p(dx, dy, p_init);
                 _rec_stroke_begin();
                 _rec_stroke_pt(dx, dy);
             }
@@ -8403,6 +8726,11 @@ namespace sd {
                 tgt_p = sys.clampf(1.05 - spd * 0.16, 0.48, 1.0);
             }
             _vel_p = _vel_p + (tgt_p - _vel_p) * 0.25;
+            stylus_hw.poll();
+            forge p_eff = stylus.effective_pressure(_vel_p, pressure_dyn);
+            brush.pressure_on = pressure_dyn || stylus.is_hw_fresh();
+            brush.angle = stylus.effective_angle(_st_base_angle);
+            brush.roundness = stylus.effective_roundness(_st_base_round);
 
             if (stroke_tool == T_PATCH) {
                 _patch_at(dx, dy);
@@ -8411,12 +8739,12 @@ namespace sd {
                     forge alpha = 1.0 / (1.0 + stabilizer * 0.55);
                     stab_x = stab_x + (dx - stab_x) * alpha;
                     stab_y = stab_y + (dy - stab_y) * alpha;
-                    brush.stroke_add_p(stab_x, stab_y, _vel_p);
+                    brush.stroke_add_p(stab_x, stab_y, p_eff);
                     _rec_stroke_pt(stab_x, stab_y);
                     cx_p = stab_x;
                     cy_p = stab_y;
                 } else {
-                    brush.stroke_add_p(dx, dy, _vel_p);
+                    brush.stroke_add_p(dx, dy, p_eff);
                     _rec_stroke_pt(dx, dy);
                 }
             }
@@ -8491,11 +8819,15 @@ namespace sd {
                 // alcanca suavemente a ponta final do traco
                 stab_x = stab_x + (drag_ex - stab_x) * 0.6;
                 stab_y = stab_y + (drag_ey - stab_y) * 0.6;
-                brush.stroke_add_p(stab_x, stab_y, _vel_p);
+                brush.stroke_add_p(stab_x, stab_y, stylus.effective_pressure(_vel_p, pressure_dyn));
                 _rec_stroke_pt(stab_x, stab_y);
                 stab_on = false;
             }
             brush.stroke_end();
+            brush.angle = _st_base_angle;
+            brush.roundness = _st_base_round;
+            brush.eraser = (tool == T_ERASER);
+            stylus.release();
             _rec_stroke_end();
         } else if (tl == T_LASSO) {
             if (ofs_array_len(LAS_X) >= 3) {

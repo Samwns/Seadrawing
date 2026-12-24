@@ -285,4 +285,240 @@ namespace shapes {
         }
         doc.touch_all();
     }
+
+    // ── inpainting content-aware (Smart Patch) ───────────────────────────
+    // 1) Inicializacao direcional por interpolacao ponderada da borda (IDW)
+    // 2) Difusao harmonica multipasso (Poisson/Laplaciano suave sem costura)
+    // 3) Transferencia da textura de alta frequencia do bloco vizinho mais semelhante
+    vein inpaint_patch(cx: crystal, cy: crystal, rad0: crystal) -> void {
+        forge r = sys.clampf(rad0, 3.0, 48.0);
+        forge w = doc.width;
+        forge h = doc.height;
+        forge buf = doc.cur();
+        forge locked = _locked();
+        forge ri = sys.ceili(r);
+        forge pad = ri + 3;
+        forge x0 = sys.maxi((cx as stone) - pad, 0);
+        forge y0 = sys.maxi((cy as stone) - pad, 0);
+        forge x1 = sys.mini((cx as stone) + pad, w - 1);
+        forge y1 = sys.mini((cy as stone) + pad, h - 1);
+        forge pw = x1 - x0 + 1;
+        forge ph = y1 - y0 + 1;
+        if (pw < 3 || ph < 3) { return; }
+
+        forge n = pw * ph;
+        forge mask = sys.zalloc(n);
+        forge pr = sys.zalloc(n * 4); // canais em ponto fixo (0..255 * 256)
+        forge pg = sys.zalloc(n * 4);
+        forge pb = sys.zalloc(n * 4);
+        forge pa = sys.zalloc(n * 4);
+        forge bx_list: Array<stone> = [];
+        forge by_list: Array<stone> = [];
+        forge bc_list: Array<stone> = [];
+
+        forge r2 = r * r;
+        forge r_out2 = (r + 2.2) * (r + 2.2);
+        forge ly = 0;
+        while (ly < ph) {
+            forge gy = y0 + ly;
+            forge lx = 0;
+            while (lx < pw) {
+                forge gx = x0 + lx;
+                forge ddx = (gx + 0.5) - cx;
+                forge ddy = (gy + 0.5) - cy;
+                forge d2 = ddx * ddx + ddy * ddy;
+                forge li = ly * pw + lx;
+                forge p = sys.rd32(buf, gy * w + gx);
+                forge in_sel = (doc.sel == 0) || (sys.rd8(doc.sel, gy * w + gx) != 0);
+                if (d2 <= r2 && in_sel) {
+                    sys.wr8(mask, li, 1);
+                } else {
+                    sys.wr32(pa, li, color.a(p) * 256);
+                    sys.wr32(pr, li, color.r(p) * 256);
+                    sys.wr32(pg, li, color.g(p) * 256);
+                    sys.wr32(pb, li, color.b(p) * 256);
+                    if (d2 <= r_out2 && ofs_array_len(bc_list) < 256) {
+                        ofs_array_push(bx_list, lx);
+                        ofs_array_push(by_list, ly);
+                        ofs_array_push(bc_list, p);
+                    }
+                }
+                lx++;
+            }
+            ly++;
+        }
+
+        forge nb = ofs_array_len(bc_list);
+        if (nb == 0) {
+            sys.free(mask); sys.free(pr); sys.free(pg); sys.free(pb); sys.free(pa);
+            return;
+        }
+
+        // passo 1: inicializacao direcional por peso inverso da distancia (IDW) da borda
+        ly = 0;
+        while (ly < ph) {
+            forge lx = 0;
+            while (lx < pw) {
+                forge li = ly * pw + lx;
+                if (sys.rd8(mask, li) != 0) {
+                    forge wa = 0.0; forge wr = 0.0; forge wg = 0.0; forge wb = 0.0; forge ws = 0.0;
+                    forge bi = 0;
+                    while (bi < nb) {
+                        forge dx = (lx - bx_list[bi]) * 1.0;
+                        forge dy = (ly - by_list[bi]) * 1.0;
+                        forge wt = 1.0 / (dx * dx + dy * dy + 0.5);
+                        forge bc = bc_list[bi];
+                        wa = wa + color.a(bc) * wt;
+                        wr = wr + color.r(bc) * wt;
+                        wg = wg + color.g(bc) * wt;
+                        wb = wb + color.b(bc) * wt;
+                        ws = ws + wt;
+                        bi++;
+                    }
+                    if (ws > 0.0001) {
+                        sys.wr32(pa, li, sys.roundi((wa / ws) * 256.0));
+                        sys.wr32(pr, li, sys.roundi((wr / ws) * 256.0));
+                        sys.wr32(pg, li, sys.roundi((wg / ws) * 256.0));
+                        sys.wr32(pb, li, sys.roundi((wb / ws) * 256.0));
+                    }
+                }
+                lx++;
+            }
+            ly++;
+        }
+
+        // passo 2: 14 iteracoes de difusao harmonica (Gauss-Seidel suave)
+        forge it = 0;
+        while (it < 14) {
+            ly = 1;
+            while (ly < ph - 1) {
+                forge lx = 1;
+                while (lx < pw - 1) {
+                    forge li = ly * pw + lx;
+                    if (sys.rd8(mask, li) != 0) {
+                        forge l0 = li - 1; forge r0 = li + 1; forge u0 = li - pw; forge d0 = li + pw;
+                        sys.wr32(pa, li, (sys.rd32(pa, l0) + sys.rd32(pa, r0) + sys.rd32(pa, u0) + sys.rd32(pa, d0)) >> 2);
+                        sys.wr32(pr, li, (sys.rd32(pr, l0) + sys.rd32(pr, r0) + sys.rd32(pr, u0) + sys.rd32(pr, d0)) >> 2);
+                        sys.wr32(pg, li, (sys.rd32(pg, l0) + sys.rd32(pg, r0) + sys.rd32(pg, u0) + sys.rd32(pg, d0)) >> 2);
+                        sys.wr32(pb, li, (sys.rd32(pb, l0) + sys.rd32(pb, r0) + sys.rd32(pb, u0) + sys.rd32(pb, d0)) >> 2);
+                    }
+                    lx++;
+                }
+                ly++;
+            }
+            it++;
+        }
+
+        // passo 3: busca o melhor bloco vizinho no anel externo para transferir detalhe de textura
+        forge best_ox = 0;
+        forge best_oy = 0;
+        forge best_err = 999999999;
+        forge has_src = false;
+        forge ring_d = r * 1.9 + 2.0;
+        forge dir = 0;
+        while (dir < 8) {
+            forge ang = dir * sys.PI / 4.0;
+            forge ox = sys.roundi(cos(ang) * ring_d);
+            forge oy = sys.roundi(sin(ang) * ring_d);
+            forge scx = (cx as stone) + ox;
+            forge scy = (cy as stone) + oy;
+            if (scx - ri >= 0 && scy - ri >= 0 && scx + ri < w && scy + ri < h) {
+                forge err = 0;
+                forge cnt = 0;
+                forge bi2 = 0;
+                forge step_b = sys.maxi(nb / 24, 1);
+                while (bi2 < nb) {
+                    forge sx = x0 + bx_list[bi2] + ox;
+                    forge sy = y0 + by_list[bi2] + oy;
+                    if (sx >= 0 && sy >= 0 && sx < w && sy < h) {
+                        forge sp = sys.rd32(buf, sy * w + sx);
+                        forge tp = bc_list[bi2];
+                        err = err + sys.absi(color.r(sp) - color.r(tp)) + sys.absi(color.g(sp) - color.g(tp)) + sys.absi(color.b(sp) - color.b(tp));
+                        cnt++;
+                    }
+                    bi2 = bi2 + step_b;
+                }
+                if (cnt > 0 && (err / cnt) < best_err) {
+                    best_err = err / cnt;
+                    best_ox = ox;
+                    best_oy = oy;
+                    has_src = true;
+                }
+            }
+            dir++;
+        }
+
+        // media de cor do bloco exemplar escolhido (para extrair apenas textura de alta frequencia!)
+        forge src_mr = 0.0; forge src_mg = 0.0; forge src_mb = 0.0;
+        if (has_src) {
+            forge scnt = 0;
+            ly = 0;
+            while (ly < ph) {
+                forge lx = 0;
+                while (lx < pw) {
+                    if (sys.rd8(mask, ly * pw + lx) != 0) {
+                        forge sx = sys.clampi(x0 + lx + best_ox, 0, w - 1);
+                        forge sy = sys.clampi(y0 + ly + best_oy, 0, h - 1);
+                        forge sp = sys.rd32(buf, sy * w + sx);
+                        src_mr = src_mr + color.r(sp);
+                        src_mg = src_mg + color.g(sp);
+                        src_mb = src_mb + color.b(sp);
+                        scnt++;
+                    }
+                    lx++;
+                }
+                ly++;
+            }
+            if (scnt > 0) {
+                src_mr = src_mr / scnt;
+                src_mg = src_mg / scnt;
+                src_mb = src_mb / scnt;
+            }
+        }
+
+        // escreve resultado final mesclando base harmonica + detalhe de textura com borda suave
+        ly = 0;
+        while (ly < ph) {
+            forge gy = y0 + ly;
+            forge lx = 0;
+            while (lx < pw) {
+                forge li = ly * pw + lx;
+                if (sys.rd8(mask, li) != 0) {
+                    forge gx = x0 + lx;
+                    forge ddx = (gx + 0.5) - cx;
+                    forge ddy = (gy + 0.5) - cy;
+                    forge dist = sys.sqrt(ddx * ddx + ddy * ddy);
+                    forge t = sys.clampf(dist / r, 0.0, 1.0);
+                    forge feather = cos(t * 1.5707963);
+                    forge hr = (sys.rd32(pr, li) * 1.0) / 256.0;
+                    forge hg = (sys.rd32(pg, li) * 1.0) / 256.0;
+                    forge hb = (sys.rd32(pb, li) * 1.0) / 256.0;
+                    forge ha = (sys.rd32(pa, li) * 1.0) / 256.0;
+                    if (has_src) {
+                        forge sx = sys.clampi(gx + best_ox, 0, w - 1);
+                        forge sy = sys.clampi(gy + best_oy, 0, h - 1);
+                        forge sp = sys.rd32(buf, sy * w + sx);
+                        // transfere textura de alta frequencia proporcional ao centro do patch
+                        forge tw = feather * 0.65;
+                        hr = hr + (color.r(sp) - src_mr) * tw;
+                        hg = hg + (color.g(sp) - src_mg) * tw;
+                        hb = hb + (color.b(sp) - src_mb) * tw;
+                    }
+                    forge oldp = sys.rd32(buf, gy * w + gx);
+                    forge blend_w = sys.clampf((1.0 - t) * 3.0, 0.0, 1.0);
+                    forge fa = sys.clampi(sys.roundi(color.a(oldp) * (1.0 - blend_w) + ha * blend_w), 0, 255);
+                    if (locked) { fa = color.a(oldp); }
+                    forge fr = sys.clampi(sys.roundi(color.r(oldp) * (1.0 - blend_w) + hr * blend_w), 0, 255);
+                    forge fg2 = sys.clampi(sys.roundi(color.g(oldp) * (1.0 - blend_w) + hg * blend_w), 0, 255);
+                    forge fb = sys.clampi(sys.roundi(color.b(oldp) * (1.0 - blend_w) + hb * blend_w), 0, 255);
+                    sys.wr32(buf, gy * w + gx, color.argb(fa, fr, fg2, fb));
+                }
+                lx++;
+            }
+            ly++;
+        }
+
+        sys.free(mask); sys.free(pr); sys.free(pg); sys.free(pb); sys.free(pa);
+        doc.touch(x0, y0, x1 + 1, y1 + 1);
+    }
 }

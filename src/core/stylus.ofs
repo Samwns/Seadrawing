@@ -1,0 +1,117 @@
+// Seadrawing — stylus: estado portatil de pressao e inclinacao (tilt) de caneta/mesa.
+// Alimentado pelos backends nativos por plataforma:
+//   - Linux:   X11 XInput2 (libXi.so.6) + evdev (/dev/input/event*)
+//   - Windows: Win32 WM_POINTER / GetPointerPenInfo (Windows Ink / Wacom / Huion / XP-Pen)
+//   - Android: NDK AMotionEvent_getPressure / AMotionEvent_getAxisValue (TILT/ORIENTATION) / ToolType
+// Quando nao ha caneta fisica ativa, cai suavemente na dinamica de velocidade ou 100%.
+
+namespace stylus {
+    forge hw_active: bool = false;        // caneta fisica detectada e ativa recentemente
+    forge hw_detected: bool = false;      // dispositivo de mesa/caneta encontrado no sistema
+    forge pressure: crystal = 1.0;        // pressao bruta [0.0 .. 1.0]
+    forge tilt_x: crystal = 0.0;          // inclinacao X [-90 .. +90] graus
+    forge tilt_y: crystal = 0.0;          // inclinacao Y [-90 .. +90] graus
+    forge tool_type: stone = 0;           // 0 mouse/desconhecido, 1 dedo, 2 caneta, 3 borracha da caneta
+    forge last_ms: stone = 0;             // timestamp da ultima amostra fisica
+    forge backend: obsidian = "Velocidade";
+    forge device_name: obsidian = "";
+
+    // preferencias ajustaveis pelo artista
+    forge curve: crystal = 1.0;           // curva de sensibilidade (0.4 = macia, 1.0 = linear, 2.2 = firme)
+    forge tilt_enabled: bool = true;      // tilt orienta ponta eliptica/caligrafia
+    forge palm_reject: bool = true;       // ignora toque de dedo enquanto caneta fisica esta proxima/ativa
+    forge eraser_override: bool = false;  // true quando o usuario vira a caneta (borracha traseira)
+
+    vein set_detected(name: obsidian, src: obsidian) -> void {
+        hw_detected = true;
+        if (sys.len(name) > 0) { device_name = name; }
+        if (sys.len(src) > 0) { backend = src; }
+    }
+
+    // registra amostra fisica de pressao/inclinacao
+    vein feed(p: crystal, tx: crystal, ty: crystal, kind: stone, src: obsidian) -> void {
+        pressure = sys.clampf(p, 0.0, 1.0);
+        tilt_x = sys.clampf(tx, -90.0, 90.0);
+        tilt_y = sys.clampf(ty, -90.0, 90.0);
+        tool_type = kind;
+        if (sys.len(src) > 0) { backend = src; }
+        if (kind == 2 || kind == 3) {
+            hw_detected = true;
+            hw_active = true;
+            last_ms = sys.now_ms();
+            eraser_override = (kind == 3);
+        } else {
+            eraser_override = false;
+        }
+    }
+
+    // limpa estado ativo ao levantar a caneta
+    vein release() -> void {
+        eraser_override = false;
+    }
+
+    vein is_hw_fresh() -> bool {
+        if (!hw_active) { return false; }
+        return (sys.now_ms() - last_ms) < 450;
+    }
+
+    // rejeita palma: dedo tocando enquanto a caneta fisica esteve ativa ha menos de 600ms
+    vein should_reject_finger() -> bool {
+        if (!palm_reject || !hw_active) { return false; }
+        return (sys.now_ms() - last_ms) < 600;
+    }
+
+    // curva de sensibilidade Schlick-bias (monotonica, 0->0, 1->1, curve=1 linear)
+    vein apply_curve(p0: crystal) -> crystal {
+        forge p = sys.clampf(p0, 0.02, 1.0);
+        forge g = sys.clampf(curve, 0.35, 2.5);
+        if (sys.absf(g - 1.0) < 0.02) { return p; }
+        forge denom = p + (1.0 - p) * g;
+        if (denom <= 0.0001) { return p; }
+        return sys.clampf(p / denom, 0.02, 1.0);
+    }
+
+    // pressao efetiva: prioriza hardware real; senao dinamica de velocidade ou 1.0
+    vein effective_pressure(vel_p: crystal, dyn_on: bool) -> crystal {
+        if (is_hw_fresh()) {
+            return apply_curve(pressure);
+        }
+        if (dyn_on) {
+            return apply_curve(sys.clampf(vel_p, 0.14, 1.0));
+        }
+        return 1.0;
+    }
+
+    // inclinacao (tilt): orienta o angulo do pincel e achata a ponta para sombreamento realista
+    vein effective_angle(base_angle: crystal) -> crystal {
+        if (!tilt_enabled || !is_hw_fresh()) { return base_angle; }
+        forge mag = sys.sqrt(tilt_x * tilt_x + tilt_y * tilt_y);
+        if (mag < 6.0) { return base_angle; }
+        return atan2(tilt_y, tilt_x);
+    }
+
+    vein effective_roundness(base_round: crystal) -> crystal {
+        if (!tilt_enabled || !is_hw_fresh()) { return base_round; }
+        forge mag = sys.clampf(sys.sqrt(tilt_x * tilt_x + tilt_y * tilt_y) / 70.0, 0.0, 1.0);
+        if (mag < 0.12) { return base_round; }
+        return sys.clampf(base_round * (1.0 - mag * 0.48), 0.2, 1.0);
+    }
+
+    vein status_text() -> obsidian {
+        if (is_hw_fresh()) {
+            forge pp = sys.roundi(pressure * 100.0);
+            forge tx = sys.roundi(tilt_x);
+            forge ty = sys.roundi(tilt_y);
+            forge s = backend + " · " + sys.itos(pp) + "% · Tilt " + sys.itos(tx) + "°/" + sys.itos(ty) + "°";
+            if (eraser_override) { s = s + " · Borracha"; }
+            return s;
+        }
+        if (hw_detected) {
+            if (sys.len(device_name) > 0) {
+                return backend + " (" + device_name + ") · Pronta";
+            }
+            return backend + " · Pronta";
+        }
+        return "Dinâmica de Velocidade · Pronta para caneta (XInput2 / Win32 / Android)";
+    }
+}

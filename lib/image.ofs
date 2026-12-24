@@ -15,6 +15,7 @@ attach {F:pngw.ofs}
 attach {F:jpeg.ofs}
 attach {F:imgfmt.ofs}
 attach {F:psd.ofs}
+attach {F:webp.ofs}
 
 extern vein ofs_str_len(s: obsidian) -> stone
 extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
@@ -28,8 +29,8 @@ namespace image {
     forge format: obsidian = "";
     forge jpeg_quality: stone = 92;
 
-    forge READ_EXT: obsidian = "*.png *.jpg *.jpeg *.gif *.bmp *.tga *.qoi *.ppm *.pgm *.pbm *.pnm *.ico *.cur *.tif *.tiff *.psd";
-    forge WRITE_EXT: obsidian = "*.png *.jpg *.jpeg *.bmp *.tga *.qoi *.ppm *.psd";
+    forge READ_EXT: obsidian = "*.png *.jpg *.jpeg *.webp *.gif *.bmp *.tga *.qoi *.ppm *.pgm *.pbm *.pnm *.ico *.cur *.tif *.tiff *.psd";
+    forge WRITE_EXT: obsidian = "*.png *.jpg *.jpeg *.webp *.bmp *.tga *.qoi *.ppm *.psd";
 
     vein ext(path: obsidian) -> obsidian {
         forge n = ofs_str_len(path);
@@ -90,7 +91,11 @@ namespace image {
             return _done(pc, psd.width, psd.height, "PSD");
         }
         else if (ofs_str_eq(ext(path), "tga") || ofs_str_eq(ext(path), "vda") || ofs_str_eq(ext(path), "icb")) { r = imgfmt.decode_tga(b, n); fmt = "TGA"; }
-        else if (b0 == 82 && b1 == 73 && b2 == 70 && b3 == 70) { last_error = "WebP nao suportado (decodificador VP8/VP8L ainda nao existe em OFS)"; return 0; }
+        else if (b0 == 82 && b1 == 73 && b2 == 70 && b3 == 70) {
+            forge wp = webp.decode(b, n);
+            if (wp == 0) { last_error = "WebP: " + webp.last_error; return 0; }
+            return _done(wp, webp.width, webp.height, "WebP");
+        }
         else { last_error = "formato de imagem desconhecido"; return 0; }
         if (r == 0) { last_error = fmt + ": " + imgfmt.last_error; return 0; }
         return _done(r, imgfmt.width, imgfmt.height, fmt);
@@ -149,7 +154,7 @@ namespace image {
 
     vein can_save(path: obsidian) -> bool {
         forge e = ext(path);
-        return ofs_str_eq(e, "png") || ofs_str_eq(e, "jpg") || ofs_str_eq(e, "jpeg") || ofs_str_eq(e, "bmp") || ofs_str_eq(e, "tga") || ofs_str_eq(e, "qoi") || ofs_str_eq(e, "ppm") || ofs_str_eq(e, "psd");
+        return ofs_str_eq(e, "png") || ofs_str_eq(e, "jpg") || ofs_str_eq(e, "jpeg") || ofs_str_eq(e, "webp") || ofs_str_eq(e, "bmp") || ofs_str_eq(e, "tga") || ofs_str_eq(e, "qoi") || ofs_str_eq(e, "ppm") || ofs_str_eq(e, "psd");
     }
 
     vein save(path: obsidian, px: stone, w: stone, h: stone) -> bool {
@@ -158,6 +163,7 @@ namespace image {
         forge ok = false;
         if (ofs_str_eq(e, "png")) { ok = pngw.save(path, px, w, h); }
         else if (ofs_str_eq(e, "jpg") || ofs_str_eq(e, "jpeg")) { ok = jpeg.save(path, px, w, h, jpeg_quality); }
+        else if (ofs_str_eq(e, "webp")) { ok = webp.save(path, px, w, h); if (!ok) { last_error = webp.last_error; } }
         else if (ofs_str_eq(e, "bmp")) { ok = _save_bmp(path, px, w, h); }
         else if (ofs_str_eq(e, "tga")) { imgfmt.encode_tga(px, w, h); ok = _write_ob(path); }
         else if (ofs_str_eq(e, "qoi")) { imgfmt.encode_qoi(px, w, h); ok = _write_ob(path); }

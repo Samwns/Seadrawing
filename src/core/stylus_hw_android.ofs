@@ -1,0 +1,82 @@
+// Seadrawing — stylus_hw_android: pressao, inclinacao (tilt) e borracha da caneta reais no Android!
+// Intercepta o looper da android.input_queue (NDK AInputQueue) para ler:
+//   - AMotionEvent_getPressure(ev, 0)         -> pressao real [0.0 .. 1.0]
+//   - AMotionEvent_getAxisValue(ev, 25, 0)    -> AMOTION_EVENT_AXIS_TILT (radianos)
+//   - AMotionEvent_getAxisValue(ev, 8, 0)     -> AMOTION_EVENT_AXIS_ORIENTATION (radianos)
+//   - AMotionEvent_getToolType(ev, 0)         -> FINGER(1), STYLUS(2), ERASER(4)
+// Suporta S-Pen, Wacom Android, Lenovo/Xiaomi/Huawei Stylus, borracha traseira automatica
+// e rejeicao real de palma por hardware (ignora dedos enquanto a caneta fisica esta ativa).
+
+claim rift, abyss
+
+attach {F:android.ofs}
+
+namespace stylus_hw {
+    forge _hooked_q: *stone = null;
+    forge _ev_slot: *stone = null;
+
+    abyss vein _android_stylus_cb(fd: stone, events: stone, data: *stone) -> stone {
+        fracture {
+            forge q = android.input_queue;
+            if (q == null) { return 1; }
+            if (_ev_slot == null) { _ev_slot = ofs_alloc(16); }
+            while (true) {
+                *_ev_slot = 0;
+                if (android.s32(AInputQueue_getEvent(q, _ev_slot as **stone) as stone) < 0) { break; }
+                forge ev = (*_ev_slot) as *stone;
+                if (((AInputQueue_preDispatchEvent(q, ev) as stone) & 4294967295) != 0) { continue; }
+                forge rejected = false;
+                if (android.s32(AInputEvent_getType(ev) as stone) == 2) {
+                    forge tt = android.s32(AMotionEvent_getToolType(ev, 0 as u64) as stone);
+                    forge raw_act = android.s32(AMotionEvent_getAction(ev) as stone) & 255;
+                    // AMOTION_EVENT_TOOL_TYPE_STYLUS = 2, AMOTION_EVENT_TOOL_TYPE_ERASER = 4
+                    if (tt == 2 || tt == 4) {
+                        forge p: crystal = AMotionEvent_getPressure(ev, 0 as u64) as crystal;
+                        // AMOTION_EVENT_AXIS_TILT = 25, AMOTION_EVENT_AXIS_ORIENTATION = 8
+                        forge tilt_rad: crystal = AMotionEvent_getAxisValue(ev, 25 as i32, 0 as u64) as crystal;
+                        forge ori_rad: crystal = AMotionEvent_getAxisValue(ev, 8 as i32, 0 as u64) as crystal;
+                        forge tilt_deg = tilt_rad * 57.29578;
+                        forge tx = sin(ori_rad) * tilt_deg;
+                        forge ty = cos(ori_rad) * tilt_deg;
+                        forge kind = 2;
+                        if (tt == 4) { kind = 3; }
+                        if (raw_act == 1 || raw_act == 3) {
+                            stylus.release();
+                        } else {
+                            stylus.feed(p, tx, ty, kind, "Android MotionEvent");
+                        }
+                    } else if (tt == 1) {
+                        // Rejeicao real de palma por hardware: ignora toque de dedo enquanto caneta fisica esta ativa
+                        if (stylus.should_reject_finger()) {
+                            rejected = true;
+                        } else {
+                            stylus.tool_type = 1;
+                            stylus.eraser_override = false;
+                        }
+                    }
+                }
+                forge handled = 1;
+                if (!rejected) {
+                    handled = android._input_event(ev);
+                }
+                AInputQueue_finishEvent(q, ev, handled as i32);
+            }
+            return 1;
+        }
+    }
+
+    abyss vein _try_hook() -> void {
+        if (android.input_queue == null) { return; }
+        if (_hooked_q == android.input_queue) { return; }
+        _hooked_q = android.input_queue;
+        AInputQueue_attachLooper(android.input_queue, ALooper_forThread(), 2 as i32, fault_addr(_android_stylus_cb), null);
+    }
+
+    vein init() -> void { _try_hook(); }
+    vein poll() -> void { _try_hook(); }
+    vein set_hide_cursor(hide: bool) -> void {}
+    vein hold_z() -> bool { return false; }
+    vein hold_space() -> bool { return false; }
+    vein mid_down() -> bool { return false; }
+    vein right_down() -> bool { return false; }
+}

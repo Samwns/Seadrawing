@@ -117,13 +117,17 @@ namespace sd_desk {
         forge hz = false;
         forge hs = false;
         if (ofswin._kind == 2) {
-            if (wlwin._rep_code != 0) {
+            forge mod_ca = wlwin._mods & 12;
+            if (wlwin._rep_code != 0 && mod_ca == 0) {
                 if (wlwin._rep_sym == 122 || wlwin._rep_sym == 90) { hz = true; }
                 if (wlwin._rep_sym == 32) { hs = true; }
             }
         } else if (ofswin._kind == 1) {
-            hz = keystate.down(122) || keystate.down(90);
-            hs = keystate.down(32);
+            forge ctrl_dn = keystate.down(keystate.CTRL_L) || keystate.down(keystate.CTRL_R) || keystate.down(keystate.ALT_L);
+            if (!ctrl_dn) {
+                hz = keystate.down(122) || keystate.down(90);
+                hs = keystate.down(32);
+            }
         }
         sd.set_hold_z(hz);
         sd.set_hold_space(hs);
@@ -292,6 +296,7 @@ namespace sd_desk {
             }
             sync_hold_keys();
             sync_cursor();
+            stylus_hw.poll();
             if (oal.render() || (shot != null && ofs_str_len(shot) > 0)) {
                 forge cv: Canvas;
                 cv.width = oal.width;

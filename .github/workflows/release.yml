@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   release:
-    name: Build & Publish Seadrawing (Linux + Android APK)
+    name: Build & Publish Seadrawing (Linux + Windows x64 + Android APK)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Seadrawing

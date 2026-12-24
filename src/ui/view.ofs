@@ -74,37 +74,10 @@ namespace view {
         return tl == app.T_BRUSH || tl == app.T_ERASER || tl == app.T_MULTIHAND || tl == app.T_CALLIGRAPHY || tl == app.T_PATCH;
     }
 
-    // ── ferramenta: smart patch (preenche com a media do anel em volta) ──
+    // ── ferramenta: smart patch (inpainting content-aware harmonico + textura) ──
     vein patch(x: crystal, y: crystal) -> void {
-        forge r = sys.maxf(brush.size / 2.0, 1.0);
-        forge b = doc.cur();
-        forge w = doc.width;
-        forge h = doc.height;
-        forge sa = 0;
-        forge sr = 0;
-        forge sg = 0;
-        forge sb = 0;
-        forge n = 0;
-        forge k = 0;
-        while (k < 24) {
-            forge a = k * sys.PI / 12.0;
-            forge px = (x + cos(a) * r * 1.35) as stone;
-            forge py = (y + sin(a) * r * 1.35) as stone;
-            if (px >= 0 && py >= 0 && px < w && py < h) {
-                forge p = sys.rd32(b, py * w + px);
-                sa = sa + color.a(p); sr = sr + color.r(p); sg = sg + color.g(p); sb = sb + color.b(p);
-                n++;
-            }
-            k++;
-        }
-        if (n == 0) { return; }
-        forge keep = brush.col;
-        forge ke = brush.eraser;
-        brush.col = color.argb(sa / n, sr / n, sg / n, sb / n);
-        brush.eraser = false;
-        brush.stamp(x, y, 1.0);
-        brush.col = keep;
-        brush.eraser = ke;
+        forge r = sys.maxf(brush.size / 2.0, 3.0);
+        shapes.inpaint_patch(x, y, r);
     }
 
     // ── transformar: escala + rotacao da camada ativa em torno do centro ──

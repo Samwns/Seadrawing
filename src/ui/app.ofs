@@ -215,9 +215,27 @@ namespace app {
         if (gui.shortcut(115, true, false)) { cmd_save(); }
         if (gui.shortcut(115, true, true)) { cmd_save_as(); }
         if (gui.shortcut(101, true, false)) { cmd_export(); }
-        if (gui.shortcut(99, true, false)) { doc.copy_active(); set_status("Camada copiada"); }
+        if (gui.shortcut(99, true, false)) {
+            doc.copy_active();
+            if (clipboard.available()) { clipboard.copy_image(doc.cur(), doc.width, doc.height); }
+            set_status("Camada copiada");
+        }
         if (gui.shortcut(118, true, false)) {
-            if (doc.clip != 0) { history.push(); doc.paste_as_new_layer(); set_status("Camada colada"); }
+            forge ext_c = 0;
+            if (clipboard.available()) { ext_c = clipboard.paste_image(); }
+            if (ext_c != 0 && image.width > 0 && image.height > 0) {
+                history.push();
+                forge nb = doc.new_buffer();
+                forge cw = sys.mini(doc.width, image.width);
+                forge ch = sys.mini(doc.height, image.height);
+                forge cy = 0;
+                while (cy < ch) { sys.copy(nb + cy * doc.width * 4, ext_c + cy * image.width * 4, cw * 4); cy++; }
+                sys.free(ext_c);
+                doc.push_layer("Pasted", nb);
+                doc.active = doc.count() - 1;
+                doc.touch_all();
+                set_status("Imagem colada do sistema");
+            } else if (doc.clip != 0) { history.push(); doc.paste_as_new_layer(); set_status("Camada colada"); }
         }
         if (gui.shortcut(116, true, false)) { set_tool(T_TRANSFORM); }
         if (gui.key(65474)) { if (modal == 5) { modal = 0; } else { modal = 5; } }
@@ -402,8 +420,28 @@ namespace app {
         else if (a == 11) { running = false; }
         else if (a == 20) { do_undo(); }
         else if (a == 21) { do_redo(); }
-        else if (a == 22) { doc.copy_active(); set_status("Camada copiada"); }
-        else if (a == 23) { if (doc.clip != 0) { history.push(); doc.paste_as_new_layer(); set_status("Camada colada"); } }
+        else if (a == 22) {
+            doc.copy_active();
+            if (clipboard.available()) { clipboard.copy_image(doc.cur(), doc.width, doc.height); }
+            set_status("Camada copiada");
+        }
+        else if (a == 23) {
+            forge ext_c2 = 0;
+            if (clipboard.available()) { ext_c2 = clipboard.paste_image(); }
+            if (ext_c2 != 0 && image.width > 0 && image.height > 0) {
+                history.push();
+                forge nb2 = doc.new_buffer();
+                forge cw2 = sys.mini(doc.width, image.width);
+                forge ch2 = sys.mini(doc.height, image.height);
+                forge cy2 = 0;
+                while (cy2 < ch2) { sys.copy(nb2 + cy2 * doc.width * 4, ext_c2 + cy2 * image.width * 4, cw2 * 4); cy2++; }
+                sys.free(ext_c2);
+                doc.push_layer("Pasted", nb2);
+                doc.active = doc.count() - 1;
+                doc.touch_all();
+                set_status("Imagem colada do sistema");
+            } else if (doc.clip != 0) { history.push(); doc.paste_as_new_layer(); set_status("Camada colada"); }
+        }
         else if (a == 24) { if (doc.clip != 0) { history.push(); doc.paste_onto_active(); set_status("Colado na camada ativa"); } }
         else if (a == 25) { history.push(); doc.clear_active(); }
         else if (a == 26) { fill_with(cur_color()); }

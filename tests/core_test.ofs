@@ -276,6 +276,99 @@ core main() {
     }
     check("Anti-aliasing subpixel do pincel suaviza bordas (aa_mid=" + aa_mid + ")", aa_mid >= 24);
 
+    // sistema de pressao & inclinacao (stylus.ofs)
+    stylus.curve = 1.0;
+    stylus.tilt_enabled = true;
+    stylus.palm_reject = true;
+    stylus.feed(0.45, 30.0, 30.0, 2, "Win32 Pointer");
+    forge eff_p = stylus.effective_pressure(1.0, true);
+    forge eff_ang = stylus.effective_angle(0.0);
+    forge eff_rnd = stylus.effective_roundness(1.0);
+    check("Stylus HW aplica pressao, inclinacao (tilt) e rejeicao de palma",
+        stylus.is_hw_fresh() && eff_p > 0.40 && eff_p < 0.50 && eff_ang > 0.7 && eff_ang < 0.85 && eff_rnd < 0.90 && stylus.should_reject_finger());
+    stylus.feed(0.6, 0.0, 0.0, 3, "Android MotionEvent");
+    check("Stylus borracha traseira ativa eraser_override", stylus.eraser_override);
+    stylus.release();
+
+    // Lanczos3 redimensionamento de imagem (preserva nitidez e alfa)
+    doc.create(32, 32, color.argb(255, 255, 255, 255));
+    shapes.rect(0.0, 0.0, 15.0, 31.0, color.argb(255, 20, 80, 240), 1.0, true);
+    doc.resize_image(64, 64);
+    forge lc_comp = doc.render();
+    forge lp_l = sys.rd32(lc_comp, 32 * 64 + 10);
+    forge lp_r = sys.rd32(lc_comp, 32 * 64 + 50);
+    check("Lanczos3 redimensiona preservando cores limpas (64x64)",
+        doc.width == 64 && doc.height == 64 && color.b(lp_l) > 220 && color.r(lp_r) > 235);
+
+    // inpainting content-aware (Smart Patch): remove mancha vermelha sobre fundo azul-ciano suave
+    doc.create(96, 96, color.argb(255, 40, 140, 220));
+    doc.active = 0;
+    shapes.ellipse(48.0, 48.0, 7.0, 7.0, color.argb(255, 240, 20, 20), 1.0, true);
+    shapes.inpaint_patch(48.0, 48.0, 10.0);
+    forge ip_c = sys.rd32(doc.cur(), 48 * 96 + 48);
+    check("Smart Patch inpainting content-aware remove mancha e reconstrui fundo (" + color.r(ip_c) + "," + color.g(ip_c) + "," + color.b(ip_c) + ")",
+        color.b(ip_c) > 190 && color.r(ip_c) < 80);
+
+    // composicao multithread (plume 4 faixas em 320x256 >= 65536 px)
+    doc.create(320, 256, color.argb(255, 255, 255, 255));
+    shapes.rect(0.0, 0.0, 319.0, 255.0, color.argb(128, 255, 0, 0), 1.0, true);
+    doc.touch_all();
+    forge mt_comp = doc.render();
+    forge mt_p0 = sys.rd32(mt_comp, 10 * 320 + 10);
+    forge mt_p3 = sys.rd32(mt_comp, 240 * 320 + 300);
+    check("Composicao multithread plume compoe todas as 4 faixas corretamente",
+        mt.enabled && color.r(mt_p0) == 255 && color.g(mt_p0) < 140 && mt_p0 == mt_p3);
+
+    // WebP Lossless (VP8L) ida e volta com alfa
+    forge wb = sys.alloc(32 * 24 * 4);
+    sys.fill32(wb, 32 * 24, color.argb(180, 90, 210, 130));
+    sys.wr32(wb, 5 * 32 + 7, color.argb(255, 250, 40, 90));
+    forge w_ok = image.save("t_out.webp", wb, 32, 24);
+    forge w_dec = image.load("t_out.webp");
+    forge wp0 = 0; forge wp1 = 0;
+    if (w_dec != 0) {
+        wp0 = sys.rd32(w_dec, 0);
+        wp1 = sys.rd32(w_dec, 5 * 32 + 7);
+        sys.free(w_dec);
+    }
+    sys.free(wb);
+    check("WebP Lossless (VP8L) grava e rele pixels RGBA identicos",
+        w_ok && image.width == 32 && image.height == 24 && wp0 == color.argb(180, 90, 210, 130) && wp1 == color.argb(255, 250, 40, 90));
+
+    // Color Emoji (COLR v0/v1 + CPAL / CBDT)
+    if (font_ext.emoji_font() >= 0) {
+        forge eb = sys.zalloc(64 * 64 * 4);
+        forge e_ok = font_ext.render_emoji(127912, 48, eb, 64, 64, 4.0, 4.0, 52.0, color.argb(255, 0, 0, 0)); // 🎨 U+1F3A8
+        forge col_px = 0;
+        forge ei = 0;
+        while (ei < 64 * 64) {
+            forge ep = sys.rd32(eb, ei);
+            if (color.a(ep) > 32 && (sys.absi(color.r(ep) - color.g(ep)) > 20 || sys.absi(color.r(ep) - color.b(ep)) > 20)) { col_px++; }
+            ei++;
+        }
+        sys.free(eb);
+        check("Color Emoji (COLR/CPAL) renderiza U+1F3A8 com pixels coloridos (" + col_px + " px)", e_ok && col_px >= 80);
+    }
+
+    // Variable CFF2 (fvar + ItemVariationStore + blend)
+    if (sys.exists("/usr/share/fonts/abattis-cantarell-vf-fonts/Cantarell-VF.otf")) {
+        forge vf = font_ext.load("/usr/share/fonts/abattis-cantarell-vf-fonts/Cantarell-VF.otf");
+        forge b_lt = sys.zalloc(64 * 64 * 4);
+        forge b_bd = sys.zalloc(64 * 64 * 4);
+        forge ok_lt = font_ext.render_cff2_glyph(vf, 65, 48, 200.0, b_lt, 64, 64, 8.0, 52.0, color.argb(255, 255, 255, 255));
+        forge ok_bd = font_ext.render_cff2_glyph(vf, 65, 48, 800.0, b_bd, 64, 64, 8.0, 52.0, color.argb(255, 255, 255, 255));
+        forge ink_lt = 0; forge ink_bd = 0;
+        forge vi = 0;
+        while (vi < 64 * 64) {
+            ink_lt = ink_lt + color.a(sys.rd32(b_lt, vi));
+            ink_bd = ink_bd + color.a(sys.rd32(b_bd, vi));
+            vi++;
+        }
+        sys.free(b_lt); sys.free(b_bd);
+        check("Variable CFF2 (Cantarell-VF wght 200 vs 800) varia espessura (" + ink_lt + " < " + ink_bd + ")",
+            ok_lt && ok_bd && ink_lt > 5000 && ink_bd > ink_lt + 5000);
+    }
+
     if (falhas > 0) {
         echo("" + falhas + " falha(s)");
         sys.write_text("t_status.txt", "fail");

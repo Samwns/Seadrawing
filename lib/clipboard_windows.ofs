@@ -1,0 +1,133 @@
+// lib/clipboard_windows — area de transferencia nativa de imagens no Windows (Win32 CF_DIB).
+// Escolhido automaticamente pelo compilador OFS 3.0 em `--target windows`.
+claim rift, abyss
+
+attach {F:image.ofs}
+attach {F:win32win.ofs}
+
+namespace clipboard {
+    forge last_error: obsidian = "";
+
+    vein available() -> bool {
+        return win32win._u32 != 0 && win32win._k32 != 0;
+    }
+
+    abyss vein copy_image(px: stone, w: stone, h: stone) -> bool {
+        last_error = "";
+        if (!available() || px == 0 || w <= 0 || h <= 0) {
+            last_error = "clipboard Win32 indisponivel";
+            return false;
+        }
+        forge p_open = win32win._fn(win32win._u32, "OpenClipboard");
+        forge p_empty = win32win._fn(win32win._u32, "EmptyClipboard");
+        forge p_set = win32win._fn(win32win._u32, "SetClipboardData");
+        forge p_close = win32win._fn(win32win._u32, "CloseClipboard");
+        forge p_galloc = win32win._fn(win32win._k32, "GlobalAlloc");
+        forge p_glock = win32win._fn(win32win._k32, "GlobalLock");
+        forge p_gunlock = win32win._fn(win32win._k32, "GlobalUnlock");
+        if (p_open == 0 || p_empty == 0 || p_set == 0 || p_close == 0 || p_galloc == 0 || p_glock == 0 || p_gunlock == 0) {
+            last_error = "funcoes Win32 clipboard indisponiveis";
+            return false;
+        }
+        forge bytes = 40 + w * h * 4;
+        // GMEM_MOVEABLE = 2
+        forge hmem = win32win._c2(p_galloc, 2, bytes);
+        if (hmem == 0) { last_error = "GlobalAlloc falhou"; return false; }
+        forge dst = win32win._c1(p_glock, hmem);
+        if (dst == 0) { last_error = "GlobalLock falhou"; return false; }
+        // BITMAPINFOHEADER (40 bytes, bottom-up 32bpp BI_RGB: padrao universal do Windows)
+        win32win._w32(dst + 0, 40);
+        win32win._w32(dst + 4, w);
+        win32win._w32(dst + 8, h);
+        win32win._w16(dst + 12, 1);
+        win32win._w16(dst + 14, 32);
+        win32win._w32(dst + 16, 0);
+        win32win._w32(dst + 20, w * h * 4);
+        win32win._w32(dst + 24, 2835);
+        win32win._w32(dst + 28, 2835);
+        win32win._w32(dst + 32, 0);
+        win32win._w32(dst + 36, 0);
+        forge y = 0;
+        while (y < h) {
+            forge sy = h - 1 - y;
+            mem.copy(dst + 40 + y * w * 4, px + sy * w * 4, w * 4);
+            y++;
+        }
+        win32win._c1(p_gunlock, hmem);
+        if ((win32win._c1(p_open, win32win._hwnd) & 4294967295) == 0) {
+            last_error = "OpenClipboard falhou";
+            return false;
+        }
+        win32win._c0(p_empty);
+        // CF_DIB = 8
+        forge ok = win32win._c2(p_set, 8, hmem) != 0;
+        win32win._c0(p_close);
+        if (!ok) { last_error = "SetClipboardData falhou"; }
+        return ok;
+    }
+
+    abyss vein paste_image() -> stone {
+        last_error = "";
+        if (!available()) { last_error = "clipboard Win32 indisponivel"; return 0; }
+        forge p_open = win32win._fn(win32win._u32, "OpenClipboard");
+        forge p_get = win32win._fn(win32win._u32, "GetClipboardData");
+        forge p_close = win32win._fn(win32win._u32, "CloseClipboard");
+        forge p_glock = win32win._fn(win32win._k32, "GlobalLock");
+        forge p_gunlock = win32win._fn(win32win._k32, "GlobalUnlock");
+        if (p_open == 0 || p_get == 0 || p_close == 0 || p_glock == 0 || p_gunlock == 0) { return 0; }
+        if ((win32win._c1(p_open, win32win._hwnd) & 4294967295) == 0) { return 0; }
+        forge hmem = win32win._c1(p_get, 8); // CF_DIB
+        if (hmem == 0) {
+            win32win._c0(p_close);
+            last_error = "a area de transferencia nao tem imagem";
+            return 0;
+        }
+        forge src = win32win._c1(p_glock, hmem);
+        if (src == 0) { win32win._c0(p_close); return 0; }
+        forge hsz = win32win._r32(src + 0);
+        forge w = win32win._s32(win32win._r32(src + 4));
+        forge raw_h = win32win._s32(win32win._r32(src + 8));
+        forge bpp = (win32win._r32(src + 12) >> 16) & 65535;
+        forge comp = win32win._r32(src + 16);
+        forge top_down = raw_h < 0;
+        forge h = raw_h;
+        if (h < 0) { h = 0 - h; }
+        forge out = 0;
+        if (w > 0 && h > 0 && w <= 16384 && h <= 16384 && (bpp == 24 || bpp == 32)) {
+            forge data_off = hsz;
+            if (comp == 3 && hsz == 40) { data_off = data_off + 12; }
+            out = mem.zalloc(w * h * 4);
+            forge stride = ((w * (bpp / 8) + 3) / 4) * 4;
+            forge y = 0;
+            while (y < h) {
+                forge sy = y;
+                if (!top_down) { sy = h - 1 - y; }
+                forge row = src + data_off + sy * stride;
+                forge x = 0;
+                while (x < w) {
+                    if (bpp == 32) {
+                        forge b0 = mem.rd8(row, x * 4);
+                        forge g0 = mem.rd8(row, x * 4 + 1);
+                        forge r0 = mem.rd8(row, x * 4 + 2);
+                        forge a0 = mem.rd8(row, x * 4 + 3);
+                        if (a0 == 0 && (r0 != 0 || g0 != 0 || b0 != 0)) { a0 = 255; }
+                        mem.wr32(out, y * w + x, (a0 << 24) | (r0 << 16) | (g0 << 8) | b0);
+                    } else {
+                        forge b1 = mem.rd8(row, x * 3);
+                        forge g1 = mem.rd8(row, x * 3 + 1);
+                        forge r1 = mem.rd8(row, x * 3 + 2);
+                        mem.wr32(out, y * w + x, 4278190080 | (r1 << 16) | (g1 << 8) | b1);
+                    }
+                    x++;
+                }
+                y++;
+            }
+            image.width = w;
+            image.height = h;
+            image.format = "DIB";
+        }
+        win32win._c1(p_gunlock, hmem);
+        win32win._c0(p_close);
+        return out;
+    }
+}

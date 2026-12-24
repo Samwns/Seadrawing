@@ -1,0 +1,1384 @@
+// lib/font_ext — extensao OpenType em OFS puro para Seadrawing:
+//   1) Color Emoji: COLR v0 + COLR v1 (PaintColrLayers, PaintGlyph, PaintSolid,
+//      PaintLinearGradient, PaintRadialGradient, PaintTransform/Translate/Scale/Rotate,
+//      PaintComposite) + CPAL + CBDT/CBLC (PNGs embutidos, ex.: Android NotoColorEmoji.ttf).
+//   2) Variable CFF2: tabela CFF2 (INDEX 32-bit, Top DICT, FDArray/FDSelect, Subrs,
+//      CharStrings Type 2/CFF2 com operadores `vsindex` e `blend` + fvar + ItemVariationStore).
+// Renderiza diretamente em buffers RGBA u32 (0xAARRGGBB) com AA 4x supersampled!
+
+claim rift
+attach {png}
+attach {F:mem.ofs}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_sqrt(value: crystal) -> crystal
+extern vein cos(x: crystal) -> crystal
+extern vein sin(x: crystal) -> crystal
+extern vein floor(x: crystal) -> crystal
+extern vein ceil(x: crystal) -> crystal
+
+namespace font_ext {
+    // ── leitura big-endian ───────────────────────────────────────────────
+    vein _u8(b: stone, o: stone) -> stone { return mem.rd8(b, o) & 255; }
+    vein _u16(b: stone, o: stone) -> stone { return (_u8(b, o) << 8) | _u8(b, o + 1); }
+    vein _s16(b: stone, o: stone) -> stone {
+        forge v = _u16(b, o);
+        if (v >= 32768) { return v - 65536; }
+        return v;
+    }
+    vein _u24(b: stone, o: stone) -> stone { return (_u8(b, o) << 16) | (_u8(b, o + 1) << 8) | _u8(b, o + 2); }
+    vein _s24(b: stone, o: stone) -> stone {
+        forge v = _u24(b, o);
+        if (v >= 8388608) { return v - 16777216; }
+        return v;
+    }
+    vein _u32(b: stone, o: stone) -> stone {
+        return (_u8(b, o) << 24) | (_u8(b, o + 1) << 16) | (_u8(b, o + 2) << 8) | _u8(b, o + 3);
+    }
+    vein _s32(b: stone, o: stone) -> stone {
+        forge v = _u32(b, o);
+        if (v >= 2147483648) { return v - 4294967296; }
+        return v;
+    }
+    vein _f2d14(b: stone, o: stone) -> crystal { return (_s16(b, o) * 1.0) / 16384.0; }
+    vein _f16d16(b: stone, o: stone) -> crystal { return (_s32(b, o) * 1.0) / 65536.0; }
+
+    vein _tag(b: stone, o: stone, a: stone, bb: stone, c: stone, d: stone) -> bool {
+        return _u8(b, o) == a && _u8(b, o + 1) == bb && _u8(b, o + 2) == c && _u8(b, o + 3) == d;
+    }
+
+    vein _find_table(b: stone, blen: stone, a: stone, bb: stone, c: stone, d: stone) -> stone {
+        if (blen < 12) { return -1; }
+        forge nt = _u16(b, 4);
+        forge i = 0;
+        while (i < nt && 12 + i * 16 + 16 <= blen) {
+            forge o = 12 + i * 16;
+            if (_tag(b, o, a, bb, c, d)) { return _u32(b, o + 8); }
+            i++;
+        }
+        return -1;
+    }
+
+    // ── banco de fontes estendidas carregadas ────────────────────────────
+    forge F_buf: Array<stone> = [];
+    forge F_len: Array<stone> = [];
+    forge F_upem: Array<stone> = [];
+    forge F_asc: Array<stone> = [];
+    forge F_desc: Array<stone> = [];
+    forge F_nglyphs: Array<stone> = [];
+    forge F_nhm: Array<stone> = [];
+    forge F_hmtx: Array<stone> = [];
+    forge F_cmap: Array<stone> = [];
+    forge F_cmapfmt: Array<stone> = [];
+    forge F_loca: Array<stone> = [];
+    forge F_locfmt: Array<stone> = [];
+    forge F_glyf: Array<stone> = [];
+    forge F_colr: Array<stone> = [];
+    forge F_cpal: Array<stone> = [];
+    forge F_cblc: Array<stone> = [];
+    forge F_cbdt: Array<stone> = [];
+    forge F_cff2: Array<stone> = [];
+    forge F_fvar: Array<stone> = [];
+    // CFF2 offsets resolvidos
+    forge F_c2_cs: Array<stone> = [];
+    forge F_c2_gsubr: Array<stone> = [];
+    forge F_c2_vstore: Array<stone> = [];
+    forge F_c2_fda: Array<stone> = [];
+    forge F_c2_fds: Array<stone> = [];
+    forge F_c2_lsub: Array<stone> = [];   // subrs locais do FD 0 (fallback rapido)
+
+    forge _emoji_fid: stone = -2;         // -2 nao tentado, -1 ausente, >=0 id
+
+    vein _pick_cmap(b: stone, cm: stone) -> void {
+        _pc_off = -1;
+        _pc_fmt = 0;
+        if (cm < 0) { return; }
+        forge nt = _u16(b, cm + 2);
+        forge best_off = -1;
+        forge best_fmt = 0;
+        forge i = 0;
+        while (i < nt) {
+            forge o = cm + 4 + i * 8;
+            forge sub = cm + _u32(b, o + 4);
+            forge fmt = _u16(b, sub);
+            if (fmt == 12) { _pc_off = sub; _pc_fmt = 12; return; }
+            if (fmt == 4 && best_off < 0) { best_off = sub; best_fmt = 4; }
+            i++;
+        }
+        _pc_off = best_off;
+        _pc_fmt = best_fmt;
+    }
+    forge _pc_off: stone = -1;
+    forge _pc_fmt: stone = 0;
+
+    // ── CFF2 INDEX (32-bit count) & DICT ─────────────────────────────────
+    vein _c2_idx_skip(b: stone, off: stone) -> stone {
+        forge cnt = _u32(b, off);
+        if (cnt == 0) { return off + 4; }
+        forge osz = _u8(b, off + 4);
+        forge last_off_pos = off + 5 + cnt * osz;
+        forge last = 0;
+        forge k = 0;
+        while (k < osz) { last = (last << 8) | _u8(b, last_off_pos + k); k++; }
+        return off + 5 + (cnt + 1) * osz + last - 1;
+    }
+
+    forge _idx_s: stone = 0;
+    forge _idx_e: stone = 0;
+
+    vein _c2_idx_get(b: stone, idx_off: stone, i: stone) -> bool {
+        if (idx_off < 0) { return false; }
+        forge cnt = _u32(b, idx_off);
+        if (i < 0 || i >= cnt) { return false; }
+        forge osz = _u8(b, idx_off + 4);
+        forge data0 = idx_off + 5 + (cnt + 1) * osz - 1;
+        forge p0 = idx_off + 5 + i * osz;
+        forge p1 = idx_off + 5 + (i + 1) * osz;
+        forge o0 = 0; forge o1 = 0;
+        forge k = 0;
+        while (k < osz) {
+            o0 = (o0 << 8) | _u8(b, p0 + k);
+            o1 = (o1 << 8) | _u8(b, p1 + k);
+            k++;
+        }
+        _idx_s = data0 + o0;
+        _idx_e = data0 + o1;
+        return _idx_e >= _idx_s;
+    }
+
+    forge _d_cs: stone = -1;
+    forge _d_fda: stone = -1;
+    forge _d_fds: stone = -1;
+    forge _d_vs: stone = -1;
+    forge _d_subr: stone = -1;
+    forge _d_priv_sz: stone = 0;
+    forge _d_priv_off: stone = -1;
+
+    vein _c2_parse_dict(b: stone, s: stone, e: stone, cff2_base: stone) -> void {
+        forge stk: Array<stone> = [];
+        forge p = s;
+        while (p < e) {
+            forge b0 = _u8(b, p);
+            if (b0 >= 32 && b0 <= 246) {
+                ofs_array_push(stk, b0 - 139);
+                p++;
+            } else if (b0 >= 247 && b0 <= 250) {
+                ofs_array_push(stk, (b0 - 247) * 256 + _u8(b, p + 1) + 108);
+                p = p + 2;
+            } else if (b0 >= 251 && b0 <= 254) {
+                ofs_array_push(stk, 0 - (b0 - 251) * 256 - _u8(b, p + 1) - 108);
+                p = p + 2;
+            } else if (b0 == 28) {
+                ofs_array_push(stk, _s16(b, p + 1));
+                p = p + 3;
+            } else if (b0 == 29) {
+                ofs_array_push(stk, _s32(b, p + 1));
+                p = p + 5;
+            } else if (b0 == 30) {
+                // real BCD nibble string: pula ate nibble 0xF
+                p++;
+                forge done = false;
+                while (p < e && !done) {
+                    forge nb = _u8(b, p);
+                    if ((nb >> 4) == 15 || (nb & 15) == 15) { done = true; }
+                    p++;
+                }
+                ofs_array_push(stk, 0);
+            } else {
+                forge op = b0;
+                p++;
+                if (op == 12 && p < e) {
+                    op = 1200 + _u8(b, p);
+                    p++;
+                }
+                forge n = ofs_array_len(stk);
+                if (op == 17 && n >= 1) { _d_cs = cff2_base + stk[n - 1]; }
+                else if (op == 24 && n >= 1) { _d_vs = cff2_base + stk[n - 1]; }
+                else if (op == 1236 && n >= 1) { _d_fda = cff2_base + stk[n - 1]; }
+                else if (op == 1237 && n >= 1) { _d_fds = cff2_base + stk[n - 1]; }
+                else if (op == 18 && n >= 2) { _d_priv_sz = stk[n - 2]; _d_priv_off = cff2_base + stk[n - 1]; }
+                else if (op == 19 && n >= 1) { _d_subr = stk[n - 1]; }
+                stk = [];
+            }
+        }
+    }
+
+    vein load(path: obsidian) -> stone {
+        forge b = mem.read_file(path);
+        if (b == 0) { return -1; }
+        forge n = mem.last_len;
+        if (n < 64) { mem.free(b); return -1; }
+        forge head = _find_table(b, n, 104, 101, 97, 100);   // head
+        forge hhea = _find_table(b, n, 104, 104, 101, 97);   // hhea
+        forge maxp = _find_table(b, n, 109, 97, 120, 112);   // maxp
+        forge hmtx = _find_table(b, n, 104, 109, 116, 120);  // hmtx
+        forge cmap = _find_table(b, n, 99, 109, 97, 112);    // cmap
+        forge loca = _find_table(b, n, 108, 111, 99, 97);    // loca
+        forge glyf = _find_table(b, n, 103, 108, 121, 102);  // glyf
+        forge colr = _find_table(b, n, 67, 79, 76, 82);      // COLR
+        forge cpal = _find_table(b, n, 67, 80, 65, 76);      // CPAL
+        forge cblc = _find_table(b, n, 67, 66, 76, 67);      // CBLC
+        forge cbdt = _find_table(b, n, 67, 66, 68, 84);      // CBDT
+        forge cff2 = _find_table(b, n, 67, 70, 70, 50);      // CFF2
+        forge fvar = _find_table(b, n, 102, 118, 97, 114);   // fvar
+
+        if (head < 0 || hhea < 0 || maxp < 0 || cmap < 0) { mem.free(b); return -1; }
+        forge upem = _u16(b, head + 18);
+        if (upem <= 0) { upem = 1000; }
+        forge asc = _s16(b, hhea + 4);
+        forge desc = _s16(b, hhea + 6);
+        forge nhm = _u16(b, hhea + 34);
+        forge ng = _u16(b, maxp + 4);
+        forge locfmt = _s16(b, head + 50);
+        _pick_cmap(b, cmap);
+
+        forge c2_cs = -1; forge c2_gsubr = -1; forge c2_vs = -1;
+        forge c2_fda = -1; forge c2_fds = -1; forge c2_lsub = -1;
+        if (cff2 >= 0 && cff2 + 5 < n) {
+            forge hdr_sz = _u8(b, cff2 + 2);
+            forge top_sz = _u16(b, cff2 + 3);
+            _d_cs = -1; _d_fda = -1; _d_fds = -1; _d_vs = -1; _d_subr = -1; _d_priv_sz = 0; _d_priv_off = -1;
+            _c2_parse_dict(b, cff2 + hdr_sz, cff2 + hdr_sz + top_sz, cff2);
+            c2_cs = _d_cs;
+            c2_vs = _d_vs;
+            c2_fda = _d_fda;
+            c2_fds = _d_fds;
+            c2_gsubr = cff2 + hdr_sz + top_sz;
+            // extrai Subrs locais do FD 0 (para fontes CFF2 como Cantarell-VF)
+            if (c2_fda >= 0 && _c2_idx_get(b, c2_fda, 0)) {
+                _d_priv_sz = 0; _d_priv_off = -1; _d_subr = -1;
+                _c2_parse_dict(b, _idx_s, _idx_e, cff2);
+                if (_d_priv_off >= 0 && _d_priv_sz > 0) {
+                    forge po = _d_priv_off;
+                    forge ps = _d_priv_sz;
+                    _d_subr = -1;
+                    _c2_parse_dict(b, po, po + ps, cff2);
+                    if (_d_subr > 0) { c2_lsub = po + _d_subr; }
+                }
+            }
+        }
+
+        forge fid = ofs_array_len(F_buf);
+        ofs_array_push(F_buf, b);
+        ofs_array_push(F_len, n);
+        ofs_array_push(F_upem, upem);
+        ofs_array_push(F_asc, asc);
+        ofs_array_push(F_desc, desc);
+        ofs_array_push(F_nglyphs, ng);
+        ofs_array_push(F_nhm, nhm);
+        ofs_array_push(F_hmtx, hmtx);
+        ofs_array_push(F_cmap, _pc_off);
+        ofs_array_push(F_cmapfmt, _pc_fmt);
+        ofs_array_push(F_loca, loca);
+        ofs_array_push(F_locfmt, locfmt);
+        ofs_array_push(F_glyf, glyf);
+        ofs_array_push(F_colr, colr);
+        ofs_array_push(F_cpal, cpal);
+        ofs_array_push(F_cblc, cblc);
+        ofs_array_push(F_cbdt, cbdt);
+        ofs_array_push(F_cff2, cff2);
+        ofs_array_push(F_fvar, fvar);
+        ofs_array_push(F_c2_cs, c2_cs);
+        ofs_array_push(F_c2_gsubr, c2_gsubr);
+        ofs_array_push(F_c2_vstore, c2_vs);
+        ofs_array_push(F_c2_fda, c2_fda);
+        ofs_array_push(F_c2_fds, c2_fds);
+        ofs_array_push(F_c2_lsub, c2_lsub);
+        return fid;
+    }
+
+    vein has_cff2(fid: stone) -> bool { return fid >= 0 && F_cff2[fid] >= 0; }
+    vein has_color_emoji(fid: stone) -> bool { return fid >= 0 && ((F_colr[fid] >= 0 && F_cpal[fid] >= 0) || (F_cblc[fid] >= 0 && F_cbdt[fid] >= 0)); }
+
+    vein glyph_id(fid: stone, cp: stone) -> stone {
+        if (fid < 0 || F_cmap[fid] < 0) { return 0; }
+        forge b = F_buf[fid];
+        forge cm = F_cmap[fid];
+        forge fmt = F_cmapfmt[fid];
+        if (fmt == 12) {
+            forge ng = _u32(b, cm + 12);
+            forge lo = 0;
+            forge hi = ng - 1;
+            while (lo <= hi) {
+                forge mid = (lo + hi) >> 1;
+                forge o = cm + 16 + mid * 12;
+                forge s0 = _u32(b, o);
+                forge e0 = _u32(b, o + 4);
+                if (cp < s0) { hi = mid - 1; }
+                else if (cp > e0) { lo = mid + 1; }
+                else { return _u32(b, o + 8) + (cp - s0); }
+            }
+            return 0;
+        }
+        if (fmt == 4 && cp <= 65535) {
+            forge sc2 = _u16(b, cm + 6);
+            forge sc = sc2 >> 1;
+            forge end_o = cm + 14;
+            forge st_o = end_o + sc2 + 2;
+            forge dl_o = st_o + sc2;
+            forge ro_o = dl_o + sc2;
+            forge i = 0;
+            while (i < sc) {
+                forge ec = _u16(b, end_o + i * 2);
+                if (cp <= ec) {
+                    forge sc0 = _u16(b, st_o + i * 2);
+                    if (cp < sc0) { return 0; }
+                    forge ro = _u16(b, ro_o + i * 2);
+                    if (ro == 0) { return (cp + _s16(b, dl_o + i * 2)) & 65535; }
+                    forge addr = ro_o + i * 2 + ro + (cp - sc0) * 2;
+                    forge gid = _u16(b, addr);
+                    if (gid == 0) { return 0; }
+                    return (gid + _s16(b, dl_o + i * 2)) & 65535;
+                }
+                i++;
+            }
+        }
+        return 0;
+    }
+
+    vein advance_px(fid: stone, gid: stone, sz: stone) -> crystal {
+        if (fid < 0 || F_hmtx[fid] < 0) { return sz * 1.0; }
+        forge b = F_buf[fid];
+        forge nhm = F_nhm[fid];
+        forge idx = gid;
+        if (idx >= nhm) { idx = nhm - 1; }
+        if (idx < 0) { idx = 0; }
+        forge adv = _u16(b, F_hmtx[fid] + idx * 4);
+        return (adv * sz * 1.0) / (F_upem[fid] * 1.0);
+    }
+
+    // ── rasterizador vetorial 2D com AA 4x supersampled ──────────────────
+    forge _ex0: Array<crystal> = [];
+    forge _ey0: Array<crystal> = [];
+    forge _ex1: Array<crystal> = [];
+    forge _ey1: Array<crystal> = [];
+    forge _edir: Array<stone> = [];
+
+    vein _edges_clear() -> void {
+        _ex0 = []; _ey0 = []; _ex1 = []; _ey1 = []; _edir = [];
+    }
+
+    vein _edge_add(x0: crystal, y0: crystal, x1: crystal, y1: crystal) -> void {
+        if (y0 == y1) { return; }
+        if (y0 < y1) {
+            ofs_array_push(_ex0, x0); ofs_array_push(_ey0, y0);
+            ofs_array_push(_ex1, x1); ofs_array_push(_ey1, y1);
+            ofs_array_push(_edir, 1);
+        } else {
+            ofs_array_push(_ex0, x1); ofs_array_push(_ey0, y1);
+            ofs_array_push(_ex1, x0); ofs_array_push(_ey1, y0);
+            ofs_array_push(_edir, -1);
+        }
+    }
+
+    vein _quad_add(x0: crystal, y0: crystal, cx: crystal, cy: crystal, x1: crystal, y1: crystal) -> void {
+        forge px = x0; forge py = y0;
+        forge k = 1;
+        while (k <= 6) {
+            forge t = (k * 1.0) / 6.0;
+            forge u = 1.0 - t;
+            forge nx = u * u * x0 + 2.0 * u * t * cx + t * t * x1;
+            forge ny = u * u * y0 + 2.0 * u * t * cy + t * t * y1;
+            _edge_add(px, py, nx, ny);
+            px = nx; py = ny;
+            k++;
+        }
+    }
+
+    vein _cubic_add(x0: crystal, y0: crystal, x1: crystal, y1: crystal, x2: crystal, y2: crystal, x3: crystal, y3: crystal) -> void {
+        forge px = x0; forge py = y0;
+        forge k = 1;
+        while (k <= 8) {
+            forge t = (k * 1.0) / 8.0;
+            forge u = 1.0 - t;
+            forge u2 = u * u; forge t2 = t * t;
+            forge nx = u2 * u * x0 + 3.0 * u2 * t * x1 + 3.0 * u * t2 * x2 + t2 * t * x3;
+            forge ny = u2 * u * y0 + 3.0 * u2 * t * y1 + 3.0 * u * t2 * y2 + t2 * t * y3;
+            _edge_add(px, py, nx, ny);
+            px = nx; py = ny;
+            k++;
+        }
+    }
+
+    vein _over_px(dst: stone, src: stone) -> stone {
+        forge sa = (src >> 24) & 255;
+        if (sa == 0) { return dst; }
+        if (sa == 255) { return src; }
+        forge da = (dst >> 24) & 255;
+        if (da == 0) { return src; }
+        forge inv = 255 - sa;
+        forge oa = sa + ((da * inv) / 255);
+        if (oa == 0) { return 0; }
+        forge sr = (src >> 16) & 255; forge sg = (src >> 8) & 255; forge sb = src & 255;
+        forge dr = (dst >> 16) & 255; forge dg = (dst >> 8) & 255; forge db = dst & 255;
+        forge orr = (sr * sa + ((dr * da * inv) / 255)) / oa;
+        forge ogg = (sg * sa + ((dg * da * inv) / 255)) / oa;
+        forge obb = (sb * sa + ((db * da * inv) / 255)) / oa;
+        if (orr > 255) { orr = 255; }
+        if (ogg > 255) { ogg = 255; }
+        if (obb > 255) { obb = 255; }
+        return (oa << 24) | (orr << 16) | (ogg << 8) | obb;
+    }
+
+    // rasteriza _edges em buffer RGBA out (w x h) com cor solida `col` (0xAARRGGBB)
+    vein _raster_fill(out: stone, w: stone, h: stone, col: stone) -> void {
+        forge ne = ofs_array_len(_ex0);
+        if (ne == 0 || ((col >> 24) & 255) == 0) { return; }
+        forge mny = h * 1.0;
+        forge mxy = 0.0;
+        forge i = 0;
+        while (i < ne) {
+            if (_ey0[i] < mny) { mny = _ey0[i]; }
+            if (_ey1[i] > mxy) { mxy = _ey1[i]; }
+            i++;
+        }
+        forge y0 = floor(mny) as stone;
+        forge y1 = ceil(mxy) as stone;
+        if (y0 < 0) { y0 = 0; }
+        if (y1 >= h) { y1 = h - 1; }
+        if (y1 < y0) { return; }
+
+        forge cov = mem.zalloc(w * 4);
+        forge ca = (col >> 24) & 255;
+        forge rgb = col & 16777215;
+
+        forge y = y0;
+        while (y <= y1) {
+            forge x = 0;
+            while (x < w) { mem.wr32(cov, x, 0); x++; }
+            forge sub = 0;
+            while (sub < 4) {
+                forge sy = y + (sub + 0.5) * 0.25;
+                forge xs: Array<crystal> = [];
+                forge ds: Array<stone> = [];
+                forge ei = 0;
+                while (ei < ne) {
+                    if (_ey0[ei] <= sy && _ey1[ei] > sy) {
+                        forge ix = _ex0[ei] + ((sy - _ey0[ei]) / (_ey1[ei] - _ey0[ei])) * (_ex1[ei] - _ex0[ei]);
+                        ofs_array_push(xs, ix);
+                        ofs_array_push(ds, _edir[ei]);
+                    }
+                    ei++;
+                }
+                forge m = ofs_array_len(xs);
+                if (m >= 2) {
+                    // ordena por x (insercao)
+                    forge a = 1;
+                    while (a < m) {
+                        forge vx = xs[a]; forge vd = ds[a];
+                        forge b = a - 1;
+                        while (b >= 0 && xs[b] > vx) {
+                            xs[b + 1] = xs[b]; ds[b + 1] = ds[b];
+                            b--;
+                        }
+                        xs[b + 1] = vx; ds[b + 1] = vd;
+                        a++;
+                    }
+                    forge wind = 0;
+                    forge k = 0;
+                    while (k + 1 < m) {
+                        wind = wind + ds[k];
+                        if (wind != 0) {
+                            forge sx0 = floor(xs[k]) as stone;
+                            forge sx1 = ceil(xs[k + 1]) as stone;
+                            if (sx0 < 0) { sx0 = 0; }
+                            if (sx1 >= w) { sx1 = w - 1; }
+                            forge px = sx0;
+                            while (px <= sx1) {
+                                forge l0 = xs[k];
+                                forge r0 = xs[k + 1];
+                                forge a0 = px * 1.0;
+                                forge b0 = a0 + 1.0;
+                                if (l0 > a0) { a0 = l0; }
+                                if (r0 < b0) { b0 = r0; }
+                                if (b0 > a0) {
+                                    forge add = ((b0 - a0) * 64.0) as stone;
+                                    mem.wr32(cov, px, mem.rd32(cov, px) + add);
+                                }
+                                px++;
+                            }
+                        }
+                        k++;
+                    }
+                }
+                sub++;
+            }
+            x = 0;
+            while (x < w) {
+                forge cv = mem.rd32(cov, x);
+                if (cv > 0) {
+                    if (cv > 255) { cv = 255; }
+                    forge ea = (cv * ca) / 255;
+                    if (ea > 0) {
+                        forge idx = y * w + x;
+                        mem.wr32(out, idx, _over_px(mem.rd32(out, idx), (ea << 24) | rgb));
+                    }
+                }
+                x++;
+            }
+            y++;
+        }
+        mem.free(cov);
+    }
+
+    // ── extrator de contorno TrueType (glyf) com matriz afim 2x3 ─────────
+    vein _glyf_collect(fid: stone, gid: stone, mxx: crystal, mxy: crystal, myx: crystal, myy: crystal, mtx: crystal, mty: crystal, depth: stone) -> void {
+        if (depth > 8 || F_glyf[fid] < 0 || F_loca[fid] < 0 || gid < 0 || gid >= F_nglyphs[fid]) { return; }
+        forge b = F_buf[fid];
+        forge o0 = 0; forge o1 = 0;
+        if (F_locfmt[fid] == 0) {
+            o0 = _u16(b, F_loca[fid] + gid * 2) * 2;
+            o1 = _u16(b, F_loca[fid] + (gid + 1) * 2) * 2;
+        } else {
+            o0 = _u32(b, F_loca[fid] + gid * 4);
+            o1 = _u32(b, F_loca[fid] + (gid + 1) * 4);
+        }
+        if (o1 <= o0) { return; }
+        forge go = F_glyf[fid] + o0;
+        forge nc = _s16(b, go);
+        if (nc == 0) { return; }
+        if (nc < 0) {
+            // glifo composto
+            forge p = go + 10;
+            forge more = true;
+            while (more) {
+                forge fl = _u16(b, p);
+                forge cgid = _u16(b, p + 2);
+                p = p + 4;
+                forge dx = 0.0; forge dy = 0.0;
+                if ((fl & 1) != 0) {
+                    if ((fl & 2) != 0) { dx = _s16(b, p) * 1.0; dy = _s16(b, p + 2) * 1.0; }
+                    p = p + 4;
+                } else {
+                    if ((fl & 2) != 0) {
+                        forge d0 = _u8(b, p); if (d0 >= 128) { d0 = d0 - 256; }
+                        forge d1 = _u8(b, p + 1); if (d1 >= 128) { d1 = d1 - 256; }
+                        dx = d0 * 1.0; dy = d1 * 1.0;
+                    }
+                    p = p + 2;
+                }
+                forge axx = 1.0; forge axy = 0.0; forge ayx = 0.0; forge ayy = 1.0;
+                if ((fl & 8) != 0) {
+                    axx = _f2d14(b, p); ayy = axx; p = p + 2;
+                } else if ((fl & 64) != 0) {
+                    axx = _f2d14(b, p); ayy = _f2d14(b, p + 2); p = p + 4;
+                } else if ((fl & 128) != 0) {
+                    axx = _f2d14(b, p); ayx = _f2d14(b, p + 2);
+                    axy = _f2d14(b, p + 4); ayy = _f2d14(b, p + 6);
+                    p = p + 8;
+                }
+                forge nxx = mxx * axx + mxy * ayx;
+                forge nxy = mxx * axy + mxy * ayy;
+                forge nyx = myx * axx + myy * ayx;
+                forge nyy = myx * axy + myy * ayy;
+                forge ntx = mxx * dx + mxy * dy + mtx;
+                forge nty = myx * dx + myy * dy + mty;
+                _glyf_collect(fid, cgid, nxx, nxy, nyx, nyy, ntx, nty, depth + 1);
+                more = (fl & 32) != 0;
+            }
+            return;
+        }
+        // glifo simples
+        forge ends: Array<stone> = [];
+        forge i = 0;
+        while (i < nc) { ofs_array_push(ends, _u16(b, go + 10 + i * 2)); i++; }
+        forge npts = ends[nc - 1] + 1;
+        forge ins_len = _u16(b, go + 10 + nc * 2);
+        forge p = go + 12 + nc * 2 + ins_len;
+        forge flags: Array<stone> = [];
+        while (ofs_array_len(flags) < npts) {
+            forge f = _u8(b, p); p++;
+            ofs_array_push(flags, f);
+            if ((f & 8) != 0) {
+                forge rep = _u8(b, p); p++;
+                forge rk = 0;
+                while (rk < rep && ofs_array_len(flags) < npts) { ofs_array_push(flags, f); rk++; }
+            }
+        }
+        forge pxs: Array<crystal> = [];
+        forge pys: Array<crystal> = [];
+        forge cx = 0;
+        i = 0;
+        while (i < npts) {
+            forge f = flags[i];
+            if ((f & 2) != 0) {
+                forge d = _u8(b, p); p++;
+                if ((f & 16) != 0) { cx = cx + d; } else { cx = cx - d; }
+            } else if ((f & 16) == 0) {
+                cx = cx + _s16(b, p); p = p + 2;
+            }
+            ofs_array_push(pxs, cx * 1.0);
+            i++;
+        }
+        forge cy = 0;
+        i = 0;
+        while (i < npts) {
+            forge f = flags[i];
+            if ((f & 4) != 0) {
+                forge d = _u8(b, p); p++;
+                if ((f & 32) != 0) { cy = cy + d; } else { cy = cy - d; }
+            } else if ((f & 32) == 0) {
+                cy = cy + _s16(b, p); p = p + 2;
+            }
+            ofs_array_push(pys, cy * 1.0);
+            i++;
+        }
+        // aplica matriz afim 2x3 em todos os pontos
+        i = 0;
+        while (i < npts) {
+            forge ox = pxs[i]; forge oy = pys[i];
+            pxs[i] = mxx * ox + mxy * oy + mtx;
+            pys[i] = myx * ox + myy * oy + mty;
+            i++;
+        }
+        // percorre contornos emitindo segmentos/curvas quadraticas
+        forge c0 = 0;
+        forge ci = 0;
+        while (ci < nc) {
+            forge c1 = ends[ci];
+            forge cnt = c1 - c0 + 1;
+            if (cnt >= 2) {
+                forge sx = 0.0; forge sy = 0.0;
+                forge start_idx = 0;
+                if ((flags[c0] & 1) != 0) {
+                    sx = pxs[c0]; sy = pys[c0];
+                    start_idx = 1;
+                } else if ((flags[c1] & 1) != 0) {
+                    sx = pxs[c1]; sy = pys[c1];
+                    start_idx = 0;
+                } else {
+                    sx = (pxs[c0] + pxs[c1]) * 0.5;
+                    sy = (pys[c0] + pys[c1]) * 0.5;
+                    start_idx = 0;
+                }
+                forge curx = sx; forge cury = sy;
+                forge k = 0;
+                while (k < cnt) {
+                    forge pi = c0 + ((start_idx + k) % cnt);
+                    forge on = (flags[pi] & 1) != 0;
+                    if (on) {
+                        _edge_add(curx, cury, pxs[pi], pys[pi]);
+                        curx = pxs[pi]; cury = pys[pi];
+                    } else {
+                        forge pi_next = c0 + ((start_idx + k + 1) % cnt);
+                        if ((flags[pi_next] & 1) != 0) {
+                            _quad_add(curx, cury, pxs[pi], pys[pi], pxs[pi_next], pys[pi_next]);
+                            curx = pxs[pi_next]; cury = pys[pi_next];
+                            k++;
+                        } else {
+                            forge mx = (pxs[pi] + pxs[pi_next]) * 0.5;
+                            forge my = (pys[pi] + pys[pi_next]) * 0.5;
+                            _quad_add(curx, cury, pxs[pi], pys[pi], mx, my);
+                            curx = mx; cury = my;
+                        }
+                    }
+                    k++;
+                }
+                _edge_add(curx, cury, sx, sy);
+            }
+            c0 = c1 + 1;
+            ci++;
+        }
+    }
+
+    // ── CPAL + COLR v0 / v1 Color Emoji ──────────────────────────────────
+    vein _cpal_color(fid: stone, pal_idx: stone, fg_col: stone, alpha_mul: crystal) -> stone {
+        if (pal_idx == 65535) {
+            forge fa = (((fg_col >> 24) & 255) * alpha_mul) as stone;
+            if (fa > 255) { fa = 255; }
+            return (fa << 24) | (fg_col & 16777215);
+        }
+        forge b = F_buf[fid];
+        forge cp = F_cpal[fid];
+        forge ntot = _u16(b, cp + 6);
+        forge off_col = cp + _u32(b, cp + 8);
+        forge p0 = _u16(b, cp + 12); // primeira paleta
+        forge idx = p0 + pal_idx;
+        if (idx < 0 || idx >= ntot) { return fg_col; }
+        forge o = off_col + idx * 4;
+        // CPAL armazena BGRA
+        forge bb = _u8(b, o);
+        forge gg = _u8(b, o + 1);
+        forge rr = _u8(b, o + 2);
+        forge aa = (_u8(b, o + 3) * alpha_mul) as stone;
+        if (aa < 0) { aa = 0; }
+        if (aa > 255) { aa = 255; }
+        return (aa << 24) | (rr << 16) | (gg << 8) | bb;
+    }
+
+    // extrai primeira cor representativa de um Paint (Solid ou primeiro/medio stop de Gradient)
+    vein _colrv1_paint_color(fid: stone, paint_off: stone, fg_col: stone, depth: stone) -> stone {
+        if (depth > 8 || paint_off <= 0 || paint_off >= F_len[fid]) { return 0; }
+        forge b = F_buf[fid];
+        forge fmt = _u8(b, paint_off);
+        if (fmt == 2 || fmt == 3) {
+            // PaintSolid / PaintVarSolid: +1 u16 palIdx, +3 F2DOT14 alpha
+            forge pidx = _u16(b, paint_off + 1);
+            forge al = _f2d14(b, paint_off + 3);
+            return _cpal_color(fid, pidx, fg_col, al);
+        }
+        if (fmt == 4 || fmt == 5 || fmt == 6 || fmt == 7 || fmt == 8 || fmt == 9) {
+            // PaintLinear/Radial/SweepGradient: +1 Offset24 ColorLine
+            forge cl = paint_off + _u24(b, paint_off + 1);
+            forge nstops = _u16(b, cl + 1);
+            if (nstops > 0) {
+                // usa stop central para cor rica representativa do gradiente
+                forge si = nstops / 2;
+                forge so = cl + 3 + si * 6;
+                forge pidx = _u16(b, so + 2);
+                forge al = _f2d14(b, so + 4);
+                return _cpal_color(fid, pidx, fg_col, al);
+            }
+        }
+        if (fmt == 12 || fmt == 13 || fmt == 14 || fmt == 15 || fmt == 16 || fmt == 17 ||
+            fmt == 18 || fmt == 19 || fmt == 20 || fmt == 21 || fmt == 22 || fmt == 23 ||
+            fmt == 24 || fmt == 25 || fmt == 26 || fmt == 27 || fmt == 28 || fmt == 29 || fmt == 30 || fmt == 31) {
+            return _colrv1_paint_color(fid, paint_off + _u24(b, paint_off + 1), fg_col, depth + 1);
+        }
+        if (fmt == 32) {
+            // PaintComposite: +1 srcPaint (u24), +4 mode (u8), +5 backdropPaint (u24)
+            return _colrv1_paint_color(fid, paint_off + _u24(b, paint_off + 1), fg_col, depth + 1);
+        }
+        return fg_col;
+    }
+
+    vein _colrv1_eval(fid: stone, out: stone, w: stone, h: stone, paint_off: stone, layer_list: stone, bgl_off: stone,
+                      mxx: crystal, mxy: crystal, myx: crystal, myy: crystal, mtx: crystal, mty: crystal, fg_col: stone, depth: stone) -> void {
+        if (depth > 16 || paint_off <= 0 || paint_off >= F_len[fid]) { return; }
+        forge b = F_buf[fid];
+        forge fmt = _u8(b, paint_off);
+        if (fmt == 1) {
+            // PaintColrLayers: +1 u8 numLayers, +2 u32 firstLayerIndex
+            forge nl = _u8(b, paint_off + 1);
+            forge first = _u32(b, paint_off + 2);
+            if (layer_list > 0) {
+                forge lcnt = _u32(b, layer_list);
+                forge i = 0;
+                while (i < nl && first + i < lcnt) {
+                    forge loff = layer_list + _u32(b, layer_list + 4 + (first + i) * 4);
+                    _colrv1_eval(fid, out, w, h, loff, layer_list, bgl_off, mxx, mxy, myx, myy, mtx, mty, fg_col, depth + 1);
+                    i++;
+                }
+            }
+            return;
+        }
+        if (fmt == 10) {
+            // PaintGlyph: +1 Offset24 paint, +4 u16 glyphID
+            forge child = paint_off + _u24(b, paint_off + 1);
+            forge gid = _u16(b, paint_off + 4);
+            forge col = _colrv1_paint_color(fid, child, fg_col, 0);
+            if (((col >> 24) & 255) > 0) {
+                _edges_clear();
+                _glyf_collect(fid, gid, mxx, mxy, myx, myy, mtx, mty, 0);
+                _raster_fill(out, w, h, col);
+            }
+            return;
+        }
+        if (fmt == 11) {
+            // PaintColrGlyph: +1 u16 glyphID
+            forge gid2 = _u16(b, paint_off + 1);
+            forge po2 = _colrv1_find_base(fid, bgl_off, gid2);
+            if (po2 > 0) {
+                _colrv1_eval(fid, out, w, h, po2, layer_list, bgl_off, mxx, mxy, myx, myy, mtx, mty, fg_col, depth + 1);
+            }
+            return;
+        }
+        if (fmt == 12 || fmt == 13) {
+            // PaintTransform: +1 Offset24 paint, +4 Offset24 Affine2x3
+            forge child = paint_off + _u24(b, paint_off + 1);
+            forge af = paint_off + _u24(b, paint_off + 4);
+            forge axx = _f16d16(b, af);
+            forge ayx = _f16d16(b, af + 4);
+            forge axy = _f16d16(b, af + 8);
+            forge ayy = _f16d16(b, af + 12);
+            forge adx = _f16d16(b, af + 16);
+            forge ady = _f16d16(b, af + 20);
+            _colrv1_eval(fid, out, w, h, child, layer_list, bgl_off,
+                mxx * axx + mxy * ayx, mxx * axy + mxy * ayy,
+                myx * axx + myy * ayx, myx * axy + myy * ayy,
+                mxx * adx + mxy * ady + mtx, myx * adx + myy * ady + mty, fg_col, depth + 1);
+            return;
+        }
+        if (fmt == 14 || fmt == 15) {
+            // PaintTranslate: +1 Offset24 paint, +4 s16 dx, +6 s16 dy
+            forge child = paint_off + _u24(b, paint_off + 1);
+            forge dx = _s16(b, paint_off + 4) * 1.0;
+            forge dy = _s16(b, paint_off + 6) * 1.0;
+            _colrv1_eval(fid, out, w, h, child, layer_list, bgl_off, mxx, mxy, myx, myy,
+                mxx * dx + mxy * dy + mtx, myx * dx + myy * dy + mty, fg_col, depth + 1);
+            return;
+        }
+        if (fmt == 16 || fmt == 17) {
+            // PaintScale: +1 Offset24 paint, +4 F2DOT14 sx, +6 F2DOT14 sy
+            forge child = paint_off + _u24(b, paint_off + 1);
+            forge sx = _f2d14(b, paint_off + 4);
+            forge sy = _f2d14(b, paint_off + 6);
+            _colrv1_eval(fid, out, w, h, child, layer_list, bgl_off,
+                mxx * sx, mxy * sy, myx * sx, myy * sy, mtx, mty, fg_col, depth + 1);
+            return;
+        }
+        if (fmt == 18 || fmt == 19) {
+            // PaintScaleAroundCenter: +1 paint, +4 sx, +6 sy, +8 cx, +10 cy
+            forge child = paint_off + _u24(b, paint_off + 1);
+            forge sx = _f2d14(b, paint_off + 4);
+            forge sy = _f2d14(b, paint_off + 6);
+            forge cx = _s16(b, paint_off + 8) * 1.0;
+            forge cy = _s16(b, paint_off + 10) * 1.0;
+            forge dx = cx * (1.0 - sx);
+            forge dy = cy * (1.0 - sy);
+            _colrv1_eval(fid, out, w, h, child, layer_list, bgl_off,
+                mxx * sx, mxy * sy, myx * sx, myy * sy,
+                mxx * dx + mxy * dy + mtx, myx * dx + myy * dy + mty, fg_col, depth + 1);
+            return;
+        }
+        if (fmt == 20 || fmt == 21) {
+            // PaintScaleUniform
+            forge child = paint_off + _u24(b, paint_off + 1);
+            forge s = _f2d14(b, paint_off + 4);
+            _colrv1_eval(fid, out, w, h, child, layer_list, bgl_off,
+                mxx * s, mxy * s, myx * s, myy * s, mtx, mty, fg_col, depth + 1);
+            return;
+        }
+        if (fmt == 22 || fmt == 23) {
+            // PaintScaleUniformAroundCenter
+            forge child = paint_off + _u24(b, paint_off + 1);
+            forge s = _f2d14(b, paint_off + 4);
+            forge cx = _s16(b, paint_off + 6) * 1.0;
+            forge cy = _s16(b, paint_off + 8) * 1.0;
+            forge dx = cx * (1.0 - s);
+            forge dy = cy * (1.0 - s);
+            _colrv1_eval(fid, out, w, h, child, layer_list, bgl_off,
+                mxx * s, mxy * s, myx * s, myy * s,
+                mxx * dx + mxy * dy + mtx, myx * dx + myy * dy + mty, fg_col, depth + 1);
+            return;
+        }
+        if (fmt == 24 || fmt == 25 || fmt == 26 || fmt == 27) {
+            // PaintRotate / PaintRotateAroundCenter
+            forge child = paint_off + _u24(b, paint_off + 1);
+            forge ang = _f2d14(b, paint_off + 4) * 3.14159265358979;
+            forge cs = cos(ang); forge sn = sin(ang);
+            forge cx = 0.0; forge cy = 0.0;
+            if (fmt == 26 || fmt == 27) { cx = _s16(b, paint_off + 6) * 1.0; cy = _s16(b, paint_off + 8) * 1.0; }
+            forge dx = cx - (cs * cx - sn * cy);
+            forge dy = cy - (sn * cx + cs * cy);
+            _colrv1_eval(fid, out, w, h, child, layer_list, bgl_off,
+                mxx * cs + mxy * sn, mxy * cs - mxx * sn,
+                myx * cs + myy * sn, myy * cs - myx * sn,
+                mxx * dx + mxy * dy + mtx, myx * dx + myy * dy + mty, fg_col, depth + 1);
+            return;
+        }
+        if (fmt == 32) {
+            // PaintComposite: desenha backdrop e depois source por cima
+            forge src_p = paint_off + _u24(b, paint_off + 1);
+            forge back_p = paint_off + _u24(b, paint_off + 5);
+            _colrv1_eval(fid, out, w, h, back_p, layer_list, bgl_off, mxx, mxy, myx, myy, mtx, mty, fg_col, depth + 1);
+            _colrv1_eval(fid, out, w, h, src_p, layer_list, bgl_off, mxx, mxy, myx, myy, mtx, mty, fg_col, depth + 1);
+        }
+    }
+
+    vein _colrv1_find_base(fid: stone, bgl: stone, gid: stone) -> stone {
+        if (bgl <= 0) { return -1; }
+        forge b = F_buf[fid];
+        forge cnt = _u32(b, bgl);
+        forge lo = 0; forge hi = cnt - 1;
+        while (lo <= hi) {
+            forge mid = (lo + hi) >> 1;
+            forge o = bgl + 4 + mid * 6;
+            forge g = _u16(b, o);
+            if (gid < g) { hi = mid - 1; }
+            else if (gid > g) { lo = mid + 1; }
+            else { return bgl + _u32(b, o + 2); }
+        }
+        return -1;
+    }
+
+    // renderiza emoji colorido via COLR v0/v1 + CPAL no buffer out (w x h)
+    vein _render_colr(fid: stone, gid: stone, sz: stone, out: stone, w: stone, h: stone, ox: crystal, base_y: crystal, fg_col: stone) -> bool {
+        if (F_colr[fid] < 0 || F_cpal[fid] < 0) { return false; }
+        forge b = F_buf[fid];
+        forge co = F_colr[fid];
+        forge ver = _u16(b, co);
+        forge sc = (sz * 1.0) / (F_upem[fid] * 1.0);
+        // tenta COLR v1 primeiro
+        if (ver >= 1) {
+            forge bgl_rel = _u32(b, co + 14);
+            forge ll_rel = _u32(b, co + 18);
+            if (bgl_rel > 0) {
+                forge bgl = co + bgl_rel;
+                forge ll = 0;
+                if (ll_rel > 0) { ll = co + ll_rel; }
+                forge po = _colrv1_find_base(fid, bgl, gid);
+                if (po > 0) {
+                    _colrv1_eval(fid, out, w, h, po, ll, bgl, sc, 0.0, 0.0, 0.0 - sc, ox, base_y, fg_col, 0);
+                    return true;
+                }
+            }
+        }
+        // COLR v0
+        forge nbase = _u16(b, co + 2);
+        forge off_base = co + _u32(b, co + 4);
+        forge off_lay = co + _u32(b, co + 8);
+        forge lo = 0; forge hi = nbase - 1;
+        while (lo <= hi) {
+            forge mid = (lo + hi) >> 1;
+            forge o = off_base + mid * 6;
+            forge g = _u16(b, o);
+            if (gid < g) { hi = mid - 1; }
+            else if (gid > g) { lo = mid + 1; }
+            else {
+                forge first = _u16(b, o + 2);
+                forge cnt = _u16(b, o + 4);
+                forge i = 0;
+                while (i < cnt) {
+                    forge loff = off_lay + (first + i) * 4;
+                    forge lgid = _u16(b, loff);
+                    forge pidx = _u16(b, loff + 2);
+                    forge col = _cpal_color(fid, pidx, fg_col, 1.0);
+                    _edges_clear();
+                    _glyf_collect(fid, lgid, sc, 0.0, 0.0, 0.0 - sc, ox, base_y, 0);
+                    _raster_fill(out, w, h, col);
+                    i++;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ── CBDT / CBLC Color Emoji (PNG embutido — Android NotoColorEmoji.ttf) ──
+    vein _render_cbdt(fid: stone, gid: stone, sz: stone, out: stone, w: stone, h: stone, ox: crystal, top_y: crystal) -> bool {
+        if (F_cblc[fid] < 0 || F_cbdt[fid] < 0) { return false; }
+        forge b = F_buf[fid];
+        forge cblc = F_cblc[fid];
+        forge cbdt = F_cbdt[fid];
+        forge nstrikes = _u32(b, cblc + 4);
+        if (nstrikes <= 0) { return false; }
+        // pega o primeiro strike disponivel (tipicamente 109x109 PNG em NotoColorEmoji)
+        forge st = cblc + 8;
+        forge idx_arr = cblc + _u32(b, st);
+        forge nsub = _u32(b, st + 8);
+        forge i = 0;
+        while (i < nsub) {
+            forge so = idx_arr + i * 8;
+            forge g0 = _u16(b, so);
+            forge g1 = _u16(b, so + 2);
+            if (gid >= g0 && gid <= g1) {
+                forge sub = idx_arr + _u32(b, so + 4);
+                forge ifmt = _u16(b, sub);
+                forge imgfmt = _u16(b, sub + 2);
+                forge base_off = _u32(b, sub + 4);
+                forge goff = -1;
+                forge glen = 0;
+                if (ifmt == 1) {
+                    forge o0 = _u32(b, sub + 8 + (gid - g0) * 4);
+                    forge o1 = _u32(b, sub + 8 + (gid - g0 + 1) * 4);
+                    goff = cbdt + base_off + o0;
+                    glen = o1 - o0;
+                } else if (ifmt == 3) {
+                    forge o0 = _u16(b, sub + 8 + (gid - g0) * 2);
+                    forge o1 = _u16(b, sub + 8 + (gid - g0 + 1) * 2);
+                    goff = cbdt + base_off + o0;
+                    glen = o1 - o0;
+                }
+                if (goff > 0 && glen > 8 && (imgfmt == 17 || imgfmt == 18 || imgfmt == 19)) {
+                    forge hdr = 0;
+                    if (imgfmt == 17) { hdr = 5; }
+                    else if (imgfmt == 18) { hdr = 8; }
+                    forge png_len = _u32(b, goff + hdr);
+                    forge png_ptr = goff + hdr + 4;
+                    if (png_len > 8 && png_ptr + png_len <= F_len[fid]) {
+                        forge pid = png.decode(b + png_ptr, png_len);
+                        if (pid >= 0) {
+                            forge pw = png.width(pid);
+                            forge ph = png.height(pid);
+                            forge src: stone = png.img_px[pid];
+                            forge dst_w = sz;
+                            forge dst_h = (ph * sz) / pw;
+                            forge dx0 = ox as stone;
+                            forge dy0 = top_y as stone;
+                            forge py = 0;
+                            while (py < dst_h) {
+                                forge gy = dy0 + py;
+                                if (gy >= 0 && gy < h) {
+                                    forge sy = (py * ph) / dst_h;
+                                    forge px = 0;
+                                    while (px < dst_w) {
+                                        forge gx = dx0 + px;
+                                        if (gx >= 0 && gx < w) {
+                                            forge sx = (px * pw) / dst_w;
+                                            forge sp = mem.rd64(src, sy * pw + sx) & 4294967295;
+                                            mem.wr32(out, gy * w + gx, _over_px(mem.rd32(out, gy * w + gx), sp));
+                                        }
+                                        px++;
+                                    }
+                                }
+                                py++;
+                            }
+                            mem.free(src);
+                            png.img_px[pid] = 0;
+                            return true;
+                        }
+                    }
+                }
+            }
+            i++;
+        }
+        return false;
+    }
+
+    // ── Variable CFF2 (fvar + ItemVariationStore + CharString VM) ────────
+    // calcula coordenada normalizada do eixo 0 (wght) em [-1.0 .. +1.0]
+    vein _fvar_norm_wght(fid: stone, wght: crystal) -> crystal {
+        forge fv = F_fvar[fid];
+        if (fv < 0) { return 0.0; }
+        forge b = F_buf[fid];
+        forge ax_off = fv + _u16(b, fv + 4);
+        forge nax = _u16(b, fv + 8);
+        forge ax_sz = _u16(b, fv + 10);
+        forge i = 0;
+        while (i < nax) {
+            forge o = ax_off + i * ax_sz;
+            // 'wght' = 119, 103, 104, 116
+            if (_tag(b, o, 119, 103, 104, 116)) {
+                forge mn = _f16d16(b, o + 4);
+                forge df = _f16d16(b, o + 8);
+                forge mx = _f16d16(b, o + 12);
+                if (wght <= df) {
+                    if (df <= mn) { return 0.0; }
+                    forge v = (wght - df) / (df - mn);
+                    if (v < -1.0) { return -1.0; }
+                    return v;
+                } else {
+                    if (mx <= df) { return 0.0; }
+                    forge v = (wght - df) / (mx - df);
+                    if (v > 1.0) { return 1.0; }
+                    return v;
+                }
+            }
+            i++;
+        }
+        return 0.0;
+    }
+
+    // calcula escalares das regioes de um subtable ItemVariationData para `vsindex`
+    forge _vs_scalars: Array<crystal> = [];
+
+    vein _c2_eval_vstore(fid: stone, vsidx: stone, coord0: crystal) -> void {
+        _vs_scalars = [];
+        forge vs = F_c2_vstore[fid];
+        if (vs < 0) { return; }
+        forge b = F_buf[fid];
+        // CFF2 VariationStore tem prefixo u16 length (+0), seguido de ItemVariationStore (+2)
+        forge ivs = vs + 2;
+        forge rl_off = ivs + _u32(b, ivs + 2);
+        forge ndata = _u16(b, ivs + 6);
+        if (vsidx < 0 || vsidx >= ndata) { return; }
+        forge ivd = ivs + _u32(b, ivs + 8 + vsidx * 4);
+        forge nreg_idx = _u16(b, ivd + 4);
+        forge naxes = _u16(b, rl_off);
+        forge nregs = _u16(b, rl_off + 2);
+        forge i = 0;
+        while (i < nreg_idx) {
+            forge ri = _u16(b, ivd + 6 + i * 2);
+            forge sc = 1.0;
+            if (ri >= 0 && ri < nregs && naxes > 0) {
+                forge ro = rl_off + 4 + ri * naxes * 6;
+                forge s0 = _f2d14(b, ro);
+                forge pk = _f2d14(b, ro + 2);
+                forge e0 = _f2d14(b, ro + 4);
+                if (pk == 0.0) { sc = 1.0; }
+                else if (coord0 < s0 || coord0 > e0) { sc = 0.0; }
+                else if (coord0 == pk) { sc = 1.0; }
+                else if (coord0 < pk) { sc = (coord0 - s0) / (pk - s0); }
+                else { sc = (e0 - coord0) / (e0 - pk); }
+            } else {
+                sc = 0.0;
+            }
+            ofs_array_push(_vs_scalars, sc);
+            i++;
+        }
+    }
+
+    // estado da VM CFF2 CharString
+    forge _c2_stk: Array<crystal> = [];
+    forge _c2_x: crystal = 0.0;
+    forge _c2_y: crystal = 0.0;
+    forge _c2_sx: crystal = 0.0;
+    forge _c2_sy: crystal = 0.0;
+    forge _c2_open: bool = false;
+    forge _c2_sc: crystal = 1.0;
+    forge _c2_ox: crystal = 0.0;
+    forge _c2_by: crystal = 0.0;
+    forge _c2_nhints: stone = 0;
+    forge _c2_coord0: crystal = 0.0;
+
+    vein _c2_tx(x: crystal) -> crystal { return _c2_ox + x * _c2_sc; }
+    vein _c2_ty(y: crystal) -> crystal { return _c2_by - y * _c2_sc; }
+
+    vein _c2_close() -> void {
+        if (_c2_open) {
+            _edge_add(_c2_tx(_c2_x), _c2_ty(_c2_y), _c2_tx(_c2_sx), _c2_ty(_c2_sy));
+            _c2_open = false;
+        }
+    }
+
+    vein _c2_move(dx: crystal, dy: crystal) -> void {
+        _c2_close();
+        _c2_x = _c2_x + dx;
+        _c2_y = _c2_y + dy;
+        _c2_sx = _c2_x;
+        _c2_sy = _c2_y;
+        _c2_open = true;
+    }
+
+    vein _c2_line(dx: crystal, dy: crystal) -> void {
+        forge nx = _c2_x + dx;
+        forge ny = _c2_y + dy;
+        _edge_add(_c2_tx(_c2_x), _c2_ty(_c2_y), _c2_tx(nx), _c2_ty(ny));
+        _c2_x = nx; _c2_y = ny;
+    }
+
+    vein _c2_curve(dx1: crystal, dy1: crystal, dx2: crystal, dy2: crystal, dx3: crystal, dy3: crystal) -> void {
+        forge x1 = _c2_x + dx1; forge y1 = _c2_y + dy1;
+        forge x2 = x1 + dx2;    forge y2 = y1 + dy2;
+        forge x3 = x2 + dx3;    forge y3 = y2 + dy3;
+        _cubic_add(_c2_tx(_c2_x), _c2_ty(_c2_y), _c2_tx(x1), _c2_ty(y1), _c2_tx(x2), _c2_ty(y2), _c2_tx(x3), _c2_ty(y3));
+        _c2_x = x3; _c2_y = y3;
+    }
+
+    vein _c2_bias(idx_off: stone, b: stone) -> stone {
+        if (idx_off < 0) { return 0; }
+        forge n = _u32(b, idx_off);
+        if (n < 1240) { return 107; }
+        if (n < 33900) { return 1131; }
+        return 32768;
+    }
+
+    vein _c2_exec(fid: stone, s: stone, e: stone, depth: stone) -> void {
+        if (depth > 12) { return; }
+        forge b = F_buf[fid];
+        forge p = s;
+        while (p < e) {
+            forge b0 = _u8(b, p);
+            if (b0 >= 32 && b0 <= 246) {
+                ofs_array_push(_c2_stk, (b0 - 139) * 1.0); p++;
+            } else if (b0 >= 247 && b0 <= 250) {
+                ofs_array_push(_c2_stk, ((b0 - 247) * 256 + _u8(b, p + 1) + 108) * 1.0); p = p + 2;
+            } else if (b0 >= 251 && b0 <= 254) {
+                ofs_array_push(_c2_stk, (0 - (b0 - 251) * 256 - _u8(b, p + 1) - 108) * 1.0); p = p + 2;
+            } else if (b0 == 28) {
+                ofs_array_push(_c2_stk, _s16(b, p + 1) * 1.0); p = p + 3;
+            } else if (b0 == 255) {
+                ofs_array_push(_c2_stk, _f16d16(b, p + 1)); p = p + 5;
+            } else {
+                p++;
+                forge n = ofs_array_len(_c2_stk);
+                if (b0 == 1 || b0 == 3 || b0 == 18 || b0 == 23) {
+                    _c2_nhints = _c2_nhints + (n / 2);
+                    _c2_stk = [];
+                } else if (b0 == 19 || b0 == 20) {
+                    _c2_nhints = _c2_nhints + (n / 2);
+                    p = p + ((_c2_nhints + 7) / 8);
+                    _c2_stk = [];
+                } else if (b0 == 15) {
+                    // vsindex
+                    if (n >= 1) { _c2_eval_vstore(fid, _c2_stk[n - 1] as stone, _c2_coord0); }
+                    _c2_stk = [];
+                } else if (b0 == 16) {
+                    // blend: K argumentos + K*numRegs deltas + K no topo!
+                    if (n >= 1) {
+                        forge K = _c2_stk[n - 1] as stone;
+                        forge nr = ofs_array_len(_vs_scalars);
+                        forge total = K * (1 + nr) + 1;
+                        if (K > 0 && n >= total) {
+                            forge base_i = n - total;
+                            forge d_start = base_i + K;
+                            forge ki = 0;
+                            while (ki < K) {
+                                forge v = _c2_stk[base_i + ki];
+                                forge ri = 0;
+                                while (ri < nr) {
+                                    v = v + _c2_stk[d_start + ki * nr + ri] * _vs_scalars[ri];
+                                    ri++;
+                                }
+                                _c2_stk[base_i + ki] = v;
+                                ki++;
+                            }
+                            forge pop_n = K * nr + 1;
+                            forge pk = 0;
+                            while (pk < pop_n) { ofs_array_pop(_c2_stk); pk++; }
+                        }
+                    }
+                } else if (b0 == 10 || b0 == 29) {
+                    // callsubr / callgsubr
+                    if (n >= 1) {
+                        forge idx_off = F_c2_lsub[fid];
+                        if (b0 == 29) { idx_off = F_c2_gsubr[fid]; }
+                        forge sub_i = (_c2_stk[n - 1] as stone) + _c2_bias(idx_off, b);
+                        ofs_array_pop(_c2_stk);
+                        if (_c2_idx_get(b, idx_off, sub_i)) {
+                            _c2_exec(fid, _idx_s, _idx_e, depth + 1);
+                        }
+                    }
+                } else if (b0 == 21 && n >= 2) {
+                    _c2_move(_c2_stk[0], _c2_stk[1]); _c2_stk = [];
+                } else if (b0 == 22 && n >= 1) {
+                    _c2_move(_c2_stk[0], 0.0); _c2_stk = [];
+                } else if (b0 == 4 && n >= 1) {
+                    _c2_move(0.0, _c2_stk[0]); _c2_stk = [];
+                } else if (b0 == 5) {
+                    forge i = 0;
+                    while (i + 1 < n) { _c2_line(_c2_stk[i], _c2_stk[i + 1]); i = i + 2; }
+                    _c2_stk = [];
+                } else if (b0 == 6) {
+                    forge i = 0; forge horiz = true;
+                    while (i < n) {
+                        if (horiz) { _c2_line(_c2_stk[i], 0.0); } else { _c2_line(0.0, _c2_stk[i]); }
+                        horiz = !horiz; i++;
+                    }
+                    _c2_stk = [];
+                } else if (b0 == 7) {
+                    forge i = 0; forge horiz = false;
+                    while (i < n) {
+                        if (horiz) { _c2_line(_c2_stk[i], 0.0); } else { _c2_line(0.0, _c2_stk[i]); }
+                        horiz = !horiz; i++;
+                    }
+                    _c2_stk = [];
+                } else if (b0 == 8) {
+                    forge i = 0;
+                    while (i + 5 < n) { _c2_curve(_c2_stk[i], _c2_stk[i + 1], _c2_stk[i + 2], _c2_stk[i + 3], _c2_stk[i + 4], _c2_stk[i + 5]); i = i + 6; }
+                    _c2_stk = [];
+                } else if (b0 == 24) {
+                    forge i = 0;
+                    while (i + 7 < n) { _c2_curve(_c2_stk[i], _c2_stk[i + 1], _c2_stk[i + 2], _c2_stk[i + 3], _c2_stk[i + 4], _c2_stk[i + 5]); i = i + 6; }
+                    if (i + 1 < n) { _c2_line(_c2_stk[i], _c2_stk[i + 1]); }
+                    _c2_stk = [];
+                } else if (b0 == 25) {
+                    forge i = 0;
+                    while (i + 7 < n) { _c2_line(_c2_stk[i], _c2_stk[i + 1]); i = i + 2; }
+                    if (i + 5 < n) { _c2_curve(_c2_stk[i], _c2_stk[i + 1], _c2_stk[i + 2], _c2_stk[i + 3], _c2_stk[i + 4], _c2_stk[i + 5]); }
+                    _c2_stk = [];
+                } else if (b0 == 26) {
+                    // vvcurveto
+                    forge i = 0; forge dx1 = 0.0;
+                    if ((n & 1) == 1) { dx1 = _c2_stk[0]; i = 1; }
+                    while (i + 3 < n) {
+                        _c2_curve(dx1, _c2_stk[i], _c2_stk[i + 1], _c2_stk[i + 2], 0.0, _c2_stk[i + 3]);
+                        dx1 = 0.0; i = i + 4;
+                    }
+                    _c2_stk = [];
+                } else if (b0 == 27) {
+                    // hhcurveto
+                    forge i = 0; forge dy1 = 0.0;
+                    if ((n & 1) == 1) { dy1 = _c2_stk[0]; i = 1; }
+                    while (i + 3 < n) {
+                        _c2_curve(_c2_stk[i], dy1, _c2_stk[i + 1], _c2_stk[i + 2], _c2_stk[i + 3], 0.0);
+                        dy1 = 0.0; i = i + 4;
+                    }
+                    _c2_stk = [];
+                } else if (b0 == 30) {
+                    // vhcurveto
+                    forge i = 0; forge vert = true;
+                    while (i + 3 < n) {
+                        forge last_ex = 0.0;
+                        if (i + 5 == n) { last_ex = _c2_stk[i + 4]; }
+                        if (vert) { _c2_curve(0.0, _c2_stk[i], _c2_stk[i + 1], _c2_stk[i + 2], _c2_stk[i + 3], last_ex); }
+                        else { _c2_curve(_c2_stk[i], 0.0, _c2_stk[i + 1], _c2_stk[i + 2], last_ex, _c2_stk[i + 3]); }
+                        vert = !vert; i = i + 4;
+                        if (i + 1 == n) { i++; }
+                    }
+                    _c2_stk = [];
+                } else if (b0 == 31) {
+                    // hvcurveto
+                    forge i = 0; forge horiz = true;
+                    while (i + 3 < n) {
+                        forge last_ex = 0.0;
+                        if (i + 5 == n) { last_ex = _c2_stk[i + 4]; }
+                        if (horiz) { _c2_curve(_c2_stk[i], 0.0, _c2_stk[i + 1], _c2_stk[i + 2], last_ex, _c2_stk[i + 3]); }
+                        else { _c2_curve(0.0, _c2_stk[i], _c2_stk[i + 1], _c2_stk[i + 2], _c2_stk[i + 3], last_ex); }
+                        horiz = !horiz; i = i + 4;
+                        if (i + 1 == n) { i++; }
+                    }
+                    _c2_stk = [];
+                } else if (b0 == 12 && p < e) {
+                    forge op2 = _u8(b, p); p++;
+                    if (op2 == 35 && n >= 12) {
+                        _c2_curve(_c2_stk[0], _c2_stk[1], _c2_stk[2], _c2_stk[3], _c2_stk[4], _c2_stk[5]);
+                        _c2_curve(_c2_stk[6], _c2_stk[7], _c2_stk[8], _c2_stk[9], _c2_stk[10], _c2_stk[11]);
+                    } else if (op2 == 34 && n >= 7) {
+                        _c2_curve(_c2_stk[0], 0.0, _c2_stk[1], _c2_stk[2], _c2_stk[3], 0.0);
+                        _c2_curve(_c2_stk[4], 0.0, _c2_stk[5], 0.0 - _c2_stk[2], _c2_stk[6], 0.0);
+                    }
+                    _c2_stk = [];
+                } else {
+                    _c2_stk = [];
+                }
+            }
+        }
+    }
+
+    // renderiza um glifo CFF2 variavel (peso `wght`: 100..900) no buffer RGBA out (w x h)
+    vein render_cff2_glyph(fid: stone, cp: stone, sz: stone, wght: crystal, out: stone, w: stone, h: stone, ox: crystal, base_y: crystal, col: stone) -> bool {
+        if (!has_cff2(fid) || F_c2_cs[fid] < 0) { return false; }
+        forge gid = glyph_id(fid, cp);
+        if (gid <= 0) { return false; }
+        forge b = F_buf[fid];
+        if (!_c2_idx_get(b, F_c2_cs[fid], gid)) { return false; }
+        _edges_clear();
+        _c2_stk = [];
+        _c2_x = 0.0; _c2_y = 0.0; _c2_sx = 0.0; _c2_sy = 0.0; _c2_open = false;
+        _c2_sc = (sz * 1.0) / (F_upem[fid] * 1.0);
+        _c2_ox = ox; _c2_by = base_y;
+        _c2_nhints = 0;
+        _c2_coord0 = _fvar_norm_wght(fid, wght);
+        _c2_eval_vstore(fid, 0, _c2_coord0);
+        _c2_exec(fid, _idx_s, _idx_e, 0);
+        _c2_close();
+        _raster_fill(out, w, h, col);
+        return ofs_array_len(_ex0) > 0;
+    }
+
+    // ── descoberta automatica da fonte Color Emoji do sistema ────────────
+    vein emoji_font() -> stone {
+        if (_emoji_fid != -2) { return _emoji_fid; }
+        forge cands: Array<obsidian> = [
+            "/usr/share/fonts/google-noto-color-emoji-fonts/Noto-COLRv1.ttf",
+            "/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf",
+            "/usr/share/fonts/noto-color-emoji/NotoColorEmoji.ttf",
+            "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+            "/system/fonts/NotoColorEmoji.ttf",
+            "C:/Windows/Fonts/seguiemj.ttf"
+        ];
+        forge i = 0;
+        while (i < ofs_array_len(cands)) {
+            forge f = load(cands[i]);
+            if (f >= 0 && has_color_emoji(f)) {
+                _emoji_fid = f;
+                return f;
+            }
+            i++;
+        }
+        _emoji_fid = -1;
+        return -1;
+    }
+
+    vein is_emoji_cp(cp: stone) -> bool {
+        if (cp >= 126976 && cp <= 129791) { return true; } // U+1F000..U+1FAFF
+        if (cp >= 9728 && cp <= 10175) { return true; }    // U+2600..U+27BF
+        if (cp >= 8986 && cp <= 9215) { return true; }     // U+231A..U+23FF
+        return false;
+    }
+
+    // renderiza um codepoint emoji colorido em buffer RGBA out (w x h)
+    vein render_emoji(cp: stone, sz: stone, out: stone, w: stone, h: stone, ox: crystal, top_y: crystal, base_y: crystal, fg_col: stone) -> bool {
+        forge fid = emoji_font();
+        if (fid < 0) { return false; }
+        forge gid = glyph_id(fid, cp);
+        if (gid <= 0) { return false; }
+        if (_render_colr(fid, gid, sz, out, w, h, ox, base_y, fg_col)) { return true; }
+        if (_render_cbdt(fid, gid, sz, out, w, h, ox, top_y)) { return true; }
+        return false;
+    }
+}

@@ -100,20 +100,59 @@ namespace text {
         return _font_ids[slot];
     }
 
+    // decodifica codepoint UTF-8 em s[i..], devolvendo o proximo indice em _u8_next
+    forge _u8_next: stone = 0;
+    vein _utf8_cp(s: obsidian, i: stone) -> stone {
+        forge n = sys.len(s);
+        forge b0 = sys.ch(s, i);
+        if (b0 < 128) { _u8_next = i + 1; return b0; }
+        if ((b0 & 224) == 192 && i + 1 < n) {
+            _u8_next = i + 2;
+            return ((b0 & 31) << 6) | (sys.ch(s, i + 1) & 63);
+        }
+        if ((b0 & 240) == 224 && i + 2 < n) {
+            _u8_next = i + 3;
+            return ((b0 & 15) << 12) | ((sys.ch(s, i + 1) & 63) << 6) | (sys.ch(s, i + 2) & 63);
+        }
+        if ((b0 & 248) == 240 && i + 3 < n) {
+            _u8_next = i + 4;
+            return ((b0 & 7) << 18) | ((sys.ch(s, i + 1) & 63) << 12) | ((sys.ch(s, i + 2) & 63) << 6) | (sys.ch(s, i + 3) & 63);
+        }
+        _u8_next = i + 1;
+        return b0;
+    }
+
+    vein _has_emoji(s: obsidian) -> bool {
+        forge i = 0;
+        forge n = sys.len(s);
+        while (i < n) {
+            forge cp = _utf8_cp(s, i);
+            if (font_ext.is_emoji_cp(cp)) { return true; }
+            i = _u8_next;
+        }
+        return false;
+    }
+
     // ── medida ──────────────────────────────────────────────────────────
     vein _line_w(t: stone, f: stone, sz: stone, s: obsidian) -> crystal {
         if (doc.T_family[t] == 4) { return sys.len(s) * 6.0 * sys.maxi(sz / 8, 1); }
         if (f < 0) { return sys.len(s) * sz * 0.6; }
         forge sp = doc.T_spacing[t];
-        if (sp == 0.0) { return ttf.width(f, sz, s) * 1.0; }
-        // com espacamento: soma por caractere (UTF-8)
+        if (sp == 0.0 && !_has_emoji(s)) { return ttf.width(f, sz, s) * 1.0; }
+        // com espacamento ou emojis coloridos: soma por codepoint UTF-8
         forge w = 0.0;
         forge i = 0;
         forge n = sys.len(s);
         while (i < n) {
-            forge j = i + 1;
-            while (j < n && (sys.ch(s, j) & 192) == 128) { j++; }
-            w = w + ttf.width(f, sz, sys.sub(s, i, j - i)) + sp;
+            forge cp = _utf8_cp(s, i);
+            forge j = _u8_next;
+            if (cp == 65039 || cp == 8205) {
+                // variation selector / ZWJ: largura 0
+            } else if (font_ext.is_emoji_cp(cp)) {
+                w = w + (sz * 1.08) + sp;
+            } else {
+                w = w + ttf.width(f, sz, sys.sub(s, i, j - i)) + sp;
+            }
             i = j;
         }
         return w;
@@ -187,18 +226,24 @@ namespace text {
             } else {
                 forge base = top + ttf.ascent(f, sz) + (lh - sz) / 2.0;
                 forge sp = doc.T_spacing[t];
-                if (sp == 0.0) {
+                if (sp == 0.0 && !_has_emoji(s)) {
                     ttf.draw(cv, f, sz, x, base as stone, s, 16777215);
                 } else {
                     forge i2 = 0;
                     forge n = sys.len(s);
                     forge cx = x;
                     while (i2 < n) {
-                        forge j = i2 + 1;
-                        while (j < n && (sys.ch(s, j) & 192) == 128) { j++; }
-                        forge g = sys.sub(s, i2, j - i2);
-                        ttf.draw(cv, f, sz, cx, base as stone, g, 16777215);
-                        cx = cx + ttf.width(f, sz, g) + sp;
+                        forge cp = _utf8_cp(s, i2);
+                        forge j = _u8_next;
+                        if (cp == 65039 || cp == 8205) {
+                        } else if (font_ext.is_emoji_cp(cp)) {
+                            // espaco reservado para o emoji colorido (desenhado em RGBA em render())
+                            cx = cx + (sz * 1.08) + sp;
+                        } else {
+                            forge g = sys.sub(s, i2, j - i2);
+                            ttf.draw(cv, f, sz, cx, base as stone, g, 16777215);
+                            cx = cx + ttf.width(f, sz, g) + sp;
+                        }
                         i2 = j;
                     }
                 }
@@ -242,6 +287,46 @@ namespace text {
             y++;
         }
         canvas.destroy(cv);
+        // sobrepoe emojis coloridos (COLR v0/v1 + CPAL / CBDT PNG) em RGBA real
+        if (_has_emoji(doc.T_text[t])) {
+            forge sz_e = sys.maxi(doc.T_size[t] as stone, 4);
+            forge fam_e = doc.T_family[t];
+            forge f_e = font(fam_e, doc.T_bold[t] != 0, doc.T_italic[t] != 0);
+            forge lines_e = sys.split_lines(doc.T_text[t]);
+            forge lh_e = sz_e * doc.T_lineh[t];
+            forge sp_e = doc.T_spacing[t];
+            forge li_e = 0;
+            while (li_e < ofs_array_len(lines_e)) {
+                forge s_e = lines_e[li_e];
+                if (_has_emoji(s_e)) {
+                    forge lw_e = _line_w(t, f_e, sz_e, s_e);
+                    forge cx_e = pad * 1.0;
+                    if (doc.T_align[t] == 1) { cx_e = pad * 1.0 + (box_w - lw_e) / 2.0; }
+                    if (doc.T_align[t] == 2) { cx_e = pad * 1.0 + box_w - lw_e; }
+                    forge top_e = pad * 1.0 + li_e * lh_e;
+                    forge asc_e = sz_e * 0.82;
+                    if (f_e >= 0) { asc_e = ttf.ascent(f_e, sz_e) * 1.0; }
+                    forge base_e = top_e + asc_e + (lh_e - sz_e) / 2.0;
+                    forge ie = 0;
+                    forge ne = sys.len(s_e);
+                    while (ie < ne) {
+                        forge cp_e = _utf8_cp(s_e, ie);
+                        forge je = _u8_next;
+                        if (cp_e == 65039 || cp_e == 8205) {
+                        } else if (font_ext.is_emoji_cp(cp_e)) {
+                            font_ext.render_emoji(cp_e, sz_e, tmp, bw, bh, cx_e, top_e, base_e, color.with_alpha(c, sys.clampi(sys.roundi(op * 255.0), 0, 255)));
+                            cx_e = cx_e + (sz_e * 1.08) + sp_e;
+                        } else if (f_e >= 0) {
+                            cx_e = cx_e + ttf.width(f_e, sz_e, sys.sub(s_e, ie, je - ie)) + sp_e;
+                        } else {
+                            cx_e = cx_e + sz_e * 0.6 + sp_e;
+                        }
+                        ie = je;
+                    }
+                }
+                li_e++;
+            }
+        }
         forge rot = doc.T_rot[t];
         forge ox = (doc.T_x[t] as stone) - pad;
         forge oy = (doc.T_y[t] as stone) - pad;

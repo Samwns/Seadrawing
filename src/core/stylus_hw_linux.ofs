@@ -1,0 +1,331 @@
+// Seadrawing — stylus_hw_linux: pressao & tilt reais no Linux.
+// 1) X11 XInput2 (libXi.so.6 via dlopen/dlsym): le XIQueryDevice valuators
+//    em tempo real (Abs Pressure, Abs Tilt X, Abs Tilt Y) sem interferir em x11win.poll().
+// 2) Linux evdev (/dev/input/event0..31 via open/ioctl non-blocking): funciona em
+//    Wayland E X11 para Wacom, Huion, XP-Pen, Gaomon, Surface (EVIOCGABS + EVIOCGKEY).
+
+claim rift, abyss
+
+attach {ofswin}
+attach {F:../../lib/mem.ofs}
+
+rift vein _stx_open(path: obsidian, flags: i32) -> i32 bind "open" abi c
+rift vein _stx_close(fd: i32) -> i32 bind "close" abi c
+rift vein _stx_ioctl(fd: i32, req: u64, arg: *stone) -> i32 bind "ioctl" abi c
+
+namespace stylus_hw {
+    forge _inited: bool = false;
+
+    // ── X11 XInput2 (libXi.so.6) ─────────────────────────────────────────
+    forge _xi_lib: stone = 0;
+    forge _x11_lib: stone = 0;
+    forge _fn_xi_ver: stone = 0;
+    forge _fn_xi_qdev: stone = 0;
+    forge _fn_xi_free: stone = 0;
+    forge _fn_xatom_name: stone = 0;
+    forge _fn_xfree: stone = 0;
+    forge _xi_ok: bool = false;
+    forge _xi_dev: stone = -1;
+    forge _xi_eraser_dev: stone = -1;
+    forge _xi_p_num: stone = -1;
+    forge _xi_p_min: crystal = 0.0;
+    forge _xi_p_max: crystal = 1.0;
+    forge _xi_tx_num: stone = -1;
+    forge _xi_tx_min: crystal = -60.0;
+    forge _xi_tx_max: crystal = 60.0;
+    forge _xi_ty_num: stone = -1;
+    forge _xi_ty_min: crystal = -60.0;
+    forge _xi_ty_max: crystal = 60.0;
+    forge _xi_scratch: stone = 0;
+
+    // ── Linux evdev (/dev/input/event*) ──────────────────────────────────
+    forge _ev_fd: stone = -1;
+    forge _ev_p_min: crystal = 0.0;
+    forge _ev_p_max: crystal = 2048.0;
+    forge _ev_has_tx: bool = false;
+    forge _ev_tx_min: crystal = -60.0;
+    forge _ev_tx_max: crystal = 60.0;
+    forge _ev_has_ty: bool = false;
+    forge _ev_ty_min: crystal = -60.0;
+    forge _ev_ty_max: crystal = 60.0;
+    forge _ev_buf: stone = 0;
+
+    vein _r32s(addr: stone) -> stone {
+        forge v = mem.rd32(addr, 0);
+        if (v >= 2147483648) { return v - 4294967296; }
+        return v;
+    }
+
+    vein _rf64(addr: stone) -> crystal {
+        fracture {
+            forge p: *crystal = addr as *crystal;
+            return *p;
+        }
+    }
+
+    vein _cstr_at(addr: stone) -> obsidian {
+        if (addr == 0) { return ""; }
+        fracture { return (addr as obsidian) + ""; }
+    }
+
+    // ── inicializa evdev (Wayland + X11) ─────────────────────────────────
+    abyss vein _init_evdev() -> void {
+        if (_ev_buf == 0) { _ev_buf = mem.zalloc(256); }
+        // EVIOCGBIT(EV_ABS=3, 8) = 0x80084523 = 2148025635
+        // EVIOCGABS(ABS_PRESSURE=24) = 0x80184558 = 2149074264
+        // EVIOCGABS(ABS_TILT_X=26)   = 0x8018455a = 2149074266
+        // EVIOCGABS(ABS_TILT_Y=27)   = 0x8018455b = 2149074267
+        // EVIOCGNAME(64)             = 0x80404506 = 2151695622
+        forge i = 0;
+        while (i < 32 && _ev_fd < 0) {
+            forge p = "/dev/input/event" + sys.itos(i);
+            // O_RDONLY | O_NONBLOCK = 2048
+            forge fd = _stx_open(p, 2048 as i32) as stone;
+            if (fd >= 0) {
+                sys.zero(_ev_buf, 64);
+                forge rc: i32 = -1 as i32;
+                fracture { rc = _stx_ioctl(fd as i32, 2148025635 as u64, _ev_buf as *stone); }
+                if (rc >= (0 as i32)) {
+                    forge bits = mem.rd64(_ev_buf, 0);
+                    // bit 24 = ABS_PRESSURE (16777216)
+                    if ((bits & 16777216) != 0) {
+                        // verifica que tambem suporta BTN_TOOL_PEN (bit 320 de EV_KEY)
+                        // EVIOCGBIT(EV_KEY=1, 64) = 0x80404521 = 2151695649
+                        sys.zero(_ev_buf, 64);
+                        forge rc_k: i32 = -1 as i32;
+                        fracture { rc_k = _stx_ioctl(fd as i32, 2151695649 as u64, _ev_buf as *stone); }
+                        forge pen_bit = 0;
+                        if (rc_k >= (0 as i32)) {
+                            // bit 320 = byte 40, bit 0
+                            pen_bit = mem.rd8(_ev_buf, 40) & 1;
+                        }
+                        if (pen_bit != 0) {
+                            _ev_fd = fd;
+                            // le range de pressao (struct input_absinfo: value +0, minimum +4, maximum +8)
+                            sys.zero(_ev_buf, 32);
+                            fracture { _stx_ioctl(fd as i32, 2149074264 as u64, _ev_buf as *stone); }
+                            _ev_p_min = _r32s(_ev_buf + 4) * 1.0;
+                            _ev_p_max = _r32s(_ev_buf + 8) * 1.0;
+                            if (_ev_p_max <= _ev_p_min) { _ev_p_max = _ev_p_min + 2048.0; }
+                            // tilt X (bit 26 = 67108864) e tilt Y (bit 27 = 134217728)
+                            if ((bits & 67108864) != 0) {
+                                sys.zero(_ev_buf, 32);
+                                fracture { _stx_ioctl(fd as i32, 2149074266 as u64, _ev_buf as *stone); }
+                                _ev_tx_min = _r32s(_ev_buf + 4) * 1.0;
+                                _ev_tx_max = _r32s(_ev_buf + 8) * 1.0;
+                                _ev_has_tx = _ev_tx_max > _ev_tx_min;
+                            }
+                            if ((bits & 134217728) != 0) {
+                                sys.zero(_ev_buf, 32);
+                                fracture { _stx_ioctl(fd as i32, 2149074267 as u64, _ev_buf as *stone); }
+                                _ev_ty_min = _r32s(_ev_buf + 4) * 1.0;
+                                _ev_ty_max = _r32s(_ev_buf + 8) * 1.0;
+                                _ev_has_ty = _ev_ty_max > _ev_ty_min;
+                            }
+                            sys.zero(_ev_buf, 80);
+                            forge dname = "Tablet";
+                            fracture {
+                                if (_stx_ioctl(fd as i32, 2151695622 as u64, _ev_buf as *stone) >= (0 as i32)) {
+                                    dname = _cstr_at(_ev_buf);
+                                }
+                            }
+                            stylus.set_detected(dname, "Linux evdev");
+                        } else {
+                            _stx_close(fd as i32);
+                        }
+                    } else {
+                        _stx_close(fd as i32);
+                    }
+                } else {
+                    _stx_close(fd as i32);
+                }
+            }
+            i++;
+        }
+    }
+
+    abyss vein _poll_evdev() -> void {
+        if (_ev_fd < 0) { return; }
+        // EVIOCGKEY(64) = 0x80404518 = 2151695640
+        sys.zero(_ev_buf, 64);
+        forge rc: i32 = -1 as i32;
+        fracture { rc = _stx_ioctl(_ev_fd as i32, 2151695640 as u64, _ev_buf as *stone); }
+        if (rc < (0 as i32)) { return; }
+        // BTN_TOOL_PEN = 320 (byte 40 bit 0), BTN_TOOL_RUBBER = 321 (byte 40 bit 1), BTN_TOUCH = 330 (byte 41 bit 2)
+        forge b40 = mem.rd8(_ev_buf, 40);
+        forge b41 = mem.rd8(_ev_buf, 41);
+        forge pen_in = (b40 & 1) != 0;
+        forge rub_in = (b40 & 2) != 0;
+        forge touching = (b41 & 4) != 0;
+        if (!pen_in && !rub_in && !touching) { return; }
+
+        sys.zero(_ev_buf, 32);
+        fracture { _stx_ioctl(_ev_fd as i32, 2149074264 as u64, _ev_buf as *stone); }
+        forge pv = (_r32s(_ev_buf) * 1.0 - _ev_p_min) / (_ev_p_max - _ev_p_min);
+        forge tx = 0.0;
+        forge ty = 0.0;
+        if (_ev_has_tx) {
+            sys.zero(_ev_buf, 32);
+            fracture { _stx_ioctl(_ev_fd as i32, 2149074266 as u64, _ev_buf as *stone); }
+            forge tvx = _r32s(_ev_buf) * 1.0;
+            tx = ((tvx - _ev_tx_min) / (_ev_tx_max - _ev_tx_min)) * 120.0 - 60.0;
+        }
+        if (_ev_has_ty) {
+            sys.zero(_ev_buf, 32);
+            fracture { _stx_ioctl(_ev_fd as i32, 2149074267 as u64, _ev_buf as *stone); }
+            forge tvy = _r32s(_ev_buf) * 1.0;
+            ty = ((tvy - _ev_ty_min) / (_ev_ty_max - _ev_ty_min)) * 120.0 - 60.0;
+        }
+        forge kind = 2;
+        if (rub_in) { kind = 3; }
+        stylus.feed(pv, tx, ty, kind, "Linux evdev");
+    }
+
+    // ── inicializa X11 XInput2 (libXi.so.6) ──────────────────────────────
+    abyss vein _init_xinput2() -> void {
+        if (ofswin._kind != 1 || x11win._disp == null) { return; }
+        fracture {
+            _xi_lib = dlopen("libXi.so.6", 1) as stone;
+            _x11_lib = dlopen("libX11.so.6", 1) as stone;
+            if (_xi_lib != 0 && _x11_lib != 0) {
+                _fn_xi_ver = dlsym(_xi_lib as *stone, "XIQueryVersion") as stone;
+                _fn_xi_qdev = dlsym(_xi_lib as *stone, "XIQueryDevice") as stone;
+                _fn_xi_free = dlsym(_xi_lib as *stone, "XIFreeDeviceInfo") as stone;
+                _fn_xatom_name = dlsym(_x11_lib as *stone, "XGetAtomName") as stone;
+                _fn_xfree = dlsym(_x11_lib as *stone, "XFree") as stone;
+            }
+        }
+        if (_fn_xi_ver == 0 || _fn_xi_qdev == 0 || _fn_xi_free == 0) { return; }
+        if (_xi_scratch == 0) { _xi_scratch = mem.zalloc(64); }
+        mem.wr32(_xi_scratch, 0, 2);
+        mem.wr32(_xi_scratch, 1, 2);
+        forge dp = 0;
+        fracture { dp = x11win._disp as stone; }
+        forge rc = fault_call(_fn_xi_ver, dp, _xi_scratch, _xi_scratch + 4) & 4294967295;
+        if (rc != 0) { return; }
+        mem.wr32(_xi_scratch, 2, 0);
+        // XIAllDevices = 0
+        forge list = fault_call(_fn_xi_qdev, dp, 0, _xi_scratch + 8);
+        forge ndev = _r32s(_xi_scratch + 8);
+        if (list == 0 || ndev <= 0) { return; }
+        // XIDeviceInfo (x86_64): sizeof = 48
+        //   +0  int deviceid | +8 char* name | +16 int use (4=XISlavePointer)
+        //   +28 int num_classes | +32 XIAnyClassInfo** classes
+        forge di = 0;
+        while (di < ndev) {
+            forge base = list + di * 48;
+            forge dev_id = _r32s(base);
+            forge dname = _cstr_at(mem.rd64(base + 8, 0));
+            forge duse = _r32s(base + 16);
+            forge ncls = _r32s(base + 28);
+            forge clsp = mem.rd64(base + 32, 0);
+            if (duse == 4 && clsp != 0 && ncls > 0) {
+                forge p_num = -1; forge p_mn = 0.0; forge p_mx = 1.0;
+                forge tx_num = -1; forge tx_mn = -60.0; forge tx_mx = 60.0;
+                forge ty_num = -1; forge ty_mn = -60.0; forge ty_mx = 60.0;
+                forge ci = 0;
+                while (ci < ncls) {
+                    forge cptr = mem.rd64(clsp + ci * 8, 0);
+                    if (cptr != 0) {
+                        forge ctype = _r32s(cptr);
+                        // XIValuatorClass = 2: +8 int number | +16 Atom label | +24 double min | +32 double max | +40 double value
+                        if (ctype == 2) {
+                            forge vnum = _r32s(cptr + 8);
+                            forge vatom = mem.rd64(cptr + 16, 0);
+                            forge vmin = _rf64(cptr + 24);
+                            forge vmax = _rf64(cptr + 32);
+                            if (vatom != 0 && _fn_xatom_name != 0) {
+                                forge anp = fault_call(_fn_xatom_name, dp, vatom);
+                                forge aname = sys.lower(_cstr_at(anp));
+                                if (anp != 0 && _fn_xfree != 0) { fault_call(_fn_xfree, anp); }
+                                if (ofs_str_contains(aname, "pressure") && vmax > vmin) {
+                                    p_num = vnum; p_mn = vmin; p_mx = vmax;
+                                } else if (ofs_str_contains(aname, "tilt x") && vmax > vmin) {
+                                    tx_num = vnum; tx_mn = vmin; tx_mx = vmax;
+                                } else if (ofs_str_contains(aname, "tilt y") && vmax > vmin) {
+                                    ty_num = vnum; ty_mn = vmin; ty_mx = vmax;
+                                }
+                            }
+                        }
+                    }
+                    ci++;
+                }
+                if (p_num >= 0) {
+                    forge dn_low = sys.lower(dname);
+                    if (ofs_str_contains(dn_low, "eraser")) {
+                        _xi_eraser_dev = dev_id;
+                    } else if (_xi_dev < 0) {
+                        _xi_dev = dev_id;
+                        _xi_p_num = p_num; _xi_p_min = p_mn; _xi_p_max = p_mx;
+                        _xi_tx_num = tx_num; _xi_tx_min = tx_mn; _xi_tx_max = tx_mx;
+                        _xi_ty_num = ty_num; _xi_ty_min = ty_mn; _xi_ty_max = ty_mx;
+                        _xi_ok = true;
+                        stylus.set_detected(dname, "XInput2");
+                    }
+                }
+            }
+            di++;
+        }
+        fault_call(_fn_xi_free, list);
+    }
+
+    abyss vein _poll_xi_dev(dev_id: stone, kind: stone) -> bool {
+        if (!_xi_ok || dev_id < 0 || x11win._disp == null) { return false; }
+        forge dp = 0;
+        fracture { dp = x11win._disp as stone; }
+        mem.wr32(_xi_scratch, 2, 0);
+        forge info = fault_call(_fn_xi_qdev, dp, dev_id, _xi_scratch + 8);
+        if (info == 0) { return false; }
+        forge ncls = _r32s(info + 28);
+        forge clsp = mem.rd64(info + 32, 0);
+        forge got_p = false;
+        forge pv = 0.0; forge tx = 0.0; forge ty = 0.0;
+        forge ci = 0;
+        while (ci < ncls && clsp != 0) {
+            forge cptr = mem.rd64(clsp + ci * 8, 0);
+            if (cptr != 0 && _r32s(cptr) == 2) {
+                forge vnum = _r32s(cptr + 8);
+                forge val = _rf64(cptr + 40);
+                if (vnum == _xi_p_num && _xi_p_max > _xi_p_min) {
+                    pv = (val - _xi_p_min) / (_xi_p_max - _xi_p_min);
+                    got_p = pv > 0.002;
+                } else if (vnum == _xi_tx_num && _xi_tx_max > _xi_tx_min) {
+                    tx = ((val - _xi_tx_min) / (_xi_tx_max - _xi_tx_min)) * 120.0 - 60.0;
+                } else if (vnum == _xi_ty_num && _xi_ty_max > _xi_ty_min) {
+                    ty = ((val - _xi_ty_min) / (_xi_ty_max - _xi_ty_min)) * 120.0 - 60.0;
+                }
+            }
+            ci++;
+        }
+        fault_call(_fn_xi_free, info);
+        if (got_p) {
+            stylus.feed(pv, tx, ty, kind, "XInput2");
+            return true;
+        }
+        return false;
+    }
+
+    vein init() -> void {
+        if (_inited) { return; }
+        _inited = true;
+        _init_xinput2();
+        if (!_xi_ok) { _init_evdev(); }
+    }
+
+    vein poll() -> void {
+        if (!_inited) { init(); }
+        if (_xi_ok) {
+            if (!_poll_xi_dev(_xi_dev, 2) && _xi_eraser_dev >= 0) {
+                _poll_xi_dev(_xi_eraser_dev, 3);
+            }
+        } else if (_ev_fd >= 0) {
+            _poll_evdev();
+        }
+    }
+
+    vein set_hide_cursor(hide: bool) -> void {}
+    vein hold_z() -> bool { return false; }
+    vein hold_space() -> bool { return false; }
+    vein mid_down() -> bool { return false; }
+    vein right_down() -> bool { return false; }
+}
