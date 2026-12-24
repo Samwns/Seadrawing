@@ -41,7 +41,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang lld llvm curl jq zip unzip \
+            clang lld llvm curl jq zip unzip gcc-mingw-w64-x86-64 \
             libx11-dev libxext-dev libfreetype6-dev libfontconfig1-dev \
             libwayland-dev libxkbcommon-dev
 
@@ -57,6 +57,10 @@ jobs:
           echo "Downloading OFS from $DEB_URL"
           curl -fsSL "$DEB_URL" -o /tmp/ofs.deb
           sudo apt-get install -y /tmp/ofs.deb
+          # Garante wl_gnu_mman.h (usado por wlwin.ofs via xenolith) caso o .deb nao empacote headers .h
+          if [ ! -f /usr/share/ofs/stdlib/wl_gnu_mman.h ]; then
+            printf '#define _GNU_SOURCE 1\n#include <sys/mman.h>\n' | sudo tee /usr/share/ofs/stdlib/wl_gnu_mman.h >/dev/null
+          fi
           ofs version
 
       - name: Run core automated tests
@@ -78,7 +82,6 @@ jobs:
       - name: Build Windows x64 (.exe)
         continue-on-error: true
         run: |
-          sudo apt-get install -y --no-install-recommends lld || true
           ofs build --target windows seadrawing.oal -o dist/seadrawing-windows-x64.exe
           mkdir -p win-pkg/Seadrawing
           cp dist/seadrawing-windows-x64.exe win-pkg/Seadrawing/seadrawing.exe
