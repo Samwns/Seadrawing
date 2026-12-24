@@ -68,6 +68,8 @@ jobs:
           echo "OFS_STDLIB_PATH=/tmp/ofs-repo/ofs/stdlib" >> "$GITHUB_ENV"
           echo "OFS_RUNTIME_WIN=/tmp/magma_win.o" >> "$GITHUB_ENV"
           echo "OFSCC_MAX_CPU_SECONDS=300" >> "$GITHUB_ENV"
+          echo "OFSCC_MAX_MEM=34359738368" >> "$GITHUB_ENV"
+          echo "JAVA_TOOL_OPTIONS=-Xmx512m -XX:ReservedCodeCacheSize=64m" >> "$GITHUB_ENV"
           echo "OFS_PROGRESS=plain" >> "$GITHUB_ENV"
           ofs version
 
