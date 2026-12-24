@@ -61,9 +61,12 @@ jobs:
           if [ ! -f /usr/share/ofs/stdlib/wl_gnu_mman.h ]; then
             printf '#define _GNU_SOURCE 1\n#include <sys/mman.h>\n' | sudo tee /usr/share/ofs/stdlib/wl_gnu_mman.h >/dev/null
           fi
-          # Clona o fonte do OFS para fornecer oalc (OFS_SOURCE) nos builds OAL (Windows x64 e Android APK)
+          # Clona o fonte do OFS para fornecer oalc (OFS_SOURCE), stdlib completa (runtime/magma.ofs + wl_gnu_mman.h) e magma_windows.ll
           git clone --depth 1 https://github.com/Samwns/Obsidian-Fault-Script.git /tmp/ofs-repo
+          llc -mtriple=x86_64-pc-windows-gnu -O2 -filetype=obj /tmp/ofs-repo/ofs/dist/magma_windows.ll -o /tmp/magma_win.o
           echo "OFS_SOURCE=/tmp/ofs-repo/ofs" >> "$GITHUB_ENV"
+          echo "OFS_STDLIB_PATH=/tmp/ofs-repo/ofs/stdlib" >> "$GITHUB_ENV"
+          echo "OFS_RUNTIME_WIN=/tmp/magma_win.o" >> "$GITHUB_ENV"
           ofs version
 
       - name: Run core automated tests
