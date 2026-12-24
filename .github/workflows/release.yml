@@ -67,6 +67,8 @@ jobs:
           echo "OFS_SOURCE=/tmp/ofs-repo/ofs" >> "$GITHUB_ENV"
           echo "OFS_STDLIB_PATH=/tmp/ofs-repo/ofs/stdlib" >> "$GITHUB_ENV"
           echo "OFS_RUNTIME_WIN=/tmp/magma_win.o" >> "$GITHUB_ENV"
+          echo "OFSCC_MAX_CPU_SECONDS=300" >> "$GITHUB_ENV"
+          echo "OFS_PROGRESS=plain" >> "$GITHUB_ENV"
           ofs version
 
       - name: Run core automated tests
