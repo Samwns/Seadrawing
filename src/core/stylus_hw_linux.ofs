@@ -14,6 +14,27 @@ rift vein _stx_close(fd: i32) -> i32 bind "close" abi c
 rift vein _stx_ioctl(fd: i32, req: u64, arg: *stone) -> i32 bind "ioctl" abi c
 
 namespace stylus_hw {
+    vein haptic_tick() -> void {}
+    vein system_dark(fallback: bool) -> bool {
+        forge theme = sys.lower(sys.env("GTK_THEME"));
+        if (sys.len(theme)>0) { return ofs_str_contains(theme,"dark"); }
+        if (ofs_str_contains(sys.lower(sys.env("XDG_CURRENT_DESKTOP")),"kde")) {
+            forge path = sys.env("HOME")+"/.config/kdeglobals";
+            forge config = sys.lower(sys.read_text(path));
+            if (ofs_str_contains(config,"colorscheme=")) {
+                forge lines = sys.split_lines(config);
+                forge i = 0;
+                while (i<ofs_array_len(lines)) {
+                    if (sys.eq(sys.sub(lines[i],0,12),"colorscheme=")) { return ofs_str_contains(lines[i],"dark"); }
+                    i++;
+                }
+            }
+        }
+        forge scheme = sys.run_line("gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null");
+        if (sys.len(scheme)==0) { return fallback; }
+        return ofs_str_contains(scheme,"dark");
+    }
+
     forge _inited: bool = false;
 
     // ── X11 XInput2 (libXi.so.6) ─────────────────────────────────────────

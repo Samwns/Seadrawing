@@ -1,75 +1,91 @@
 # Changelog — Seadrawing
 
-Todas as mudanças notáveis do **Seadrawing** são documentadas neste arquivo.
-Downloads pré-compilados para **Linux x86_64**, **Windows x64** e **Android ARM64 (APK)** ficam em [GitHub Releases](https://github.com/Samwns/Seadrawing/releases).
+Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo e disponíveis também em **Configurações > Changelogs** dentro do aplicativo e na página oficial: https://samwns.github.io/Seadrawing/changelogs.html
 
 ---
 
-## [v0.4.1] — 2026-12-24
+## [v0.4.2] — 2026-12-24 · Modo foco, temas, zoom e exportação
+
+### Traço e pressão
+- Corrigimos a bolinha que podia aparecer ao levantar a caneta. Cada trecho usa a pressão das suas próprias amostras. O afilamento respeita a última pressão registrada, mesmo quando o sinal da caneta termina antes da soltura.
+- Traços curtos terminam onde o usuário soltou o botão ou levantou a caneta. O motor deixou de repetir o primeiro segmento e de acrescentar uma cauda artificial.
+- O estabilizador limita a distância pendente em pixels de tela conforme o zoom. Para aproximar o traço do cursor, reduza **Estabilizador** em **Caneta e pressão** no PC ou **Canvas e desempenho** no Android. O valor zero desativa a estabilização.
 
 ### Novidades
-- **Pincéis Personalizáveis (.sbrush / .gbr / .png)**: salve os ajustes atuais como pincel próprio, exporte e compartilhe arquivos `.sbrush`, importe `.sbrush`, `.gbr` ou pontas `.png` direto na tela de Pincéis com recarregamento automático na pasta de projetos.
-- **Prévia antes de aplicar no Android**: tocar em um pincel no Android exibe a prévia ao vivo do traço e sua descrição antes de confirmar; segurar no pincel (ou tocar em **Usar**) aplica imediatamente.
-- **Aba Marcos & Apoie no app (PC, Windows e Android)**: jornada animada do polvo Seadrawing dentro do próprio app com links e ícones para **LivePix**, **Ko-fi** e **Patreon**.
-- **Pasta de Projetos configurável nas Configurações**: padrão na raiz do celular (`/Seadrawing`) e em `Imagens/Seadrawing` no PC, com suporte nativo a abrir `.sdraw`, `.ora`, `.psd`, `.clip`, `.png`, `.jpg`, `.webp`, `.gif`, `.bmp`, `.tga`, `.qoi`, `.tiff`, `.ico` e `.ppm`.
-- **Roadmap Animado em SVG auto-atualizável em OFS - 3.0** (`tools/gen_roadmap_svg.ofs`) sincronizado automaticamente com `VERSION`.
+- **Modo foco** — abra pelo menu do estúdio ou com F3 no PC. Arraste a borda da bolinha para movê-la livremente ou ative o encaixe. Segure e deslize para escolher uma ferramenta. No segundo círculo, selecione um dos seis pincéis favoritos, uma cor recente ou uma ação de camada. Volte ao centro para cancelar.
+- **Gestos rápidos** — um toque alterna o pincel e a borracha. Dois toques abrem as cores. Arrastar pelo centro ajusta o tamanho na vertical e a opacidade na horizontal.
+- **Temas no Android, Linux e Windows** — edite as paletas clara e escura, use as cores padrão em roxo ou escolha um tema pronto. A prévia mostra os ajustes antes de aplicar. Salve temas com nome, importe ou exporte arquivos `.stheme` e ajuste o arredondamento e a opacidade das gavetas. O contraste do texto é automático. A imagem de fundo e o desfoque ficam fora da obra exportada.
+- **Configurações** — no PC, a barra lateral reúne as categorias e a busca. Janelas estreitas usam um seletor. Pressão e estabilização ficam juntas na primeira seção. No Android, a busca abre as categorias em subtelas. Marcos e Apoia-se têm páginas próprias. A linha do tempo permite abrir detalhes de cada versão e dispensa redesenho contínuo.
+- **Navegador** — abra a gaveta no canto inferior esquerdo e arraste a miniatura para deslocar a vista ampliada.
+- **Camadas e filtros** — toque em Mesclagem e deslize pelos modos para ver o resultado antes de soltar. Duas folhas identificam a ação de duplicar. A comparação de filtros ganhou prévia maior, zoom de 2× e 4× e deslocamento.
+- **Desempenho** — escolha um perfil, limite de quadros por segundo durante gestos, grade de pixels, qualidade da prévia e quantidade de etapas de desfazer. O fundo do estúdio é reutilizado durante a navegação. O PC reconhece o deslocamento com Espaço durante a pintura e ignora novos pedidos de zoom quando o limite é atingido.
+- **Atualizações e apoio** — no Linux, a consulta e o download de atualizações rodam em segundo plano. A verificação ignora versões anteriores. No Windows, o atalho abre as versões publicadas. Os links de apoio e o crédito de Nakimushi abrem no navegador do Android quando disponível.
+- **Pincéis** — três amostras automáticas na cor atual e uma área de teste no estúdio. Toque no título após desenhar para restaurar as amostras.
+- **Zoom no PC e Android** — redução com cobertura de área, pixels nítidos a partir de 800% e grade automática a partir de 1200%. A grade não aparece na exportação.
+- **Ferramentas** — ao escolher Zoom na lista completa, o painel anterior fecha e deixa de interceptar o primeiro arrasto. A grade em retrato usa duas colunas para acomodar os nomes.
+- **Android** — menos trabalho durante o zoom e os traços ampliados. Correções na troca de telas, na volta das permissões, no tutorial e nos botões da galeria e da exportação.
+- Arte do ícone por [Nakimushi](https://www.facebook.com/profile.php?id=61596680639616&locale=pt_BR).
+
+### Primeiros passos, arquivos e exportação
+- O tutorial de quatro etapas apresenta a tela inicial. No estúdio, o guia destaca ferramentas, gestos, camadas e filtros. Use **Pular** ou reabra os tutoriais em Configurações.
+- A tela de exportação reúne imagem, timelapse e projeto. Escolha nome e pasta. Conforme o formato, ajuste qualidade, escala com reamostragem Lanczos3, transparência, velocidade e FPS. Há opções de PNG, WebP, JPEG, PSD, GIF, BMP, QOI e TIFF, além de MP4 e GIF para timelapse.
+- No Android, o gerenciador de arquivos oferece atalhos de pastas e acesso a `/storage/emulated/0/Seadrawing` após autorização do sistema. Use-o para projetos, exportações e pincéis `.sbrush`, `.gbr` e `.png`.
+
+### Site e documentação
+- A barra superior do PC ganhou atalhos para Marcos e Tutorial. O site agora tem páginas de [Marcos](https://samwns.github.io/Seadrawing/marcos.html) e [Changelogs](https://samwns.github.io/Seadrawing/changelogs.html).
+- Os sete READMEs trazem o roteiro clicável, links de apoio, crédito da arte do ícone, capturas atualizadas e seções recolhíveis.
+
+---
+
+## [v0.4.1] — 2026-12-24 · Pincéis Personalizáveis (.sbrush), Prévia Android & Marcos no App
+
+### Novidades
+- **Pincéis Personalizáveis (`.sbrush` / `.gbr` / `.png`):** salve seus ajustes atuais como preset, exporte arquivos `.sbrush` e importe pincéis e pontas diretamente no app.
+- **Prévia ao Toque no Android:** tocar em um pincel exibe a prévia ao vivo antes de aplicar; segure (ou toque em **Usar**) para confirmar.
+- **Aba Marcos & Apoie no App (PC, Windows e Android):** jornada animada do polvo + links diretos **LivePix**, **Ko-fi** e **Patreon**.
+- **Pasta de Projetos Configurável & Abertura Nativa de Formatos:** abertura nativa de `.clip`, `.psd`, `.gif`, `.png`, `.webp`, `.jpg`, `.ora` e mais.
 
 ### Melhorias
-- Otimização de fluidez no viewport durante pan, zoom, roda do mouse e pinceladas + zero CPU ociosa na tela inicial.
-- Site oficial totalmente responsivo para Android/celular.
+- **Otimização de Fluidez no Viewport:** pan, zoom e traços mais rápidos + zero CPU ociosa na tela inicial.
 
 ---
 
-## [v0.4.0] — 2026-12-24
+## [v0.4.0] — 2026-12-24 · Caneta Real (Win/Linux/Android), WebP, MT & Prévia ao Vivo
 
 ### Novidades
-- **Pressão, Inclinação (Tilt) e Borracha da Caneta por Hardware** nas 3 plataformas:
-  - **Windows**: `WM_POINTER*` / `GetPointerPenInfo` (Windows Ink, pressão `0..1024`, inclinação X/Y, borracha traseira automática e ocultação nativa do cursor via `WM_SETCURSOR`).
-  - **Linux**: X11 `XInput2` (`libXi.so.6`) + Linux `evdev` (`/dev/input/event*` para Wayland e X11).
-  - **Android**: NDK `AInputQueue` (`AMotionEvent_getPressure`, `TILT`/`ORIENTATION`, `TOOL_TYPE_STYLUS`/`ERASER` e rejeição de palma por hardware).
-- **Splash Screen de Carregamento (PC & Android)** com arte oficial da personagem Seadrawing, etapas de carregamento ao vivo e suporte a temas Escuro e Claro.
-- **Aba de Changelogs integrada ao app** + **Site Oficial** em `docs/`.
-- **Codec WebP Lossless nativo (VP8L em OFS - 3.0)** com canal alfa + exportação WebP e **reamostragem Lanczos3**.
-- **Prévia em Tempo Real nos Filtros** (divisor arrastável **Antes | Depois**) e **Smart Patch content-aware (Inpainting)**.
-- **Área de Transferência de Imagem do Sistema** (`wl-copy`/`xclip` no Linux e `CF_DIB` no Windows).
-- **Fontes Variáveis CFF2 (`fvar` + `ItemVariationStore`) & Emojis Coloridos (`COLR v0/v1`, `CPAL`, `CBDT/CBLC`)**.
+- **Pressão, Inclinação (Tilt) & Borracha Real da Caneta:** leitura de hardware no Windows (`WM_POINTER`), Linux (`XInput2` + `evdev`) e Android (`AMotionEvent`).
+- **Codec Nativo WebP Lossless (VP8L em OFS - 3.0)** & reamostragem **Lanczos3**.
+- **Prévia em Tempo Real nos Filtros (Antes | Depois arrastável)** e **Smart Patch** content-aware.
+- **Fontes Variáveis CFF2 & Emojis Coloridos (`COLR`/`CPAL`/`CBDT`)** + **Área de Transferência do Sistema** (`wl-copy`/`xclip`/`CF_DIB`).
+- **Splash Screen (PC & Android)** e **Aba Changelogs** integrada.
 
 ### Melhorias
-- **Composição Multithread de Camadas (`plume`)**: composição paralela em 4 faixas no desktop (`3 ms` em 1080p, `3×` mais rápida).
+- **Composição Multithread (`plume`):** 4 faixas paralelas, 1080p em 2–3 ms.
 
 ---
 
-## [v0.3.4] — 2026-12-24
+## [v0.3.4] — 2026-12-24 · Seleções, Windows x64, Auto-Releases & Anti-Serrilhado
 
-### Novidades
-- **Build nativo Windows x64 (`.exe` + `.zip`)** validado no Wine e incluído no Auto-Release.
-- **Sistema Completo de Seleções**: Retângulo (`S`), Elipse, Laço Livre (`L`), Varinha Mágica (`W`), Formigas Marchantes animadas, mover apenas pixels selecionados (`V`), cortar/copiar/colar e apagar para transparência quadriculada.
-- **Navegação Pro Desktop**: segurar `Z` (Scrubby Zoom), Botão do Meio / `Espaço` (Pan), roda do mouse, botão direito (Conta-gotas) e `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y`.
-
-### Melhorias e Correções
-- Anti-aliasing subpixel nos pincéis + supersampling ao afastar zoom + ocultação nativa do cursor sobre a folha.
-- Barra superior frameless unificada em todas as telas e correção de bordas fantasmas em transições.
+- Build nativo **Windows x64** (`.exe` + `.zip`) + **Auto-Releases** no GitHub Actions.
+- **Seleções completas** (Retângulo, Elipse, Laço Livre, Varinha, Formigas Marchantes, Barra Flutuante).
+- **Navegação Pro Desktop** (Segurar `Z` Zoom, Botão do Meio / `Espaço` Pan, `Ctrl+Z` / `Ctrl+Shift+Z`).
+- Anti-aliasing subpixel nos pincéis e ocultação nativa do cursor do SO sobre a folha.
 
 ---
 
-## [v0.3.0] — 2026-12-23
+## [v0.3.0] — 2026-12-23 · Timelapse Real HD, Interface Híbrida & 6 Idiomas
 
-### Novidades
-- **Timelapse Real quadro-a-quadro (`.sdtl` QOI sem perda)** até `960px`, reprodução bilinear `1x–8x` e exportação **MP4 30 FPS (H.264)** e **GIF89a animado**.
-- **Estúdio Desktop Híbrido** e **Modo Tablet Paisagem** responsivo.
-- **6 idiomas nativos** no app e seção **Atualizações** integrada ao GitHub Releases.
+- **Timelapse Real** quadro-a-quadro (`.sdtl` QOI) com exportação MP4 30 FPS e GIF89a.
+- **Estúdio Desktop Híbrido**, **Modo Tablet Paisagem**, **6 idiomas** e **Atualizações** no app.
 
 ---
 
-## [v0.2.0] — 2026-12-22
+## [v0.2.0] — 2026-12-22 · Motor Kubelka-Munk, Rotação 360° & Modo Limpo
 
-### Novidades
-- **Motor de Mistura Física Kubelka-Munk** com 11 presets artísticos (incluindo *Pincel Mistura* em 1 toque).
-- **Rotação interna da folha em 360°**, **Modo Limpo vs. Completo**, barra configurável (Direita / Esquerda / Embaixo), temas Escuro/Claro e galeria com modo Play.
+- Mistura física **Kubelka-Munk**, 11 presets artísticos (incluindo *Pincel Mistura*), rotação 360°, controles laterais/inferiores configuráveis e temas Escuro/Claro.
 
 ---
 
-## [v0.1.0] — 2026-12-21
+## [v0.1.0] — 2026-12-21 · Fundação OFS - 3.0
 
-### Novidades
-- Fundação 100% em **OFS - 3.0** com pilha de camadas (14 modos de mesclagem), 25 ferramentas criativas e codecs nativos (`.sdraw`, `.ora`, `.psd`, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).
+- Núcleo 100% em **OFS - 3.0** com pilha de camadas (14 modos de mesclagem), 25 ferramentas e codecs nativos (`.sdraw`, `.ora`, `.psd`, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).

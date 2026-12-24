@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/icon_512.png" width="160" alt="Seadrawing">
+  <img src="assets/icon_512.png" width="150" alt="Seadrawing">
+</p>
+<p align="center">
+  Icon Art: <a href="https://www.facebook.com/profile.php?id=61596680639616&amp;locale=pt_BR"><b>Nakimushi</b></a>
 </p>
 
 <h1 align="center">Seadrawing</h1>
@@ -11,9 +14,10 @@ Estúdio multiplataforma de pintura e desenho digital (Linux + Windows Desktop +
 </p>
 
 <p align="center">
+  <a href="https://samwns.github.io/Seadrawing/"><img src="https://img.shields.io/badge/Site_Oficial-samwns.github.io%2FSeadrawing-7c5cff?style=flat&logo=googlechrome&logoColor=white" alt="Site Oficial"></a>
   <a href="https://github.com/Samwns/Seadrawing/actions/workflows/release.yml"><img src="https://github.com/Samwns/Seadrawing/actions/workflows/release.yml/badge.svg" alt="Auto Release"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/github/v/release/Samwns/Seadrawing?display_name=tag&sort=semver&filter=v*&color=7c5cff" alt="Última Release"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases"><img src="https://img.shields.io/github/downloads/Samwns/Seadrawing/total?color=22c55e" alt="Downloads"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/github/v/release/Samwns/Seadrawing?display_name=tag&sort=semver&filter=v*&color=7c5cff&cacheSeconds=300" alt="Última Release"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases"><img src="https://img.shields.io/github/downloads/Samwns/Seadrawing/total?color=22c55e&cacheSeconds=300" alt="Downloads"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/badge/Linux-x86__64-000000?logo=linux&logoColor=white" alt="Linux x86_64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/badge/Windows-x64-0078D6?logo=windows&logoColor=white" alt="Windows x64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/badge/Android-ARM64_APK-3DDC84?logo=android&logoColor=white" alt="Android ARM64 APK"></a>
@@ -21,15 +25,29 @@ Estúdio multiplataforma de pintura e desenho digital (Linux + Windows Desktop +
 
 <p align="center">
   <a href="https://samwns.github.io/Seadrawing/"><b>Site Oficial</b></a> ·
+  <a href="https://samwns.github.io/Seadrawing/marcos.html"><b>Marcos</b></a> ·
+  <a href="https://samwns.github.io/Seadrawing/changelogs.html"><b>Changelogs</b></a> ·
   <a href="https://github.com/Samwns/Seadrawing/releases/latest"><b>Baixar Última Release</b></a> ·
-  <a href="https://github.com/Samwns/Seadrawing/releases"><b>Todas as Releases</b></a> ·
-  <a href="CHANGELOG.md"><b>Changelog</b></a> ·
   <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/"><b>OFS - 3.0</b></a>
+</p>
+
+<p align="center">
+  <a href="https://samwns.github.io/Seadrawing/marcos.html">
+    <img src="assets/roadmap_octopus.svg" alt="Seadrawing Marcos">
+  </a>
+  <br>
+  <a href="https://samwns.github.io/Seadrawing/marcos.html"><sub>Ver mais detalhes e marcos completos →</sub></a>
+</p>
+
+<p align="center">
+  <a href="https://livepix.gg/samnws"><img src="https://img.shields.io/badge/APOIAR_VIA-LIVEPIX-000000?style=for-the-badge&labelColor=e8e8e8" alt="LivePix"></a>
+  <a href="https://ko-fi.com/samwns"><img src="https://img.shields.io/badge/Ko--fi-samwns-000000?style=for-the-badge&logo=kofi&logoColor=e8e8e8" alt="Ko-fi"></a>
+  <a href="https://www.patreon.com/cw/Samwns"><img src="https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8" alt="Patreon"></a>
 </p>
 
 ---
 
-## Downloads (Releases)
+## Downloads
 
 Os binários prontos para **Linux**, **Windows** e **Android** são publicados automaticamente em [**GitHub Releases**](https://github.com/Samwns/Seadrawing/releases) ([**Última Release**](https://github.com/Samwns/Seadrawing/releases/latest)):
 
@@ -42,39 +60,40 @@ Os binários prontos para **Linux**, **Windows** e **Android** são publicados a
 
 ---
 
+## Novidades da v0.4.2
+
+- **Modo foco** — Pressione **F3** no PC ou abra o menu do estúdio. Segure a bolinha e deslize entre os dois círculos de atalhos. Salve e compartilhe temas claros e escuros em arquivos `.stheme`.
+- **Desenho** — As prévias usam a cor atual. O navegador mostra a obra inteira durante o zoom. Corrigimos as bolinhas e as caudas no fim do traço e reduzimos o atraso da estabilização.
+- **[Configurações do PC](docs/assets/screens/pc_preferences.png)** — Na barra lateral, abra **Caneta e pressão** para ajustar o estabilizador. No Android, acesse **Canvas e desempenho**.
+
+[Changelog completo](https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2)
+
 ## Capturas (PC & Android)
 
-### PC (Linux & Windows Desktop)
+| PC — Estúdio Híbrido & Seleções | PC — Prévia ao Vivo de Filtros |
+| :---: | :---: |
+| ![Estúdio PC](docs/assets/screens/pc_v34_sel2.png) | ![Filtros PC](docs/assets/screens/pc_v40_fx.png) |
 
-| Estúdio Híbrido & Seleções | Prévia ao Vivo de Filtros | Marcos & Apoie no Hub |
-| :---: | :---: | :---: |
-| ![Estúdio PC](docs/assets/screens/pc_v34_sel2.png) | ![Filtros PC](docs/assets/screens/pc_v40_fx.png) | ![Marcos PC](docs/assets/screens/pc_home_marcos.png) |
-
-### Android (APK ARM64)
-
-| Estúdio Android | Prévia & Pincéis Personalizados (.sbrush) | Marcos & Apoie no App |
-| :---: | :---: | :---: |
-| <img src="docs/assets/screens/mob_v40_studio.png" width="230" alt="Estúdio Android"> | <img src="docs/assets/screens/mob_pinceis.png" width="230" alt="Pincéis Android"> | <img src="docs/assets/screens/mob_marcos.png" width="230" alt="Marcos Android"> |
+| Android — Estúdio & Dock Lateral | Android — Prévia & Pincéis Personalizados (.sbrush) |
+| :---: | :---: |
+| <img src="docs/assets/screens/mob_v40_studio.png" width="240" alt="Estúdio Android"> | <img src="docs/assets/screens/mob_pinceis.png" width="240" alt="Pincéis Android"> |
 
 ---
 
-## Visão Geral
+<details>
+<summary><b>Recursos &amp; Funcionalidades</b></summary>
 
-O **Seadrawing** é um estúdio de pintura e desenho digital com composição multithread de camadas, pincéis com mistura física Kubelka-Munk e anti-aliasing subpixel, **pincéis personalizáveis (`.sbrush` / `.gbr` / `.png`)**, **pressão e inclinação (tilt) reais de caneta no Windows, Linux e Android**, sistema completo de seleções com formigas marchantes, área de transferência do sistema, prévia ao vivo de filtros, inpainting content-aware, redimensionamento Lanczos3, WebP/CLIP/PSD/GIF nativos, fontes variáveis CFF2 + Emojis Coloridos e Timelapse real HD — tudo em **OFS - 3.0**.
+- **Interface Híbrida Adaptativa (Linux + Windows + Tablet + Celular):** barra superior unificada com **Marcos** e **Tutorial**, tutorial interativo com botão **Pular** no Início e no Desenho, ocultação real do cursor sobre a folha (Wayland, X11 e Win32) e rotação 360° no Android.
+- **Pressão, Inclinação (Tilt) e Borracha da Caneta:** leitura direta de hardware via **Win32 `WM_POINTER`** (Windows Ink), **X11 XInput2 + `evdev`** (Linux) e **Android NDK `AMotionEvent`** (S-Pen / tablets) com curva de sensibilidade e rejeição de palma.
+- **Pincéis Kubelka-Munk & Personalizados:** mistura física de pigmentos, anti-aliasing subpixel, 11 presets artísticos, prévia ao toque + segurar para confirmar no Android e exportação/importação de `.sbrush`, `.gbr` e `.png`.
+- **Tela Própria de Exportação & Gerenciador de Pastas:** escolha pasta, nome, formato (`PNG`, `WebP`, `JPEG`, `PSD`, `GIF`, `BMP`, `QOI`, `TIFF`, `MP4`), qualidade, escala e fundo transparente — com gerenciador visual no Android (`/storage/emulated/0/Seadrawing`) e diálogos nativos no PC.
+- **Seleções, Filtros ao Vivo, Smart Patch & Texto:** Retângulo/Elipse/Laço/Varinha com Formigas Marchantes, clipboard do sistema (`wl-copy`/`xclip`/`CF_DIB`), composição multithread `plume` (~2 ms em 1080p), prévia Antes | Depois nos filtros, Lanczos3, Smart Patch content-aware, fontes variáveis CFF2 e Emojis Coloridos.
+- **Timelapse Real HD & Formatos Nativos:** `.sdtl` QOI com exportação MP4 e GIF89a, WebP Lossless (VP8L), `.sdraw`, `.ora`, `.psd`, `.clip`, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF e 6 idiomas no app.
 
-## Recursos
+</details>
 
-- **Interface Híbrida Adaptativa (Linux + Windows + Tablet + Celular):**
-  - **Desktop (Linux & Windows Frameless):** barra superior unificada em todas as telas, Welcome Hub com aba Changelogs, **Marcos & Apoie** e Splash Screen de abertura, estúdio híbrido com painéis acoplados de Cor / Navegador / Pincéis / Camadas e **ocultação real do ponteiro do sistema sobre a folha** (Wayland, X11 e Win32).
-  - **Pressão, Inclinação (Tilt) e Borracha da Caneta (Windows, Linux e Android):** leitura direta de hardware via **Win32 `WM_POINTER` / `GetPointerPenInfo`** (Windows), **X11 XInput2 (`libXi`) + Linux `evdev`** (Linux) e **Android NDK `AMotionEvent`** (S-Pen / canetas Android), com curva de sensibilidade (`40%–220%`), borracha traseira automática e rejeição de palma por hardware.
-  - **Celulares & Tablets Android:** rotação automática livre, layout de Estúdio Híbrido para Tablet, presets de barra lateral/inferior, **prévia ao toque + segurar para confirmar nos pincéis**, rotação interna 360° da folha e gestos multitoque.
-- **Pincéis Kubelka-Munk & Personalizados (`v0.4.1`):** anti-aliasing subpixel + fluidez otimizada no viewport durante pan, zoom e traços, mistura física de pigmentos, reserva de cerdas, grão de papel, estabilizador (0–10), 11 presets artísticos (incluindo *Pincel Mistura*) e **exportação/importação de pincéis `.sbrush`, `.gbr` e `.png`**.
-- **Seleções + Área de Transferência do Sistema:** Retângulo (`S`), Elipse, Laço Livre (`L`), Varinha (`W`), formigas marchantes, barra flutuante, mover só pixels selecionados (`V`), apagar para transparência quadriculada e **copiar/colar imagens com outros apps** (`wl-copy`/`wl-paste`, `xclip` e Win32 `CF_DIB`).
-- **Composição Multithread, Prévia ao Vivo de Filtros & Inpainting:** composição paralela de camadas em 4 threads (`plume`, ~3 ms em 1080p), prévia **Antes | Depois** arrastável em tempo real nos filtros, redimensionamento **Lanczos3** e **Smart Patch content-aware**.
-- **Texto com Fontes Variáveis CFF2 & Emojis Coloridos:** suporte nativo a `COLR v0/v1` + `CPAL` + `CBDT/CBLC` (emojis coloridos reais) e **Variable `CFF2`** (`fvar` + `ItemVariationStore` `blend`).
-- **Timelapse Real HD, Formatos Nativos & Pasta de Projetos:** `.sdtl` QOI até `960px`, exportação **MP4 30 FPS**, **GIF89a** e **WebP Lossless (VP8L)** nativo, abertura de `.sdraw`, `.ora`, `.psd`, `.clip`, `.png`, `.gif`, `.jpg`, `.tiff`, além de **Pasta de Projetos configurável** nas Configurações (padrão `/Seadrawing` na raiz do celular e `Imagens/Seadrawing` no PC), aba **Changelogs**, **Marcos & Apoie** e **Atualizações**.
-
-## Compilar e Executar
+<details>
+<summary><b>Compilar e Executar (OFS - 3.0)</b></summary>
 
 Requer [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (`ofs` + `ofscc`) — baixe o compilador e veja a documentação no [**Site Oficial da OFS**](https://samwns.github.io/Obsidian-Fault-Script/docs/).
 
@@ -88,7 +107,10 @@ ofs run tests/core_test.ofs                                            # executa
 ofs run tools/gen_roadmap_svg.ofs                                      # atualiza o SVG dos marcos pela VERSION
 ```
 
-## Navegação e Atalhos (Desktop)
+</details>
+
+<details>
+<summary><b>Navegação e Atalhos (Desktop)</b></summary>
 
 | Atalho / Mouse | Ação | Atalho / Mouse | Ação |
 |---|---|---|---|
@@ -99,43 +121,24 @@ ofs run tools/gen_roadmap_svg.ofs                                      # atualiz
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / Cortar / Colar (Sistema + Camada) | `Delete` | Apagar Seleção (Transparência) |
 | `G` / `I` / `V` / `T` | Balde / Conta-gotas / Mover / Texto | `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` | Desfazer / Refazer |
 | `[` / `]` | Diminuir / Aumentar Pincel | `Ctrl+S` / `Ctrl+E` | Salvar `.sdraw` / Exportar PNG |
-| `Q` / `R` / `0` | Girar -15° / +15° / Ajustar 0° | `X` / `Tab` / `F2` | Trocar FG-BG / Tela Limpa / Tema |
+| `Q` / `R` / `0` | Girar -15° / +15° / Ajustar 0° | `F1` / `X` / `Tab` / `F2` | Tutorial / FG-BG / Tela Limpa / Tema |
 
----
+</details>
 
-## Marcos
+<details>
+<summary><b>Checklist de Marcos</b></summary>
 
-<p align="center">
-  <img src="assets/roadmap_octopus.svg" alt="Seadrawing Marcos">
-</p>
-
-- [x] Sistema completo de camadas com 14 modos de mesclagem, trava alfa, opacidade, mesclar e achatar
-- [x] Motor de pincéis com mistura física Kubelka-Munk e 11 presets artísticos
-- [x] **v0.4.1 — Pincéis Personalizáveis (exportação e importação `.sbrush` / `.gbr` / `.png`)**, prévia ao toque + segurar no Android e aba **Marcos & Apoie** no app
-- [x] Anti-aliasing subpixel nos pincéis e otimização de fluidez no viewport (pan/zoom/traços)
-- [x] Interface Híbrida Adaptativa para Linux Desktop (Wayland/X11), Windows (Win32), Tablets e Celulares Android
-- [x] Splash Screen de abertura (PC e Android), aba de Changelogs integrada e Pasta de Projetos configurável
-- [x] Ocultação nativa do cursor do sistema sobre a folha + cursores dinâmicos (Wayland, X11 e Win32)
-- [x] Navegação Pro no Desktop (Segurar `Z` Zoom, Botão do Meio / `Espaço` Pan, Roda Zoom, Botão Direito Conta-gotas)
-- [x] Sistema completo de Seleções (Retângulo, Elipse, Laço Livre, Varinha, Formigas Marchantes, Barra Flutuante, Mover/Cortar/Copiar/Colar)
-- [x] Timelapse real fluido (`.sdtl`) e exportação MP4 30 FPS / GIF89a animado
-- [x] Codecs nativos (`.sdraw`, `.ora`, `.psd` com camadas, `.clip`, **WebP Lossless VP8L**, PNG, JPEG, GIF, BMP, TGA, QOI, PNM, ICO, TIFF)
-- [x] 6 idiomas no app e temas Escuro / Claro
-- [x] Auto-Releases via GitHub Actions (Linux, Windows e Android) e seção de Atualizações no app
-- [x] Pressão, inclinação (tilt) e borracha real de caneta no **Windows** (`WM_POINTER`), **Linux** (`XInput2` + `evdev`) e **Android** (`AMotionEvent`)
-- [x] Área de transferência de imagem do sistema (`wl-copy`/`wl-paste`, `xclip` e Win32 `CF_DIB`)
-- [x] Composição multithread das camadas (`plume` em 4 faixas paralelas)
-- [x] Prévia em tempo real (Antes | Depois) nos filtros, redimensionamento Lanczos3 e Smart Patch content-aware
-- [x] Fontes variáveis CFF2 (`fvar` + `ItemVariationStore`) e emojis coloridos (`COLR v0/v1`, `CPAL`, `CBDT/CBLC`)
-- [ ] **v0.5 — Animação 2D:** Timeline quadro-a-quadro, Onion Skin, prévia de FPS e exportação de animação MP4/GIF
+- [x] Sistema de camadas (14 modos de mesclagem, trava alfa, composição multithread `plume`)
+- [x] Motor Kubelka-Munk com anti-aliasing subpixel e 11 presets artísticos
+- [x] Interface Híbrida Adaptativa (Linux Wayland/X11, Windows x64, Tablets e Celulares Android)
+- [x] Pressão, inclinação e borracha real de caneta (**Windows** `WM_POINTER`, **Linux** `XInput2`+`evdev`, **Android** `AMotionEvent`)
+- [x] Seleções completas (Formigas Marchantes, Mover/Cortar/Copiar/Colar + Clipboard do Sistema)
+- [x] Timelapse real HD (`.sdtl`) com exportação MP4 e GIF89a
+- [x] Codecs nativos WebP (VP8L), `.psd`, `.clip`, `.ora`, `.gif`, Lanczos3, Smart Patch, CFF2 e Emojis Coloridos
+- [x] Site Oficial & Changelogs online ([https://samwns.github.io/Seadrawing/](https://samwns.github.io/Seadrawing/))
+- [x] **v0.4.1** — Pincéis Personalizáveis (`.sbrush` / `.gbr` / `.png`), prévia ao toque + segurar no Android e aba Marcos no app
+- [x] **v0.4.2** — Tutorial Interativo (Início e Desenho, com Pular), Tela Dedicada de Exportação e Gerenciador de Pastas no Android (`/storage/emulated/0/Seadrawing`) · Modo foco · `.stheme`
+- [ ] **v0.5 — Animação 2D:** Timeline quadro-a-quadro, Onion Skin, prévia de FPS e exportação MP4/GIF
 - [ ] **v0.6 — Camadas Vetoriais & Extensões:** Traços vetoriais não destrutivos e plugins
 
----
-
-## Apoie o Desenvolvimento Independente
-
-Se alguma ferramenta, compilador ou projeto meu foi útil, dá pra apoiar o desenvolvimento independente:
-
-[![LivePix](https://img.shields.io/badge/APOIAR_VIA-LIVEPIX-000000?style=for-the-badge&labelColor=e8e8e8)](https://livepix.gg/samnws)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-samwns-000000?style=for-the-badge&logo=kofi&logoColor=e8e8e8)](https://ko-fi.com/samwns)
-[![patreon](https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8)](https://www.patreon.com/cw/Samwns)
+</details>

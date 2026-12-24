@@ -30,6 +30,7 @@ namespace brush {
     forge _wet_b: crystal = 26.0;
     forge _wet_a: crystal = 1.0;
     forge _stroke_len: crystal = 0.0;
+    forge _prev_p: crystal = 1.0;
     forge _last_p: crystal = 1.0;
     forge _km_r: crystal = 0.0;
     forge _km_g: crystal = 0.0;
@@ -83,10 +84,17 @@ namespace brush {
     }
 
     // ── amostragem inteligente sob a ponta (sem halo preto transparente) ──
+    // Alvo temporário da prévia. Nunca usa a seleção nem invalida o documento.
+    forge preview_buf: stone = 0;
+    forge preview_w: stone = 0;
+    forge preview_h: stone = 0;
+
     vein _sample_under(x: crystal, y: crystal, radius: crystal) -> void {
         forge w = doc.width;
         forge h = doc.height;
-        forge buf = doc.cur();
+        forge buf = preview_buf;
+        if (buf == 0) { buf = doc.cur(); }
+        else { w = preview_w; h = preview_h; }
         forge d = sys.maxf(radius * 0.55, 1.5);
         forge oxs: Array<crystal> = [0.0, d, 0.0 - d, 0.0, 0.0];
         forge oys: Array<crystal> = [0.0, 0.0, 0.0, d, 0.0 - d];
@@ -124,6 +132,7 @@ namespace brush {
         // se a camada ativa estiver vazia nesse ponto, olha camadas visiveis abaixo
         // (ex.: Background) para misturar sem puxar preto transparente
         forge li = doc.active - 1;
+        if (preview_buf != 0) { li = -1; }
         while (li >= 0) {
             if (doc.L_vis[li] != 0) {
                 forge lb = doc.L_px[li];
@@ -154,7 +163,7 @@ namespace brush {
 
     // carimbo em (x, y) com pressao 0..1 na camada ativa (anti-aliasing subpixel analitico)
     vein stamp(x: crystal, y: crystal, pressure: crystal) -> void {
-        if (doc.active < 0 || doc.active >= doc.count()) { return; }
+        if (preview_buf == 0 && (doc.active < 0 || doc.active >= doc.count())) { return; }
         forge p = sys.clampf(pressure, 0.08, 1.0);
         forge ps = 1.0;
         if (pressure_on && pressure_size) { ps = p; }
@@ -174,14 +183,20 @@ namespace brush {
         forge inner = sys.maxf(outer - aa_w, 0.0);
         forge w = doc.width;
         forge h = doc.height;
+        if (preview_buf != 0) { w = preview_w; h = preview_h; }
         forge x0 = sys.maxi(sys.floori(x - outer - 1.0), 0);
         forge x1 = sys.mini(sys.ceili(x + outer + 1.0), w - 1);
         forge y0 = sys.maxi(sys.floori(y - outer - 1.0), 0);
         forge y1 = sys.mini(sys.ceili(y + outer + 1.0), h - 1);
         if (x1 < x0 || y1 < y0) { return; }
-        forge locked = doc.L_lock[doc.active] != 0;
-        forge buf = doc.cur();
-        forge selm = doc.sel;
+        forge locked = false;
+        forge buf = preview_buf;
+        forge selm = 0;
+        if (buf == 0) {
+            locked = doc.L_lock[doc.active] != 0;
+            buf = doc.cur();
+            selm = doc.sel;
+        }
         forge ca = (color.a(col) / 255.0) * sys.clampf(flow, 0.05, 1.0) * po;
         forge fg_r = color.r(col) * 1.0;
         forge fg_g = color.g(col) * 1.0;
@@ -357,7 +372,7 @@ namespace brush {
             }
             py++;
         }
-        doc.touch(x0, y0, x1 + 1, y1 + 1);
+        if (preview_buf == 0) { doc.touch(x0, y0, x1 + 1, y1 + 1); }
     }
 
     vein line(x0: crystal, y0: crystal, x1: crystal, y1: crystal, p0: crystal, p1: crystal) -> void {
@@ -380,6 +395,7 @@ namespace brush {
         forge dy = cy - by;
         forge dist = sys.sqrt(dx * dx + dy * dy);
         forge avg = sys.maxf(size, 1.0);
+        if (pressure_on && pressure_size) { avg = avg * (p0 + p1) * 0.5; }
         forge sp = sys.maxf(avg * spacing, 0.45);
         forge steps = sys.maxi(sys.ceili(dist / sp * 1.8), 4);
         forge i = 0;
@@ -499,6 +515,8 @@ namespace brush {
         ofs_array_push(SY, y);
         n = n + 1;
         forge p0 = _last_p;
+        forge prior = _prev_p;
+        _prev_p = p0;
         _stroke_len = _stroke_len + seg;
         forge p1 = sys.clampf(_taper_p(_stroke_len) * sys.clampf(p_in, 0.12, 1.0), 0.10, 1.0);
         _last_p = p1;
@@ -506,10 +524,9 @@ namespace brush {
             if (sym_on) { stamp_sym_p(x, y, p1, sym_mode); } else { stamp(x, y, p1); }
         } else if (n == 2) {
             _l(0, 1, p0, p1);
-        } else if (n == 3) {
-            _s(0, 0, 1, 2, p0, p1);
-        } else {
-            _s(n - 4, n - 3, n - 2, n - 1, p0, p1);
+        } else if (n >= 4) {
+            // O primeiro trecho já foi desenhado. A spline pinta B→C, D só guia a tangente.
+            _s(n - 4, n - 3, n - 2, n - 1, prior, p0);
         }
     }
 
@@ -520,20 +537,10 @@ namespace brush {
     vein stroke_end() -> void {
         forge n = ofs_array_len(SX);
         if (n >= 3) {
+            // Afilamento relativo à última amostra, nunca à pressão máxima.
             forge pend = _last_p;
-            if (taper > 0.05) { pend = sys.maxf(1.0 - taper * 0.72, 0.2); }
-            _s(n - 3, n - 2, n - 1, n - 1, _last_p, pend);
-        } else if (n == 2 && taper > 0.08 && _stroke_len > 6.0) {
-            // finaliza com leve cauda afinada para tracos curtos
-            forge dx = SX[1] - SX[0];
-            forge dy = SY[1] - SY[0];
-            forge dl = sys.maxf(sys.sqrt(dx * dx + dy * dy), 1.0);
-            forge tail = sys.minf(size * 0.65, 10.0);
-            forge tx = SX[1] + (dx / dl) * tail;
-            forge ty = SY[1] + (dy / dl) * tail;
-            forge pend2 = sys.maxf(1.0 - taper * 0.72, 0.2);
-            if (sym_on) { line_sym_p(SX[1], SY[1], tx, ty, _last_p, pend2, sym_mode); }
-            else { line(SX[1], SY[1], tx, ty, _last_p, pend2); }
+            if (taper > 0.05) { pend = _last_p * (1.0 - taper * 0.72); }
+            _s(n - 3, n - 2, n - 1, n - 1, _prev_p, pend);
         }
         SX = [];
         SY = [];

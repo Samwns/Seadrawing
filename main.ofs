@@ -273,6 +273,7 @@ namespace sd_desk {
                     sd.cur_mx = mx;
                     sd.cur_my = my;
                     sd.cur_hover_on = true;
+                    if (!mid_dn && oal.screen == sd.S_ESTUDIO && !sd.stroke_active) { oal.redraw(); }
                     if (mid_dn) { sd.on_mid_move(mx, my); }
                     else { oal.touch_move(mx, my); }
                 }

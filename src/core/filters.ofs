@@ -212,10 +212,13 @@ namespace filters {
     // com soma corrente: O(w*h) por passada, independente do raio
     vein blur(radius: stone) -> void {
         if (radius <= 0) { return; }
-        forge b = doc.cur();
-        forge w = doc.width;
-        forge h = doc.height;
-        forge tmp = sys.alloc(doc.bytes());
+        blur_buf(doc.cur(),doc.width,doc.height,radius,true);
+        doc.touch_all();
+    }
+
+    vein blur_buf(b: stone,w: stone,h: stone,radius: stone,respect_selection: bool) -> void {
+        if (radius <= 0 || b == 0 || w <= 0 || h <= 0) { return; }
+        forge tmp = sys.alloc(w*h*4);
         forge cnt = 2 * radius + 1;
         // horizontal: b -> tmp
         forge y = 0;
@@ -259,7 +262,7 @@ namespace filters {
             }
             forge y2 = 0;
             while (y2 < h) {
-                if (_sel(y2 * w + x2)) { sys.wr32(b, y2 * w + x2, color.argb(sa2 / cnt, sr2 / cnt, sg2 / cnt, sb2 / cnt)); }
+                if (!respect_selection || _sel(y2 * w + x2)) { sys.wr32(b, y2 * w + x2, color.argb(sa2 / cnt, sr2 / cnt, sg2 / cnt, sb2 / cnt)); }
                 forge qo = sys.rd32(tmp, sys.clampi(y2 - radius, 0, h - 1) * w + x2);
                 forge qi = sys.rd32(tmp, sys.clampi(y2 + radius + 1, 0, h - 1) * w + x2);
                 sa2 = sa2 + color.a(qi) - color.a(qo);
@@ -271,7 +274,6 @@ namespace filters {
             x2++;
         }
         sys.free(tmp);
-        doc.touch_all();
     }
 
     vein sharpen() -> void {

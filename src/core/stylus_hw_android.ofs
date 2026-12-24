@@ -12,6 +12,33 @@ claim rift, abyss
 attach {F:android.ofs}
 
 namespace stylus_hw {
+    vein haptic_tick() -> void {
+        forge window = android.jni_call_object(android.jni_activity(),"getWindow","()Landroid/view/Window;");
+        if (window == 0) { return; }
+        forge view = android.jni_call_object(window,"getDecorView","()Landroid/view/View;");
+        if (view != 0) {
+            // CLOCK_TICK respeita a preferência de vibração do aparelho.
+            android.jni_call(view,"performHapticFeedback","(I)Z",4,0,0,0,0,0);
+            android.jni_delete(view);
+        }
+        android.jni_delete(window);
+    }
+    abyss vein system_dark(fallback: bool) -> bool {
+        forge res = android.jni_call_object(android.jni_activity(),"getResources","()Landroid/content/res/Resources;");
+        if (res == 0) { return fallback; }
+        forge cfg = android.jni_call_object(res,"getConfiguration","()Landroid/content/res/Configuration;");
+        android.jni_delete(res);
+        if (cfg == 0) { return fallback; }
+        forge env = android.jni_env();
+        forge cls = fault_call(android.jni_fn(31),env,cfg);
+        forge field = fault_call(android.jni_fn(94),env,cls,"uiMode","I");
+        forge mode = 0;
+        if (!android.jni_check() && field!=0) { mode = fault_call(android.jni_fn(100),env,cfg,field) & 48; }
+        android.jni_delete(cls); android.jni_delete(cfg);
+        if (mode==0) { return fallback; }
+        return mode==32;
+    }
+
     forge _hooked_q: *stone = null;
     forge _ev_slot: *stone = null;
 

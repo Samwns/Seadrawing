@@ -1,6 +1,7 @@
 // Testes do nucleo do Seadrawing sem janela. Rodar: ./build.sh test
 // Cada verificacao imprime OK/FALHA; o codigo de saida e 1 se algo falhar.
 attach {F:../src/seadrawing_core.ofs}
+attach {F:../src/core/studio_theme.ofs}
 
 forge falhas: stone = 0;
 
@@ -11,6 +12,73 @@ vein check(nome: obsidian, ok: bool) -> void {
 vein px_at(x: stone, y: stone) -> stone { return sys.rd32(doc.cur(), y * doc.width + x); }
 
 core main() {
+    studio_theme.reset();
+    studio_theme.values[0] = 123;
+    studio_theme.values[10] = 456;
+    studio_theme.alpha = 75; studio_theme.radius = 21;
+    forge wall = sys.zalloc(24);
+    sys.wr32(wall,5,4278190335);
+    studio_theme.wallpaper(wall,3,2);
+    check("tema exporta imagem",studio_theme.save("test.stheme"));
+    studio_theme.reset();
+    check("tema importa duas paletas",studio_theme.load("test.stheme") && studio_theme.values[0]==123 && studio_theme.values[10]==456);
+    check("tema preserva geometria e imagem",studio_theme.alpha==75 && studio_theme.radius==21 && studio_theme.width==3 && studio_theme.height==2 && sys.rd32(studio_theme.pixels,5)==4278190335);
+    check("limita leitura antes de alocar",sys.read_limited("test.stheme",112)==0);
+    forge raw_theme = sys.read_file("test.stheme");
+    check("tema truncado é rejeitado",!studio_theme.decode(raw_theme,135));
+    sys.wr32(raw_theme,2,999999);
+    check("limite de imagem e restauração",!studio_theme.decode(raw_theme,136) && studio_theme.values[0]==123 && studio_theme.width==3);
+    sys.free(raw_theme);
+    studio_theme.reset();
+    check("contraste automático",studio_theme.contrast(0,0)==16777215 && studio_theme.contrast(16777215,16777215)==0);
+    // Uma linha fina ocupa 1/4 da área. O azul invisível não deve tingir o vermelho.
+    forge tile = sys.zalloc(4 * 4 * 4);
+    sys.fill32(tile, 16, color.argb(0, 0, 0, 255));
+    sys.fill32(tile, 4, color.argb(255, 255, 0, 0));
+    check("zoom reduzido preserva cobertura e cor", doc.sample_box(tile, 4, 4, 0.0, 0.0, 4.0) == color.argb(64, 255, 0, 0));
+    check("zoom reduzido respeita a borda", doc.sample_box(tile, 4, 4, 3.5, 0.5, 3.0) == color.argb(43, 255, 0, 0));
+    check("zoom não altera pixels", sys.rd32(tile, 0) == color.argb(255, 255, 0, 0));
+    sys.free(tile);
+
+    // Prévia antes de abrir um documento e sem alterar o histórico.
+    brush.preview_w = 64;
+    brush.preview_h = 32;
+    brush.preview_buf = sys.zalloc(64 * 32 * 4);
+    forge prev_ver = doc.version;
+    brush.col = 4294901760;
+    brush.stroke_begin(false, 0);
+    brush.stroke_add(8.0, 16.0);
+    brush.stroke_add(56.0, 16.0);
+    brush.stroke_end();
+    check("prévia usa o pincel real sem documento", sys.rd32(brush.preview_buf, 16 * 64 + 32) == brush.col);
+    check("prévia isolada da obra", doc.version == prev_ver && doc.count() == 0);
+    brush.taper = 0.25;
+    sys.fill32(brush.preview_buf,2048,0);
+    brush.stroke_begin(false,0);
+    brush.stroke_add_p(4.0,16.0,0.18);
+    brush.stroke_add_p(18.0,16.0,0.18);
+    brush.stroke_add_p(34.0,16.0,0.18);
+    brush.stroke_add_p(50.0,16.0,0.18);
+    brush.stroke_end();
+    check("soltura mantém ponta fina",sys.rd32(brush.preview_buf,16*64+50)!=0 && sys.rd32(brush.preview_buf,20*64+50)==0);
+    sys.fill32(brush.preview_buf,2048,0);
+    brush.stroke_begin(false,0);
+    brush.stroke_add_p(4.0,16.0,0.18);
+    brush.stroke_add_p(34.0,16.0,0.18);
+    brush.stroke_end();
+    check("traço curto não ganha cauda",sys.rd32(brush.preview_buf,16*64+44)==0);
+    brush.taper = 0.0;
+    sys.fill32(brush.preview_buf,2048,0);
+    brush.stroke_begin(false,0);
+    brush.stroke_add_p(4.0,16.0,0.18);
+    brush.stroke_add_p(18.0,16.0,0.18);
+    brush.stroke_add_p(34.0,16.0,1.0);
+    brush.stroke_add_p(50.0,16.0,0.18);
+    brush.stroke_end();
+    check("pressão corresponde à posição da amostra",sys.rd32(brush.preview_buf,21*64+18)==0 && sys.rd32(brush.preview_buf,21*64+34)!=0);
+    sys.free(brush.preview_buf);
+    brush.preview_buf = 0;
+
     // ── documento e composicao ──
     doc.create(200, 120, color.argb(255, 255, 255, 255));
     check("cria 2 camadas (Background + Layer 1)", doc.count() == 2 && doc.active == 1);

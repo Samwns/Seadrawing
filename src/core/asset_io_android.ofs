@@ -1,8 +1,9 @@
 // Seadrawing — asset_io_android (Android APK)
-// Le imagens PNG empacotadas em assets/ dentro do APK via NDK AAssetManager
-// e decodifica diretamente da memoria via image.decode().
+// Le PNGs embutidos no APK via AAssetManager, gerencia permissao MANAGE_EXTERNAL_STORAGE
+// (acesso real a /storage/emulated/0/Seadrawing) e lista pastas/arquivos via fs.ofs.
 
 attach {F:android.ofs}
+attach {F:fs.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
@@ -14,11 +15,18 @@ namespace asset_io {
         h = 0;
         forge raw = android.asset_read(name);
         if (raw == null || android.asset_len <= 0) { return 0; }
-        forge buf = image.decode(raw as stone, android.asset_len, name);
+        forge buf = 0;
+        fracture { buf = image.decode(raw as stone, android.asset_len, name); }
         if (buf != 0) {
             w = image.width;
             h = image.height;
         }
         return buf;
     }
+
+    vein has_all_files() -> bool { return android.is_external_storage_manager(); }
+    vein open_storage_perm() -> bool { return android.open_all_files_settings(); }
+    vein list_dir(path: obsidian) -> Array<obsidian> { return fs.list(path); }
+    vein is_dir(path: obsidian) -> bool { return fs.is_dir(path); }
+    vein mkdir_all(path: obsidian) -> bool { return fs.mkdir_all(path); }
 }

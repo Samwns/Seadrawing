@@ -1,37 +1,50 @@
 <p align="center">
-  <img src="assets/icon_512.png" width="160" alt="Seadrawing">
+  <img src="assets/icon_512.png" width="150" alt="Seadrawing">
+</p>
+<p align="center">
+  Icon Art: <a href="https://www.facebook.com/profile.php?id=61596680639616&amp;locale=pt_BR"><b>Nakimushi</b></a>
 </p>
 
 <h1 align="center">Seadrawing</h1>
 <p align="center"><b>Studio Digitale per Arte, Ritocco e Disegno</b><br>
-Studio multipiattaforma di pittura e disegno digitale (Linux + Windows Desktop + Smartphone e Tablet Android) scritto in <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/">Obsidian Fault Script</a> (OFS - 3.0)</p>
+Studio multipiattaforma (Linux + Windows Desktop + Android APK) scritto in <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/">Obsidian Fault Script</a> (OFS - 3.0)</p>
 
 <p align="center">
   <a href="README.md">English</a> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <b>Italiano</b> · <a href="README.ja.md">日本語</a>
 </p>
 
 <p align="center">
+  <a href="https://samwns.github.io/Seadrawing/"><img src="https://img.shields.io/badge/Sito_Ufficiale-samwns.github.io%2FSeadrawing-7c5cff?style=flat&logo=googlechrome&logoColor=white" alt="Sito Ufficiale"></a>
   <a href="https://github.com/Samwns/Seadrawing/actions/workflows/release.yml"><img src="https://github.com/Samwns/Seadrawing/actions/workflows/release.yml/badge.svg" alt="Auto Release"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/github/v/release/Samwns/Seadrawing?display_name=tag&sort=semver&filter=v*&color=7c5cff" alt="Ultima Release"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases"><img src="https://img.shields.io/github/downloads/Samwns/Seadrawing/total?color=22c55e" alt="Download"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/badge/Linux-x86__64-000000?logo=linux&logoColor=white" alt="Linux x86_64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/badge/Windows-x64-0078D6?logo=windows&logoColor=white" alt="Windows x64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/badge/Android-ARM64_APK-3DDC84?logo=android&logoColor=white" alt="Android ARM64 APK"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/github/v/release/Samwns/Seadrawing?display_name=tag&sort=semver&filter=v*&color=7c5cff&cacheSeconds=300" alt="Ultima Release"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases"><img src="https://img.shields.io/github/downloads/Samwns/Seadrawing/total?color=22c55e&cacheSeconds=300" alt="Download"></a>
 </p>
 
 <p align="center">
   <a href="https://samwns.github.io/Seadrawing/"><b>Sito Ufficiale</b></a> ·
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><b>Scarica Ultima Release</b></a> ·
-  <a href="https://github.com/Samwns/Seadrawing/releases"><b>Tutte le Release</b></a> ·
-  <a href="CHANGELOG.md"><b>Changelog</b></a> ·
+  <a href="https://samwns.github.io/Seadrawing/marcos.html"><b>Traguardi</b></a> ·
+  <a href="https://samwns.github.io/Seadrawing/changelogs.html"><b>Changelogs</b></a> ·
+  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><b>Scarica</b></a> ·
   <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/"><b>OFS - 3.0</b></a>
+</p>
+
+<p align="center">
+  <a href="https://samwns.github.io/Seadrawing/marcos.html">
+    <img src="assets/roadmap_octopus.svg" alt="Seadrawing Traguardi">
+  </a>
+  <br>
+  <a href="https://samwns.github.io/Seadrawing/marcos.html"><sub>Vedi tutti i traguardi e i dettagli →</sub></a>
+</p>
+
+<p align="center">
+  <a href="https://livepix.gg/samnws"><img src="https://img.shields.io/badge/APOIAR_VIA-LIVEPIX-000000?style=for-the-badge&labelColor=e8e8e8" alt="LivePix"></a>
+  <a href="https://ko-fi.com/samwns"><img src="https://img.shields.io/badge/Ko--fi-samwns-000000?style=for-the-badge&logo=kofi&logoColor=e8e8e8" alt="Ko-fi"></a>
+  <a href="https://www.patreon.com/cw/Samwns"><img src="https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8" alt="Patreon"></a>
 </p>
 
 ---
 
-## Download (Release)
-
-I binari precompilati per **Linux**, **Windows** e **Android** sono disponibili su [**GitHub Releases**](https://github.com/Samwns/Seadrawing/releases) ([**Ultima Release**](https://github.com/Samwns/Seadrawing/releases/latest)):
+## Download
 
 | Piattaforma | Download Diretto |
 |---|---|
@@ -40,17 +53,26 @@ I binari precompilati per **Linux**, **Windows** e **Android** sono disponibili 
 | **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
 | **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
 
----
+## Novità della v0.4.2
+
+- **Modalità focus** — Premi **F3** su PC o apri il menu dello studio. Tieni premuto il pulsante mobile e scorri tra i due anelli di scorciatoie. Condividi temi chiari e scuri in formato `.stheme`.
+- **Disegno** — Le anteprime usano il colore attivo. Il navigatore mostra tutto il disegno durante lo zoom. Corretti i punti e le code a fine tratto e ridotto il ritardo dello stabilizzatore.
+- **[Impostazioni su PC](docs/assets/screens/pc_preferences.png)** — Regola lo stabilizzatore in **Penna e pressione** nella barra laterale. Su Android apri **Tela e prestazioni**.
+
+[Registro delle modifiche](https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2)
 
 ## Screenshot (PC & Android)
 
-| PC — Studio Ibrido | PC — Filtri Live | Android — Studio | Android — Pennelli |
-| :---: | :---: | :---: | :---: |
-| ![PC](docs/assets/screens/pc_v34_sel2.png) | ![Filtri](docs/assets/screens/pc_v40_fx.png) | <img src="docs/assets/screens/mob_v40_studio.png" width="160" alt="Android"> | <img src="docs/assets/screens/mob_pinceis.png" width="160" alt="Pennelli Android"> |
+| PC — Studio Ibrido | PC — Filtri Live |
+| :---: | :---: |
+| ![PC](docs/assets/screens/pc_v34_sel2.png) | ![Filtri](docs/assets/screens/pc_v40_fx.png) |
 
----
+| Android — Studio | Android — Pennelli (.sbrush) |
+| :---: | :---: |
+| <img src="docs/assets/screens/mob_v40_studio.png" width="220" alt="Android"> | <img src="docs/assets/screens/mob_pinceis.png" width="220" alt="Pennelli Android"> |
 
-## Compilazione ed Esecuzione
+<details>
+<summary><b>Compilazione ed Esecuzione (OFS - 3.0)</b></summary>
 
 Richiede [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (`ofs` + `ofscc`) — visita il [**Sito Ufficiale OFS**](https://samwns.github.io/Obsidian-Fault-Script/docs/).
 
@@ -62,30 +84,17 @@ ofs build --target android seadrawing.oal -o seadrawing.apk       # compila APK 
 ofs run tests/core_test.ofs                                       # esegui i test del core
 ```
 
-## Traguardi
+</details>
 
-<p align="center">
-  <img src="assets/roadmap_octopus.svg" alt="Seadrawing Traguardi">
-</p>
+<details>
+<summary><b>Elenco Traguardi</b></summary>
 
-- [x] Livelli completi con 14 metodi di fusione, blocco alfa e composizione multithread (`plume`)
-- [x] Motore pennelli Kubelka-Munk, **pennelli personalizzati (`.sbrush` / `.gbr` / `.png`)** e anteprima al tocco + pressione prolungata su Android (`v0.4.1`)
-- [x] Interfaccia ibrida, Splash Screen (PC/Android), schede Novità & Traguardi/Supporto e Cartella Progetti configurabile
-- [x] Cursore OS nascosto sulla tela + navigazione Pro (`Z` zoom, tasto centrale/`Spazio` pan, `Ctrl+Z`)
-- [x] Pressione, inclinazione e gomma stilo hardware su **Windows** (`WM_POINTER`), **Linux** (`XInput2` + `evdev`) e **Android** (`AMotionEvent`)
-- [x] Selezioni complete + appunti immagine di sistema (`wl-copy`/`xclip`/Win32 `CF_DIB`)
-- [x] Anteprima filtri live (Prima | Dopo), inpainting content-aware Smart Patch e Lanczos3
-- [x] Codec nativi WebP Lossless (VP8L), `.psd`, `.clip`, `.gif`, `.png`, font variabili CFF2 ed Emoji a colori
-- [x] Timelapse reale (MP4 30 FPS / GIF89a), Auto-Release (Linux, Windows, Android), Aggiornamenti e 6 lingue
-- [ ] **v0.5 — Animazione 2D:** Timeline fotogramma per fotogramma, Onion Skin ed export animato MP4/GIF
+- [x] Livelli (14 metodi, composizione multithread `plume`), Kubelka-Munk, selezioni e Timelapse HD
+- [x] Pressione e inclinazione stilo su Windows (`WM_POINTER`), Linux (`XInput2`+`evdev`) e Android (`AMotionEvent`)
+- [x] Codec nativi WebP (VP8L), `.psd`, `.clip`, `.gif`, `.png`, Lanczos3, Smart Patch, CFF2 ed Emoji a colori
+- [x] Sito Ufficiale e Changelogs online ([https://samwns.github.io/Seadrawing/](https://samwns.github.io/Seadrawing/))
+- [x] **v0.4.1 / v0.4.2** — Pennelli `.sbrush`, Tutorial interattivo (con Salta), Schermata Esporta e Gestore Cartelle Android · Modalità focus · `.stheme`
+- [ ] **v0.5 — Animazione 2D:** Timeline fotogramma per fotogramma, Onion Skin ed export MP4/GIF
 - [ ] **v0.6 — Livelli Vettoriali & Plugin:** Tratti vettoriali ed estensioni personalizzate
 
----
-
-## Sostieni lo Sviluppo Indipendente
-
-Se qualche strumento, compilatore o progetto mio ti è stato utile, puoi sostenere lo sviluppo indipendente:
-
-[![LivePix](https://img.shields.io/badge/APOIAR_VIA-LIVEPIX-000000?style=for-the-badge&labelColor=e8e8e8)](https://livepix.gg/samnws)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-samwns-000000?style=for-the-badge&logo=kofi&logoColor=e8e8e8)](https://ko-fi.com/samwns)
-[![patreon](https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8)](https://www.patreon.com/cw/Samwns)
+</details>

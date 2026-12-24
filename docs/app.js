@@ -1,8 +1,104 @@
 const FALLBACK_CHANGELOGS = [
   {
+    "version": "v0.4.2",
+    "date": "2026-12-24",
+    "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2",
+    "title": {
+      "pt": "Modo foco, temas, zoom e exportação",
+      "en": "Focus mode, themes, zoom and export",
+      "es": "Modo enfoque, temas, zoom y exportación"
+    },
+    "items": [
+      {
+        "kind": "fix",
+        "pt": "Traços finos terminam sem a bolinha causada pelo salto de pressão. A pressão acompanha cada trecho, e riscos curtos não ganham uma cauda extra.",
+        "en": "Fixed dots at the ends of thin strokes when pen pressure dropped out. Pressure follows each segment and short strokes no longer gain an extra tail.",
+        "es": "Se corrigió el punto al final del trazo al perder la señal de presión. Cada tramo conserva su presión y los trazos cortos ya no se prolongan."
+      },
+      {
+        "kind": "improved",
+        "pt": "Menos atraso na estabilização com zoom. No PC, use a busca e a barra lateral e ajuste o estabilizador em Caneta e pressão. No Android, abra a subtela Canvas e desempenho.",
+        "en": "Reduced stabilizer lag when zoomed in. Desktop settings now have search and a sidebar. Find the stabilizer under Pen and pressure on desktop or Canvas and performance on Android.",
+        "es": "Menos retraso al estabilizar con zoom. Los ajustes de escritorio tienen buscador y barra lateral. Ajusta el estabilizador en Lápiz y presión en PC o en Lienzo y rendimiento en Android."
+      },
+      {
+        "kind": "improved",
+        "pt": "Prévia de filtros ampliada, novo ícone de duplicar camada e ajustes de FPS, grade e histórico. A exportação oferece escala Lanczos3 e controles de velocidade e FPS para timelapse.",
+        "en": "Larger filter previews, a new duplicate-layer icon and controls for frame rate, grid and undo history. Export supports Lanczos3 scaling and timelapse speed and frame rate settings.",
+        "es": "Vista previa de filtros más grande, nuevo icono para duplicar capas y ajustes de FPS, cuadrícula e historial. Exportación con escala Lanczos3 y controles de velocidad y FPS para timelapse."
+      },
+      {
+        "kind": "fix",
+        "pt": "No Linux, verificar atualizações não bloqueia a interface e versões antigas deixam de ser oferecidas. Os links de Apoia-se abrem no navegador do Android. O painel de ferramentas fecha ao escolher Zoom, liberando o primeiro arrasto.",
+        "en": "Linux checks for updates in the background and ignores older versions. Android support links now open in the browser. The tool panel closes when selecting Zoom so the first drag reaches the canvas.",
+        "es": "Linux busca actualizaciones en segundo plano e ignora las versiones anteriores. Android abre los enlaces de apoyo en el navegador. El panel se cierra al elegir Zoom para que el primer gesto llegue al lienzo."
+      },
+      {
+        "kind": "new",
+        "pt": "Modo foco com bolinha livre ou encaixada e menu radial de dois níveis. Segure e deslize para acessar favoritos, cores recentes e ações de camada. Use F3 no PC.",
+        "en": "Focus mode with a floating or docked button and two shortcut rings. Hold and slide to reach favorite brushes, recent colors and layer actions. Press F3 on desktop.",
+        "es": "Modo enfoque con botón flotante o acoplado y menú radial de dos niveles. Mantén pulsado y desliza para elegir pinceles favoritos, colores recientes y acciones de capa. Usa F3 en PC."
+      },
+      {
+        "kind": "new",
+        "pt": "Temas .stheme no PC e Android. Salve e compartilhe paletas claras e escuras com fundo, desfoque, arredondamento e opacidade das gavetas. Confira a prévia antes de aplicar.",
+        "en": "Desktop and Android .stheme files store light and dark palettes, wallpaper, blur, corner radius and drawer opacity. Preview, save and share your themes.",
+        "es": "Temas .stheme en PC y Android. Guarda y comparte paletas claras y oscuras con fondo, desenfoque, redondeo y opacidad de los paneles. Previsualiza antes de aplicar."
+      },
+      {
+        "kind": "improved",
+        "pt": "Navegador retrátil, menu de mesclagem com prévia e comparação de filtros com zoom de 2× e 4×. Configurações com busca, subtelas e controles de desempenho.",
+        "en": "Collapsible navigator, live blend mode menu and filter comparison at 2× or 4× zoom. Search settings and adjust performance on dedicated pages.",
+        "es": "Navegador plegable, menú de fusión con vista previa y comparación de filtros con zoom de 2× y 4×. Ajustes con búsqueda, subpantallas y controles de rendimiento."
+      },
+      {
+        "kind": "fix",
+        "pt": "Marcos e Apoia-se em páginas próprias, sem redesenhar continuamente a linha do tempo. Menos trabalho ao mover a folha no PC e ao ampliar no limite. Arte do ícone por Nakimushi.",
+        "en": "Separate Milestones and Support pages with no continuous timeline redraw. Less work when panning on desktop or zooming at the limit. Icon art by Nakimushi.",
+        "es": "Hitos y apoyo en páginas separadas, sin redibujar la cronología continuamente. Menos trabajo al desplazar el lienzo en PC o alcanzar el límite de zoom. Icono de Nakimushi."
+      },
+      {
+        "kind": "improved",
+        "pt": "Três amostras de pincel na cor atual e espaço para testar o traço. Pixels nítidos a partir de 800% e grade a partir de 1200%. Melhorias nos gestos e botões do Android.",
+        "en": "Three brush samples in the current color and a space to try your own stroke. Sharp pixels at 800% and a grid at 1200%. Improved gestures and buttons on Android.",
+        "es": "Tres muestras de pincel con el color actual y espacio para probar el trazo. Píxeles nítidos al 800% y cuadrícula al 1200%. Mejoras en los gestos y botones de Android."
+      },
+      {
+        "kind": "new",
+        "pt": "Tutorial interativo passo a passo com botão Pular na Tela Inicial e destaque ao vivo na parte de Desenho (PC, Windows e Android), reabrível a qualquer momento.",
+        "en": "Step-by-step interactive Tutorial with Skip button on Home and live spotlight overlay inside the Drawing Studio (PC, Windows & Android), reopenable anytime.",
+        "es": "Tutorial interactivo paso a paso con botón Saltar en Inicio y en el Estudio de dibujo (PC, Windows y Android)."
+      },
+      {
+        "kind": "new",
+        "pt": "Tela própria de Exportação (Imagem, Timelapse e Projeto): escolha nome, pasta de destino, formato (PNG, WebP, JPEG, PSD, GIF, BMP, QOI, TIFF ou MP4/GIF), qualidade, escala e fundo transparente.",
+        "en": "Dedicated Export screen (Image, Timelapse & Project): choose filename, destination folder, format (PNG, WebP, JPEG, PSD, GIF, BMP, QOI, TIFF or MP4/GIF), quality, scale & transparent background.",
+        "es": "Pantalla dedicada de Exportación (Imagen, Timelapse y Proyecto): nombre, carpeta, formato, calidad, escala y fondo transparente."
+      },
+      {
+        "kind": "new",
+        "pt": "Gerenciador visual de pastas e arquivos no Android (/storage/emulated/0/Seadrawing junto de Download, Music e Pictures) com liberação de acesso em 1 toque para Projetos, Exportação, Abrir Arquivos e Pincéis (.sbrush / .gbr / .png).",
+        "en": "Visual folder & file manager on Android (/storage/emulated/0/Seadrawing next to Download, Music & Pictures) with 1-tap storage permission for Projects, Export, Open File & Custom Brushes (.sbrush / .gbr / .png).",
+        "es": "Gestor visual de carpetas y archivos en Android (/storage/emulated/0/Seadrawing) con permiso en 1 toque para Proyectos, Exportación y Pinceles."
+      },
+      {
+        "kind": "improved",
+        "pt": "Botões Marcos e Tutorial direto na barra superior do app + site oficial com páginas dedicadas Marcos e Changelogs no menu superior.",
+        "en": "Direct Milestones & Tutorial buttons in the app topbar + official website with dedicated Milestones & Changelogs pages in the top navbar.",
+        "es": "Botones Hitos y Tutorial en la barra superior de la app + sitio oficial con páginas dedicadas."
+      }
+    ]
+  },
+  {
     version: "v0.4.1",
     date: "2026-12-24",
-    latest: true,
+    latest: false,
     platforms: ["Linux", "Windows", "Android"],
     releaseUrl: "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.1",
     title: {
@@ -11,11 +107,10 @@ const FALLBACK_CHANGELOGS = [
       es: "Pinceles Personalizables (.sbrush), Vista Previa Android e Hitos"
     },
     items: [
-      { kind: "new", pt: "Pincéis personalizáveis (.sbrush / .gbr / .png): salve seus ajustes atuais como preset, exporte e compartilhe arquivos .sbrush e importe pontas diretamente no app.", en: "Custom brushes (.sbrush / .gbr / .png): save current brush settings as presets, export/share .sbrush files and import tips directly in-app.", es: "Pinceles personalizables (.sbrush / .gbr / .png): guarda, exporta e importa pinceles y puntas directamente en la app." },
+      { kind: "new", pt: "Pincéis personalizáveis (.sbrush / .gbr / .png): salve seus ajustes atuais como preset, exporte arquivos .sbrush e importe pontas diretamente no app.", en: "Custom brushes (.sbrush / .gbr / .png): save, export and import brushes directly in-app.", es: "Pinceles personalizables (.sbrush / .gbr / .png): guarda, exporta e importa pinceles." },
       { kind: "new", pt: "No Android, tocar em um pincel exibe a prévia ao vivo antes de aplicar; segure (ou toque em Usar) para confirmar.", en: "On Android, tapping a brush shows a live stroke preview first; hold (or tap Use) to apply.", es: "En Android, tocar un pincel muestra vista previa en vivo; mantén presionado para aplicar." },
-      { kind: "new", pt: "Aba Marcos & Apoie dentro do app (PC, Windows e Android) com Jornada animada do Polvo + ícones e links LivePix, Ko-fi e Patreon.", en: "In-app Milestones & Support tab (PC, Windows & Android) featuring the animated Octopus Journey + LivePix, Ko-fi & Patreon.", es: "Pestaña Hitos y Apoyo dentro de la app con el pulpo animado + LivePix, Ko-fi y Patreon." },
-      { kind: "new", pt: "Pasta de Projetos configurável nas Configurações (padrão /Seadrawing na raiz do celular e Imagens/Seadrawing no PC) + abertura nativa de arquivos .clip, .psd, .gif, .png, .webp e .ora.", en: "Configurable Projects Folder in Settings (default /Seadrawing at phone root and Pictures/Seadrawing on PC) + native opening of .clip, .psd, .gif, .png, .webp and .ora.", es: "Carpeta de Proyectos configurable y apertura nativa de .clip, .psd, .gif, .png, .webp y .ora." },
-      { kind: "improved", pt: "Otimização de fluidez no viewport durante pan, zoom e pinceladas + zero CPU ociosa na tela inicial.", en: "Viewport fluidity optimization during pan, zoom and strokes + zero idle CPU on Home screen.", es: "Optimización de fluidez al mover/hacer zoom y 0% CPU en reposo en Inicio." }
+      { kind: "new", pt: "Aba Marcos & Apoie dentro do app (PC, Windows e Android) com Jornada animada do Polvo + ícones e links LivePix, Ko-fi e Patreon.", en: "In-app Milestones & Support tab (PC, Windows & Android) featuring the animated Octopus Journey + LivePix, Ko-fi & Patreon.", es: "Pestaña Hitos y Apoyo dentro de la app con el pulpo animado." },
+      { kind: "improved", pt: "Otimização de fluidez no viewport durante pan, zoom e pinceladas + abertura nativa de .clip, .psd, .gif, .png, .webp e .ora.", en: "Viewport fluidity optimization + native opening of .clip, .psd, .gif, .png, .webp and .ora.", es: "Optimización de fluidez y apertura nativa de .clip, .psd, .gif, .png, .webp y .ora." }
     ]
   },
   {
@@ -30,10 +125,9 @@ const FALLBACK_CHANGELOGS = [
       es: "Lápiz Real, WebP, MT y Vista Previa en Vivo"
     },
     items: [
-      { kind: "new", pt: "Pressão, inclinação (tilt) e borracha traseira reais da caneta no Windows (WM_POINTER / Windows Ink), Linux (XInput2 + evdev) e Android (NDK AMotionEvent), com curva de sensibilidade e rejeição de palma.", en: "Real hardware stylus pressure, tilt shading & back-eraser on Windows (WM_POINTER), Linux (XInput2 + evdev) & Android (NDK AMotionEvent).", es: "Presión, inclinación y goma reales de lápiz en Windows (WM_POINTER), Linux (XInput2 + evdev) y Android (NDK)." },
-      { kind: "new", pt: "Codec nativo WebP Lossless (VP8L em OFS - 3.0) com alfa, exportação WebP e reamostragem Separable Lanczos3.", en: "Native WebP Lossless (VP8L in OFS - 3.0) codec with alpha, WebP export and Separable Lanczos3 resampling.", es: "Codec nativo WebP Lossless (VP8L) con alfa, exportación WebP y reescalado Lanczos3." },
-      { kind: "new", pt: "Prévia em tempo real nos filtros (Antes | Depois arrastável), Smart Patch content-aware, fontes variáveis CFF2, Emojis Coloridos e clipboard de imagem do sistema.", en: "Live Before | After filter previews, content-aware Smart Patch, variable CFF2 fonts, Color Emoji and system image clipboard.", es: "Vista previa en vivo de filtros, Smart Patch content-aware, fuentes CFF2, Emojis a color y portapapeles del sistema." },
-      { kind: "improved", pt: "Composição multithread via plume em 4 faixas paralelas: full-canvas 1080p em 3 ms (3× mais rápido).", en: "Multi-threaded 4-band plume layer compositing: 1080p full-canvas in 3 ms (3× faster).", es: "Composición multihilo con plume: 1080p en 3 ms (3× más rápido)." }
+      { kind: "new", pt: "Pressão, inclinação (tilt) e borracha traseira reais da caneta no Windows (WM_POINTER / Windows Ink), Linux (XInput2 + evdev) e Android (NDK AMotionEvent).", en: "Real hardware stylus pressure, tilt shading & back-eraser on Windows (WM_POINTER), Linux (XInput2 + evdev) & Android (NDK AMotionEvent).", es: "Presión, inclinación y goma reales de lápiz en Windows, Linux y Android." },
+      { kind: "new", pt: "Codec nativo WebP Lossless (VP8L em OFS - 3.0) com alfa, reamostragem Lanczos3, prévia de filtros Antes | Depois, Smart Patch, CFF2, Emojis Coloridos e clipboard do sistema.", en: "Native WebP Lossless (VP8L) codec, Lanczos3 resampling, live Before | After filter previews, Smart Patch, CFF2, Color Emoji and system image clipboard.", es: "Codec nativo WebP Lossless (VP8L), Lanczos3, vista previa de filtros, Smart Patch y CFF2." },
+      { kind: "improved", pt: "Composição multithread via plume em 4 faixas paralelas: full-canvas 1080p em 2–3 ms.", en: "Multi-threaded 4-band plume layer compositing: 1080p full-canvas in 2–3 ms.", es: "Composición multihilo con plume: 1080p en 2–3 ms." }
     ]
   },
   {
@@ -48,10 +142,8 @@ const FALLBACK_CHANGELOGS = [
       es: "Selecciones, Windows x64, Auto-Releases y Antialiasing"
     },
     items: [
-      { kind: "new", pt: "Build nativo Windows x64 (.exe + .zip) e Auto-Release no GitHub Actions.", en: "Native Windows x64 (.exe + .zip) build and GitHub Actions Auto-Release.", es: "Build nativo Windows x64 (.exe + .zip) y Auto-Release en GitHub Actions." },
-      { kind: "new", pt: "Sistema completo de seleções (Retângulo, Elipse, Laço Livre, Varinha, Formigas Marchantes) e navegação Pro (segurar Z, Botão do Meio/Espaço, Ctrl+Z).", en: "Full selection suite (Rect, Ellipse, Freehand Lasso, Magic Wand, Marching Ants) and Pro navigation (Hold Z, Middle-Click/Space, Ctrl+Z).", es: "Sistema completo de selecciones con Hormigas Marchantes y navegación Pro." },
-      { kind: "improved", pt: "Anti-aliasing subpixel nos pincéis, supersampling ao afastar zoom e ocultação nativa do cursor do SO sobre a folha.", en: "Sub-pixel brush anti-aliasing, zoom-out supersampling and native OS cursor hiding over the canvas.", es: "Antialiasing subpíxel en pinceles y ocultación nativa del cursor del SO." },
-      { kind: "fix", pt: "Corrigido efeito fantasma nas bordas em transições e unificada a barra superior frameless.", en: "Fixed border ghosting during transitions and unified the frameless desktop topbar.", es: "Corregido efecto fantasma en transiciones y barra superior unificada." }
+      { kind: "new", pt: "Build nativo Windows x64 (.exe + .zip), Auto-Release no GitHub Actions, seleções completas (Formigas Marchantes) e navegação Pro (segurar Z, Botão do Meio/Espaço, Ctrl+Z).", en: "Native Windows x64 build, GitHub Actions Auto-Release, full selection suite (Marching Ants) and Pro navigation.", es: "Build nativo Windows x64, Auto-Release, selecciones y navegación Pro." },
+      { kind: "improved", pt: "Anti-aliasing subpixel nos pincéis e ocultação nativa do cursor do SO sobre a folha.", en: "Sub-pixel brush anti-aliasing and native OS cursor hiding over the canvas.", es: "Antialiasing subpíxel en pinceles y ocultación nativa del cursor." }
     ]
   },
   {
@@ -66,8 +158,7 @@ const FALLBACK_CHANGELOGS = [
       es: "Timelapse Real HD, Interfaz Híbrida y 6 Idiomas"
     },
     items: [
-      { kind: "new", pt: "Timelapse Real quadro-a-quadro (.sdtl QOI até 960px) com exportação MP4 30 FPS e GIF89a.", en: "Real frame-by-frame Timelapse (.sdtl QOI up to 960px) with 30 FPS MP4 & GIF89a export.", es: "Timelapse real cuadro a cuadro (.sdtl QOI) con exportación MP4 30 FPS y GIF89a." },
-      { kind: "new", pt: "Estúdio Desktop Híbrido, Modo Tablet Paisagem responsivo e 6 idiomas nativos no app.", en: "Hybrid Desktop Studio, responsive Landscape Tablet mode and 6 native in-app languages.", es: "Estudio Desktop Híbrido, modo Tablet horizontal responsivo y 6 idiomas nativos." }
+      { kind: "new", pt: "Timelapse Real quadro-a-quadro (.sdtl QOI até 960px) com exportação MP4 30 FPS e GIF89a, Modo Tablet Paisagem e 6 idiomas no app.", en: "Real frame-by-frame Timelapse (.sdtl QOI) with MP4 & GIF89a export, Tablet Landscape mode and 6 in-app languages.", es: "Timelapse real cuadro a cuadro con exportación MP4 y GIF89a, modo Tablet y 6 idiomas." }
     ]
   },
   {
@@ -82,8 +173,7 @@ const FALLBACK_CHANGELOGS = [
       es: "Motor Kubelka-Munk, Rotación 360° y Modo Limpio"
     },
     items: [
-      { kind: "new", pt: "Mistura física de pigmentos Kubelka-Munk e 11 presets artísticos (incluindo Pincel Mistura).", en: "Kubelka-Munk physical pigment mixing and 11 artist presets (including Mixer Brush).", es: "Mezcla física Kubelka-Munk y 11 pinceles artísticos." },
-      { kind: "new", pt: "Rotação interna da folha em 360°, controles laterais configuráveis, temas Escuro/Claro e galeria com modo Play.", en: "360° internal canvas rotation, configurable dock, Dark/Light themes and gallery Play mode.", es: "Rotación interna 360°, controles configurables, temas Oscuro/Claro y galería con modo Play." }
+      { kind: "new", pt: "Mistura física de pigmentos Kubelka-Munk, 11 presets artísticos, rotação interna da folha em 360°, controles configuráveis e temas Escuro/Claro.", en: "Kubelka-Munk physical pigment mixing, 11 artist presets, 360° canvas rotation, configurable dock and Dark/Light themes.", es: "Mezcla física Kubelka-Munk, 11 pinceles, rotación 360° y temas Oscuro/Claro." }
     ]
   },
   {
@@ -98,36 +188,36 @@ const FALLBACK_CHANGELOGS = [
       es: "Base OFS - 3.0 · Capas, Formas y Codecs Nativos"
     },
     items: [
-      { kind: "new", pt: "Estúdio 100% em OFS - 3.0 com 14 modos de mesclagem, 25 ferramentas criativas e codecs nativos (.sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).", en: "100% pure OFS - 3.0 studio with 14 blend modes, 25 tools and native codecs (.sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).", es: "Estudio 100% en OFS - 3.0 con 14 modos de fusión, 25 herramientas y codecs nativos." }
+      { kind: "new", pt: "Estúdio 100% em OFS - 3.0 com 14 modos de mesclagem, 25 ferramentas criativas e codecs nativos (.sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).", en: "100% pure OFS - 3.0 studio with 14 blend modes, 25 tools and native codecs.", es: "Estudio 100% en OFS - 3.0 con 14 modos de fusión, 25 herramientas y codecs nativos." }
     ]
   }
 ];
 
 const I18N = {
   pt: {
+    nav_home: "Início",
     nav_previews: "Capturas",
     nav_features: "Recursos",
     nav_downloads: "Downloads",
     nav_roadmap: "Marcos",
     nav_support: "Apoie",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.1 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.2 · Linux · Windows · Android APK",
     hero_title_1: "Estúdio Digital para ",
     hero_title_2: "Arte, Retoque e Desenho",
-    hero_desc: "Mistura física Kubelka-Munk, pincéis personalizáveis (.sbrush / .gbr / .png), pressão e tilt reais da caneta no Windows, Linux e Android, composição multithread em 3 ms, prévia ao vivo de filtros e Timelapse real HD — em OFS - 3.0.",
-    cta_download: "Baixar v0.4.1",
-    cta_changelogs: "Ver Changelogs",
-    cta_releases: "GitHub Releases",
+    hero_desc: "Mistura física Kubelka-Munk, pincéis personalizáveis (.sbrush / .gbr / .png), tutorial interativo, tela dedicada de exportação, pressão e tilt reais da caneta no Windows, Linux e Android, composição em 2 ms e Timelapse HD — em OFS - 3.0.",
+    cta_download: "Baixar v0.4.2",
+    cta_changelogs: "Changelogs",
     m_bin: "Binário nativo",
     m_comp: "Composição 1080p",
     m_tools: "Ferramentas",
     m_langs: "Idiomas no app",
     prev_title: "Capturas",
-    prev_sub: "Telas reais do Seadrawing v0.4.1 no Linux, Windows x64 e Android ARM64.",
+    prev_sub: "Estúdio, filtros ao vivo, pincéis personalizáveis, exportação e tutorial no Linux, Windows e Android.",
     tab_all: "PC & Android",
-    tab_studio: "Estúdio & Pincéis",
-    tab_marcos: "Marcos & Changelogs",
-    tab_windows: "Windows & Config",
+    tab_export: "Exportar & Pastas",
+    tab_tutorial: "Tutorial",
+    tab_windows: "Windows",
     demo_title: "Prévia de Filtros",
     demo_sub: "Arraste o divisor para testar a prévia Antes | Depois usada na tela de filtros do Seadrawing.",
     before: "Antes",
@@ -139,7 +229,8 @@ const I18N = {
     compile_head: "Compilar da fonte com OFS - 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Marcos",
-    road_sub: "Acompanhe a jornada de versões — o próximo passo é o estúdio de Animação 2D (Timeline, Quadros-chave e Onion Skin).",
+    road_sub: "Próximo grande marco: v0.5 Animação 2D (Timeline, Quadros-chave e Onion Skin).",
+    road_more: "Ver marcos completos →",
     sup_title: "Apoie",
     sup_sub: "Se alguma ferramenta, compilador ou projeto meu foi útil, dá pra apoiar o desenvolvimento independente:",
     cl_title: "Changelogs",
@@ -155,29 +246,29 @@ const I18N = {
     view_release: "Ver Release ↗"
   },
   en: {
+    nav_home: "Home",
     nav_previews: "Screenshots",
     nav_features: "Features",
     nav_downloads: "Downloads",
     nav_roadmap: "Milestones",
     nav_support: "Support",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.1 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.2 · Linux · Windows · Android APK",
     hero_title_1: "Digital Studio for ",
     hero_title_2: "Art, Retouch & Draw",
-    hero_desc: "Kubelka-Munk physical pigment brushes, custom brushes (.sbrush / .gbr / .png), real hardware stylus pressure & tilt on Windows, Linux and Android, 3 ms multi-threaded compositing, live split filter previews and real HD Timelapse — in OFS - 3.0.",
-    cta_download: "Download v0.4.1",
-    cta_changelogs: "View Changelogs",
-    cta_releases: "GitHub Releases",
+    hero_desc: "Kubelka-Munk physical pigment brushes, custom .sbrush / .gbr / .png brushes, interactive tutorial, dedicated export screen, real hardware stylus pressure & tilt on Windows, Linux and Android, 2 ms compositing and real HD Timelapse — in OFS - 3.0.",
+    cta_download: "Download v0.4.2",
+    cta_changelogs: "Changelogs",
     m_bin: "Native binary",
     m_comp: "1080p compositing",
     m_tools: "Creative tools",
     m_langs: "In-app languages",
     prev_title: "Screenshots",
-    prev_sub: "Real captures of Seadrawing v0.4.1 running on Linux, Windows x64 and Android ARM64.",
+    prev_sub: "Studio, live filters, custom brushes, dedicated export screen and interactive tutorial on Linux, Windows & Android.",
     tab_all: "PC & Android",
-    tab_studio: "Studio & Brushes",
-    tab_marcos: "Milestones & Changelogs",
-    tab_windows: "Windows & Settings",
+    tab_export: "Export & Folders",
+    tab_tutorial: "Tutorial",
+    tab_windows: "Windows",
     demo_title: "Filter Preview",
     demo_sub: "Drag the divider to test the exact Before | After live preview built into Seadrawing filters.",
     before: "Before",
@@ -189,7 +280,8 @@ const I18N = {
     compile_head: "Build from source with OFS - 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Milestones",
-    road_sub: "Follow the version journey — up next is the 2D Animation studio (Timeline, Keyframes & Onion Skin).",
+    road_sub: "Next big milestone: v0.5 2D Animation (Timeline, Keyframes & Onion Skin).",
+    road_more: "Full milestones →",
     sup_title: "Support",
     sup_sub: "If any tool, compiler, or project of mine has been useful to you, you can support independent development:",
     cl_title: "Changelogs",
@@ -205,29 +297,29 @@ const I18N = {
     view_release: "View Release ↗"
   },
   es: {
+    nav_home: "Inicio",
     nav_previews: "Capturas",
     nav_features: "Funciones",
     nav_downloads: "Descargas",
     nav_roadmap: "Hitos",
     nav_support: "Apoyar",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.1 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.2 · Linux · Windows · Android APK",
     hero_title_1: "Estudio Digital para ",
     hero_title_2: "Arte, Retoque y Dibujo",
-    hero_desc: "Mezcla física Kubelka-Munk, pinceles personalizables (.sbrush / .gbr / .png), presión e inclinación reales de lápiz en Windows, Linux y Android, composición multihilo en 3 ms, vista previa de filtros y Timelapse HD real — en OFS - 3.0.",
-    cta_download: "Descargar v0.4.1",
-    cta_changelogs: "Ver Changelogs",
-    cta_releases: "GitHub Releases",
+    hero_desc: "Mezcla física Kubelka-Munk, pinceles .sbrush / .gbr / .png, tutorial interactivo, pantalla de exportación dedicada, presión e inclinación reales de lápiz en Windows, Linux y Android, composición en 2 ms y Timelapse HD — en OFS - 3.0.",
+    cta_download: "Descargar v0.4.2",
+    cta_changelogs: "Changelogs",
     m_bin: "Binario nativo",
     m_comp: "Composición 1080p",
     m_tools: "Herramientas",
     m_langs: "Idiomas",
     prev_title: "Capturas",
-    prev_sub: "Capturas reales de Seadrawing v0.4.1 en Linux, Windows x64 y Android ARM64.",
+    prev_sub: "Estudio, filtros en vivo, pinceles personalizables, exportación y tutorial en Linux, Windows y Android.",
     tab_all: "PC y Android",
-    tab_studio: "Estudio y Pinceles",
-    tab_marcos: "Hitos y Changelogs",
-    tab_windows: "Windows y Ajustes",
+    tab_export: "Exportar y Carpetas",
+    tab_tutorial: "Tutorial",
+    tab_windows: "Windows",
     demo_title: "Vista de Filtros",
     demo_sub: "Arrastra el divisor para probar la vista previa Antes | Después de los filtros de Seadrawing.",
     before: "Antes",
@@ -239,7 +331,8 @@ const I18N = {
     compile_head: "Compilar desde la fuente con OFS - 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Hitos",
-    road_sub: "Sigue el recorrido de versiones — el próximo paso es el estudio de Animación 2D (Línea de tiempo y Onion Skin).",
+    road_sub: "Próximo gran hito: v0.5 Animación 2D (Línea de tiempo y Onion Skin).",
+    road_more: "Ver hitos completos →",
     sup_title: "Apoyar",
     sup_sub: "Si alguna herramienta, compilador o proyecto mío te ha sido útil, puedes apoyar el desarrollo independiente:",
     cl_title: "Changelogs",
@@ -259,24 +352,22 @@ const I18N = {
 const PREVIEWS = {
   all: [
     { src: "assets/screens/pc_v34_sel2.png", title: { pt: "PC — Estúdio Híbrido + Seleções e Formigas Marchantes", en: "PC — Hybrid Studio + Marching Ants Selection", es: "PC — Estudio Híbrido + Selecciones" }, badge: "Linux / PC", phone: false },
+    { src: "assets/screens/pc_v40_fx.png", title: { pt: "PC — Prévia ao Vivo de Filtros (Antes | Depois)", en: "PC — Live Before | After Filter Preview", es: "PC — Filtros en Vivo" }, badge: "Live FX", phone: false },
     { src: "assets/screens/mob_v40_studio.png", title: { pt: "Android — Estúdio com Pincel Anti-Serrilhado e Dock Lateral", en: "Android — Studio with Anti-Aliased Brush & Side Dock", es: "Android — Estudio con Pincel Suavizado" }, badge: "Android APK", phone: true },
-    { src: "assets/screens/pc_home_marcos.png", title: { pt: "PC — Aba Marcos & Apoie no Welcome Hub", en: "PC — Milestones & Support in Desktop Hub", es: "PC — Hitos y Apoyo en Welcome Hub" }, badge: "Desktop Hub", phone: false },
-    { src: "assets/screens/mob_pinceis.png", title: { pt: "Android — Prévia de Pincéis (toque = prévia, segure = aplicar)", en: "Android — Brush Preview (tap = preview, hold = apply)", es: "Android — Vista previa de pinceles" }, badge: "v0.4.1", phone: true }
+    { src: "assets/screens/mob_pinceis.png", title: { pt: "Android — Prévia de Pincéis & Personalizados (.sbrush)", en: "Android — Brush Preview & Custom (.sbrush)", es: "Android — Pinceles Personalizables" }, badge: "Android APK", phone: true }
   ],
-  studio: [
-    { src: "assets/screens/pc_v40_fx.png", title: { pt: "Prévia ao Vivo de Filtros (Antes | Depois arrastável)", en: "Live Before | After Split Filter Preview", es: "Vista Previa en Vivo de Filtros" }, badge: "Live FX", phone: false },
-    { src: "assets/screens/pc_v34_sel2.png", title: { pt: "Estúdio Híbrido Desktop + Seleções", en: "Hybrid Desktop Studio + Selections", es: "Estudio Híbrido Desktop + Selecciones" }, badge: "PC", phone: false },
-    { src: "assets/screens/mob_pinceis.png", title: { pt: "Android — Pincéis Personalizáveis (.sbrush) & Prévia", en: "Android — Custom Brushes (.sbrush) & Preview", es: "Android — Pinceles Personalizables (.sbrush)" }, badge: "Android APK", phone: true }
+  export: [
+    { src: "assets/screens/pc_exportar.png", title: { pt: "PC — Tela de Exportação (Formato, Pasta, Qualidade, Escala)", en: "PC — Export Screen (Format, Folder, Quality, Scale)", es: "PC — Pantalla Exportar" }, badge: "Exportar", phone: false },
+    { src: "assets/screens/mob_exportar.png", title: { pt: "Android — Exportação Dedicada (Imagem & Timelapse)", en: "Android — Dedicated Export (Image & Timelapse)", es: "Android — Exportación Dedicada" }, badge: "Android APK", phone: true },
+    { src: "assets/screens/mob_arquivos.png", title: { pt: "Android — Gerenciador de Pastas (/storage/emulated/0)", en: "Android — Folder Manager (/storage/emulated/0)", es: "Android — Gestor de Carpetas" }, badge: "Pastas", phone: true }
   ],
-  marcos: [
-    { src: "assets/screens/pc_home_marcos.png", title: { pt: "PC — Marcos & Apoie Integrados", en: "PC — Built-in Milestones & Support", es: "PC — Hitos y Apoyo Integrados" }, badge: "PC", phone: false },
-    { src: "assets/screens/mob_marcos.png", title: { pt: "Android — Marcos & Apoie no Celular", en: "Android — Milestones & Support on Phone", es: "Android — Hitos y Apoyo en Móvil" }, badge: "Android APK", phone: true },
-    { src: "assets/screens/pc_home_changelogs.png", title: { pt: "PC — Aba Changelogs v0.4.1", en: "PC — Changelogs Tab v0.4.1", es: "PC — Pestaña Changelogs v0.4.1" }, badge: "Desktop Hub", phone: false },
-    { src: "assets/screens/mob_changelogs.png", title: { pt: "Android — Changelogs em Configurações", en: "Android — Changelogs in Settings", es: "Android — Changelogs en Ajustes" }, badge: "Android APK", phone: true }
+  tutorial: [
+    { src: "assets/screens/pc_tut_studio.png", title: { pt: "PC — Tutorial Interativo na Parte do Desenho (com Pular)", en: "PC — Live Drawing Studio Tutorial (with Skip)", es: "PC — Tutorial en el Estudio" }, badge: "v0.4.2", phone: false },
+    { src: "assets/screens/mob_tut_studio.png", title: { pt: "Android — Tutorial no Estúdio de Desenho (com Pular)", en: "Android — Drawing Studio Tutorial (with Skip)", es: "Android — Tutorial de Dibujo" }, badge: "Android APK", phone: true }
   ],
   windows: [
     { src: "assets/screens/win_v40_config.png", title: { pt: "Windows x64 — Backend Win32 Pointer (Windows Ink)", en: "Windows x64 — Win32 Pointer (Windows Ink)", es: "Windows x64 — Win32 Pointer" }, badge: "Windows x64", phone: false },
-    { src: "assets/screens/pc_config_projdir.png", title: { pt: "Configurações — Pasta de Projetos & Caneta Real", en: "Settings — Projects Folder & Hardware Stylus", es: "Ajustes — Carpeta de Proyectos y Lápiz" }, badge: "v0.4.1", phone: false }
+    { src: "assets/screens/pc_config_projdir.png", title: { pt: "Configurações — Pasta de Projetos & Caneta Real", en: "Settings — Projects Folder & Hardware Stylus", es: "Ajustes — Carpeta de Proyectos y Lápiz" }, badge: "Config", phone: false }
   ]
 };
 
@@ -389,7 +480,6 @@ function renderChangelogs() {
   document.querySelectorAll("[data-cl-ver]").forEach((b) => b.classList.toggle("active", b.dataset.clVer === state.clVer));
 }
 
-/* Interactive Before/After Filter Canvas Demo */
 function initFilterDemo() {
   const wrap = document.getElementById("split-demo");
   const cv = document.getElementById("demo-canvas");

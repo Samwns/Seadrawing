@@ -1,0 +1,96 @@
+// .stheme v1: little-endian magic, version, dimensions, 20 RGB values
+// (dark then light), radius, drawer %, wallpaper %, blur, optional ARGB pixels.
+namespace studio_theme {
+    forge defaults: Array<stone> = [
+        11109119,16103762,856087,1777710,2238778,15725562,15725562,658706,1316898,3028814,
+        8080895,14256134,15988218,16777215,15331063,1448742,1448742,14081256,16777215,13620966
+    ];
+    forge values: Array<stone> = [];
+    forge radius: stone = 16;
+    forge alpha: stone = 98;
+    forge strength: stone = 60;
+    forge blur: stone = 0;
+    forge pixels: stone = 0;
+    forge blurred: stone = 0;
+    forge width: stone = 0;
+    forge height: stone = 0;
+
+    vein invalidate() -> void { sys.free(blurred); blurred = 0; }
+    vein wallpaper(p: stone, w: stone, h: stone) -> void {
+        invalidate();
+        sys.free(pixels);
+        pixels = p;
+        width = w;
+        height = h;
+    }
+    vein reset() -> void {
+        values = [];
+        forge i = 0;
+        while (i < 20) { ofs_array_push(values, defaults[i]); i++; }
+        radius = 16; alpha = 98; strength = 60; blur = 0;
+        wallpaper(0, 0, 0);
+    }
+    vein save(path: obsidian) -> bool {
+        forge bytes = width * height * 4;
+        forge b = sys.zalloc(112 + bytes);
+        if (b == 0) { return false; }
+        sys.wr32(b, 0, 1296585811);
+        sys.wr32(b, 1, 1);
+        sys.wr32(b, 2, width);
+        sys.wr32(b, 3, height);
+        forge i = 0;
+        while (i < 20) { sys.wr32(b, 4+i, values[i]); i++; }
+        sys.wr32(b, 24, radius);
+        sys.wr32(b, 25, alpha);
+        sys.wr32(b, 26, strength);
+        sys.wr32(b, 27, blur);
+        if (bytes > 0) { sys.copy(b+112, pixels, bytes); }
+        forge ok = sys.write_file(path, b, bytes+112);
+        sys.free(b);
+        return ok;
+    }
+    vein decode(b: stone, n: stone) -> bool {
+        if (b == 0 || n < 112) { return false; }
+        if (sys.rd32(b, 0) != 1296585811 || sys.rd32(b, 1) != 1) { return false; }
+        forge w = sys.rd32(b, 2);
+        forge h = sys.rd32(b, 3);
+        if (w < 0 || h < 0 || w > 1024 || h > 1024 || (w == 0) != (h == 0)) { return false; }
+        if (112+w*h*4 != n) { return false; }
+        forge r = sys.rd32(b, 24);
+        forge a = sys.rd32(b, 25);
+        forge s = sys.rd32(b, 26);
+        forge k = sys.rd32(b, 27);
+        if (r < 0 || r > 30 || a < 35 || a > 100 || s < 0 || s > 100 || k < 0 || k > 32) { return false; }
+        forge p = 0;
+        if (w > 0) {
+            p = sys.clone(b+112, n-112);
+            if (p == 0) { return false; }
+        }
+        wallpaper(p,w,h);
+        radius = r; alpha = a; strength = s; blur = k;
+        forge i = 0;
+        while (i < 20) { values[i] = color.rgb(sys.rd32(b,4+i)); i++; }
+        return true;
+    }
+    vein load(path: obsidian) -> bool {
+        forge b = sys.read_limited(path,112+1024*1024*4);
+        forge ok = decode(b, sys.last_len);
+        sys.free(b);
+        return ok;
+    }
+    // Aproximação cúbica do sRGB linear, sem pow no redesenho dos controles.
+    vein _linear(v: stone) -> crystal {
+        forge u = v/255.0;
+        return u*(u*(0.305306011*u+0.682171111)+0.012522878);
+    }
+    vein _luma(c: stone) -> crystal {
+        return 0.2126*_linear(color.r(c))+0.7152*_linear(color.g(c))+0.0722*_linear(color.b(c));
+    }
+    vein contrast(c: stone, bg: stone) -> stone {
+        forge l = _luma(bg)+0.05;
+        forge v = _luma(c)+0.05;
+        if (v>=4.5*l || l>=4.5*v) { return c; }
+        if (l*l >= 0.0525) { return 0; }
+        return 16777215;
+    }
+}

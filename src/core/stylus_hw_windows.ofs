@@ -15,6 +15,23 @@ claim rift, abyss
 attach {F:win32win.ofs}
 
 namespace stylus_hw {
+    vein haptic_tick() -> void {}
+    forge _reg_lib = 0;
+    abyss vein system_dark(fallback: bool) -> bool {
+        if (_reg_lib==0) { _reg_lib = LoadLibraryA("advapi32.dll"); }
+        if (_reg_lib==0) { return fallback; }
+        forge addr = win32win._fn(_reg_lib,"RegGetValueA");
+        if (addr==0) { return fallback; }
+        forge get = addr as vein(stone,obsidian,obsidian,stone,stone,stone,stone) -> stone;
+        forge data = sys.zalloc(8);
+        sys.wr32(data,1,4);
+        forge status = get(-2147483647,"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize","AppsUseLightTheme",16,0,data,data+4);
+        forge dark = sys.rd32(data,0)==0;
+        sys.free(data);
+        if ((status & 4294967295)!=0) { return fallback; }
+        return dark;
+    }
+
     forge _hooked_hwnd: stone = 0;
     forge _orig_proc: stone = 0;
     forge _p_callwnd: stone = 0;
@@ -39,6 +56,12 @@ namespace stylus_hw {
     // WndProc subclass para capturar WM_POINTER* (pressao + tilt) e ocultar cursor sobre a folha
     abyss vein _pen_wndproc(hwnd: stone, msg: u32, wp: stone, lp: stone) -> stone {
         forge m = (msg as stone) & 4294967295;
+        // A janela gerada pelo OAL só rola listas. Consumir a roda sobre a folha.
+        if (m == 522 && oal.screen == sd.S_ESTUDIO) {
+            forge delta = (wp >> 16) & 65535;
+            if (delta >= 32768) { delta = delta-65536; }
+            if (delta != 0 && sd.on_wheel_zoom(oal._ptr_x,oal._ptr_y,0-delta)) { return 0; }
+        }
         // WM_POINTERUPDATE = 0x0245 (581), WM_POINTERDOWN = 0x0246 (582), WM_POINTERUP = 0x0247 (583)
         if ((m == 581 || m == 582 || m == 583) && _p_get_ptype != 0 && _p_get_pen != 0) {
             forge pid = wp & 65535;

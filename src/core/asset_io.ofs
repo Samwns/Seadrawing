@@ -1,6 +1,7 @@
 // Seadrawing — asset_io (Desktop: Linux & Windows)
-// Carrega imagens PNG embutidas na pasta assets/ para Splash Screen e UI.
+// Carrega imagens PNG embutidas na pasta assets/ e expoe utilitarios de pastas/arquivos.
 
+attach {F:fs.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
@@ -18,4 +19,10 @@ namespace asset_io {
         }
         return buf;
     }
+
+    vein has_all_files() -> bool { return true; }
+    vein open_storage_perm() -> bool { return true; }
+    vein list_dir(path: obsidian) -> Array<obsidian> { return fs.list(path); }
+    vein is_dir(path: obsidian) -> bool { return fs.is_dir(path); }
+    vein mkdir_all(path: obsidian) -> bool { return fs.mkdir_all(path); }
 }

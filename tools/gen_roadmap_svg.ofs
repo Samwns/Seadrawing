@@ -40,10 +40,10 @@ core main() -> void {
     forge ver = trim_ver(sys.read_text("VERSION"));
     forge cur_sc = ver_score(ver);
 
-    forge M_ver: Array<obsidian> = ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.4.1", "0.5.0", "0.6.0"];
-    forge M_lbl: Array<obsidian> = ["v0.1", "v0.2", "v0.3", "v0.4.0", "v0.4.1", "v0.5", "v0.6"];
-    forge M_tit: Array<obsidian> = ["Núcleo OFS", "Kubelka-Munk", "Timelapse HD", "Caneta HW", "Pincéis Custom", "Animação 2D", "Vetores"];
-    forge M_sub: Array<obsidian> = ["&amp; Camadas", "&amp; Rotação 360°", "&amp; Seleções", "WebP &amp; MT", ".sbrush / .gbr", "Timeline &amp; Onion", "&amp; Plugins"];
+    forge M_ver: Array<obsidian> = ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.4.2", "0.5.0", "0.6.0"];
+    forge M_lbl: Array<obsidian> = ["v0.1", "v0.2", "v0.3", "v0.4.0", "v0.4.2", "v0.5", "v0.6"];
+    forge M_tit: Array<obsidian> = ["Núcleo OFS", "Kubelka-Munk", "Timelapse HD", "Caneta HW", "Pincéis &amp; Guia", "Animação 2D", "Vetores"];
+    forge M_sub: Array<obsidian> = ["&amp; Camadas", "&amp; Rotação 360°", "&amp; Seleções", "WebP &amp; MT", ".sbrush + Tutorial", "Timeline &amp; Onion", "&amp; Plugins"];
 
     forge n = 7;
     forge cur_idx = 0;

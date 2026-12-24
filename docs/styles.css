@@ -131,9 +131,13 @@ img { max-width: 100%; display: block; }
   color: var(--muted);
   transition: background 0.18s, color 0.18s;
 }
-.nav-links a:hover {
+.nav-links a:hover, .nav-links a.active {
   background: var(--bg-card-hi);
   color: var(--ink);
+}
+.nav-links a.active {
+  color: var(--accent);
+  background: var(--accent-bg);
 }
 .nav-actions {
   display: flex;
@@ -352,14 +356,12 @@ img { max-width: 100%; display: block; }
   position: relative;
   z-index: 2;
   width: 100%;
-  margin: 12px auto 0;
   filter: drop-shadow(0 18px 28px rgba(10, 8, 28, 0.52));
-  animation: floatY 5.2s ease-in-out infinite;
+  display: block;
+  margin-top: auto;
 }
-@keyframes floatY {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-7px); }
-}
+.icon-credit { text-align: center; margin: 10px 0 0; font-size: .875rem; }
+.icon-credit a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Section styling */
 section.section {
@@ -557,6 +559,8 @@ section.section-tight {
   gap: 16px;
 }
 .feat-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -896,4 +900,11 @@ footer {
   .sup-btn small { margin-left: auto; }
   .cl-item { grid-template-columns: 1fr; gap: 5px; }
   .footer-row { flex-direction: column; align-items: flex-start; }
+}
+
+@media (max-width: 400px) {
+  .sup-btn { min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .brand-ver { display: none; }
+  .brand, .nav-actions, .nav-row { gap: 6px; }
+  .icon-btn, .lang-btn { padding-inline: 8px; }
 }

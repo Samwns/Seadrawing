@@ -346,6 +346,40 @@ namespace doc {
         }
     }
 
+    // Na redução forte, integrar a área coberta evita perder traços finos.
+    // Acumular RGB ponderado pelo alfa impede halos de pixels transparentes.
+    vein sample_box(buf: stone, w: stone, h: stone, x: crystal, y: crystal, span: crystal) -> stone {
+        if (buf == 0 || w < 1 || h < 1 || span <= 0.0 || x >= w || y >= h) { return 0; }
+        forge x0 = sys.clampi(sys.floori(x), 0, w - 1);
+        forge y0 = sys.clampi(sys.floori(y), 0, h - 1);
+        forge x1 = sys.mini(sys.ceili(x + span), w);
+        forge y1 = sys.mini(sys.ceili(y + span), h);
+        forge total = 0.0;
+        forge a = 0.0;
+        forge r = 0.0;
+        forge g = 0.0;
+        forge b = 0.0;
+        forge iy = y0;
+        while (iy < y1) {
+            forge wy = sys.minf(y + span, iy + 1.0) - sys.maxf(y, iy * 1.0);
+            forge ix = x0;
+            while (ix < x1) {
+                forge weight = wy * (sys.minf(x + span, ix + 1.0) - sys.maxf(x, ix * 1.0));
+                forge px = sys.rd32(buf, iy * w + ix);
+                forge wa = weight * ((px >> 24) & 255);
+                a = a + wa;
+                total = total + weight;
+                r = r + wa * ((px >> 16) & 255);
+                g = g + wa * ((px >> 8) & 255);
+                b = b + wa * (px & 255);
+                ix++;
+            }
+            iy++;
+        }
+        if (a <= 0.0 || total <= 0.0) { return 0; }
+        return color.argb(sys.roundi(a / total), sys.roundi(r / a), sys.roundi(g / a), sys.roundi(b / a));
+    }
+
     // atualiza o cache e devolve o endereco da imagem composta
     vein render() -> stone {
         if (dirty) {

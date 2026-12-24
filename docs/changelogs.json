@@ -1,8 +1,100 @@
 [
   {
-    "version": "v0.4.1",
+    "version": "v0.4.2",
     "date": "2026-12-24",
     "latest": true,
+    "platforms": ["Linux", "Windows", "Android"],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2",
+    "title": {
+      "pt": "Modo foco, temas, zoom e exportação",
+      "en": "Focus mode, themes, zoom and export",
+      "es": "Modo enfoque, temas, zoom y exportación"
+    },
+    "items": [
+      {
+        "kind": "fix",
+        "pt": "Traços finos terminam sem a bolinha causada pelo salto de pressão. A pressão acompanha cada trecho, e riscos curtos não ganham uma cauda extra.",
+        "en": "Fixed dots at the ends of thin strokes when pen pressure dropped out. Pressure follows each segment and short strokes no longer gain an extra tail.",
+        "es": "Se corrigió el punto al final del trazo al perder la señal de presión. Cada tramo conserva su presión y los trazos cortos ya no se prolongan."
+      },
+      {
+        "kind": "improved",
+        "pt": "Menos atraso na estabilização com zoom. No PC, use a busca e a barra lateral e ajuste o estabilizador em Caneta e pressão. No Android, abra a subtela Canvas e desempenho.",
+        "en": "Reduced stabilizer lag when zoomed in. Desktop settings now have search and a sidebar. Find the stabilizer under Pen and pressure on desktop or Canvas and performance on Android.",
+        "es": "Menos retraso al estabilizar con zoom. Los ajustes de escritorio tienen buscador y barra lateral. Ajusta el estabilizador en Lápiz y presión en PC o en Lienzo y rendimiento en Android."
+      },
+      {
+        "kind": "improved",
+        "pt": "Prévia de filtros ampliada, novo ícone de duplicar camada e ajustes de FPS, grade e histórico. A exportação oferece escala Lanczos3 e controles de velocidade e FPS para timelapse.",
+        "en": "Larger filter previews, a new duplicate-layer icon and controls for frame rate, grid and undo history. Export supports Lanczos3 scaling and timelapse speed and frame rate settings.",
+        "es": "Vista previa de filtros más grande, nuevo icono para duplicar capas y ajustes de FPS, cuadrícula e historial. Exportación con escala Lanczos3 y controles de velocidad y FPS para timelapse."
+      },
+      {
+        "kind": "fix",
+        "pt": "No Linux, verificar atualizações não bloqueia a interface e versões antigas deixam de ser oferecidas. Os links de Apoia-se abrem no navegador do Android. O painel de ferramentas fecha ao escolher Zoom, liberando o primeiro arrasto.",
+        "en": "Linux checks for updates in the background and ignores older versions. Android support links now open in the browser. The tool panel closes when selecting Zoom so the first drag reaches the canvas.",
+        "es": "Linux busca actualizaciones en segundo plano e ignora las versiones anteriores. Android abre los enlaces de apoyo en el navegador. El panel se cierra al elegir Zoom para que el primer gesto llegue al lienzo."
+      },
+      {
+        "kind": "new",
+        "pt": "Modo foco com bolinha livre ou encaixada e menu radial de dois níveis. Segure e deslize para acessar favoritos, cores recentes e ações de camada. Use F3 no PC.",
+        "en": "Focus mode with a floating or docked button and two shortcut rings. Hold and slide to reach favorite brushes, recent colors and layer actions. Press F3 on desktop.",
+        "es": "Modo enfoque con botón flotante o acoplado y menú radial de dos niveles. Mantén pulsado y desliza para elegir pinceles favoritos, colores recientes y acciones de capa. Usa F3 en PC."
+      },
+      {
+        "kind": "new",
+        "pt": "Temas .stheme no PC e Android. Salve e compartilhe paletas claras e escuras com fundo, desfoque, arredondamento e opacidade das gavetas. Confira a prévia antes de aplicar.",
+        "en": "Desktop and Android .stheme files store light and dark palettes, wallpaper, blur, corner radius and drawer opacity. Preview, save and share your themes.",
+        "es": "Temas .stheme en PC y Android. Guarda y comparte paletas claras y oscuras con fondo, desenfoque, redondeo y opacidad de los paneles. Previsualiza antes de aplicar."
+      },
+      {
+        "kind": "improved",
+        "pt": "Navegador retrátil, menu de mesclagem com prévia e comparação de filtros com zoom de 2× e 4×. Configurações com busca, subtelas e controles de desempenho.",
+        "en": "Collapsible navigator, live blend mode menu and filter comparison at 2× or 4× zoom. Search settings and adjust performance on dedicated pages.",
+        "es": "Navegador plegable, menú de fusión con vista previa y comparación de filtros con zoom de 2× y 4×. Ajustes con búsqueda, subpantallas y controles de rendimiento."
+      },
+      {
+        "kind": "fix",
+        "pt": "Marcos e Apoia-se em páginas próprias, sem redesenhar continuamente a linha do tempo. Menos trabalho ao mover a folha no PC e ao ampliar no limite. Arte do ícone por Nakimushi.",
+        "en": "Separate Milestones and Support pages with no continuous timeline redraw. Less work when panning on desktop or zooming at the limit. Icon art by Nakimushi.",
+        "es": "Hitos y apoyo en páginas separadas, sin redibujar la cronología continuamente. Menos trabajo al desplazar el lienzo en PC o alcanzar el límite de zoom. Icono de Nakimushi."
+      },
+      {
+        "kind": "improved",
+        "pt": "Três amostras de pincel na cor atual e espaço para testar o traço. Pixels nítidos a partir de 800% e grade a partir de 1200%. Melhorias nos gestos e botões do Android.",
+        "en": "Three brush samples in the current color and a space to try your own stroke. Sharp pixels at 800% and a grid at 1200%. Improved gestures and buttons on Android.",
+        "es": "Tres muestras de pincel con el color actual y espacio para probar el trazo. Píxeles nítidos al 800% y cuadrícula al 1200%. Mejoras en los gestos y botones de Android."
+      },
+      {
+        "kind": "new",
+        "pt": "Tutorial interativo passo a passo com botão Pular na Tela Inicial e destaque ao vivo na parte de Desenho (PC, Windows e Android), reabrível a qualquer momento.",
+        "en": "Step-by-step interactive Tutorial with Skip button on Home and live spotlight overlay inside the Drawing Studio (PC, Windows & Android), reopenable anytime.",
+        "es": "Tutorial interactivo paso a paso con botón Saltar en Inicio y en el Estudio de dibujo (PC, Windows y Android)."
+      },
+      {
+        "kind": "new",
+        "pt": "Tela própria de Exportação (Imagem, Timelapse e Projeto): escolha nome, pasta de destino, formato (PNG, WebP, JPEG, PSD, GIF, BMP, QOI, TIFF ou MP4/GIF), qualidade, escala e fundo transparente.",
+        "en": "Dedicated Export screen (Image, Timelapse & Project): choose filename, destination folder, format (PNG, WebP, JPEG, PSD, GIF, BMP, QOI, TIFF or MP4/GIF), quality, scale & transparent background.",
+        "es": "Pantalla dedicada de Exportación (Imagen, Timelapse y Proyecto): nombre, carpeta, formato, calidad, escala y fondo transparente."
+      },
+      {
+        "kind": "new",
+        "pt": "Gerenciador visual de pastas e arquivos no Android (/storage/emulated/0/Seadrawing junto de Download, Music e Pictures) com liberação de acesso em 1 toque para Projetos, Exportação, Abrir Arquivos e Pincéis (.sbrush / .gbr / .png).",
+        "en": "Visual folder & file manager on Android (/storage/emulated/0/Seadrawing next to Download, Music & Pictures) with 1-tap storage permission for Projects, Export, Open File & Custom Brushes (.sbrush / .gbr / .png).",
+        "es": "Gestor visual de carpetas y archivos en Android (/storage/emulated/0/Seadrawing) con permiso en 1 toque para Proyectos, Exportación y Pinceles."
+      },
+      {
+        "kind": "improved",
+        "pt": "Botões Marcos e Tutorial direto na barra superior do app + site oficial com páginas dedicadas Marcos e Changelogs no menu superior.",
+        "en": "Direct Milestones & Tutorial buttons in the app topbar + official website with dedicated Milestones & Changelogs pages in the top navbar.",
+        "es": "Botones Hitos y Tutorial en la barra superior de la app + sitio oficial con páginas dedicadas."
+      }
+    ]
+  },
+  {
+    "version": "v0.4.1",
+    "date": "2026-12-24",
+    "latest": false,
     "platforms": ["Linux", "Windows", "Android"],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.1",
     "title": {
@@ -31,8 +123,8 @@
       },
       {
         "kind": "new",
-        "pt": "Pasta de Projetos configurável nas Configurações (padrão /Seadrawing na raiz do celular e Imagens/Seadrawing no PC) + abertura nativa de arquivos .clip, .psd, .gif, .png, .webp e .ora.",
-        "en": "Configurable Projects Folder in Settings (default /Seadrawing at phone root and Pictures/Seadrawing on PC) + native opening of .clip, .psd, .gif, .png, .webp and .ora.",
+        "pt": "Pasta de Projetos configurável nas Configurações + abertura nativa de arquivos .clip, .psd, .gif, .png, .webp e .ora.",
+        "en": "Configurable Projects Folder in Settings + native opening of .clip, .psd, .gif, .png, .webp and .ora.",
         "es": "Carpeta de Proyectos configurable y apertura nativa de .clip, .psd, .gif, .png, .webp y .ora."
       },
       {

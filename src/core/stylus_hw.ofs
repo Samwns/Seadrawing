@@ -5,6 +5,9 @@
 //   stylus_hw_android.ofs (Android NDK AMotionEvent)
 
 namespace stylus_hw {
+    vein haptic_tick() -> void {}
+    vein system_dark(fallback: bool) -> bool { return fallback; }
+
     vein init() -> void {}
     vein poll() -> void {}
     vein set_hide_cursor(hide: bool) -> void {}

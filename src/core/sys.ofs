@@ -282,16 +282,22 @@ namespace sys {
     forge last_len: stone = 0;
 
     // le o arquivo inteiro; devolve endereco (0 se falhar), tamanho em last_len
-    vein read_file(path: obsidian) -> stone {
+    vein read_file(path: obsidian) -> stone { return read_limited(path,0); }
+
+    vein read_limited(path: obsidian, limit: stone) -> stone {
         last_len = 0;
         forge f = fopen(path, "rb");
         if (f == null) { return 0; }
         fseek(f, 0, 2 as i32);
         forge n = ftell(f);
+        if (n < 0 || (limit>0 && n>limit)) { fclose(f); return 0; }
         fseek(f, 0, 0 as i32);
         forge b = alloc(n + 1);
-        fracture { fread(b as *stone, 1, n, f); }
+        if (b == 0) { fclose(f); return 0; }
+        forge nr = 0;
+        fracture { nr = fread(b as *stone, 1, n, f); }
         fclose(f);
+        if (nr != n) { free(b); return 0; }
         wr8(b, n, 0);
         last_len = n;
         return b;
