@@ -1,0 +1,155 @@
+// Seadrawing — scripting: comandos de texto e plugins OFS carregados em
+// execucao com magma.cast.
+//
+// Um plugin e um arquivo .ofs so com veins, por exemplo:
+//   vein seadrawing_filter(px: stone, w: stone, h: stone) -> stone { ... }
+// px e o endereco da camada ativa (u32 0xAARRGGBB por pixel, w*h).
+claim magma
+
+namespace script {
+    forge log: Array<obsidian> = [];
+    forge last_ok: bool = true;
+
+    vein _ok(msg: obsidian) -> obsidian {
+        last_ok = true;
+        ofs_array_push(log, msg);
+        return msg;
+    }
+    vein _err(msg: obsidian) -> obsidian {
+        last_ok = false;
+        ofs_array_push(log, "erro: " + msg);
+        return msg;
+    }
+
+    vein _argi(p: Array<obsidian>, i: stone, def: stone) -> stone {
+        if (i < ofs_array_len(p)) { return sys.to_int(p[i]); }
+        return def;
+    }
+    vein _argf(p: Array<obsidian>, i: stone, def: crystal) -> crystal {
+        if (i < ofs_array_len(p)) { return sys.to_real(p[i]); }
+        return def;
+    }
+
+    forge HELP: obsidian = "Comandos disponíveis: checkerboard [size], vignette [r] [int], scanlines [spacing] [opacity], invert, grayscale, brightness [factor], merge, fill [r g b a], canvas resize W H, layer NOME, plugin ARQ.ofs";
+
+    // executa uma linha; devolve a mensagem (last_ok diz se deu certo)
+    vein run_line(line: obsidian) -> obsidian {
+        forge p = sys.words(line);
+        if (ofs_array_len(p) == 0) { return _err("Comando vazio"); }
+        forge c = sys.lower(p[0]);
+        if (sys.eq(c, "checkerboard") || sys.eq(c, "xadrez")) {
+            forge sz = _argi(p, 1, 32);
+            filters.checkerboard(sz, color.argb(255, 255, 255, 255), color.argb(255, 200, 200, 200));
+            return _ok("Padrão xadrez (" + sys.maxi(sz, 1) + "px) gerado");
+        }
+        if (sys.eq(c, "vignette") || sys.eq(c, "vinheta")) {
+            filters.vignette(_argf(p, 1, 0.8), _argf(p, 2, 0.6));
+            return _ok("Vinheta gerada na camada ativa");
+        }
+        if (sys.eq(c, "scanlines")) {
+            forge sp = _argi(p, 1, 3);
+            filters.scanlines(sp, _argi(p, 2, 100));
+            return _ok("Linhas de varredura (scanlines a cada " + sys.maxi(sp, 1) + "px) geradas");
+        }
+        if (sys.eq(c, "invert") || sys.eq(c, "inverter")) { filters.invert(); return _ok("Cores invertidas"); }
+        if (sys.eq(c, "grayscale") || sys.eq(c, "cinza")) { filters.grayscale(); return _ok("Escala de cinza aplicada"); }
+        if (sys.eq(c, "brightness") || sys.eq(c, "brilho")) {
+            forge f = _argf(p, 1, 1.2);
+            filters.brightness(f);
+            return _ok("Brilho ajustado com fator " + sys.ftos(f, 2));
+        }
+        if (sys.eq(c, "merge") || sys.eq(c, "mesclar")) {
+            doc.flatten();
+            doc.L_name[0] = "Merged Base";
+            return _ok("Todas as camadas foram mescladas");
+        }
+        if (sys.eq(c, "fill") || sys.eq(c, "preencher")) {
+            forge col = color.argb(_argi(p, 4, 255), _argi(p, 1, 255), _argi(p, 2, 255), _argi(p, 3, 255));
+            forge keep = doc.sel;
+            doc.sel = 0;
+            doc.fill_active(col);
+            doc.sel = keep;
+            return _ok("Camada ativa preenchida com RGBA[" + color.r(col) + ", " + color.g(col) + ", " + color.b(col) + ", " + color.a(col) + "]");
+        }
+        if (sys.eq(c, "canvas") && ofs_array_len(p) >= 4 && sys.eq(sys.lower(p[1]), "resize")) {
+            forge w = sys.clampi(_argi(p, 2, 1920), 1, 8192);
+            forge h = sys.clampi(_argi(p, 3, 1080), 1, 8192);
+            doc.create(w, h, color.argb(255, 255, 255, 255));
+            return _ok("Canvas recriado com resolução " + w + "x" + h);
+        }
+        if ((sys.eq(c, "layer") || sys.eq(c, "camada")) && ofs_array_len(p) >= 2) {
+            forge nm = sys.trim(sys.sub(line, sys.len(p[0]) + 1, sys.len(line)));
+            doc.add_layer(nm);
+            return _ok("Camada '" + nm + "' adicionada");
+        }
+        if (sys.eq(c, "plugin") && ofs_array_len(p) >= 2) { return run_plugin(p[1]); }
+        return _err("Comando desconhecido: '" + p[0] + "'. " + HELP);
+    }
+
+    // compila e roda um plugin OFS (magma.cast) sobre a camada ativa
+    vein run_plugin(path: obsidian) -> obsidian {
+        if (!sys.exists(path)) { return _err("plugin não encontrado: " + path); }
+        forge m = magma.cast(path);
+        if (!magma.cooled(m)) { return _err("plugin não compilou: " + magma.crack(m)); }
+        forge f: vein(stone, stone, stone) -> stone = magma.vent(m, "seadrawing_filter");
+        if (f == null) { f = magma.vent(m, "shard_filter"); }
+        if (f == null) { return _err("plugin sem 'vein seadrawing_filter(px: stone, w: stone, h: stone) -> stone': " + magma.crack(m)); }
+        forge r = f(doc.cur(), doc.width, doc.height);
+        doc.touch_all();
+        return _ok("Plugin " + sys.basename(path) + " aplicado (" + r + ")");
+    }
+}
+
+// ── registro de plugins (mesma lista do original + plugins OFS achados) ──
+namespace plugins {
+    forge P_name: Array<obsidian> = [];
+    forge P_desc: Array<obsidian> = [];
+    forge P_ver: Array<obsidian> = [];
+    forge P_path: Array<obsidian> = [];
+
+    vein register(n: obsidian, d: obsidian, v: obsidian, path: obsidian) -> void {
+        ofs_array_push(P_name, n);
+        ofs_array_push(P_desc, d);
+        ofs_array_push(P_ver, v);
+        ofs_array_push(P_path, path);
+    }
+
+    vein init(dir: obsidian) -> void {
+        register("Ferramentas Padrão", "Pincel, borracha, formas, seleção e demais ferramentas nativas", "1.0.0", "");
+        register("Geradores Procedurais", "Geração procedural de padrões xadrez, vinhetas, scanlines e gradientes", "1.1.0", "");
+        register("Exportador em Lote", "Exportação automática de camadas individuais e múltiplos formatos", "1.0.0", "");
+        // plugins OFS em <dir>/*.ofs (lista pelo ls do sistema)
+        forge f = popen("ls -1 " + sys.shell_quote(dir) + " 2>/dev/null", "r");
+        if (f == null) { return; }
+        forge buf = sys.zalloc(1024);
+        forge go = true;
+        while (go) {
+            forge r: *stone = null;
+            fracture { r = fgets(buf as *stone, 1023 as i32, f); }
+            if (r == null) {
+                go = false;
+            } else {
+                forge s = "";
+                fracture { s = (buf as *stone) as obsidian; }
+                forge nm = sys.trim(s);
+                if (sys.ends_with(nm, ".ofs")) { register(nm, "Plugin OFS (magma.cast): seadrawing_filter na camada ativa", "mod", dir + "/" + nm); }
+            }
+        }
+        pclose(f);
+    }
+
+    vein count() -> stone { return ofs_array_len(P_name); }
+
+    // exporta cada camada como PNG separado (o plugin "Exportador em Lote")
+    vein batch_export(dir: obsidian) -> stone {
+        mkdir(dir, 493 as i32);
+        forge n = 0;
+        forge i = 0;
+        while (i < doc.count()) {
+            forge nm = dir + "/" + i + "_" + doc.L_name[i] + ".png";
+            if (io.save_png(nm, doc.L_px[i], doc.width, doc.height)) { n++; }
+            i++;
+        }
+        return n;
+    }
+}

@@ -1,0 +1,38 @@
+// lib/keystate — estado real do teclado na janela X11.
+//
+// O x11win so entrega KeyPress (nunca KeyRelease), entao nao da para saber
+// se uma tecla continua segurada. Isto consulta o teclado direto no X:
+//
+//   attach {F:lib/keystate.ofs}
+//   if (keystate.down(keystate.SPACE)) { ... }     // keysym X11
+claim rift
+attach {x11win}
+attach {F:mem.ofs}
+
+extern vein XQueryKeymap(d: *stone, keys: obsidian) -> i32
+extern vein XKeysymToKeycode(d: *stone, ks: u64) -> u8
+
+namespace keystate {
+    forge SPACE: stone = 32;
+    forge SHIFT_L: stone = 65505;
+    forge SHIFT_R: stone = 65506;
+    forge CTRL_L: stone = 65507;
+    forge CTRL_R: stone = 65508;
+    forge ALT_L: stone = 65513;
+    forge ESCAPE: stone = 65307;
+
+    forge _map: stone = 0;
+
+    // a tecla (keysym) esta apertada agora?
+    vein down(keysym: stone) -> bool {
+        if (x11win._disp == null) { return false; }
+        if (_map == 0) { _map = mem.zalloc(64); }
+        forge kc = 0;
+        fracture {
+            XQueryKeymap(x11win._disp, (_map as *stone) as obsidian);
+            kc = XKeysymToKeycode(x11win._disp, keysym as u64) as stone;
+        }
+        if (kc <= 0) { return false; }
+        return (mem.rd8(_map, kc / 8) & (1 << (kc % 8))) != 0;
+    }
+}

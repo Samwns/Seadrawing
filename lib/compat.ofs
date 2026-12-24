@@ -1,0 +1,33 @@
+// lib/compat — contornos para bugs do compilador OFS 2.0 (ver
+// plans/BUGS_SHARD_REESCRITA.md no repositorio da linguagem).
+//
+// Biblioteca NAO conserta o compilador: isto so oferece formas seguras de
+// escrever o que hoje gera codigo errado. Apague quando o ofscc for corrigido.
+//
+//   attach {F:lib/compat.ofs}
+//   if (compat.beq((m & 4) != 0, quer_ctrl)) { ... }   // em vez de  (... != 0) == quer_ctrl
+//   compat.say("chegou aqui")                          // echo que nao some se o programa cair
+claim rift
+
+extern vein fflush(f: *stone) -> stone
+
+namespace compat {
+    // Bug 2: `(expr != 0) == b` com b: bool gera IR invalido (i1 contra i32)
+    // no binario nativo. Comparando como stone, os dois lados viram i64.
+    vein beq(a: bool, b: bool) -> bool {
+        forge x = a as stone;
+        forge y = b as stone;
+        return x == y;
+    }
+
+    vein bne(a: bool, b: bool) -> bool { return !beq(a, b); }
+
+    // Bug 6: o stdout fica em buffer e o que foi impresso se perde num
+    // segfault. say() imprime e esvazia o buffer na hora.
+    vein say(s: obsidian) -> void {
+        echo(s);
+        fflush(null);
+    }
+
+    vein flush() -> void { fflush(null); }
+}

@@ -1,0 +1,366 @@
+// Seadrawing — filters: ajustes de cor e efeitos na camada ativa,
+// respeitando a selecao. Mesmos algoritmos do original.
+
+namespace filters {
+    vein _sel(i: stone) -> bool {
+        if (doc.sel == 0) { return true; }
+        return sys.rd8(doc.sel, i) != 0;
+    }
+
+    vein _c8(v: crystal) -> stone { return sys.clampi(v as stone, 0, 255); }
+
+    vein invert() -> void {
+        forge b = doc.cur();
+        forge n = doc.npix();
+        forge i = 0;
+        while (i < n) {
+            if (_sel(i)) {
+                forge p = sys.rd32(b, i);
+                sys.wr32(b, i, (p & 4278190080) | (16777215 - (p & 16777215)));
+            }
+            i++;
+        }
+        doc.touch_all();
+    }
+
+    vein brightness(amount: crystal) -> void {
+        forge b = doc.cur();
+        forge n = doc.npix();
+        forge f = 1.0 + amount;
+        forge i = 0;
+        while (i < n) {
+            if (_sel(i)) {
+                forge p = sys.rd32(b, i);
+                forge ch: Array<stone> = [color.r(p), color.g(p), color.b(p)];
+                forge k = 0;
+                while (k < 3) {
+                    forge v = ch[k] * 1.0;
+                    if (amount > 0.0) { v = v + (255.0 - v) * amount; } else { v = v * f; }
+                    ch[k] = _c8(v);
+                    k++;
+                }
+                sys.wr32(b, i, color.argb(color.a(p), ch[0], ch[1], ch[2]));
+            }
+            i++;
+        }
+        doc.touch_all();
+    }
+
+    vein grayscale() -> void {
+        forge b = doc.cur();
+        forge n = doc.npix();
+        forge i = 0;
+        while (i < n) {
+            if (_sel(i)) {
+                forge p = sys.rd32(b, i);
+                forge g = (color.r(p) * 0.299 + color.g(p) * 0.587 + color.b(p) * 0.114) as stone;
+                sys.wr32(b, i, color.argb(color.a(p), g, g, g));
+            }
+            i++;
+        }
+        doc.touch_all();
+    }
+
+    vein contrast(amount: crystal) -> void {
+        forge b = doc.cur();
+        forge n = doc.npix();
+        forge f = sys.maxf(1.0 + amount, 0.0);
+        forge i = 0;
+        while (i < n) {
+            if (_sel(i)) {
+                forge p = sys.rd32(b, i);
+                sys.wr32(b, i, color.argb(color.a(p), _c8((color.r(p) - 128.0) * f + 128.0),
+                    _c8((color.g(p) - 128.0) * f + 128.0), _c8((color.b(p) - 128.0) * f + 128.0)));
+            }
+            i++;
+        }
+        doc.touch_all();
+    }
+
+    vein threshold(limit: stone) -> void {
+        forge b = doc.cur();
+        forge n = doc.npix();
+        forge i = 0;
+        while (i < n) {
+            if (_sel(i)) {
+                forge p = sys.rd32(b, i);
+                forge g = (color.r(p) + color.g(p) + color.b(p)) / 3;
+                forge v = 0;
+                if (g >= limit) { v = 255; }
+                sys.wr32(b, i, color.argb(color.a(p), v, v, v));
+            }
+            i++;
+        }
+        doc.touch_all();
+    }
+
+    vein posterize(levels0: stone) -> void {
+        forge levels = sys.clampi(levels0, 2, 64);
+        forge b = doc.cur();
+        forge n = doc.npix();
+        forge step = 255.0 / (levels - 1);
+        forge i = 0;
+        while (i < n) {
+            if (_sel(i)) {
+                forge p = sys.rd32(b, i);
+                forge r = _c8(floor(color.r(p) / step + 0.5) * step);
+                forge g = _c8(floor(color.g(p) / step + 0.5) * step);
+                forge bl = _c8(floor(color.b(p) / step + 0.5) * step);
+                sys.wr32(b, i, color.argb(color.a(p), r, g, bl));
+            }
+            i++;
+        }
+        doc.touch_all();
+    }
+
+    vein pixelate(bs: stone) -> void {
+        if (bs <= 1) { return; }
+        forge b = doc.cur();
+        forge w = doc.width;
+        forge h = doc.height;
+        forge by = 0;
+        while (by < h) {
+            forge bx = 0;
+            while (bx < w) {
+                forge mx = sys.mini(bx + bs, w);
+                forge my = sys.mini(by + bs, h);
+                forge sa = 0;
+                forge sr = 0;
+                forge sg = 0;
+                forge sb = 0;
+                forge cnt = 0;
+                forge y = by;
+                while (y < my) {
+                    forge x = bx;
+                    while (x < mx) {
+                        forge p = sys.rd32(b, y * w + x);
+                        sa = sa + color.a(p);
+                        sr = sr + color.r(p);
+                        sg = sg + color.g(p);
+                        sb = sb + color.b(p);
+                        cnt++;
+                        x++;
+                    }
+                    y++;
+                }
+                if (cnt > 0) {
+                    forge avg = color.argb(sa / cnt, sr / cnt, sg / cnt, sb / cnt);
+                    y = by;
+                    while (y < my) {
+                        forge x2 = bx;
+                        while (x2 < mx) {
+                            if (_sel(y * w + x2)) { sys.wr32(b, y * w + x2, avg); }
+                            x2++;
+                        }
+                        y++;
+                    }
+                }
+                bx = bx + bs;
+            }
+            by = by + bs;
+        }
+        doc.touch_all();
+    }
+
+    vein hsv(hue_shift: crystal, sat_mult: crystal, val_mult: crystal) -> void {
+        forge b = doc.cur();
+        forge n = doc.npix();
+        forge i = 0;
+        while (i < n) {
+            if (_sel(i)) {
+                forge p = sys.rd32(b, i);
+                color.to_hsv(p);
+                forge hh = fmod(color.hh + hue_shift, 360.0);
+                if (hh < 0.0) { hh = hh + 360.0; }
+                sys.wr32(b, i, color.from_hsv(hh, sys.clampf(color.hs * sat_mult, 0.0, 1.0), sys.clampf(color.hv * val_mult, 0.0, 1.0), color.a(p)));
+            }
+            i++;
+        }
+        doc.touch_all();
+    }
+
+    vein _gray(b: stone, i: stone) -> crystal {
+        forge p = sys.rd32(b, i);
+        return color.r(p) * 0.299 + color.g(p) * 0.587 + color.b(p) * 0.114;
+    }
+
+    vein sobel() -> void {
+        forge b = doc.cur();
+        forge w = doc.width;
+        forge h = doc.height;
+        forge o = sys.clone(b, doc.bytes());
+        forge y = 1;
+        while (y < h - 1) {
+            forge x = 1;
+            while (x < w - 1) {
+                forge i = y * w + x;
+                if (_sel(i)) {
+                    forge gx = 0.0 - _gray(o, i - w - 1) + _gray(o, i - w + 1) - 2.0 * _gray(o, i - 1) + 2.0 * _gray(o, i + 1) - _gray(o, i + w - 1) + _gray(o, i + w + 1);
+                    forge gy = 0.0 - _gray(o, i - w - 1) - 2.0 * _gray(o, i - w) - _gray(o, i - w + 1) + _gray(o, i + w - 1) + 2.0 * _gray(o, i + w) + _gray(o, i + w + 1);
+                    forge m = _c8(sys.sqrt(gx * gx + gy * gy));
+                    sys.wr32(b, i, color.argb(color.a(sys.rd32(b, i)), m, m, m));
+                }
+                x++;
+            }
+            y++;
+        }
+        sys.free(o);
+        doc.touch_all();
+    }
+
+    // desfoque em caixa separavel (o original chama de gaussiano; mesmo algoritmo)
+    // com soma corrente: O(w*h) por passada, independente do raio
+    vein blur(radius: stone) -> void {
+        if (radius <= 0) { return; }
+        forge b = doc.cur();
+        forge w = doc.width;
+        forge h = doc.height;
+        forge tmp = sys.alloc(doc.bytes());
+        forge cnt = 2 * radius + 1;
+        // horizontal: b -> tmp
+        forge y = 0;
+        while (y < h) {
+            forge row = y * w;
+            forge sa = 0;
+            forge sr = 0;
+            forge sg = 0;
+            forge sb = 0;
+            forge k = 0 - radius;
+            while (k <= radius) {
+                forge p = sys.rd32(b, row + sys.clampi(k, 0, w - 1));
+                sa = sa + color.a(p); sr = sr + color.r(p); sg = sg + color.g(p); sb = sb + color.b(p);
+                k++;
+            }
+            forge x = 0;
+            while (x < w) {
+                sys.wr32(tmp, row + x, color.argb(sa / cnt, sr / cnt, sg / cnt, sb / cnt));
+                forge pout = sys.rd32(b, row + sys.clampi(x - radius, 0, w - 1));
+                forge pin = sys.rd32(b, row + sys.clampi(x + radius + 1, 0, w - 1));
+                sa = sa + color.a(pin) - color.a(pout);
+                sr = sr + color.r(pin) - color.r(pout);
+                sg = sg + color.g(pin) - color.g(pout);
+                sb = sb + color.b(pin) - color.b(pout);
+                x++;
+            }
+            y++;
+        }
+        // vertical: tmp -> b (so onde selecionado)
+        forge x2 = 0;
+        while (x2 < w) {
+            forge sa2 = 0;
+            forge sr2 = 0;
+            forge sg2 = 0;
+            forge sb2 = 0;
+            forge k2 = 0 - radius;
+            while (k2 <= radius) {
+                forge p2 = sys.rd32(tmp, sys.clampi(k2, 0, h - 1) * w + x2);
+                sa2 = sa2 + color.a(p2); sr2 = sr2 + color.r(p2); sg2 = sg2 + color.g(p2); sb2 = sb2 + color.b(p2);
+                k2++;
+            }
+            forge y2 = 0;
+            while (y2 < h) {
+                if (_sel(y2 * w + x2)) { sys.wr32(b, y2 * w + x2, color.argb(sa2 / cnt, sr2 / cnt, sg2 / cnt, sb2 / cnt)); }
+                forge qo = sys.rd32(tmp, sys.clampi(y2 - radius, 0, h - 1) * w + x2);
+                forge qi = sys.rd32(tmp, sys.clampi(y2 + radius + 1, 0, h - 1) * w + x2);
+                sa2 = sa2 + color.a(qi) - color.a(qo);
+                sr2 = sr2 + color.r(qi) - color.r(qo);
+                sg2 = sg2 + color.g(qi) - color.g(qo);
+                sb2 = sb2 + color.b(qi) - color.b(qo);
+                y2++;
+            }
+            x2++;
+        }
+        sys.free(tmp);
+        doc.touch_all();
+    }
+
+    vein sharpen() -> void {
+        forge b = doc.cur();
+        forge w = doc.width;
+        forge h = doc.height;
+        forge o = sys.clone(b, doc.bytes());
+        forge y = 1;
+        while (y < h - 1) {
+            forge x = 1;
+            while (x < w - 1) {
+                forge i = y * w + x;
+                if (_sel(i)) {
+                    forge c = sys.rd32(o, i);
+                    forge t = sys.rd32(o, i - w);
+                    forge d = sys.rd32(o, i + w);
+                    forge l = sys.rd32(o, i - 1);
+                    forge r = sys.rd32(o, i + 1);
+                    forge nr = sys.clampi(5 * color.r(c) - color.r(t) - color.r(d) - color.r(l) - color.r(r), 0, 255);
+                    forge ng = sys.clampi(5 * color.g(c) - color.g(t) - color.g(d) - color.g(l) - color.g(r), 0, 255);
+                    forge nb = sys.clampi(5 * color.b(c) - color.b(t) - color.b(d) - color.b(l) - color.b(r), 0, 255);
+                    sys.wr32(b, i, color.argb(color.a(c), nr, ng, nb));
+                }
+                x++;
+            }
+            y++;
+        }
+        sys.free(o);
+        doc.touch_all();
+    }
+
+    // ── geradores (plugin "Geradores Procedurais" / scripting) ───────────
+    vein checkerboard(cs0: stone, c1: stone, c2: stone) -> void {
+        forge cs = sys.maxi(cs0, 1);
+        forge b = doc.cur();
+        forge w = doc.width;
+        forge y = 0;
+        while (y < doc.height) {
+            forge x = 0;
+            while (x < w) {
+                if (((x / cs) + (y / cs)) % 2 == 0) { sys.wr32(b, y * w + x, c1); } else { sys.wr32(b, y * w + x, c2); }
+                x++;
+            }
+            y++;
+        }
+        doc.touch_all();
+    }
+
+    vein vignette(radius: crystal, intensity: crystal) -> void {
+        forge b = doc.cur();
+        forge w = doc.width;
+        forge h = doc.height;
+        forge cx = w / 2.0;
+        forge cy = h / 2.0;
+        forge md = sys.sqrt(cx * cx + cy * cy) * sys.clampf(radius, 0.1, 2.0);
+        forge it = sys.clampf(intensity, 0.0, 1.0);
+        forge y = 0;
+        while (y < h) {
+            forge x = 0;
+            while (x < w) {
+                forge dx = x - cx;
+                forge dy = y - cy;
+                forge f = sys.clampf(sys.sqrt(dx * dx + dy * dy) / md, 0.0, 1.0) * it;
+                forge p = sys.rd32(b, y * w + x);
+                sys.wr32(b, y * w + x, color.argb(color.a(p), (color.r(p) * (1.0 - f)) as stone, (color.g(p) * (1.0 - f)) as stone, (color.b(p) * (1.0 - f)) as stone));
+                x++;
+            }
+            y++;
+        }
+        doc.touch_all();
+    }
+
+    vein scanlines(sp0: stone, opacity: stone) -> void {
+        forge sp = sys.maxi(sp0, 1);
+        forge m = 1.0 - (sys.clampi(opacity, 0, 255) / 255.0);
+        forge b = doc.cur();
+        forge w = doc.width;
+        forge y = 0;
+        while (y < doc.height) {
+            if (y % sp == 0) {
+                forge x = 0;
+                while (x < w) {
+                    forge p = sys.rd32(b, y * w + x);
+                    sys.wr32(b, y * w + x, color.argb(color.a(p), (color.r(p) * m) as stone, (color.g(p) * m) as stone, (color.b(p) * m) as stone));
+                    x++;
+                }
+            }
+            y++;
+        }
+        doc.touch_all();
+    }
+}

@@ -1,0 +1,288 @@
+// Seadrawing — shapes: linha, retangulo, elipse, poligono, gradiente,
+// texto bitmap 5x7 e amostragem de cor. Tudo na camada ativa, respeitando
+// selecao e trava de alfa.
+
+namespace shapes {
+    // mistura 'src' (com alfa) no pixel, como blend_pixel do original
+    vein blend_at(buf: stone, x: stone, y: stone, src: stone, locked: bool) -> void {
+        if (x < 0 || y < 0 || x >= doc.width || y >= doc.height) { return; }
+        forge i = y * doc.width + x;
+        if (doc.sel != 0) {
+            if (sys.rd8(doc.sel, i) == 0) { return; }
+        }
+        forge d = sys.rd32(buf, i);
+        forge da = (d >> 24) & 255;
+        if (locked) {
+            if (da == 0) { return; }
+            forge mixed = color.over(d | 4278190080, src);
+            sys.wr32(buf, i, (mixed & 16777215) | (da << 24));
+            return;
+        }
+        sys.wr32(buf, i, color.over(d, src));
+    }
+
+    vein _locked() -> bool { return doc.L_lock[doc.active] != 0; }
+
+    vein _disc(buf: stone, cx: crystal, cy: crystal, ht: crystal, c: stone, locked: bool) -> void {
+        forge x0 = sys.floori(cx - ht);
+        forge x1 = sys.ceili(cx + ht);
+        forge y0 = sys.floori(cy - ht);
+        forge y1 = sys.ceili(cy + ht);
+        forge py = y0;
+        while (py <= y1) {
+            forge px = x0;
+            while (px <= x1) {
+                forge dx = px - cx;
+                forge dy = py - cy;
+                if (dx * dx + dy * dy <= ht * ht) { blend_at(buf, px, py, c, locked); }
+                px++;
+            }
+            py++;
+        }
+    }
+
+    // linha com espessura; 'painted' evita misturar o mesmo pixel duas vezes
+    vein line(x0: crystal, y0: crystal, x1: crystal, y1: crystal, c: stone, thickness: crystal) -> void {
+        forge buf = doc.cur();
+        forge locked = _locked();
+        forge ht = sys.maxf(thickness / 2.0, 0.5);
+        forge bx0 = sys.floori(sys.minf(x0, x1) - ht) - 1;
+        forge by0 = sys.floori(sys.minf(y0, y1) - ht) - 1;
+        forge bx1 = sys.ceili(sys.maxf(x0, x1) + ht) + 1;
+        forge by1 = sys.ceili(sys.maxf(y0, y1) + ht) + 1;
+        // distancia ponto-segmento por pixel da caixa (sem sobreposicao de carimbos)
+        forge vx = x1 - x0;
+        forge vy = y1 - y0;
+        forge ll = vx * vx + vy * vy;
+        forge py = sys.maxi(by0, 0);
+        while (py <= sys.mini(by1, doc.height - 1)) {
+            forge px = sys.maxi(bx0, 0);
+            while (px <= sys.mini(bx1, doc.width - 1)) {
+                forge t = 0.0;
+                if (ll > 0.0) { t = sys.clampf(((px - x0) * vx + (py - y0) * vy) / ll, 0.0, 1.0); }
+                forge qx = x0 + vx * t - px;
+                forge qy = y0 + vy * t - py;
+                if (qx * qx + qy * qy <= ht * ht) { blend_at(buf, px, py, c, locked); }
+                px++;
+            }
+            py++;
+        }
+        doc.touch(bx0, by0, bx1 + 1, by1 + 1);
+    }
+
+    vein polyline(xs: Array<crystal>, ys: Array<crystal>, c: stone, thickness: crystal) -> void {
+        forge n = ofs_array_len(xs);
+        forge i = 0;
+        while (i + 1 < n) {
+            line(xs[i], ys[i], xs[i + 1], ys[i + 1], c, thickness);
+            i++;
+        }
+    }
+
+    vein polygon(xs: Array<crystal>, ys: Array<crystal>, c: stone, thickness: crystal, filled: bool) -> void {
+        forge n = ofs_array_len(xs);
+        if (n < 3) { return; }
+        if (!filled) {
+            polyline(xs, ys, c, thickness);
+            line(xs[n - 1], ys[n - 1], xs[0], ys[0], c, thickness);
+            return;
+        }
+        forge buf = doc.cur();
+        forge locked = _locked();
+        forge mny = doc.height * 1.0;
+        forge mxy = 0.0;
+        forge i = 0;
+        while (i < n) {
+            if (ys[i] < mny) { mny = ys[i]; }
+            if (ys[i] > mxy) { mxy = ys[i]; }
+            i++;
+        }
+        forge ys0 = sys.maxi(sys.floori(mny), 0);
+        forge ys1 = sys.mini(sys.ceili(mxy), doc.height - 1);
+        forge y = ys0;
+        while (y <= ys1) {
+            forge py = y + 0.5;
+            forge nodes: Array<crystal> = [];
+            forge k = 0;
+            while (k < n) {
+                forge j = (k + 1) % n;
+                forge ya = ys[k];
+                forge yb = ys[j];
+                if ((ya < py && yb >= py) || (yb < py && ya >= py)) {
+                    ofs_array_push(nodes, xs[k] + (py - ya) / (yb - ya) * (xs[j] - xs[k]));
+                }
+                k++;
+            }
+            // ordena (insercao; poucos nos)
+            forge m = ofs_array_len(nodes);
+            forge a = 1;
+            while (a < m) {
+                forge v = nodes[a];
+                forge b = a - 1;
+                while (b >= 0 && nodes[b] > v) {
+                    nodes[b + 1] = nodes[b];
+                    b--;
+                }
+                nodes[b + 1] = v;
+                a++;
+            }
+            forge q = 0;
+            while (q + 1 < m) {
+                forge l = sys.maxi(sys.floori(nodes[q]), 0);
+                forge r = sys.mini(sys.ceili(nodes[q + 1]), doc.width - 1);
+                forge x = l;
+                while (x <= r) {
+                    blend_at(buf, x, y, c, locked);
+                    x++;
+                }
+                q = q + 2;
+            }
+            y++;
+        }
+        doc.touch(0, ys0, doc.width, ys1 + 1);
+    }
+
+    vein rect(x0: crystal, y0: crystal, x1: crystal, y1: crystal, c: stone, thickness: crystal, filled: bool) -> void {
+        forge buf = doc.cur();
+        forge locked = _locked();
+        forge l = sys.mini(x0 as stone, x1 as stone);
+        forge r = sys.maxi(x0 as stone, x1 as stone);
+        forge t = sys.mini(y0 as stone, y1 as stone);
+        forge b = sys.maxi(y0 as stone, y1 as stone);
+        forge th = sys.maxi(thickness as stone, 1);
+        forge y = sys.maxi(t, 0);
+        while (y <= sys.mini(b, doc.height - 1)) {
+            forge x = sys.maxi(l, 0);
+            while (x <= sys.mini(r, doc.width - 1)) {
+                forge edge = y < t + th || y > b - th || x < l + th || x > r - th;
+                if (filled || edge) { blend_at(buf, x, y, c, locked); }
+                x++;
+            }
+            y++;
+        }
+        doc.touch(l, t, r + 1, b + 1);
+    }
+
+    vein ellipse(cx: crystal, cy: crystal, rx: crystal, ry: crystal, c: stone, thickness: crystal, filled: bool) -> void {
+        forge buf = doc.cur();
+        forge locked = _locked();
+        if (rx <= 0.0 || ry <= 0.0) { return; }
+        forge ht = sys.maxf(thickness / 2.0, 0.5);
+        forge top = sys.floori(cy - ry - ht);
+        forge bot = sys.ceili(cy + ry + ht);
+        forge lft = sys.floori(cx - rx - ht);
+        forge rgt = sys.ceili(cx + rx + ht);
+        forge y = sys.maxi(top, 0);
+        while (y <= sys.mini(bot, doc.height - 1)) {
+            forge x = sys.maxi(lft, 0);
+            while (x <= sys.mini(rgt, doc.width - 1)) {
+                forge nx = (x - cx) / rx;
+                forge ny = (y - cy) / ry;
+                forge d = sys.sqrt(nx * nx + ny * ny);
+                if (filled) {
+                    if (d <= 1.0) { blend_at(buf, x, y, c, locked); }
+                } else {
+                    // distancia aproximada ate a borda em pixels
+                    forge rr = sys.minf(rx, ry);
+                    if (d > 0.0) {
+                        forge ex = nx / d * rx;
+                        forge ey = ny / d * ry;
+                        forge ddx = (x - cx) - ex;
+                        forge ddy = (y - cy) - ey;
+                        if (ddx * ddx + ddy * ddy <= ht * ht) { blend_at(buf, x, y, c, locked); }
+                    } else if (rr <= ht) {
+                        blend_at(buf, x, y, c, locked);
+                    }
+                }
+                x++;
+            }
+            y++;
+        }
+        doc.touch(lft, top, rgt + 1, bot + 1);
+    }
+
+    vein gradient(x0: crystal, y0: crystal, x1: crystal, y1: crystal, c0: stone, c1: stone) -> void {
+        forge buf = doc.cur();
+        forge locked = _locked();
+        forge dx = x1 - x0;
+        forge dy = y1 - y0;
+        forge l2 = dx * dx + dy * dy;
+        if (l2 < 1.0) { return; }
+        forge y = 0;
+        while (y < doc.height) {
+            forge x = 0;
+            while (x < doc.width) {
+                forge t = sys.clampf(((x - x0) * dx + (y - y0) * dy) / l2, 0.0, 1.0);
+                blend_at(buf, x, y, color.lerp(c0, c1, t), locked);
+                x++;
+            }
+            y++;
+        }
+        doc.touch_all();
+    }
+
+    // cor do pixel na imagem composta (0xAARRGGBB) ou -1 fora
+    vein sample(x: stone, y: stone) -> stone {
+        if (x < 0 || y < 0 || x >= doc.width || y >= doc.height) { return -1; }
+        forge c = doc.render();
+        return sys.rd32(c, y * doc.width + x);
+    }
+
+    // ── fonte bitmap 5x7 (mesma tabela do original; colunas, bit 0 = topo) ──
+    forge FONT: Array<stone> = [0,0,0,0,0, 0,0,95,0,0, 0,7,0,7,0, 20,127,20,127,20, 36,42,127,42,18, 35,19,8,100,98,
+        54,73,85,34,80, 0,5,3,0,0, 0,28,34,65,0, 0,65,34,28,0, 20,8,62,8,20, 8,8,62,8,8, 0,80,48,0,0, 8,8,8,8,8,
+        0,96,96,0,0, 32,16,8,4,2, 62,81,73,69,62, 0,66,127,64,0, 66,97,81,73,70, 33,65,69,75,49, 24,20,18,127,16,
+        39,69,69,69,57, 60,74,73,73,48, 1,113,9,5,3, 54,73,73,73,54, 6,73,73,41,30, 0,54,54,0,0, 0,86,54,0,0,
+        8,20,34,65,0, 20,20,20,20,20, 0,65,34,20,8, 2,1,81,9,6, 50,73,121,65,62, 126,17,17,17,126, 127,73,73,73,54,
+        62,65,65,65,34, 127,65,65,34,28, 127,73,73,73,65, 127,9,9,9,1, 62,65,73,73,122, 127,8,8,8,127, 0,65,127,65,0,
+        32,64,65,63,1, 127,8,20,34,65, 127,64,64,64,64, 127,2,12,2,127, 127,4,8,16,127, 62,65,65,65,62, 127,9,9,9,6,
+        62,65,81,33,94, 127,9,25,41,70, 70,73,73,73,49, 1,1,127,1,1, 63,64,64,64,63, 31,32,64,32,31, 63,64,56,64,63,
+        99,20,8,20,99, 7,8,112,8,7, 97,81,73,69,67, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0, 0,0,0,0,0,
+        32,84,84,84,120, 127,72,68,68,56, 56,68,68,68,32, 56,68,68,72,127, 56,84,84,84,24, 8,126,9,1,2, 12,82,82,82,62,
+        127,8,4,4,120, 0,68,125,64,0, 32,64,68,61,0, 127,16,40,68,0, 0,65,127,64,0, 124,4,24,4,120, 124,8,4,4,120,
+        56,68,68,68,56, 124,20,20,20,8, 8,20,20,24,124, 124,8,4,4,8, 72,84,84,84,32, 4,63,68,64,32, 60,64,64,32,124,
+        28,32,64,32,28, 60,64,48,64,60, 68,40,16,40,68, 12,80,80,80,60, 68,100,84,76,68];
+
+    vein text5x7(txt: obsidian, x0: crystal, y0: crystal, c: stone, scale0: stone) -> void {
+        forge buf = doc.cur();
+        forge locked = _locked();
+        forge sc = sys.maxi(scale0, 1);
+        forge cx = x0 as stone;
+        forge cy = y0 as stone;
+        forge n = sys.len(txt);
+        forge i = 0;
+        while (i < n) {
+            forge code = sys.ch(txt, i);
+            if (code == 10) {
+                cx = x0 as stone;
+                cy = cy + 8 * sc;
+            } else {
+                forge gi = 0;
+                if (code >= 32 && code < 123) { gi = code - 32; }
+                forge col = 0;
+                while (col < 5) {
+                    forge bits = FONT[gi * 5 + col];
+                    forge row = 0;
+                    while (row < 7) {
+                        if ((bits & (1 << row)) != 0) {
+                            forge dy = 0;
+                            while (dy < sc) {
+                                forge dx = 0;
+                                while (dx < sc) {
+                                    blend_at(buf, cx + col * sc + dx, cy + row * sc + dy, c, locked);
+                                    dx++;
+                                }
+                                dy++;
+                            }
+                        }
+                        row++;
+                    }
+                    col++;
+                }
+                cx = cx + 6 * sc;
+            }
+            i++;
+        }
+        doc.touch_all();
+    }
+}

@@ -1,0 +1,27 @@
+// Plugin de exemplo do Seadrawing: tom sepia na camada ativa.
+// Carregado em execucao por magma.cast (menu Filtro > Plugins OFS, ou o
+// comando de script `plugin plugins/sepia.ofs`).
+// px: endereco de w*h pixels u32 0xAARRGGBB.
+
+vein seadrawing_filter(px: stone, w: stone, h: stone) -> stone {
+    forge n = w * h;
+    forge i = 0;
+    fracture {
+        while (i < n) {
+            forge p: *u32 = (px + i * 4) as *u32;
+            forge v = (*p) as stone;
+            forge r = (v >> 16) & 255;
+            forge g = (v >> 8) & 255;
+            forge b = v & 255;
+            forge nr = (r * 393 + g * 769 + b * 189) / 1000;
+            forge ng = (r * 349 + g * 686 + b * 168) / 1000;
+            forge nb = (r * 272 + g * 534 + b * 131) / 1000;
+            if (nr > 255) { nr = 255; }
+            if (ng > 255) { ng = 255; }
+            if (nb > 255) { nb = 255; }
+            *p = ((v & 4278190080) | (nr << 16) | (ng << 8) | nb) as u32;
+            i++;
+        }
+    }
+    return n;
+}

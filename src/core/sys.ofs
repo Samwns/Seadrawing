@@ -1,0 +1,355 @@
+// Seadrawing — sys: memoria crua, matematica (libm), tempo e texto.
+// Base de todos os outros modulos. Buffers de pixels sao enderecos (stone)
+// de blocos u32 no formato 0xAARRGGBB.
+claim rift
+
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_free(ptr: *stone) -> void
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+extern vein ofs_str_contains(haystack: obsidian, needle: obsidian) -> bool
+extern vein ofs_str_lower(s: obsidian) -> obsidian
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+extern vein ofs_stone_to_obsidian(v: stone) -> obsidian
+extern vein ofs_obsidian_to_stone(s: obsidian) -> stone
+extern vein ofs_obsidian_to_crystal(s: obsidian) -> crystal
+extern vein ofs_getenv(name: obsidian) -> obsidian
+extern vein ofs_sqrt(value: crystal) -> crystal
+extern vein ofs_array_len(a: Array) -> stone
+
+extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
+extern vein memset(dst: *stone, c: i32, size: stone) -> *stone
+extern vein floor(x: crystal) -> crystal
+extern vein ceil(x: crystal) -> crystal
+extern vein cos(x: crystal) -> crystal
+extern vein sin(x: crystal) -> crystal
+extern vein atan2(y: crystal, x: crystal) -> crystal
+extern vein fabs(x: crystal) -> crystal
+extern vein fmod(x: crystal, y: crystal) -> crystal
+extern vein clock_gettime(id: i32, ts: *stone) -> i32
+extern vein system(cmd: obsidian) -> i32
+extern vein popen(cmd: obsidian, mode: obsidian) -> *stone
+extern vein pclose(f: *stone) -> i32
+extern vein fgets(buf: *stone, n: i32, f: *stone) -> *stone
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fclose(f: *stone) -> i32
+extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
+extern vein fwrite(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
+extern vein fseek(f: *stone, offset: stone, whence: i32) -> i32
+extern vein ftell(f: *stone) -> stone
+extern vein mkdir(path: obsidian, mode: i32) -> i32
+
+namespace sys {
+    forge PI: crystal = 3.14159265358979;
+
+    // ── memoria ─────────────────────────────────────────────────────────
+    vein alloc(n: stone) -> stone {
+        forge p: *stone = ofs_alloc(n + 8);
+        fracture { return p as stone; }
+    }
+
+    vein zalloc(n: stone) -> stone {
+        forge p: *stone = ofs_alloc(n + 8);
+        memset(p, 0 as i32, n + 8);
+        fracture { return p as stone; }
+    }
+
+    vein free(a: stone) -> void {
+        if (a == 0) { return; }
+        fracture { ofs_free(a as *stone); }
+    }
+
+    vein copy(dst: stone, src: stone, n: stone) -> void {
+        if (n <= 0) { return; }
+        fracture { memcpy(dst as *stone, src as *stone, n); }
+    }
+
+    vein zero(dst: stone, n: stone) -> void {
+        if (n <= 0) { return; }
+        fracture { memset(dst as *stone, 0 as i32, n); }
+    }
+
+    vein clone(src: stone, n: stone) -> stone {
+        forge d = alloc(n);
+        copy(d, src, n);
+        return d;
+    }
+
+    vein rd32(b: stone, i: stone) -> stone {
+        forge v = 0;
+        fracture {
+            forge p: *u32 = (b + i * 4) as *u32;
+            v = (*p) as stone;
+        }
+        return v;
+    }
+
+    vein wr32(b: stone, i: stone, v: stone) -> void {
+        fracture {
+            forge p: *u32 = (b + i * 4) as *u32;
+            *p = (v & 4294967295) as u32;
+        }
+    }
+
+    vein rd8(b: stone, i: stone) -> stone {
+        forge v = 0;
+        fracture {
+            forge p: *u8 = (b + i) as *u8;
+            v = (*p) as stone;
+        }
+        return v & 255;
+    }
+
+    vein wr8(b: stone, i: stone, v: stone) -> void {
+        fracture {
+            forge p: *u8 = (b + i) as *u8;
+            *p = (v & 255) as u8;
+        }
+    }
+
+    vein rd64(b: stone, i: stone) -> stone {
+        forge v = 0;
+        fracture {
+            forge p: *stone = (b + i * 8) as *stone;
+            v = *p;
+        }
+        return v;
+    }
+
+    vein wr64(b: stone, i: stone, v: stone) -> void {
+        fracture {
+            forge p: *stone = (b + i * 8) as *stone;
+            *p = v;
+        }
+    }
+
+    // preenche n palavras u32 com v
+    vein fill32(b: stone, n: stone, v: stone) -> void {
+        forge i = 0;
+        while (i < n) {
+            wr32(b, i, v);
+            i++;
+        }
+    }
+
+    vein fill_bytes(dst: stone, n: stone, v: stone) -> void {
+        if (n <= 0) { return; }
+        fracture { memset(dst as *stone, (v & 255) as i32, n); }
+    }
+
+    // ── inteiros e reais ────────────────────────────────────────────────
+    vein mini(a: stone, b: stone) -> stone { if (a < b) { return a; } return b; }
+    vein maxi(a: stone, b: stone) -> stone { if (a > b) { return a; } return b; }
+    vein clampi(v: stone, lo: stone, hi: stone) -> stone {
+        if (v < lo) { return lo; }
+        if (v > hi) { return hi; }
+        return v;
+    }
+    vein absi(v: stone) -> stone { if (v < 0) { return 0 - v; } return v; }
+    vein minf(a: crystal, b: crystal) -> crystal { if (a < b) { return a; } return b; }
+    vein maxf(a: crystal, b: crystal) -> crystal { if (a > b) { return a; } return b; }
+    vein clampf(v: crystal, lo: crystal, hi: crystal) -> crystal {
+        if (v < lo) { return lo; }
+        if (v > hi) { return hi; }
+        return v;
+    }
+    vein absf(v: crystal) -> crystal { if (v < 0.0) { return 0.0 - v; } return v; }
+    vein floori(v: crystal) -> stone { return floor(v) as stone; }
+    vein ceili(v: crystal) -> stone { return ceil(v) as stone; }
+    vein roundi(v: crystal) -> stone { return floor(v + 0.5) as stone; }
+    vein sqrt(v: crystal) -> crystal { if (v <= 0.0) { return 0.0; } return ofs_sqrt(v); }
+
+    // ── tempo ───────────────────────────────────────────────────────────
+    forge _ts: stone = 0;
+    vein now_ms() -> stone {
+        if (_ts == 0) { _ts = zalloc(16); }
+        fracture { clock_gettime(1 as i32, _ts as *stone); }
+        return rd64(_ts, 0) * 1000 + rd64(_ts, 1) / 1000000;
+    }
+
+    // ── texto ───────────────────────────────────────────────────────────
+    vein itos(v: stone) -> obsidian { return ofs_stone_to_obsidian(v); }
+
+    // real com 'casas' casas decimais (1 ou 2)
+    vein ftos(v: crystal, casas: stone) -> obsidian {
+        forge neg = v < 0.0;
+        forge a = absf(v);
+        forge mul = 1;
+        forge k = 0;
+        while (k < casas) { mul = mul * 10; k++; }
+        forge n = floor(a * mul + 0.5) as stone;
+        forge ip = n / mul;
+        forge fp = n % mul;
+        forge s = itos(ip);
+        if (casas > 0) {
+            forge fs = itos(fp);
+            while (ofs_str_len(fs) < casas) { fs = "0" + fs; }
+            s = s + "." + fs;
+        }
+        if (neg && n != 0) { s = "-" + s; }
+        return s;
+    }
+
+    vein len(s: obsidian) -> stone { return ofs_str_len(s); }
+    vein ch(s: obsidian, i: stone) -> stone { return ofs_str_char_at(s, i) & 255; }
+    vein sub(s: obsidian, a: stone, n: stone) -> obsidian {
+        if (n <= 0) { return ""; }
+        return ofs_str_substr(s, a, n);
+    }
+    vein eq(a: obsidian, b: obsidian) -> bool { return ofs_str_eq(a, b); }
+    vein has(s: obsidian, needle: obsidian) -> bool { return ofs_str_contains(s, needle); }
+    vein lower(s: obsidian) -> obsidian { return ofs_str_lower(s); }
+    vein to_int(s: obsidian) -> stone { return ofs_obsidian_to_stone(s); }
+    vein to_real(s: obsidian) -> crystal { return ofs_obsidian_to_crystal(s); }
+
+    vein ends_with(s: obsidian, suf: obsidian) -> bool {
+        forge a = len(s);
+        forge b = len(suf);
+        if (b > a) { return false; }
+        return eq(lower(sub(s, a - b, b)), lower(suf));
+    }
+
+    vein starts_with(s: obsidian, pre: obsidian) -> bool {
+        forge b = len(pre);
+        if (b > len(s)) { return false; }
+        return eq(sub(s, 0, b), pre);
+    }
+
+    // remove o ultimo caractere UTF-8 (backspace)
+    vein pop_char(s: obsidian) -> obsidian {
+        forge n = len(s);
+        if (n == 0) { return s; }
+        forge i = n - 1;
+        while (i > 0 && (ch(s, i) & 192) == 128) { i--; }
+        return sub(s, 0, i);
+    }
+
+    vein trim(s: obsidian) -> obsidian {
+        forge a = 0;
+        forge b = len(s);
+        while (a < b && ch(s, a) <= 32) { a++; }
+        while (b > a && ch(s, b - 1) <= 32) { b--; }
+        return sub(s, a, b - a);
+    }
+
+    // separa por espacos/tabs
+    vein words(s: obsidian) -> Array<obsidian> {
+        forge out: Array<obsidian> = [];
+        forge n = len(s);
+        forge i = 0;
+        while (i < n) {
+            while (i < n && ch(s, i) <= 32) { i++; }
+            forge st = i;
+            while (i < n && ch(s, i) > 32) { i++; }
+            if (i > st) { ofs_array_push(out, sub(s, st, i - st)); }
+        }
+        return out;
+    }
+
+    vein split_lines(s: obsidian) -> Array<obsidian> {
+        forge out: Array<obsidian> = [];
+        forge n = len(s);
+        forge st = 0;
+        forge i = 0;
+        while (i < n) {
+            if (ch(s, i) == 10) {
+                ofs_array_push(out, sub(s, st, i - st));
+                st = i + 1;
+            }
+            i++;
+        }
+        ofs_array_push(out, sub(s, st, n - st));
+        return out;
+    }
+
+    vein basename(p: obsidian) -> obsidian {
+        forge i = len(p) - 1;
+        while (i >= 0) {
+            if (ch(p, i) == 47) { return sub(p, i + 1, len(p) - i - 1); }
+            i--;
+        }
+        return p;
+    }
+
+    vein env(name: obsidian) -> obsidian {
+        forge v = ofs_getenv(name);
+        if (v == null) { return ""; }
+        return v;
+    }
+
+    // ── arquivos ────────────────────────────────────────────────────────
+    forge last_len: stone = 0;
+
+    // le o arquivo inteiro; devolve endereco (0 se falhar), tamanho em last_len
+    vein read_file(path: obsidian) -> stone {
+        last_len = 0;
+        forge f = fopen(path, "rb");
+        if (f == null) { return 0; }
+        fseek(f, 0, 2 as i32);
+        forge n = ftell(f);
+        fseek(f, 0, 0 as i32);
+        forge b = alloc(n + 1);
+        fracture { fread(b as *stone, 1, n, f); }
+        fclose(f);
+        wr8(b, n, 0);
+        last_len = n;
+        return b;
+    }
+
+    vein write_file(path: obsidian, b: stone, n: stone) -> bool {
+        forge f = fopen(path, "wb");
+        if (f == null) { return false; }
+        forge w = 0;
+        fracture { w = fwrite(b as *stone, 1, n, f); }
+        fclose(f);
+        return w == n;
+    }
+
+    vein read_text(path: obsidian) -> obsidian {
+        forge b = read_file(path);
+        if (b == 0) { return ""; }
+        forge s = "";
+        fracture { s = (b as *stone) as obsidian; }
+        return s;
+    }
+
+    vein write_text(path: obsidian, s: obsidian) -> bool {
+        forge b = 0;
+        fracture { b = (s as *stone) as stone; }
+        return write_file(path, b, len(s));
+    }
+
+    vein exists(path: obsidian) -> bool {
+        forge f = fopen(path, "rb");
+        if (f == null) { return false; }
+        fclose(f);
+        return true;
+    }
+
+    // roda um comando e devolve a primeira linha da saida (sem \n)
+    vein run_line(cmd: obsidian) -> obsidian {
+        forge f = popen(cmd, "r");
+        if (f == null) { return ""; }
+        forge buf = zalloc(4096);
+        forge r: *stone = null;
+        fracture { r = fgets(buf as *stone, 4095 as i32, f); }
+        pclose(f);
+        if (r == null) { return ""; }
+        forge s = "";
+        fracture { s = (buf as *stone) as obsidian; }
+        forge out = trim(s);
+        return out;
+    }
+
+    vein shell_quote(s: obsidian) -> obsidian {
+        forge out = "'";
+        forge i = 0;
+        forge n = len(s);
+        while (i < n) {
+            if (ch(s, i) == 39) { out = out + "'\\''"; } else { out = out + sub(s, i, 1); }
+            i++;
+        }
+        return out + "'";
+    }
+}

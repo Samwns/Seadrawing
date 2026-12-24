@@ -1,0 +1,178 @@
+// lib/image — abrir e salvar imagens de qualquer formato suportado.
+//
+//   attach {F:lib/image.ofs}
+//   forge px = image.load("foto.jpg")          // 0 se falhar (image.last_error)
+//   // image.width, image.height, image.format ("PNG", "JPEG", "GIF"...)
+//   image.save("saida.webp", px, w, h)         // pela extensao; false se nao souber
+//
+// Leitura (pela assinatura do arquivo): PNG, JPEG baseline, GIF, BMP, TGA,
+// QOI, PPM/PGM/PBM, ICO/CUR, TIFF, PSD (imagem composta).
+// Escrita (pela extensao): .png .jpg/.jpeg .bmp .tga .qoi .ppm .psd
+claim rift
+attach {png}
+attach {F:mem.ofs}
+attach {F:pngw.ofs}
+attach {F:jpeg.ofs}
+attach {F:imgfmt.ofs}
+attach {F:psd.ofs}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+extern vein ofs_str_lower(s: obsidian) -> obsidian
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+
+namespace image {
+    forge last_error: obsidian = "";
+    forge width: stone = 0;
+    forge height: stone = 0;
+    forge format: obsidian = "";
+    forge jpeg_quality: stone = 92;
+
+    forge READ_EXT: obsidian = "*.png *.jpg *.jpeg *.gif *.bmp *.tga *.qoi *.ppm *.pgm *.pbm *.pnm *.ico *.cur *.tif *.tiff *.psd";
+    forge WRITE_EXT: obsidian = "*.png *.jpg *.jpeg *.bmp *.tga *.qoi *.ppm *.psd";
+
+    vein ext(path: obsidian) -> obsidian {
+        forge n = ofs_str_len(path);
+        forge i = n - 1;
+        while (i >= 0) {
+            forge c = ofs_str_char_at(path, i) & 255;
+            if (c == 46) { return ofs_str_lower(ofs_str_substr(path, i + 1, n - i - 1)); }
+            if (c == 47) { return ""; }
+            i--;
+        }
+        return "";
+    }
+
+    vein _done(px: stone, w: stone, h: stone, fmt: obsidian) -> stone {
+        width = w;
+        height = h;
+        format = fmt;
+        return px;
+    }
+
+    vein decode(b: stone, n: stone, path: obsidian) -> stone {
+        last_error = "";
+        forge b0 = mem.rd8(b, 0);
+        forge b1 = mem.rd8(b, 1);
+        forge b2 = mem.rd8(b, 2);
+        forge b3 = mem.rd8(b, 3);
+        if (b0 == 137 && b1 == 80 && b2 == 78 && b3 == 71) {
+            forge id = png.decode(b, n);
+            if (id < 0) { last_error = "PNG: " + png.last_error; return 0; }
+            forge w = png.width(id);
+            forge h = png.height(id);
+            forge src: stone = png.img_px[id];
+            forge out = mem.alloc(w * h * 4);
+            forge i = 0;
+            while (i < w * h) { mem.wr32(out, i, mem.rd64(src, i)); i++; }
+            mem.free(src);
+            png.img_px[id] = 0;
+            return _done(out, w, h, "PNG");
+        }
+        if (b0 == 255 && b1 == 216 && b2 == 255) {
+            forge j = jpeg.decode(b, n);
+            if (j == 0) { last_error = "JPEG: " + jpeg.last_error; return 0; }
+            return _done(j, jpeg.width, jpeg.height, "JPEG");
+        }
+        forge r = 0;
+        forge fmt = "";
+        if (b0 == 71 && b1 == 73 && b2 == 70) { r = imgfmt.decode_gif(b, n); fmt = "GIF"; }
+        else if (b0 == 66 && b1 == 77) { r = imgfmt.decode_bmp(b, n); fmt = "BMP"; }
+        else if (b0 == 113 && b1 == 111 && b2 == 105 && b3 == 102) { r = imgfmt.decode_qoi(b, n); fmt = "QOI"; }
+        else if ((b0 == 73 && b1 == 73 && b2 == 42) || (b0 == 77 && b1 == 77 && b3 == 42)) { r = imgfmt.decode_tiff(b, n); fmt = "TIFF"; }
+        else if (b0 == 80 && b1 >= 49 && b1 <= 54) { r = imgfmt.decode_pnm(b, n); fmt = "PNM"; }
+        else if (ofs_str_eq(ext(path), "tga") || ofs_str_eq(ext(path), "vda") || ofs_str_eq(ext(path), "icb")) { r = imgfmt.decode_tga(b, n); fmt = "TGA"; }
+        else if (b0 == 0 && b1 == 0 && (b2 == 1 || b2 == 2) && b3 == 0 && n > 22 && mem.rd8(b, 4) + mem.rd8(b, 5) > 0 && mem.rd8(b, 9) == 0) { r = imgfmt.decode_ico(b, n); fmt = "ICO"; }
+        else if (b0 == 56 && b1 == 66 && b2 == 80 && b3 == 83) {
+            if (!psd.load(path)) { last_error = "PSD: " + psd.last_error; return 0; }
+            forge pc = psd.comp;
+            if (pc == 0 && ofs_array_len(psd.L_px) > 0) { pc = mem.alloc(psd.width * psd.height * 4); mem.copy(pc, psd.L_px[ofs_array_len(psd.L_px) - 1], psd.width * psd.height * 4); }
+            return _done(pc, psd.width, psd.height, "PSD");
+        }
+        else if (ofs_str_eq(ext(path), "tga") || ofs_str_eq(ext(path), "vda") || ofs_str_eq(ext(path), "icb")) { r = imgfmt.decode_tga(b, n); fmt = "TGA"; }
+        else if (b0 == 82 && b1 == 73 && b2 == 70 && b3 == 70) { last_error = "WebP nao suportado (decodificador VP8/VP8L ainda nao existe em OFS)"; return 0; }
+        else { last_error = "formato de imagem desconhecido"; return 0; }
+        if (r == 0) { last_error = fmt + ": " + imgfmt.last_error; return 0; }
+        return _done(r, imgfmt.width, imgfmt.height, fmt);
+    }
+
+    vein load(path: obsidian) -> stone {
+        forge b = mem.read_file(path);
+        if (b == 0) { last_error = "arquivo nao encontrado: " + path; return 0; }
+        forge r = decode(b, mem.last_len, path);
+        mem.free(b);
+        return r;
+    }
+
+    // BMP 32 bits (BI_BITFIELDS com alfa, de cima para baixo)
+    vein _save_bmp(path: obsidian, px: stone, w: stone, h: stone) -> bool {
+        forge size = 14 + 108 + w * h * 4;
+        forge o = mem.zalloc(size);
+        mem.wr8(o, 0, 66);
+        mem.wr8(o, 1, 77);
+        _le32(o, 2, size);
+        _le32(o, 10, 122);
+        _le32(o, 14, 108);
+        _le32(o, 18, w);
+        _le32(o, 22, 0 - h);
+        mem.wr8(o, 26, 1);
+        mem.wr8(o, 28, 32);
+        _le32(o, 30, 3);
+        _le32(o, 34, w * h * 4);
+        _le32(o, 38, 2835);
+        _le32(o, 42, 2835);
+        _le32(o, 54, 16711680);
+        _le32(o, 58, 65280);
+        _le32(o, 62, 255);
+        _le32(o, 66, 4278190080);
+        _le32(o, 70, 1934772034);
+        forge i = 0;
+        while (i < w * h) { _le32(o, 122 + i * 4, mem.rd32(px, i)); i++; }
+        forge ok = mem.write_file(path, o, size);
+        mem.free(o);
+        return ok;
+    }
+
+    vein _le32(b: stone, i: stone, v: stone) -> void {
+        mem.wr8(b, i, v);
+        mem.wr8(b, i + 1, v >> 8);
+        mem.wr8(b, i + 2, v >> 16);
+        mem.wr8(b, i + 3, v >> 24);
+    }
+
+    vein _write_ob(path: obsidian) -> bool {
+        forge ok = mem.write_file(path, imgfmt.ob, imgfmt.ob_len);
+        mem.free(imgfmt.ob);
+        imgfmt.ob = 0;
+        return ok;
+    }
+
+    vein can_save(path: obsidian) -> bool {
+        forge e = ext(path);
+        return ofs_str_eq(e, "png") || ofs_str_eq(e, "jpg") || ofs_str_eq(e, "jpeg") || ofs_str_eq(e, "bmp") || ofs_str_eq(e, "tga") || ofs_str_eq(e, "qoi") || ofs_str_eq(e, "ppm") || ofs_str_eq(e, "psd");
+    }
+
+    vein save(path: obsidian, px: stone, w: stone, h: stone) -> bool {
+        last_error = "";
+        forge e = ext(path);
+        forge ok = false;
+        if (ofs_str_eq(e, "png")) { ok = pngw.save(path, px, w, h); }
+        else if (ofs_str_eq(e, "jpg") || ofs_str_eq(e, "jpeg")) { ok = jpeg.save(path, px, w, h, jpeg_quality); }
+        else if (ofs_str_eq(e, "bmp")) { ok = _save_bmp(path, px, w, h); }
+        else if (ofs_str_eq(e, "tga")) { imgfmt.encode_tga(px, w, h); ok = _write_ob(path); }
+        else if (ofs_str_eq(e, "qoi")) { imgfmt.encode_qoi(px, w, h); ok = _write_ob(path); }
+        else if (ofs_str_eq(e, "ppm")) { imgfmt.encode_ppm(px, w, h); ok = _write_ob(path); }
+        else if (ofs_str_eq(e, "psd")) {
+            psd.begin(w, h);
+            psd.add_layer("Background", px, 255, true, "norm");
+            ok = psd.save(path, px);
+        } else {
+            last_error = "formato de saida nao suportado: ." + e + " (use " + WRITE_EXT + ")";
+            return false;
+        }
+        if (!ok && ofs_str_len(last_error) == 0) { last_error = "nao foi possivel gravar " + path; }
+        return ok;
+    }
+}
+
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone

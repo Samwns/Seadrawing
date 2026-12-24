@@ -1,0 +1,264 @@
+// lib/rgba — imagem RGBA com alfa de verdade e recorte proprio de cada imagem.
+//
+// Resolve duas lacunas do Canvas do stdlib: ele descarta o alfa
+// (set_pixel faz color % 16777216) e a pilha de recorte dele e global (vale
+// para todos os Canvas ao mesmo tempo).
+//
+//   attach {F:lib/rgba.ofs}
+//   forge img = rgba.create(256, 256)            // transparente
+//   rgba.fill_rect(img, 10, 10, 50, 50, 2164195328)   // 0x80FF0000: vermelho 50%
+//   rgba.text(img, fonte, 18, 12, 40, "Olá", 4294967295)
+//   rgba.save_png(img, "saida.png")
+//   rgba.to_canvas(tela, img, 0, 0)               // compoe num Canvas (janela)
+//
+// Pixels u32 0xAARRGGBB, nao premultiplicados.
+// Cuidado (bug do OFS 2.0): nao reatribua um Rgba guardado num global de
+// namespace (`img = rgba.create(...)`): o binario nativo corrompe a memoria.
+// Use rgba.resize(img, w, h), que troca os campos no lugar.
+claim rift
+attach {canvas}
+attach {ttf}
+attach {png}
+attach {F:mem.ofs}
+attach {F:pngw.ofs}
+attach {F:jpeg.ofs}
+
+monolith Rgba {
+    w: stone
+    h: stone
+    px: stone
+    cx0: stone
+    cy0: stone
+    cx1: stone
+    cy1: stone
+}
+
+namespace rgba {
+    forge last_error: obsidian = "";
+    forge _stack: Array<stone> = [];
+
+    vein create(w: stone, h: stone) -> Rgba {
+        forge img: Rgba;
+        img.w = w;
+        img.h = h;
+        img.px = mem.zalloc(w * h * 4);
+        img.cx0 = 0;
+        img.cy0 = 0;
+        img.cx1 = w;
+        img.cy1 = h;
+        return img;
+    }
+
+    vein free(img: Rgba) -> void {
+        mem.free(img.px);
+        img.px = 0;
+        img.w = 0;
+        img.h = 0;
+    }
+
+    // troca o tamanho no lugar (conteudo zerado)
+    vein resize(img: Rgba, w: stone, h: stone) -> void {
+        mem.free(img.px);
+        img.w = w;
+        img.h = h;
+        img.px = mem.zalloc(w * h * 4);
+        img.cx0 = 0;
+        img.cy0 = 0;
+        img.cx1 = w;
+        img.cy1 = h;
+    }
+
+    vein get(img: Rgba, x: stone, y: stone) -> stone {
+        if (x < 0 || y < 0 || x >= img.w || y >= img.h) { return 0; }
+        return mem.rd32(img.px, y * img.w + x);
+    }
+
+    vein _in(img: Rgba, x: stone, y: stone) -> bool {
+        return x >= img.cx0 && y >= img.cy0 && x < img.cx1 && y < img.cy1;
+    }
+
+    // grava sem misturar (respeita o recorte)
+    vein set(img: Rgba, x: stone, y: stone, c: stone) -> void {
+        if (!_in(img, x, y)) { return; }
+        mem.wr32(img.px, y * img.w + x, c);
+    }
+
+    // "src sobre dst" com alfa
+    vein over(dst: stone, src: stone) -> stone {
+        forge sa = (src >> 24) & 255;
+        if (sa == 0) { return dst; }
+        if (sa == 255) { return src; }
+        forge da = (dst >> 24) & 255;
+        forge oa = sa * 255 + da * (255 - sa);
+        if (oa == 0) { return 0; }
+        forge k = da * (255 - sa);
+        forge r = (((src >> 16) & 255) * sa * 255 + ((dst >> 16) & 255) * k) / oa;
+        forge g = (((src >> 8) & 255) * sa * 255 + ((dst >> 8) & 255) * k) / oa;
+        forge b = ((src & 255) * sa * 255 + (dst & 255) * k) / oa;
+        return (((oa + 127) / 255) << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    vein blend(img: Rgba, x: stone, y: stone, c: stone) -> void {
+        if (!_in(img, x, y)) { return; }
+        forge i = y * img.w + x;
+        mem.wr32(img.px, i, over(mem.rd32(img.px, i), c));
+    }
+
+    vein fill(img: Rgba, c: stone) -> void {
+        forge i = 0;
+        while (i < img.w * img.h) { mem.wr32(img.px, i, c); i++; }
+    }
+
+    vein fill_rect(img: Rgba, x: stone, y: stone, w: stone, h: stone, c: stone) -> void {
+        forge y0 = y;
+        if (y0 < img.cy0) { y0 = img.cy0; }
+        forge y1 = y + h;
+        if (y1 > img.cy1) { y1 = img.cy1; }
+        forge x0 = x;
+        if (x0 < img.cx0) { x0 = img.cx0; }
+        forge x1 = x + w;
+        if (x1 > img.cx1) { x1 = img.cx1; }
+        forge yy = y0;
+        while (yy < y1) {
+            forge xx = x0;
+            while (xx < x1) {
+                forge i = yy * img.w + xx;
+                mem.wr32(img.px, i, over(mem.rd32(img.px, i), c));
+                xx++;
+            }
+            yy++;
+        }
+    }
+
+    // recorte desta imagem (empilhavel; push/pop aninhados)
+    vein push_clip(img: Rgba, x: stone, y: stone, w: stone, h: stone) -> void {
+        ofs_array_push(_stack, img.cx0);
+        ofs_array_push(_stack, img.cy0);
+        ofs_array_push(_stack, img.cx1);
+        ofs_array_push(_stack, img.cy1);
+        if (x > img.cx0) { img.cx0 = x; }
+        if (y > img.cy0) { img.cy0 = y; }
+        if (x + w < img.cx1) { img.cx1 = x + w; }
+        if (y + h < img.cy1) { img.cy1 = y + h; }
+    }
+
+    vein pop_clip(img: Rgba) -> void {
+        if (ofs_array_len(_stack) < 4) { return; }
+        img.cy1 = ofs_array_pop(_stack);
+        img.cx1 = ofs_array_pop(_stack);
+        img.cy0 = ofs_array_pop(_stack);
+        img.cx0 = ofs_array_pop(_stack);
+    }
+
+    // compoe src sobre dst em (x, y), com alfa extra 0..255
+    vein draw(dst: Rgba, src: Rgba, x: stone, y: stone, alpha: stone) -> void {
+        forge yy = 0;
+        while (yy < src.h) {
+            forge xx = 0;
+            while (xx < src.w) {
+                forge c = mem.rd32(src.px, yy * src.w + xx);
+                forge a = ((c >> 24) & 255) * alpha / 255;
+                if (a > 0) { blend(dst, x + xx, y + yy, (c & 16777215) | (a << 24)); }
+                xx++;
+            }
+            yy++;
+        }
+    }
+
+    // ── recorte global do canvas.ofs: salvar/restaurar ──────────────────
+    // (desenhar num Canvas temporario enquanto outro tem recorte ativo
+    // apaga o desenho, porque a pilha do canvas.ofs e uma so)
+    forge _kl: Array<stone> = [];
+    forge _kt: Array<stone> = [];
+    forge _kr: Array<stone> = [];
+    forge _kb: Array<stone> = [];
+    vein canvas_clip_save(cv: Canvas) -> void {
+        _kl = canvas._clip_l;
+        _kt = canvas._clip_t;
+        _kr = canvas._clip_r;
+        _kb = canvas._clip_b;
+        canvas.clear_clips(cv);
+    }
+    vein canvas_clip_restore() -> void {
+        canvas._clip_l = _kl;
+        canvas._clip_t = _kt;
+        canvas._clip_r = _kr;
+        canvas._clip_b = _kb;
+    }
+
+    // texto TrueType com antialiasing e alfa (cor 0xAARRGGBB), linha de base em y
+    vein text(img: Rgba, font: stone, size: stone, x: stone, y: stone, s: obsidian, c: stone) -> stone {
+        if (font < 0) { return 0; }
+        forge tw = ttf.width(font, size, s) + 4;
+        forge th = size * 2;
+        forge top = y - size - size / 2;
+        forge cv = canvas.create(tw, th);
+        canvas.clear(cv, 0);
+        canvas_clip_save(cv);
+        ttf.draw(cv, font, size, 2, y - top, s, 16777215);
+        canvas_clip_restore();
+        forge al = (c >> 24) & 255;
+        forge yy = 0;
+        while (yy < th) {
+            forge xx = 0;
+            while (xx < tw) {
+                forge cov = canvas.get_pixel(cv, xx, yy) & 255;
+                if (cov > 0) { blend(img, x - 2 + xx, top + yy, (c & 16777215) | ((cov * al / 255) << 24)); }
+                xx++;
+            }
+            yy++;
+        }
+        canvas.destroy(cv);
+        return tw - 4;
+    }
+
+    // compoe a imagem num Canvas do stdlib (RGB), respeitando o alfa
+    vein to_canvas(cv: Canvas, img: Rgba, x: stone, y: stone) -> void {
+        forge yy = 0;
+        while (yy < img.h) {
+            forge xx = 0;
+            while (xx < img.w) {
+                forge c = mem.rd32(img.px, yy * img.w + xx);
+                forge a = (c >> 24) & 255;
+                if (a > 0) { canvas.blend_pixel(cv, x + xx, y + yy, c & 16777215, a); }
+                xx++;
+            }
+            yy++;
+        }
+    }
+
+    // ── arquivos ────────────────────────────────────────────────────────
+    vein save_png(img: Rgba, path: obsidian) -> bool { return pngw.save(path, img.px, img.w, img.h); }
+
+    // PNG ou JPEG (pela assinatura); w = 0 se falhar (rgba.last_error)
+    vein load(path: obsidian) -> Rgba {
+        last_error = "";
+        forge img: Rgba;
+        img.w = 0;
+        img.h = 0;
+        img.px = 0;
+        if (jpeg.is_jpeg(path)) {
+            forge b = jpeg.load(path);
+            if (b == 0) { last_error = jpeg.last_error; return img; }
+            img.w = jpeg.width;
+            img.h = jpeg.height;
+            img.px = b;
+        } else {
+            forge id = png.load(path);
+            if (id < 0) { last_error = png.last_error; return img; }
+            img.w = png.width(id);
+            img.h = png.height(id);
+            forge src: stone = png.img_px[id];
+            img.px = mem.alloc(img.w * img.h * 4);
+            forge i = 0;
+            while (i < img.w * img.h) { mem.wr32(img.px, i, mem.rd64(src, i)); i++; }
+            mem.free(src);
+            png.img_px[id] = 0;
+        }
+        img.cx0 = 0;
+        img.cy0 = 0;
+        img.cx1 = img.w;
+        img.cy1 = img.h;
+        return img;
+    }
+}

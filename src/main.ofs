@@ -1,0 +1,270 @@
+// Seadrawing — Digital Painting & Drawing Studio
+// Ponto de entrada: janela X11, laco de eventos e modo de captura sem janela.
+//
+//   ./build.sh && ./seadrawing
+//   SEADRAWING_SHOT=tela.png SEADRAWING_SCENE=1 ./seadrawing   # renderiza uma cena sem abrir janela
+claim rift
+
+attach {x11win}
+attach {raster}
+attach {F:seadrawing_core.ofs}
+attach {F:core/i18n.ofs}
+attach {F:ui/gfx.ofs}
+attach {F:ui/gui.ofs}
+attach {F:ui/color_wheel.ofs}
+attach {F:ui/app.ofs}
+attach {F:ui/view.ofs}
+attach {F:ui/panels.ofs}
+attach {F:ui/dialogs.ofs}
+
+extern vein chdir(path: obsidian) -> i32
+
+vein init() -> void {
+    forge home = sys.env("SEADRAWING_HOME");
+    if (sys.len(home) > 0) { chdir(home); }
+    prefs.init();
+    gui.set_theme(0);
+    presets.load_defaults();
+    prefs.load();
+    plugins.init("plugins");
+    doc.create(1920, 1080, color.argb(255, 255, 255, 255));
+    if (app.skip_welcome) { app.state = 1; }
+    gfx.init_fonts();
+}
+
+// cenas para captura sem janela (verificacao visual / documentacao)
+vein scene(n: stone) -> void {
+    if (n == 0) { app.state = 0; return; }
+    app.state = 1;
+    doc.create(1280, 720, color.argb(255, 250, 248, 244));
+    app.fitted = false;
+    app.do_layout();
+    // um pouco de pintura de exemplo
+    filters.checkerboard(64, color.argb(255, 245, 245, 250), color.argb(255, 235, 238, 245));
+    doc.add_layer("Tinta");
+    brush.size = 26.0;
+    brush.hardness = 0.7;
+    brush.col = color.argb(255, 52, 130, 215);
+    brush.stroke_begin(false, 0);
+    forge i = 0;
+    while (i <= 60) {
+        brush.stroke_add(120.0 + i * 17.0, 360.0 + sin(i / 6.0) * 150.0);
+        i++;
+    }
+    brush.stroke_end();
+    brush.col = color.argb(200, 230, 80, 90);
+    brush.size = 60.0;
+    brush.stroke_begin(true, brush.SYM_H);
+    i = 0;
+    while (i <= 30) {
+        brush.stroke_add(200.0 + i * 6.0, 120.0 + i * 5.0);
+        i++;
+    }
+    brush.stroke_end();
+    shapes.ellipse(900.0, 200.0, 140.0, 90.0, color.argb(255, 40, 40, 40), 4.0, false);
+    shapes.rect(980.0, 480.0, 1180.0, 640.0, color.argb(180, 255, 180, 0), 4.0, true);
+    forge t = doc.add_text("Seadrawing em OFS", 420.0, 560.0, -1.0, -1.0);
+    doc.T_size[t] = 54.0;
+    doc.T_bold[t] = 1;
+    doc.T_shadow[t] = 1;
+    doc.T_color[t] = color.argb(255, 30, 30, 40);
+    doc.active_text = -1;
+    doc.select_ellipse(640.0, 330.0, 170.0, 120.0);
+    app.set_status("Cena de demonstração");
+    if (n == 2) { app.menu_open = 3; }
+    if (n == 3) { app.modal = 1; }
+    if (n == 4) { app.modal = 5; }
+    if (n == 5) { app.action(72); }
+    if (n == 6) { app.tool = app.T_TEXT; doc.active_text = t; app.modal = 0; }
+    if (n == 7) { gui.set_theme(6); }
+    if (n == 8) { i18n.lang = 5; app.menu_open = 0; }
+}
+
+// ── teste de interface sem janela: eventos simulados pelo mesmo caminho do X11 ──
+forge ui_fail: stone = 0;
+vein ui_check(nome: obsidian, ok: bool) -> void {
+    if (ok) { echo("OK     " + nome); } else { echo("FALHA  " + nome); ui_fail++; }
+}
+vein ui_frame() -> void {
+    app.frame();
+    gui.clear_frame();
+}
+vein ui_ev(kind: stone, x: stone, y: stone, btn: stone) -> void {
+    x11win.ev_x = x;
+    x11win.ev_y = y;
+    x11win.ev_button = btn;
+    x11win.ev_mods = 0;
+    gui.feed(kind);
+}
+vein ui_click(x: stone, y: stone) -> void {
+    ui_ev(x11win.EV_MOUSE_MOVE, x, y, 0);
+    ui_ev(x11win.EV_MOUSE_DOWN, x, y, 1);
+    ui_frame();
+    ui_ev(x11win.EV_MOUSE_UP, x, y, 1);
+    ui_frame();
+}
+vein ui_drag(x0: stone, y0: stone, x1: stone, y1: stone) -> void {
+    ui_ev(x11win.EV_MOUSE_MOVE, x0, y0, 0);
+    ui_ev(x11win.EV_MOUSE_DOWN, x0, y0, 1);
+    ui_frame();
+    forge i = 1;
+    while (i <= 10) {
+        ui_ev(x11win.EV_MOUSE_MOVE, x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10, 0);
+        ui_frame();
+        i++;
+    }
+    ui_ev(x11win.EV_MOUSE_UP, x1, y1, 1);
+    ui_frame();
+}
+vein ui_key(ks: stone, mods: stone, txt: obsidian) -> void {
+    x11win.ev_key = ks;
+    x11win.ev_mods = mods;
+    x11win.ev_text = txt;
+    gui.feed(x11win.EV_KEY);
+    ui_frame();
+}
+// centro da tela de um ponto do documento
+vein sx(dx: crystal) -> stone { view._origin(); return view.to_scr_x(dx) as stone; }
+vein sy(dy: crystal) -> stone { view._origin(); return view.to_scr_y(dy) as stone; }
+vein lp(x: stone, y: stone) -> stone { return sys.rd32(doc.cur(), y * doc.width + x); }
+
+vein ui_test() -> void {
+    gfx.resize(1440, 900);
+    app.new_document(800, 600, color.argb(255, 255, 255, 255));
+    ui_frame();
+    ui_frame();
+    ui_check("editor aberto, zoom ajustado", app.state == 1 && app.zoom > 0.05);
+    // pincel: arrasto no canvas pinta a camada ativa
+    app.fg = color.argb(255, 255, 0, 0);
+    ui_drag(sx(100.0), sy(300.0), sx(700.0), sy(300.0));
+    ui_check("pincel: arrasto pinta", lp(400, 300) == color.argb(255, 255, 0, 0));
+    ui_check("pincel: historico +1", history.undo_count() == 1);
+    // ctrl+z desfaz
+    ui_key(122, 4, "");
+    ui_check("Ctrl+Z desfaz", color.a(lp(400, 300)) == 0);
+    ui_key(122, 5, "");
+    ui_check("Ctrl+Shift+Z refaz", lp(400, 300) == color.argb(255, 255, 0, 0));
+    // ferramenta balde pela coluna de ferramentas
+    ui_click(22, app.MENU_H + app.TOOLBAR_H + 6 + app.T_FILL * 34 + 16);
+    ui_check("coluna: seleciona balde", app.tool == app.T_FILL);
+    app.fg = color.argb(255, 0, 0, 255);
+    ui_click(sx(50.0), sy(50.0));
+    ui_check("balde preenche", lp(50, 50) == color.argb(255, 0, 0, 255) && lp(400, 300) == color.argb(255, 255, 0, 0));
+    // atalho de teclado L = linha; arrasto desenha
+    ui_key(108, 0, "l");
+    ui_check("tecla L -> linha", app.tool == app.T_LINE);
+    app.fg = color.argb(255, 0, 255, 0);
+    brush.size = 6.0;
+    ui_drag(sx(400.0), sy(100.0), sx(400.0), sy(500.0));
+    ui_check("linha desenhada", lp(400, 200) == color.argb(255, 0, 255, 0));
+    // menu Camada > Nova Camada
+    forge n0 = doc.count();
+    ui_click(app.MX[4] + 10, 12);
+    ui_check("menu Camada abre", app.menu_open == 4);
+    ui_click(app.MX[4] + 30, app.MENU_H + 4 + 12);
+    ui_check("menu: Nova Camada", doc.count() == n0 + 1 && app.menu_open == -1);
+    // selecao retangular
+    app.set_tool(app.T_RECTSEL);
+    ui_drag(sx(100.0), sy(100.0), sx(300.0), sy(250.0));
+    ui_check("selecao retangular", doc.sel != 0 && doc.sel_kind == 1 && doc.selected(200, 200) && !doc.selected(350, 200));
+    ui_key(100, 4, "");
+    ui_check("Ctrl+D desmarca", doc.sel == 0);
+    // texto: clique cria, teclas digitam
+    app.set_tool(app.T_TEXT);
+    ui_click(sx(200.0), sy(400.0));
+    ui_check("texto criado no clique", doc.text_count() == 1 && doc.active_text == 0);
+    ui_key(79, 1, "O");
+    ui_key(105, 0, "i");
+    ui_key(225, 0, "á");
+    ui_check("texto digitado", sys.eq(doc.T_text[0], "Oiá"));
+    ui_key(65288, 0, "");
+    ui_check("backspace UTF-8", sys.eq(doc.T_text[0], "Oi"));
+    ui_key(65307, 0, "");
+    ui_check("Esc termina edicao", doc.active_text == -1);
+    // zoom com a roda
+    forge z0 = app.zoom;
+    ui_ev(x11win.EV_MOUSE_MOVE, sx(400.0), sy(300.0), 0);
+    ui_ev(x11win.EV_WHEEL, sx(400.0), sy(300.0), -1);
+    ui_frame();
+    ui_check("roda aproxima", app.zoom > z0);
+    // modal de filtro e Aplicar
+    app.action(76);
+    ui_frame();
+    ui_check("modal desfoque aberto", app.modal == 3);
+    ui_click(gui.wx + 460 - 220 + 50, gui.wy + 250 - 44 + 15);
+    ui_check("Aplicar fecha o modal", app.modal == 0);
+    // clique direito abre a paleta rapida
+    ui_ev(x11win.EV_MOUSE_MOVE, sx(400.0), sy(300.0), 0);
+    ui_ev(x11win.EV_MOUSE_DOWN, sx(400.0), sy(300.0), 3);
+    ui_frame();
+    ui_ev(x11win.EV_MOUSE_UP, sx(400.0), sy(300.0), 3);
+    ui_check("clique direito abre paleta", app.modal == 4);
+    ui_key(65307, 0, "");
+    ui_check("Esc fecha paleta", app.modal == 0);
+    if (ui_fail == 0) { echo("todos os testes de interface passaram"); } else { echo("" + ui_fail + " falha(s) de interface"); }
+}
+
+core main() {
+    init();
+    if (sys.len(sys.env("SEADRAWING_UITEST")) > 0) {
+        ui_test();
+        return;
+    }
+    forge shot = sys.env("SEADRAWING_SHOT");
+    if (sys.len(shot) > 0) {
+        gfx.resize(1440, 900);
+        scene(sys.to_int(sys.env("SEADRAWING_SCENE")));
+        gui.mx = 760;
+        gui.my = 420;
+        app.frame();
+        app.frame();
+        if (gfx.save_png(shot)) { echo("captura: " + shot); } else { echo("falha ao gravar " + shot); }
+        return;
+    }
+
+    if (!x11win.open("Seadrawing • Digital Painting & Drawing Studio", 1280, 720)) {
+        echo("Seadrawing: não foi possível abrir a janela X11 (DISPLAY definido?)");
+        return;
+    }
+    forge icon = png.load("assets/icon_64.png");
+    if (icon >= 0) {
+        forge ic = canvas.create(64, 64);
+        png.draw(ic, icon, 0, 0, 64, 64);
+        x11win.set_icon(ic);
+    }
+    gfx.resize(x11win.width(), x11win.height());
+    forge last_draw = 0;
+    forge last_ver = -1;
+    while (app.running && x11win.is_open()) {
+        gui.clear_frame();
+        forge got = false;
+        forge ev = x11win.poll();
+        while (ev != 0) {
+            if (ev == x11win.EV_RESIZE) {
+                gfx.resize(x11win.width(), x11win.height());
+                app.fitted = false;
+            } else if (ev == x11win.EV_CLOSE) {
+                app.running = false;
+            } else if (ev == x11win.EV_DROP) {
+                app.open_path(x11win.ev_text);
+            }
+            gui.feed(ev);
+            got = true;
+            ev = x11win.poll();
+        }
+        forge now = sys.now_ms();
+        // animacoes (formigas, cursor de texto, status, screencast) a ~20 fps
+        forge anim = (app.need_redraw || gui.editing() || doc.active_text >= 0) && now - last_draw > 50;
+        if (got || anim || doc.version != last_ver || view.dragging) {
+            app.need_redraw = false;
+            app.frame();
+            x11win.present(gfx.scr);
+            last_draw = now;
+            last_ver = doc.version;
+        } else {
+            x11win.sleep_ms(6);
+        }
+    }
+    prefs.save();
+    x11win.close();
+}

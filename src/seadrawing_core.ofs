@@ -1,0 +1,26 @@
+// Seadrawing — nucleo sem interface (documento, pincel, filtros, I/O, plugins).
+// Usado pelo app (src/main.ofs) e pelos testes (tests/*.ofs).
+attach {canvas}
+attach {png}
+attach {zip}
+attach {sha256}
+attach {ttf}
+attach {magma}
+attach {F:core/sys.ofs}
+attach {F:core/color.ofs}
+attach {F:../lib/json.ofs}
+attach {F:core/canvas.ofs}
+attach {F:core/history.ofs}
+attach {F:core/brush.ofs}
+attach {F:core/shapes.ofs}
+attach {F:core/fill.ofs}
+attach {F:core/filters.ofs}
+attach {F:core/text.ofs}
+attach {F:../lib/pngw.ofs}
+attach {F:../lib/jpeg.ofs}
+attach {F:../lib/image.ofs}
+attach {F:../lib/rgba.ofs}
+attach {F:../lib/filedialog.ofs}
+attach {F:../lib/compat.ofs}
+attach {F:core/io.ofs}
+attach {F:plugins/scripting.ofs}

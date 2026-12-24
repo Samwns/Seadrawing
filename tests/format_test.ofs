@@ -1,0 +1,83 @@
+// Formatos de imagem (lib/image): decodifica cada arquivo de build/fmt e
+// compara com a referencia RGBA gerada pelo ImageMagick (build/fmt/*.rgba).
+// Os arquivos sao gerados pelo ./build.sh test (precisa do magick).
+attach {F:../lib/image.ofs}
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+
+forge falhas: stone = 0;
+vein check(nome: obsidian, ok: bool) -> void {
+    if (ok) { echo("OK     " + nome); } else { echo("FALHA  " + nome); falhas++; }
+}
+
+vein cmp(f: obsidian, tol: stone) -> void {
+    forge px = image.load("fmt/" + f);
+    if (px == 0) { check(f + ": " + image.last_error, false); return; }
+    forge ref = mem.read_file("fmt/" + f + ".rgba");
+    forge n = image.width * image.height;
+    if (ref == 0 || mem.last_len != n * 4) { check(f + ": referencia com tamanho diferente (" + image.width + "x" + image.height + ")", false); return; }
+    forge mx = 0;
+    forge i = 0;
+    while (i < n) {
+        forge p = mem.rd32(px, i);
+        forge a = (p >> 24) & 255;
+        forge ra = mem.rd8(ref, i * 4 + 3);
+        forge d = a - ra;
+        if (d < 0) { d = 0 - d; }
+        if (d > mx) { mx = d; }
+        if (a > 0 || ra > 0) {
+            forge k = 0;
+            while (k < 3) {
+                forge dv = ((p >> (16 - k * 8)) & 255) - mem.rd8(ref, i * 4 + k);
+                if (dv < 0) { dv = 0 - dv; }
+                if (dv > mx) { mx = dv; }
+                k++;
+            }
+        }
+        i++;
+    }
+    check(f + " (" + image.format + " " + image.width + "x" + image.height + ", dif. max " + mx + ")", mx <= tol);
+}
+
+core main() {
+    cmp("a.png", 0);
+    cmp("a.jpg", 4);
+    cmp("a.gif", 0);
+    cmp("a24.bmp", 0);
+    cmp("a32.bmp", 0);
+    cmp("a8.bmp", 0);
+    cmp("a.tga", 0);
+    cmp("arle.tga", 0);
+    cmp("a.qoi", 0);
+    cmp("a.ppm", 0);
+    cmp("a.pgm", 0);
+    cmp("a.ico", 0);
+    cmp("a.tif", 0);
+    cmp("a_lzw.tif", 0);
+    cmp("a_pb.tif", 0);
+    cmp("a_pred.tif", 0);
+    cmp("a.psd", 0);
+    forge okp = psd.load("fmt/a.psd");
+    forge nl = ofs_array_len(psd.L_px);
+    // a camada do ImageMagick e a imagem opaca reduzida (49x31) no canto, com canais ZIP
+    check("PSD com camadas (canais ZIP): " + nl + " camada(s)", okp && nl == 1 && ((mem.rd32(psd.L_px[0], 0) >> 24) & 255) == 255 && ((mem.rd32(psd.L_px[0], 60 * 97 + 96) >> 24) & 255) == 0);
+    forge wp = image.load("fmt/a.webp");
+    check("WebP recusado com mensagem clara", wp == 0);
+    // gravar em todos os formatos de saida
+    forge src = image.load("fmt/src.png");
+    forge w = image.width;
+    forge h = image.height;
+    forge outs: Array<obsidian> = ["png", "jpg", "bmp", "tga", "qoi", "ppm", "psd"];
+    forge i = 0;
+    while (i < 7) {
+        check("grava ." + outs[i], image.save("fmt/out." + outs[i], src, w, h));
+        i++;
+    }
+    // e rele o que gravou
+    i = 0;
+    while (i < 7) {
+        forge back = image.load("fmt/out." + outs[i]);
+        check("rele ." + outs[i], back != 0 && image.width == w && image.height == h);
+        i++;
+    }
+    if (falhas == 0) { echo("todos os testes de formato passaram"); } else { echo("" + falhas + " falha(s) de formato"); }
+}

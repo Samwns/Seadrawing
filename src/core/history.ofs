@@ -1,0 +1,168 @@
+// Seadrawing — history: desfazer/refazer por instantaneos do documento.
+// Cada instantaneo e um bloco: [w, h, active, count] + por camada
+// [vis, blend, lock, opacidade*1e6] + pixels. Diferente do original,
+// guarda tambem largura/altura (desfazer um recorte/rotacao funciona).
+
+namespace history {
+    forge max_steps: stone = 20;
+    forge budget: stone = 1536 * 1024 * 1024;      // teto de memoria do historico
+
+    forge U_blob: Array<stone> = [];
+    forge U_size: Array<stone> = [];
+    forge U_names: Array<obsidian> = [];
+    forge R_blob: Array<stone> = [];
+    forge R_size: Array<stone> = [];
+    forge R_names: Array<obsidian> = [];
+
+    vein _snap() -> stone {
+        forge n = doc.count();
+        forge bytes = doc.bytes();
+        forge hdr = 32 + n * 32;
+        forge blob = sys.alloc(hdr + n * bytes);
+        sys.wr64(blob, 0, doc.width);
+        sys.wr64(blob, 1, doc.height);
+        sys.wr64(blob, 2, doc.active);
+        sys.wr64(blob, 3, n);
+        forge i = 0;
+        while (i < n) {
+            sys.wr64(blob, 4 + i * 4, doc.L_vis[i]);
+            sys.wr64(blob, 5 + i * 4, doc.L_blend[i]);
+            sys.wr64(blob, 6 + i * 4, doc.L_lock[i]);
+            sys.wr64(blob, 7 + i * 4, (doc.L_op[i] * 1000000.0) as stone);
+            sys.copy(blob + hdr + i * bytes, doc.L_px[i], bytes);
+            i++;
+        }
+        return blob;
+    }
+
+    vein _snap_size() -> stone { return 32 + doc.count() * (32 + doc.bytes()); }
+
+    vein _names() -> obsidian {
+        forge s = "";
+        forge i = 0;
+        while (i < doc.count()) {
+            if (i > 0) { s = s + "\n"; }
+            s = s + doc.L_name[i];
+            i++;
+        }
+        return s;
+    }
+
+    vein _restore(blob: stone, names: obsidian) -> void {
+        forge w = sys.rd64(blob, 0);
+        forge h = sys.rd64(blob, 1);
+        forge act = sys.rd64(blob, 2);
+        forge n = sys.rd64(blob, 3);
+        forge nl = sys.split_lines(names);
+        doc._clear_layers();
+        if (w != doc.width || h != doc.height) {
+            doc.width = w;
+            doc.height = h;
+            doc.clear_selection();
+            sys.free(doc.comp);
+            doc.comp = sys.zalloc(w * h * 4);
+        }
+        forge bytes = w * h * 4;
+        forge hdr = 32 + n * 32;
+        forge i = 0;
+        while (i < n) {
+            forge nm = "Layer";
+            if (i < ofs_array_len(nl)) { nm = nl[i]; }
+            doc.push_layer(nm, sys.clone(blob + hdr + i * bytes, bytes));
+            doc.L_vis[i] = sys.rd64(blob, 4 + i * 4);
+            doc.L_blend[i] = sys.rd64(blob, 5 + i * 4);
+            doc.L_lock[i] = sys.rd64(blob, 6 + i * 4);
+            doc.L_op[i] = sys.rd64(blob, 7 + i * 4) / 1000000.0;
+            i++;
+        }
+        doc.active = sys.clampi(act, 0, n - 1);
+        doc.touch_all();
+    }
+
+    vein _total() -> stone {
+        forge t = 0;
+        forge i = 0;
+        while (i < ofs_array_len(U_size)) { t = t + U_size[i]; i++; }
+        i = 0;
+        while (i < ofs_array_len(R_size)) { t = t + R_size[i]; i++; }
+        return t;
+    }
+
+    vein _drop_oldest() -> void {
+        forge n = ofs_array_len(U_blob);
+        if (n == 0) { return; }
+        sys.free(U_blob[0]);
+        forge nb: Array<stone> = [];
+        forge ns: Array<stone> = [];
+        forge nn: Array<obsidian> = [];
+        forge i = 1;
+        while (i < n) {
+            ofs_array_push(nb, U_blob[i]);
+            ofs_array_push(ns, U_size[i]);
+            ofs_array_push(nn, U_names[i]);
+            i++;
+        }
+        U_blob = nb;
+        U_size = ns;
+        U_names = nn;
+    }
+
+    vein _clear_redo() -> void {
+        forge i = 0;
+        while (i < ofs_array_len(R_blob)) { sys.free(R_blob[i]); i++; }
+        R_blob = [];
+        R_size = [];
+        R_names = [];
+    }
+
+    vein clear() -> void {
+        _clear_redo();
+        forge i = 0;
+        while (i < ofs_array_len(U_blob)) { sys.free(U_blob[i]); i++; }
+        U_blob = [];
+        U_size = [];
+        U_names = [];
+    }
+
+    // grava o estado atual antes de uma alteracao
+    vein push() -> void {
+        _clear_redo();
+        while (ofs_array_len(U_blob) >= max_steps) { _drop_oldest(); }
+        forge sz = _snap_size();
+        while (ofs_array_len(U_blob) > 0 && _total() + sz > budget) { _drop_oldest(); }
+        ofs_array_push(U_blob, _snap());
+        ofs_array_push(U_size, sz);
+        ofs_array_push(U_names, _names());
+    }
+
+    vein undo() -> bool {
+        forge n = ofs_array_len(U_blob);
+        if (n == 0) { return false; }
+        ofs_array_push(R_blob, _snap());
+        ofs_array_push(R_size, _snap_size());
+        ofs_array_push(R_names, _names());
+        forge b: stone = ofs_array_pop(U_blob);
+        ofs_array_pop(U_size);
+        forge nm: obsidian = ofs_array_pop(U_names);
+        _restore(b, nm);
+        sys.free(b);
+        return true;
+    }
+
+    vein redo() -> bool {
+        forge n = ofs_array_len(R_blob);
+        if (n == 0) { return false; }
+        ofs_array_push(U_blob, _snap());
+        ofs_array_push(U_size, _snap_size());
+        ofs_array_push(U_names, _names());
+        forge b: stone = ofs_array_pop(R_blob);
+        ofs_array_pop(R_size);
+        forge nm: obsidian = ofs_array_pop(R_names);
+        _restore(b, nm);
+        sys.free(b);
+        return true;
+    }
+
+    vein undo_count() -> stone { return ofs_array_len(U_blob); }
+    vein redo_count() -> stone { return ofs_array_len(R_blob); }
+}

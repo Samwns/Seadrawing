@@ -1,0 +1,437 @@
+// Seadrawing — gui: widgets em modo imediato.
+// Cada quadro o app redesenha tudo; os widgets leem o estado do mouse e do
+// teclado coletado em gui.begin().
+
+namespace gui {
+    // ── entrada do quadro ───────────────────────────────────────────────
+    forge mx: stone = -1;
+    forge my: stone = -1;
+    forge down: bool = false;          // botao esquerdo segurado
+    forge pressed: bool = false;       // apertou neste quadro
+    forge released: bool = false;
+    forge rdown: bool = false;
+    forge rpressed: bool = false;
+    forge mdown: bool = false;
+    forge wheel: stone = 0;
+    forge dbl: bool = false;           // clique duplo
+    forge press_x: stone = 0;
+    forge press_y: stone = 0;
+    forge _last_click: stone = 0;
+    // pontos de movimento do quadro (para tracos suaves)
+    forge PX: Array<stone> = [];
+    forge PY: Array<stone> = [];
+    // teclas do quadro
+    forge KS: Array<stone> = [];       // keysym
+    forge KM: Array<stone> = [];       // modificadores
+    forge KT: Array<obsidian> = [];    // texto
+    forge mods: stone = 0;
+
+    // id do widget sendo arrastado / com foco de texto
+    forge active_id: stone = 0;
+    forge focus_id: stone = 0;
+    forge edit: obsidian = "";
+    forge _id: stone = 0;
+    forge hover_text: obsidian = "";
+    forge cursor_hand: bool = false;
+    forge cursor_text: bool = false;
+
+    // camada de entrada: widgets so respondem se a camada deles for a ativa
+    forge layer: stone = 0;            // camada sendo desenhada
+    forge top_layer: stone = 0;        // camada que recebe entrada
+
+    vein clear_frame() -> void {
+        pressed = false;
+        released = false;
+        rpressed = false;
+        wheel = 0;
+        dbl = false;
+        PX = [];
+        PY = [];
+        KS = [];
+        KM = [];
+        KT = [];
+    }
+
+    // traduz um evento do x11win
+    vein feed(ev: stone) -> void {
+        if (ev == x11win.EV_MOUSE_MOVE) {
+            mx = x11win.ev_x;
+            my = x11win.ev_y;
+            mods = x11win.ev_mods;
+            ofs_array_push(PX, mx);
+            ofs_array_push(PY, my);
+        } else if (ev == x11win.EV_MOUSE_DOWN) {
+            mx = x11win.ev_x;
+            my = x11win.ev_y;
+            mods = x11win.ev_mods;
+            if (x11win.ev_button == 1) {
+                down = true;
+                pressed = true;
+                press_x = mx;
+                press_y = my;
+                forge t = sys.now_ms();
+                if (t - _last_click < 350) { dbl = true; }
+                _last_click = t;
+                ofs_array_push(PX, mx);
+                ofs_array_push(PY, my);
+            } else if (x11win.ev_button == 3) {
+                rdown = true;
+                rpressed = true;
+            } else if (x11win.ev_button == 2) {
+                mdown = true;
+            }
+        } else if (ev == x11win.EV_MOUSE_UP) {
+            mx = x11win.ev_x;
+            my = x11win.ev_y;
+            if (x11win.ev_button == 1) {
+                down = false;
+                released = true;
+                active_id = 0;
+            } else if (x11win.ev_button == 3) {
+                rdown = false;
+            } else if (x11win.ev_button == 2) {
+                mdown = false;
+            }
+        } else if (ev == x11win.EV_WHEEL) {
+            wheel = wheel + x11win.ev_button;
+        } else if (ev == x11win.EV_KEY) {
+            ofs_array_push(KS, x11win.ev_key);
+            ofs_array_push(KM, x11win.ev_mods);
+            ofs_array_push(KT, x11win.ev_text);
+            mods = x11win.ev_mods;
+        } else if (ev == x11win.EV_LEAVE) {
+            mx = -1;
+            my = -1;
+        }
+    }
+
+    vein ctrl() -> bool { return (mods & 4) != 0; }
+    vein shift() -> bool { return (mods & 1) != 0; }
+    vein alt() -> bool { return (mods & 8) != 0; }
+
+    // tecla apertada neste quadro (keysym em minuscula para letras)
+    vein key(ks: stone) -> bool {
+        forge i = 0;
+        while (i < ofs_array_len(KS)) {
+            forge k = KS[i];
+            if (k >= 65 && k <= 90) { k = k + 32; }
+            if (k == ks) { return true; }
+            i++;
+        }
+        return false;
+    }
+
+    // atalho: tecla + exigencia de ctrl/shift (exatos)
+    vein shortcut(ks: stone, c: bool, s: bool) -> bool {
+        forge i = 0;
+        while (i < ofs_array_len(KS)) {
+            forge k = KS[i];
+            if (k >= 65 && k <= 90) { k = k + 32; }
+            forge m = KM[i];
+            // compat.beq: `(m & 4) != 0) == c` gera IR invalido no OFS 2.0 (lib/compat)
+            if (k == ks && compat.beq((m & 4) != 0, c) && compat.beq((m & 1) != 0, s)) { return true; }
+            i++;
+        }
+        return false;
+    }
+
+    vein begin_frame() -> void {
+        _id = 0;
+        hover_text = "";
+        cursor_hand = false;
+        cursor_text = false;
+        layer = 0;
+    }
+
+    vein next_id() -> stone {
+        _id++;
+        return _id;
+    }
+
+    vein live() -> bool { return layer >= top_layer; }
+    vein over(x: stone, y: stone, w: stone, h: stone) -> bool {
+        return live() && mx >= x && my >= y && mx < x + w && my < y + h;
+    }
+    vein clicked(x: stone, y: stone, w: stone, h: stone) -> bool {
+        return pressed && over(x, y, w, h);
+    }
+    // consome o clique (para nao vazar para baixo, ex.: canvas)
+    vein eat() -> void { pressed = false; rpressed = false; }
+
+    // ── tema ────────────────────────────────────────────────────────────
+    forge theme: stone = 0;
+    forge C_panel: stone = 2105642;
+    forge C_window: stone = 1710369;
+    forge C_base: stone = 1975590;
+    forge C_widget: stone = 3028028;
+    forge C_hover: stone = 4212820;
+    forge C_accent: stone = 3441367;
+    forge C_text: stone = 14277081;
+    forge C_sub: stone = 10066329;
+    forge C_line: stone = 3816266;
+    forge C_work: stone = 1316378;
+
+    forge THEME_NAMES: Array<obsidian> = ["Seadrawing Dark", "Photoshop Dark", "Midnight Cyberpunk", "OLED Pure Black", "Nordic Frost", "Solarized Dark", "Light Studio"];
+    forge THEME_DESC: Array<obsidian> = ["Cinza azulado escuro com detalhes em azul clássico", "Cinza neutro profundo profissional",
+        "Índigo escuro com acentos em ciano neon", "Preto absoluto com alto contraste e âmbar vibrante",
+        "Tons árticos calmos inspirados na paleta Nord", "Esquema ciano/azul profundo para longas sessões",
+        "Tema claro de alta legibilidade para estúdio"];
+
+    vein _rgb(r: stone, g: stone, b: stone) -> stone { return (r << 16) | (g << 8) | b; }
+
+    vein set_theme(t: stone) -> void {
+        theme = sys.clampi(t, 0, 6);
+        C_text = _rgb(218, 220, 224);
+        C_sub = _rgb(150, 155, 165);
+        C_work = _rgb(20, 22, 26);
+        if (theme == 0) {
+            C_panel = _rgb(32, 36, 42); C_window = _rgb(26, 28, 33); C_base = _rgb(30, 33, 38);
+            C_widget = _rgb(46, 52, 60); C_hover = _rgb(64, 72, 84); C_accent = _rgb(52, 130, 215);
+        } else if (theme == 1) {
+            C_panel = _rgb(40, 40, 40); C_window = _rgb(32, 32, 32); C_base = _rgb(36, 36, 36);
+            C_widget = _rgb(53, 53, 53); C_hover = _rgb(70, 70, 70); C_accent = _rgb(40, 115, 230);
+        } else if (theme == 2) {
+            C_panel = _rgb(16, 18, 28); C_window = _rgb(10, 12, 20); C_base = _rgb(20, 24, 38);
+            C_widget = _rgb(30, 36, 58); C_hover = _rgb(48, 58, 92); C_accent = _rgb(0, 220, 255);
+        } else if (theme == 3) {
+            C_panel = _rgb(10, 10, 10); C_window = _rgb(0, 0, 0); C_base = _rgb(15, 15, 15);
+            C_widget = _rgb(26, 26, 26); C_hover = _rgb(42, 42, 42); C_accent = _rgb(255, 140, 0);
+            C_work = _rgb(4, 4, 4);
+        } else if (theme == 4) {
+            C_panel = _rgb(46, 52, 64); C_window = _rgb(36, 41, 51); C_base = _rgb(43, 48, 59);
+            C_widget = _rgb(59, 66, 82); C_hover = _rgb(76, 86, 106); C_accent = _rgb(136, 192, 208);
+            C_text = _rgb(229, 233, 240);
+        } else if (theme == 5) {
+            C_panel = _rgb(7, 54, 66); C_window = _rgb(0, 43, 54); C_base = _rgb(4, 48, 59);
+            C_widget = _rgb(14, 75, 92); C_hover = _rgb(24, 98, 118); C_accent = _rgb(38, 139, 210);
+            C_text = _rgb(238, 232, 213); C_sub = _rgb(147, 161, 161);
+        } else {
+            C_panel = _rgb(240, 242, 246); C_window = _rgb(255, 255, 255); C_base = _rgb(232, 235, 240);
+            C_widget = _rgb(215, 220, 230); C_hover = _rgb(195, 205, 220); C_accent = _rgb(32, 115, 235);
+            C_text = _rgb(30, 34, 40); C_sub = _rgb(95, 100, 110); C_work = _rgb(200, 204, 210);
+        }
+        C_line = color.rgb(color.lerp(C_panel | 4278190080, C_text | 4278190080, 0.12));
+    }
+
+    vein accent_text() -> stone {
+        // texto legivel sobre a cor de destaque
+        forge l = color.r(C_accent) * 299 + color.g(C_accent) * 587 + color.b(C_accent) * 114;
+        if (l > 160000) { return 0; }
+        return 16777215;
+    }
+
+    // ── widgets ─────────────────────────────────────────────────────────
+    forge FS: stone = 13;               // tamanho de fonte padrao
+
+    vein label(x: stone, y: stone, s: obsidian) -> stone { return gfx.text(x, y, s, FS, C_text); }
+    vein sub(x: stone, y: stone, s: obsidian) -> stone { return gfx.text(x, y, s, FS - 1, C_sub); }
+    vein heading(x: stone, y: stone, s: obsidian) -> stone { return gfx.bold(x, y, s, FS + 3, C_text); }
+
+    vein tip(s: obsidian) -> void { hover_text = s; }
+
+    vein button(x: stone, y: stone, w: stone, h: stone, s: obsidian) -> bool {
+        return button_sel(x, y, w, h, s, false);
+    }
+
+    vein button_sel(x: stone, y: stone, w: stone, h: stone, s: obsidian, sel: bool) -> bool {
+        forge hov = over(x, y, w, h);
+        forge bg = C_widget;
+        forge fg = C_text;
+        if (sel) { bg = C_accent; fg = accent_text(); }
+        else if (hov) { bg = C_hover; }
+        gfx.rrect(x, y, w, h, 4, bg);
+        gfx.text_c(x, y, w, h, gfx.fit(s, FS, w - 8), FS, fg);
+        if (hov) { cursor_hand = true; }
+        if (hov && pressed) { eat(); return true; }
+        return false;
+    }
+
+    // botao "texto" sem fundo (itens de menu, listas)
+    vein item(x: stone, y: stone, w: stone, h: stone, s: obsidian, sel: bool) -> bool {
+        forge hov = over(x, y, w, h);
+        if (sel) { gfx.rect(x, y, w, h, C_accent); }
+        else if (hov) { gfx.rect(x, y, w, h, C_hover); }
+        forge fg = C_text;
+        if (sel) { fg = accent_text(); }
+        gfx.text(x + 8, y + (h - FS) / 2 - 1, gfx.fit(s, FS, w - 12), FS, fg);
+        if (hov && pressed) { eat(); return true; }
+        return false;
+    }
+
+    vein icon_button(x: stone, y: stone, sz: stone, icon: obsidian, sel: bool, tipmsg: obsidian) -> bool {
+        forge hov = over(x, y, sz, sz);
+        if (sel) { gfx.rrect(x, y, sz, sz, 5, C_accent); }
+        else if (hov) { gfx.rrect(x, y, sz, sz, 5, C_hover); }
+        forge tint = C_text;
+        if (sel) { tint = accent_text(); }
+        gfx.icon(icon, x + (sz - 20) / 2, y + (sz - 20) / 2, 20, tint);
+        if (hov) { tip(tipmsg); cursor_hand = true; }
+        if (hov && pressed) { eat(); return true; }
+        return false;
+    }
+
+    vein checkbox(x: stone, y: stone, s: obsidian, v: bool) -> bool {
+        forge w = 18 + gfx.tw(s, FS) + 6;
+        forge hov = over(x, y, w, 18);
+        forge bg = C_widget;
+        if (hov) { bg = C_hover; }
+        if (v) { bg = C_accent; }
+        gfx.rrect(x, y + 1, 16, 16, 3, bg);
+        if (v) {
+            gfx.line(x + 4.0, y + 9.0, x + 7.0, y + 12.0, 2.0, accent_text());
+            gfx.line(x + 7.0, y + 12.0, x + 12.0, y + 5.0, 2.0, accent_text());
+        }
+        gfx.text(x + 22, y + 2, s, FS, C_text);
+        if (hov && pressed) { eat(); return !v; }
+        return v;
+    }
+
+    // slider real; mostra o valor com 'casas' decimais (-1 = porcentagem)
+    vein slider(x: stone, y: stone, w: stone, lbl: obsidian, v: crystal, lo: crystal, hi: crystal, casas: stone) -> crystal {
+        forge id = next_id();
+        forge lw = 0;
+        if (sys.len(lbl) > 0) {
+            gfx.text(x, y + 2, lbl, FS, C_text);
+            lw = gfx.tw(lbl, FS) + 8;
+        }
+        forge vs = "";
+        if (casas < 0) { vs = sys.itos(sys.roundi(v * 100.0)) + "%"; } else { vs = sys.ftos(v, casas); }
+        forge vw = 44;
+        forge tx = x + lw;
+        forge tw = w - lw - vw;
+        if (tw < 30) { tw = 30; }
+        forge t = sys.clampf((v - lo) / (hi - lo), 0.0, 1.0);
+        forge hov = over(tx - 4, y, tw + 8, 18);
+        gfx.rrect(tx, y + 7, tw, 4, 2, C_widget);
+        gfx.rrect(tx, y + 7, (tw * t) as stone, 4, 2, C_accent);
+        forge kc = C_text;
+        if (hov || active_id == id) { kc = 16777215; }
+        gfx.circle(tx + tw * t, y + 9.0, 6.0, kc);
+        gfx.text(tx + tw + 8, y + 2, vs, FS - 1, C_sub);
+        forge out = v;
+        if (hov && pressed) { active_id = id; eat(); }
+        if (active_id == id && down) {
+            forge nt = sys.clampf((mx - tx) * 1.0 / tw, 0.0, 1.0);
+            out = lo + (hi - lo) * nt;
+        }
+        if (hov && wheel != 0 && live()) {
+            out = sys.clampf(v - wheel * (hi - lo) / 50.0, lo, hi);
+            wheel = 0;
+        }
+        if (hov) { cursor_hand = true; }
+        return out;
+    }
+
+    vein slider_i(x: stone, y: stone, w: stone, lbl: obsidian, v: stone, lo: stone, hi: stone) -> stone {
+        forge f = slider(x, y, w, lbl, v * 1.0, lo * 1.0, hi * 1.0, 0);
+        return sys.roundi(f);
+    }
+
+    // campo de texto de uma linha; devolve o texto (Enter confirma em 'committed')
+    forge committed: bool = false;
+    vein text_field(x: stone, y: stone, w: stone, h: stone, v: obsidian) -> obsidian {
+        forge id = next_id();
+        forge hov = over(x, y, w, h);
+        forge focused = focus_id == id;
+        committed = false;
+        if (hov) { cursor_text = true; }
+        if (hov && pressed) {
+            focus_id = id;
+            edit = v;
+            focused = true;
+            eat();
+        } else if (pressed && focused && !hov && live()) {
+            focus_id = 0;
+            focused = false;
+        }
+        forge out = v;
+        if (focused) {
+            forge i = 0;
+            while (i < ofs_array_len(KS)) {
+                forge k = KS[i];
+                if (k == 65288) { edit = sys.pop_char(edit); }
+                else if (k == 65293 || k == 65421) { committed = true; focus_id = 0; }
+                else if (k == 65307) { focus_id = 0; }
+                else if ((KM[i] & 4) == 0 && sys.len(KT[i]) > 0) { edit = edit + KT[i]; }
+                i++;
+            }
+            KS = [];
+            KM = [];
+            KT = [];
+            out = edit;
+        }
+        forge bg = C_base;
+        gfx.rrect(x, y, w, h, 4, bg);
+        if (focused) { gfx.rframe(x, y, w, h, 4, 1.5, C_accent); } else { gfx.rframe(x, y, w, h, 4, 1.0, C_line); }
+        gfx.clip(x + 4, y, w - 8, h);
+        forge shown = out;
+        forge tw = gfx.tw(shown, FS);
+        forge tx = x + 6;
+        if (tw > w - 14) { tx = x + w - 10 - tw; }
+        gfx.text(tx, y + (h - FS) / 2 - 1, shown, FS, C_text);
+        if (focused && (sys.now_ms() / 500) % 2 == 0) { gfx.rect(tx + tw + 1, y + 4, 1, h - 8, C_text); }
+        gfx.unclip();
+        return out;
+    }
+
+    vein editing() -> bool { return focus_id != 0; }
+
+    // amostra de cor clicavel
+    vein swatch(x: stone, y: stone, w: stone, h: stone, c: stone, sel: bool) -> bool {
+        forge hov = over(x, y, w, h);
+        gfx.rect(x, y, w, h, c);
+        if (sel) { gfx.frame(x - 2, y - 2, w + 4, h + 4, C_accent); }
+        else if (hov) { gfx.frame(x - 1, y - 1, w + 2, h + 2, C_text); }
+        else { gfx.frame(x, y, w, h, C_line); }
+        if (hov) { cursor_hand = true; }
+        if (hov && pressed) { eat(); return true; }
+        return false;
+    }
+
+    vein separator(x: stone, y: stone, w: stone) -> void { gfx.rect(x, y, w, 1, C_line); }
+
+    // painel com titulo recolhivel; devolve o novo estado aberto
+    vein collapsing(x: stone, y: stone, w: stone, title: obsidian, open: bool) -> bool {
+        forge hov = over(x, y, w, 24);
+        if (hov) { gfx.rect(x, y, w, 24, C_hover); }
+        forge cx = x + 10.0;
+        forge cy = y + 12.0;
+        if (open) {
+            gfx.line(cx - 4.0, cy - 2.0, cx, cy + 2.0, 1.6, C_sub);
+            gfx.line(cx, cy + 2.0, cx + 4.0, cy - 2.0, 1.6, C_sub);
+        } else {
+            gfx.line(cx - 2.0, cy - 4.0, cx + 2.0, cy, 1.6, C_sub);
+            gfx.line(cx + 2.0, cy, cx - 2.0, cy + 4.0, 1.6, C_sub);
+        }
+        gfx.bold(x + 22, y + 5, title, FS, C_text);
+        if (hov && pressed) { eat(); return !open; }
+        return open;
+    }
+
+    // janela modal centralizada: desenha fundo e titulo; devolve a area util em _wx.._wh
+    forge wx: stone = 0;
+    forge wy: stone = 0;
+    forge ww: stone = 0;
+    forge wh: stone = 0;
+    vein window(title: obsidian, w: stone, h: stone) -> void {
+        gfx.rect(0, 0, gfx.W, gfx.H, color.argb(110, 0, 0, 0));
+        wx = (gfx.W - w) / 2;
+        wy = (gfx.H - h) / 2;
+        ww = w;
+        wh = h;
+        gfx.rrect(wx - 1, wy - 1, w + 2, h + 2, 9, C_line);
+        gfx.rrect(wx, wy, w, h, 8, C_window);
+        gfx.bold(wx + 16, wy + 12, title, FS + 2, C_text);
+        separator(wx, wy + 40, w);
+    }
+
+    vein tooltip() -> void {
+        if (sys.len(hover_text) == 0 || mx < 0) { return; }
+        forge w = gfx.tw(hover_text, FS - 1) + 14;
+        forge x = sys.mini(mx + 14, gfx.W - w - 4);
+        forge y = sys.mini(my + 20, gfx.H - 26);
+        gfx.rrect(x, y, w, 22, 4, C_window);
+        gfx.rframe(x, y, w, 22, 4, 1.0, C_line);
+        gfx.text(x + 7, y + 4, hover_text, FS - 1, C_text);
+    }
+}

@@ -1,0 +1,173 @@
+// Testes do nucleo do Seadrawing sem janela. Rodar: ./build.sh test
+// Cada verificacao imprime OK/FALHA; o codigo de saida e 1 se algo falhar.
+attach {F:../src/seadrawing_core.ofs}
+
+forge falhas: stone = 0;
+
+vein check(nome: obsidian, ok: bool) -> void {
+    if (ok) { echo("OK     " + nome); } else { echo("FALHA  " + nome); falhas++; }
+}
+
+vein px_at(x: stone, y: stone) -> stone { return sys.rd32(doc.cur(), y * doc.width + x); }
+
+core main() {
+    // ── documento e composicao ──
+    doc.create(200, 120, color.argb(255, 255, 255, 255));
+    check("cria 2 camadas (Background + Layer 1)", doc.count() == 2 && doc.active == 1);
+    forge c0 = doc.render();
+    check("fundo branco opaco", sys.rd32(c0, 0) == color.argb(255, 255, 255, 255));
+
+    // ── pincel ──
+    brush.size = 20.0;
+    brush.hardness = 1.0;
+    brush.col = color.argb(255, 255, 0, 0);
+    brush.stroke_begin(false, 0);
+    forge x = 20;
+    while (x <= 180) { brush.stroke_add(x * 1.0, 60.0); x = x + 7; }
+    brush.stroke_end();
+    check("traco pinta vermelho no meio", px_at(100, 60) == color.argb(255, 255, 0, 0));
+    check("traco nao pinta longe", color.a(px_at(100, 5)) == 0);
+    forge c1 = doc.render();
+    check("composicao mostra o traco", sys.rd32(c1, 60 * 200 + 100) == color.argb(255, 255, 0, 0));
+
+    // ── historico ──
+    history.push();
+    brush.eraser = true;
+    brush.stamp(100.0, 60.0, 1.0);
+    brush.eraser = false;
+    check("borracha apaga", color.a(px_at(100, 60)) == 0);
+    check("desfazer volta o pixel", history.undo() && px_at(100, 60) == color.argb(255, 255, 0, 0));
+    check("refazer apaga de novo", history.redo() && color.a(px_at(100, 60)) == 0);
+    history.undo();
+
+    // ── balde ──
+    history.push();
+    fill.flood(5, 5, color.argb(255, 0, 0, 255), 16);
+    check("balde preenche area transparente", px_at(5, 5) == color.argb(255, 0, 0, 255));
+    check("balde respeita o traco", px_at(100, 60) == color.argb(255, 255, 0, 0));
+    history.undo();
+
+    // ── selecao limita o pincel ──
+    doc.select_rect(0, 0, 49, 119);
+    brush.col = color.argb(255, 0, 255, 0);
+    brush.stamp(50.0, 20.0, 1.0);
+    check("selecao: pinta dentro", px_at(45, 20) == color.argb(255, 0, 255, 0));
+    check("selecao: nao pinta fora", color.a(px_at(55, 20)) == 0);
+    doc.clear_selection();
+
+    // ── formas e filtros ──
+    shapes.rect(10.0, 90.0, 40.0, 110.0, color.argb(255, 0, 0, 0), 2.0, true);
+    check("retangulo cheio", px_at(25, 100) == color.argb(255, 0, 0, 0));
+    filters.invert();
+    check("inverter", px_at(25, 100) == color.argb(255, 255, 255, 255));
+    filters.grayscale();
+    check("escala de cinza (vermelho invertido = ciano -> 178)", px_at(100, 60) == color.argb(255, 178, 178, 178));
+
+    // ── camadas ──
+    doc.add_layer("Teste");
+    check("nova camada", doc.count() == 3 && doc.active == 2);
+    doc.duplicate_active();
+    check("duplicar", doc.count() == 4 && sys.eq(doc.L_name[3], "Teste (copy)"));
+    doc.remove_layer(3);
+    doc.remove_layer(2);
+    doc.active = 1;
+    doc.L_blend[1] = color.MULTIPLY;
+    doc.touch_all();
+    forge c2 = doc.render();
+    check("modo multiplicar", sys.rd32(c2, 60 * 200 + 100) == color.argb(255, 178, 178, 178));
+    doc.L_blend[1] = 0;
+    doc.touch_all();
+
+    // ── PNG: grava e rele ──
+    forge flat = doc.flattened();
+    check("PNG grava", io.save_png("t_out.png", flat, doc.width, doc.height));
+    forge back = io.load_image("t_out.png");
+    forge same = back != 0 && io.img_w == 200 && io.img_h == 120;
+    forge i = 0;
+    while (same && i < 200 * 120) {
+        if (sys.rd32(back, i) != sys.rd32(flat, i)) { same = false; }
+        i++;
+    }
+    check("PNG rele identico (encoder deflate + decoder png.ofs)", same);
+
+    // ── BMP ──
+    check("BMP grava", io.save_bmp("t_out.bmp", flat, doc.width, doc.height));
+    forge bb = io.load_bmp("t_out.bmp");
+    check("BMP rele", bb != 0 && sys.rd32(bb, 60 * 200 + 100) == sys.rd32(flat, 60 * 200 + 100));
+
+    // ── texto ──
+    forge ti = doc.add_text("Olá OFS", 20.0, 20.0, -1.0, -1.0);
+    doc.T_size[ti] = 28.0;
+    doc.T_color[ti] = color.argb(255, 0, 0, 255);
+    text.render(ti);
+    forge painted = 0;
+    i = 0;
+    while (i < text.out_w * text.out_h) {
+        if (color.a(sys.rd32(text.out_buf, i)) > 128) { painted++; }
+        i++;
+    }
+    check("texto renderiza glifos (" + painted + " px)", painted > 50);
+    sys.free(text.out_buf);
+
+    // ── projeto .sdraw (ida e volta) ──
+    doc.L_name[1] = "Tinta";
+    doc.L_op[1] = 0.5;
+    doc.L_blend[1] = color.SCREEN;
+    check(".sdraw grava", io.save_project("t_proj.sdraw"));
+    doc.touch_all();
+    forge before = doc.flattened();
+    doc.create(10, 10, 0);
+    check(".sdraw le (" + io.last_error + ")", io.load_project("t_proj.sdraw"));
+    check(".sdraw: tamanho e camadas", doc.width == 200 && doc.height == 120 && doc.count() == 2);
+    check(".sdraw: metadados", sys.eq(doc.L_name[1], "Tinta") && doc.L_op[1] == 0.5 && doc.L_blend[1] == color.SCREEN);
+    check(".sdraw: texto", doc.text_count() == 1 && sys.eq(doc.T_text[0], "Olá OFS") && doc.T_size[0] == 28.0);
+    forge after = doc.flattened();
+    same = true;
+    i = 0;
+    while (same && i < 200 * 120) {
+        if (sys.rd32(after, i) != sys.rd32(before, i)) { same = false; }
+        i++;
+    }
+    if (!same) {
+        forge q = 0;
+        forge diffs = 0;
+        while (q < 200 * 120) {
+            if (sys.rd32(after, q) != sys.rd32(before, q)) {
+                if (diffs < 3) { echo("  dif px " + q + ": " + color.hex(sys.rd32(before, q)) + "/" + color.a(sys.rd32(before, q)) + " -> " + color.hex(sys.rd32(after, q)) + "/" + color.a(sys.rd32(after, q))); }
+                diffs++;
+            }
+            q++;
+        }
+        echo("  " + diffs + " pixels diferentes");
+    }
+    check(".sdraw: pixels identicos", same);
+
+    // ── geometria ──
+    doc.rotate_90cw();
+    check("rotacionar 90", doc.width == 120 && doc.height == 200);
+    history.push();
+    doc.crop(10, 10, 50, 60);
+    check("recortar", doc.width == 50 && doc.height == 60);
+    history.undo();
+    check("desfazer recorte volta o tamanho", doc.width == 120 && doc.height == 200);
+
+    // ── scripting ──
+    script.run_line("checkerboard 16");
+    check("script checkerboard", script.last_ok && px_at(0, 0) == color.argb(255, 255, 255, 255) && px_at(16, 0) == color.argb(255, 200, 200, 200));
+    script.run_line("abc");
+    check("script comando desconhecido", !script.last_ok);
+
+    // ── JSON de pincel ──
+    presets.load_defaults();
+    check("9 presets padrao", presets.count() == 9);
+    presets.export_file(5, "t_brush.sbrush");
+    forge k = presets.import_json("t_brush.sbrush");
+    check("pincel exporta/importa", k == 9 && presets.P_round[k] == 0.25 && presets.P_angle[k] == 45.0 && presets.P_tip[k] == 5);
+
+    if (falhas > 0) {
+        echo("" + falhas + " falha(s)");
+        sys.write_text("t_status.txt", "fail");
+    } else {
+        echo("todos os testes passaram");
+    }
+}

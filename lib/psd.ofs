@@ -1,0 +1,491 @@
+// lib/psd — Photoshop PSD com camadas, em OFS puro (RGB, 8 bits).
+//
+// Leitura:
+//   if (psd.load("arte.psd")) {
+//       // psd.width/height; psd.comp = imagem composta (u32 ARGB, pode ser 0)
+//       // camadas (de baixo para cima): psd.L_name, psd.L_px (buffer do
+//       // tamanho do documento), psd.L_op (0..255), psd.L_vis, psd.L_blend
+//       // (chave de 4 letras do PSD: "norm", "mul ", "scrn"...)
+//   }
+// Escrita:
+//   psd.begin(w, h)
+//   psd.add_layer(nome, px, opacidade255, visivel, "norm")   // de baixo para cima
+//   psd.save("saida.psd", composta)
+claim rift
+attach {png}
+attach {F:mem.ofs}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+
+namespace psd {
+    forge last_error: obsidian = "";
+    forge width: stone = 0;
+    forge height: stone = 0;
+    forge comp: stone = 0;
+    forge L_name: Array<obsidian> = [];
+    forge L_px: Array<stone> = [];
+    forge L_op: Array<stone> = [];
+    forge L_vis: Array<stone> = [];
+    forge L_blend: Array<obsidian> = [];
+
+    vein _fail(msg: obsidian) -> bool {
+        last_error = msg;
+        return false;
+    }
+    vein _u8(b: stone, i: stone) -> stone { return mem.rd8(b, i); }
+    vein _u16(b: stone, i: stone) -> stone { return (mem.rd8(b, i) << 8) | mem.rd8(b, i + 1); }
+    vein _u32(b: stone, i: stone) -> stone { return (_u16(b, i) << 16) | _u16(b, i + 2); }
+    vein _i16(b: stone, i: stone) -> stone {
+        forge v = _u16(b, i);
+        if (v >= 32768) { return v - 65536; }
+        return v;
+    }
+    vein _i32(b: stone, i: stone) -> stone {
+        forge v = _u32(b, i);
+        if (v >= 2147483648) { return v - 4294967296; }
+        return v;
+    }
+    vein _text(b: stone, i: stone, n: stone) -> obsidian {
+        forge t = mem.zalloc(n + 1);
+        mem.copy(t, b + i, n);
+        forge s = "";
+        fracture { s = (t as *stone) as obsidian; }
+        return s;
+    }
+
+    // decodifica um canal (w*h bytes) em dst; devolve a posicao seguinte
+    vein _channel(b: stone, p0: stone, len: stone, w: stone, h: stone, dst: stone) -> stone {
+        forge cmp = _u16(b, p0);
+        forge p = p0 + 2;
+        if (cmp == 0) {
+            mem.copy(dst, b + p, w * h);
+        } else if (cmp == 1) {
+            forge cnts = p;
+            p = p + h * 2;
+            forge row = 0;
+            while (row < h) {
+                forge end = p + _u16(b, cnts + row * 2);
+                forge x = 0;
+                while (p < end && x < w) {
+                    forge hd = _u8(b, p);
+                    p++;
+                    if (hd < 128) {
+                        forge n = hd + 1;
+                        if (x + n > w) { n = w - x; }
+                        mem.copy(dst + row * w + x, b + p, n);
+                        p = p + hd + 1;
+                        x = x + hd + 1;
+                    } else if (hd > 128) {
+                        forge n2 = 257 - hd;
+                        if (x + n2 > w) { n2 = w - x; }
+                        mem.set(dst + row * w + x, _u8(b, p), n2);
+                        p++;
+                        x = x + 257 - hd;
+                    }
+                }
+                p = end;
+                row++;
+            }
+        } else if ((cmp == 2 || cmp == 3) && len > 2) {
+            // ZIP (zlib), cmp 3 com predicao horizontal
+            if (png.inflate_zlib(b + p, len - 2)) {
+                forge on = png.out_len();
+                if (on > w * h) { on = w * h; }
+                mem.copy(dst, png.out_ptr(), on);
+                if (cmp == 3) {
+                    forge y = 0;
+                    while (y < h) {
+                        forge x = 1;
+                        while (x < w) {
+                            mem.wr8(dst, y * w + x, mem.rd8(dst, y * w + x) + mem.rd8(dst, y * w + x - 1));
+                            x++;
+                        }
+                        y++;
+                    }
+                }
+            } else {
+                mem.set(dst, 255, w * h);
+            }
+        } else {
+            mem.set(dst, 255, w * h);
+        }
+        return p0 + len;
+    }
+
+    vein _clear() -> void {
+        forge i = 0;
+        while (i < ofs_array_len(L_px)) { mem.free(L_px[i]); i++; }
+        L_name = [];
+        L_px = [];
+        L_op = [];
+        L_vis = [];
+        L_blend = [];
+        comp = 0;
+    }
+
+    vein load(path: obsidian) -> bool {
+        last_error = "";
+        _clear();
+        forge b = mem.read_file(path);
+        forge n = mem.last_len;
+        if (b == 0 || n < 30 || _u32(b, 0) != 943870035) { return _fail("nao e PSD"); }
+        if (_u16(b, 4) != 1) { return _fail("PSB (versao 2) nao suportado"); }
+        forge nch = _u16(b, 12);
+        forge h = _u32(b, 14);
+        forge w = _u32(b, 18);
+        if (_u16(b, 22) != 8) { return _fail("so PSD de 8 bits por canal"); }
+        if (_u16(b, 24) != 3) { return _fail("so PSD RGB (o modo de cor e " + _u16(b, 24) + ")"); }
+        width = w;
+        height = h;
+        forge p = 26;
+        p = p + 4 + _u32(b, p);
+        p = p + 4 + _u32(b, p);
+        // camadas
+        forge lm_len = _u32(b, p);
+        forge lm_end = p + 4 + lm_len;
+        if (lm_len > 0) {
+            forge li = p + 4;
+            forge li_len = _u32(b, li);
+            if (li_len > 0) {
+                forge q = li + 4;
+                forge cnt = _i16(b, q);
+                if (cnt < 0) { cnt = 0 - cnt; }
+                q = q + 2;
+                forge R_t: Array<stone> = [];
+                forge R_l: Array<stone> = [];
+                forge R_b: Array<stone> = [];
+                forge R_r: Array<stone> = [];
+                forge R_nch: Array<stone> = [];
+                forge R_cid: Array<stone> = [];    // 6 por camada (id do canal, -9 = nenhum)
+                forge R_clen: Array<stone> = [];
+                forge k = 0;
+                while (k < cnt) {
+                    ofs_array_push(R_t, _i32(b, q));
+                    ofs_array_push(R_l, _i32(b, q + 4));
+                    ofs_array_push(R_b, _i32(b, q + 8));
+                    ofs_array_push(R_r, _i32(b, q + 12));
+                    forge cn = _u16(b, q + 16);
+                    ofs_array_push(R_nch, cn);
+                    q = q + 18;
+                    forge c = 0;
+                    while (c < 6) {
+                        if (c < cn) {
+                            ofs_array_push(R_cid, _i16(b, q));
+                            ofs_array_push(R_clen, _u32(b, q + 2));
+                        } else {
+                            ofs_array_push(R_cid, -9);
+                            ofs_array_push(R_clen, 0);
+                        }
+                        c++;
+                    }
+                    q = q + cn * 6;
+                    // cn > 6 nao acontece em RGB comum; os canais extras sao pulados abaixo
+                    ofs_array_push(L_blend, _text(b, q + 4, 4));
+                    ofs_array_push(L_op, _u8(b, q + 8));
+                    if ((_u8(b, q + 10) & 2) != 0) { ofs_array_push(L_vis, 0); } else { ofs_array_push(L_vis, 1); }
+                    forge extra = _u32(b, q + 12);
+                    forge xe = q + 16;
+                    forge xend = xe + extra;
+                    xe = xe + 4 + _u32(b, xe);            // mascara
+                    xe = xe + 4 + _u32(b, xe);            // faixas de mistura
+                    forge nl = _u8(b, xe);
+                    forge nm = _text(b, xe + 1, nl);
+                    // nome Unicode (luni), se houver
+                    forge ap = xe + ((nl + 4) / 4) * 4;
+                    while (ap + 12 <= xend) {
+                        if (_u32(b, ap) == 943868237 && _u32(b, ap + 4) == 1819635305) {
+                            forge chars = _u32(b, ap + 12);
+                            forge u = "";
+                            forge ci = 0;
+                            while (ci < chars) {
+                                forge cp = _u16(b, ap + 16 + ci * 2);
+                                if (cp > 0) { u = u + _utf8(cp); }
+                                ci++;
+                            }
+                            if (ofs_str_len(u) > 0) { nm = u; }
+                        }
+                        ap = ap + 12 + ((_u32(b, ap + 8) + 1) / 2) * 2;
+                    }
+                    ofs_array_push(L_name, nm);
+                    q = xend;
+                    k++;
+                }
+                // dados dos canais, na mesma ordem
+                k = 0;
+                while (k < cnt) {
+                    forge lw = R_r[k] - R_l[k];
+                    forge lh = R_b[k] - R_t[k];
+                    forge full = mem.zalloc(w * h * 4);
+                    forge cn2 = R_nch[k];
+                    if (lw > 0 && lh > 0) {
+                        forge pl = mem.alloc(lw * lh * 4);
+                        mem.set(pl + 3 * lw * lh, 255, lw * lh);
+                        forge c2 = 0;
+                        while (c2 < cn2) {
+                            forge cid = -9;
+                            forge clen = 0;
+                            if (c2 < 6) { cid = R_cid[k * 6 + c2]; clen = R_clen[k * 6 + c2]; }
+                            forge tmp = mem.alloc(lw * lh + 8);
+                            q = _channel(b, q, clen, lw, lh, tmp);
+                            if (cid >= 0 && cid <= 2) { mem.copy(pl + cid * lw * lh, tmp, lw * lh); }
+                            if (cid == -1) { mem.copy(pl + 3 * lw * lh, tmp, lw * lh); }
+                            mem.free(tmp);
+                            c2++;
+                        }
+                        forge yy = 0;
+                        while (yy < lh) {
+                            forge dy = R_t[k] + yy;
+                            forge xx = 0;
+                            while (xx < lw) {
+                                forge dx = R_l[k] + xx;
+                                if (dx >= 0 && dy >= 0 && dx < w && dy < h) {
+                                    forge o = yy * lw + xx;
+                                    mem.wr32(full, dy * w + dx, (mem.rd8(pl + 3 * lw * lh, o) << 24) | (mem.rd8(pl, o) << 16) | (mem.rd8(pl + lw * lh, o) << 8) | mem.rd8(pl + 2 * lw * lh, o));
+                                }
+                                xx++;
+                            }
+                            yy++;
+                        }
+                        mem.free(pl);
+                    } else {
+                        // camada vazia (grupo/ajuste): pula os canais
+                        forge c3 = 0;
+                        while (c3 < cn2) {
+                            if (c3 < 6) { q = q + R_clen[k * 6 + c3]; }
+                            c3++;
+                        }
+                    }
+                    ofs_array_push(L_px, full);
+                    k++;
+                }
+            }
+        }
+        // imagem composta
+        p = lm_end;
+        if (p + 2 <= n) {
+            forge cmp = _u16(b, p);
+            p = p + 2;
+            forge planes = mem.alloc(w * h * 4);
+            mem.set(planes + 3 * w * h, 255, w * h);
+            forge use = nch;
+            if (use > 4) { use = 4; }
+            if (cmp == 0) {
+                forge c4 = 0;
+                while (c4 < use) { mem.copy(planes + c4 * w * h, b + p + c4 * w * h, w * h); c4++; }
+            } else if (cmp == 1) {
+                forge cnts = p;
+                p = p + nch * h * 2;
+                forge c5 = 0;
+                while (c5 < use) {
+                    forge row = 0;
+                    while (row < h) {
+                        forge end = p + _u16(b, cnts + (c5 * h + row) * 2);
+                        forge x = 0;
+                        forge dst = planes + c5 * w * h + row * w;
+                        while (p < end && x < w) {
+                            forge hd = _u8(b, p);
+                            p++;
+                            if (hd < 128) {
+                                forge n3 = hd + 1;
+                                if (x + n3 > w) { n3 = w - x; }
+                                mem.copy(dst + x, b + p, n3);
+                                p = p + hd + 1;
+                                x = x + hd + 1;
+                            } else if (hd > 128) {
+                                forge n4 = 257 - hd;
+                                if (x + n4 > w) { n4 = w - x; }
+                                mem.set(dst + x, _u8(b, p), n4);
+                                p++;
+                                x = x + 257 - hd;
+                            }
+                        }
+                        p = end;
+                        row++;
+                    }
+                    c5++;
+                }
+            }
+            if (cmp == 0 || cmp == 1) {
+                comp = mem.alloc(w * h * 4);
+                forge i = 0;
+                while (i < w * h) {
+                    // a composta do PSD vem misturada com branco onde ha transparencia
+                    forge a = mem.rd8(planes + 3 * w * h, i);
+                    forge r = _unmatte(mem.rd8(planes, i), a);
+                    forge g = _unmatte(mem.rd8(planes + w * h, i), a);
+                    forge bl = _unmatte(mem.rd8(planes + 2 * w * h, i), a);
+                    mem.wr32(comp, i, (a << 24) | (r << 16) | (g << 8) | bl);
+                    i++;
+                }
+            }
+            mem.free(planes);
+        }
+        mem.free(b);
+        if (ofs_array_len(L_px) == 0 && comp == 0) { return _fail("PSD sem camadas nem imagem composta"); }
+        return true;
+    }
+
+    vein _unmatte(c: stone, a: stone) -> stone {
+        if (a == 0 || a == 255) { return c; }
+        forge v = ((c - (255 - a)) * 255 + a / 2) / a;
+        if (v < 0) { return 0; }
+        if (v > 255) { return 255; }
+        return v;
+    }
+
+    // composta: cor misturada com branco (padrao do Photoshop)
+    vein _plane_matte(px: stone, sh: stone) -> void {
+        forge i = 0;
+        while (i < _w * _h) {
+            forge c = mem.rd32(px, i);
+            forge a = (c >> 24) & 255;
+            _put(((((c >> sh) & 255) * a) + 255 * (255 - a) + 127) / 255);
+            i++;
+        }
+    }
+
+    vein _utf8(cp: stone) -> obsidian {
+        forge t = mem.zalloc(8);
+        if (cp < 128) { mem.wr8(t, 0, cp); }
+        else if (cp < 2048) { mem.wr8(t, 0, 192 | (cp >> 6)); mem.wr8(t, 1, 128 | (cp & 63)); }
+        else { mem.wr8(t, 0, 224 | (cp >> 12)); mem.wr8(t, 1, 128 | ((cp >> 6) & 63)); mem.wr8(t, 2, 128 | (cp & 63)); }
+        forge s = "";
+        fracture { s = (t as *stone) as obsidian; }
+        return s;
+    }
+
+    // ── escrita ─────────────────────────────────────────────────────────
+    forge _w: stone = 0;
+    forge _h: stone = 0;
+    forge W_name: Array<obsidian> = [];
+    forge W_px: Array<stone> = [];
+    forge W_op: Array<stone> = [];
+    forge W_vis: Array<stone> = [];
+    forge W_blend: Array<obsidian> = [];
+    forge ob: stone = 0;
+    forge ob_len: stone = 0;
+    forge _cap: stone = 0;
+
+    vein begin(w: stone, h: stone) -> void {
+        _w = w;
+        _h = h;
+        W_name = [];
+        W_px = [];
+        W_op = [];
+        W_vis = [];
+        W_blend = [];
+    }
+
+    vein add_layer(name: obsidian, px: stone, op255: stone, vis: bool, blend: obsidian) -> void {
+        ofs_array_push(W_name, name);
+        ofs_array_push(W_px, px);
+        ofs_array_push(W_op, op255);
+        ofs_array_push(W_vis, vis as stone);
+        ofs_array_push(W_blend, blend);
+    }
+
+    vein _put(v: stone) -> void {
+        if (ob_len >= _cap) {
+            forge nb = mem.alloc(_cap * 2);
+            mem.copy(nb, ob, ob_len);
+            mem.free(ob);
+            ob = nb;
+            _cap = _cap * 2;
+        }
+        mem.wr8(ob, ob_len, v);
+        ob_len++;
+    }
+    vein _p16(v: stone) -> void { _put(v >> 8); _put(v); }
+    vein _p32(v: stone) -> void { _p16(v >> 16); _p16(v); }
+    vein _pstr(s: obsidian) -> void {
+        forge i = 0;
+        while (i < ofs_str_len(s)) { _put(ofs_str_char_at(s, i) & 255); i++; }
+    }
+    vein _patch32(at: stone, v: stone) -> void {
+        mem.wr8(ob, at, v >> 24);
+        mem.wr8(ob, at + 1, v >> 16);
+        mem.wr8(ob, at + 2, v >> 8);
+        mem.wr8(ob, at + 3, v);
+    }
+
+    // canal de uma camada (sh: 24 alfa, 16 R, 8 G, 0 B), sem compressao
+    vein _plane(px: stone, sh: stone) -> void {
+        forge i = 0;
+        while (i < _w * _h) { _put(mem.rd32(px, i) >> sh); i++; }
+    }
+
+    vein save(path: obsidian, composite: stone) -> bool {
+        forge w = _w;
+        forge h = _h;
+        forge nl = ofs_array_len(W_px);
+        _cap = 64 + (nl + 1) * w * h * 4 + nl * 256;
+        ob = mem.alloc(_cap);
+        ob_len = 0;
+        _pstr("8BPS"); _p16(1); _p32(0); _p16(0);
+        _p16(4); _p32(h); _p32(w); _p16(8); _p16(3);
+        _p32(0);
+        _p32(0);
+        forge lm_at = ob_len;
+        _p32(0);
+        forge li_at = ob_len;
+        _p32(0);
+        _p16(0 - nl);
+        forge k = 0;
+        while (k < nl) {
+            _p32(0); _p32(0); _p32(h); _p32(w);
+            _p16(4);
+            forge c = 0;
+            forge ids: Array<stone> = [65535, 0, 1, 2];
+            while (c < 4) { _p16(ids[c]); _p32(2 + w * h); c++; }
+            _pstr("8BIM");
+            forge bk = W_blend[k];
+            if (ofs_str_len(bk) != 4) { bk = "norm"; }
+            _pstr(bk);
+            _put(W_op[k]);
+            _put(0);
+            if (W_vis[k] != 0) { _put(8); } else { _put(10); }
+            _put(0);
+            // extra: mascara 0, faixas 0, nome pascal (pad 4)
+            forge nm = W_name[k];
+            if (ofs_str_len(nm) > 255) { nm = ofs_str_substr(nm, 0, 255); }
+            forge nlen = ofs_str_len(nm);
+            forge padded = ((nlen + 1 + 3) / 4) * 4;
+            _p32(8 + padded);
+            _p32(0);
+            _p32(0);
+            _put(nlen);
+            _pstr(nm);
+            forge z = nlen + 1;
+            while (z < padded) { _put(0); z++; }
+            k++;
+        }
+        k = 0;
+        while (k < nl) {
+            forge shs: Array<stone> = [24, 16, 8, 0];
+            forge c2 = 0;
+            while (c2 < 4) {
+                _p16(0);
+                _plane(W_px[k], shs[c2]);
+                c2++;
+            }
+            k++;
+        }
+        if ((ob_len - li_at - 4) % 2 == 1) { _put(0); }
+        _patch32(li_at, ob_len - li_at - 4);
+        _p32(0);
+        _patch32(lm_at, ob_len - lm_at - 4);
+        // composta: R, G, B, A planos, sem compressao
+        _p16(0);
+        forge shs2: Array<stone> = [16, 8, 0, 24];
+        forge c3 = 0;
+        while (c3 < 3) { _plane_matte(composite, shs2[c3]); c3++; }
+        _plane(composite, 24);
+        forge ok = mem.write_file(path, ob, ob_len);
+        mem.free(ob);
+        ob = 0;
+        if (!ok) { last_error = "nao foi possivel gravar " + path; }
+        return ok;
+    }
+}

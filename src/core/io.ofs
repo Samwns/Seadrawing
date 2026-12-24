@@ -1,0 +1,324 @@
+// Seadrawing — io: PNG (leitura pelo png.ofs; escrita com deflate proprio),
+// BMP, PSD (camadas) e projeto .sdraw/.ora (zip com layers/layer_N.png + manifest.json).
+
+namespace io {
+    forge last_error: obsidian = "";
+
+    // ── bytes ───────────────────────────────────────────────────────────
+    vein be32(b: stone, i: stone) -> stone {
+        return (sys.rd8(b, i) << 24) | (sys.rd8(b, i + 1) << 16) | (sys.rd8(b, i + 2) << 8) | sys.rd8(b, i + 3);
+    }
+    vein be16(b: stone, i: stone) -> stone { return (sys.rd8(b, i) << 8) | sys.rd8(b, i + 1); }
+    vein le32(b: stone, i: stone) -> stone {
+        return sys.rd8(b, i) | (sys.rd8(b, i + 1) << 8) | (sys.rd8(b, i + 2) << 16) | (sys.rd8(b, i + 3) << 24);
+    }
+    vein le16(b: stone, i: stone) -> stone { return sys.rd8(b, i) | (sys.rd8(b, i + 1) << 8); }
+
+    // buffer de saida (BMP/PSD); o PNG vem de lib/pngw.ofs
+    forge ob: stone = 0;
+    forge ob_len: stone = 0;
+    forge ob_cap: stone = 0;
+
+    vein out_begin(cap: stone) -> void {
+        pngw.out_begin(cap);
+    }
+    vein put8(v: stone) -> void { pngw.put8(v); }
+    vein put_be32(v: stone) -> void { pngw.put_be32(v); }
+    vein put_be16(v: stone) -> void { pngw.put_be16(v); }
+    vein put_le32(v: stone) -> void { pngw.put_le32(v); }
+    vein put_le16(v: stone) -> void { pngw.put_le16(v); }
+    vein put_str(s: obsidian) -> void { pngw.put_str(s); }
+    vein _take() -> void {
+        ob = pngw.ob;
+        ob_len = pngw.ob_len;
+        pngw.ob = 0;
+    }
+
+    vein encode_png(px: stone, w: stone, h: stone) -> void {
+        pngw.encode(px, w, h);
+        _take();
+    }
+
+    vein save_png(path: obsidian, px: stone, w: stone, h: stone) -> bool {
+        forge ok = pngw.save(path, px, w, h);
+        if (!ok) { last_error = "nao foi possivel gravar " + path; }
+        return ok;
+    }
+
+    // imagem decodificada pelo png.ofs (stone por pixel) -> buffer u32 novo
+    vein _png_to_buf(id: stone) -> stone {
+        forge w = png.width(id);
+        forge h = png.height(id);
+        forge src: stone = png.img_px[id];
+        forge dst = sys.alloc(w * h * 4);
+        forge i = 0;
+        while (i < w * h) {
+            sys.wr32(dst, i, sys.rd64(src, i));
+            i++;
+        }
+        sys.free(src);
+        png.img_px[id] = 0;
+        return dst;
+    }
+
+    // ── imagens (lib/image: PNG, JPEG, GIF, BMP, TGA, QOI, PNM, ICO, TIFF, PSD) ──
+    forge img_w: stone = 0;
+    forge img_h: stone = 0;
+    forge PSD_KEYS: Array<obsidian> = ["norm", "mul ", "scrn", "over", "dark", "lite", "div ", "idiv", "hLit", "sLit", "diff", "smud", "lddg", "fsub"];
+
+    vein load_bmp(path: obsidian) -> stone { return load_image(path); }
+    vein save_bmp(path: obsidian, px: stone, w: stone, h: stone) -> bool { return image.save(path, px, w, h); }
+
+    // buffer u32 e img_w/img_h; 0 se falhar
+    vein load_image(path: obsidian) -> stone {
+        last_error = "";
+        forge b = image.load(path);
+        if (b == 0) { last_error = image.last_error; return 0; }
+        img_w = image.width;
+        img_h = image.height;
+        return b;
+    }
+
+    vein _blend_from_psd(k: obsidian) -> stone {
+        forge i = 0;
+        while (i < 14) {
+            if (sys.eq(PSD_KEYS[i], k)) { return i; }
+            i++;
+        }
+        return 0;
+    }
+
+    // PSD com camadas -> documento (camadas, opacidade, visibilidade, modo)
+    vein load_psd_layers(path: obsidian) -> bool {
+        if (!psd.load(path)) { last_error = psd.last_error; return false; }
+        forge n = ofs_array_len(psd.L_px);
+        doc.reset(psd.width, psd.height);
+        if (n == 0) {
+            doc.push_layer("Background", psd.comp);
+        } else {
+            forge i = 0;
+            while (i < n) {
+                forge nm = psd.L_name[i];
+                if (sys.len(nm) == 0) { nm = "Layer " + (i + 1); }
+                doc.push_layer(nm, psd.L_px[i]);
+                doc.L_op[i] = psd.L_op[i] / 255.0;
+                doc.L_vis[i] = psd.L_vis[i];
+                doc.L_blend[i] = _blend_from_psd(psd.L_blend[i]);
+                i++;
+            }
+            psd.L_px = [];
+            sys.free(psd.comp);
+        }
+        psd.comp = 0;
+        doc.active = doc.count() - 1;
+        doc.touch_all();
+        return true;
+    }
+
+    // documento -> PSD com camadas (o original gravava so a imagem achatada)
+    vein export_psd(path: obsidian) -> bool {
+        psd.begin(doc.width, doc.height);
+        forge i = 0;
+        while (i < doc.count()) {
+            psd.add_layer(doc.L_name[i], doc.L_px[i], sys.roundi(doc.L_op[i] * 255.0), doc.L_vis[i] != 0, PSD_KEYS[sys.clampi(doc.L_blend[i], 0, 13)]);
+            i++;
+        }
+        forge ok = psd.save(path, doc.render());
+        if (!ok) { last_error = psd.last_error; }
+        return ok;
+    }
+
+
+    // ── projeto .sdraw / .ora (compat. leitura .shard) ──────────────────
+    vein _manifest() -> obsidian {
+        forge s = "{\n  \"format\": \"SEADRAWING\",\n  \"version\": 1,\n";
+        s = s + "  \"width\": " + doc.width + ",\n  \"height\": " + doc.height + ",\n";
+        s = s + "  \"active_layer\": " + doc.active + ",\n  \"layers\": [";
+        forge i = 0;
+        while (i < doc.count()) {
+            if (i > 0) { s = s + ","; }
+            s = s + "\n    {\n      \"name\": " + json.str(doc.L_name[i]) + ",\n";
+            s = s + "      \"visible\": " + json.bool_s(doc.L_vis[i] != 0) + ",\n";
+            s = s + "      \"opacity\": " + doc.L_op[i] + ",\n";
+            s = s + "      \"blend_mode\": " + json.str(color.blend_key(doc.L_blend[i])) + ",\n";
+            s = s + "      \"alpha_locked\": " + json.bool_s(doc.L_lock[i] != 0) + ",\n";
+            s = s + "      \"filename\": \"layer_" + i + ".png\"\n    }";
+            i++;
+        }
+        s = s + "\n  ],\n  \"text_objects\": [";
+        forge t = 0;
+        while (t < doc.text_count()) {
+            if (t > 0) { s = s + ","; }
+            forge c = doc.T_color[t];
+            s = s + "\n    {\n      \"id\": " + (t + 1) + ",\n      \"text\": " + json.str(doc.T_text[t]) + ",\n";
+            s = s + "      \"x\": " + doc.T_x[t] + ",\n      \"y\": " + doc.T_y[t] + ",\n";
+            if (doc.T_w[t] < 0.0) { s = s + "      \"width\": null,\n"; } else { s = s + "      \"width\": " + doc.T_w[t] + ",\n"; }
+            if (doc.T_h[t] < 0.0) { s = s + "      \"height\": null,\n"; } else { s = s + "      \"height\": " + doc.T_h[t] + ",\n"; }
+            s = s + "      \"font_family\": " + json.str(text.family_key(doc.T_family[t])) + ",\n";
+            s = s + "      \"font_size\": " + doc.T_size[t] + ",\n";
+            s = s + "      \"color\": [" + (color.r(c) / 255.0) + ", " + (color.g(c) / 255.0) + ", " + (color.b(c) / 255.0) + ", " + (color.a(c) / 255.0) + "],\n";
+            s = s + "      \"bold\": " + json.bool_s(doc.T_bold[t] != 0) + ",\n      \"italic\": " + json.bool_s(doc.T_italic[t] != 0) + ",\n";
+            s = s + "      \"align\": " + json.str(text.align_key(doc.T_align[t])) + ",\n";
+            s = s + "      \"letter_spacing\": " + doc.T_spacing[t] + ",\n      \"line_height\": " + doc.T_lineh[t] + ",\n";
+            s = s + "      \"shadow\": " + json.bool_s(doc.T_shadow[t] != 0) + ",\n      \"opacity\": " + doc.T_opacity[t] + ",\n";
+            s = s + "      \"visible\": " + json.bool_s(doc.T_visible[t] != 0) + ",\n      \"rotation\": " + doc.T_rot[t] + "\n    }";
+            t++;
+        }
+        s = s + "\n  ]\n}\n";
+        return s;
+    }
+
+    vein save_project(path: obsidian) -> bool {
+        last_error = "";
+        if (!zip.create(path)) { last_error = zip.last_error; return false; }
+        forge i = 0;
+        while (i < doc.count()) {
+            encode_png(doc.L_px[i], doc.width, doc.height);
+            zip.add_bytes("layers/layer_" + i + ".png", ob, ob_len);
+            sys.free(ob);
+            ob = 0;
+            i++;
+        }
+        zip.add_text("manifest.json", _manifest());
+        if (!zip.finish()) { last_error = zip.last_error; return false; }
+        return true;
+    }
+
+    vein load_project(path: obsidian) -> bool {
+        last_error = "";
+        if (!zip.open(path)) { last_error = "zip invalido: " + zip.last_error; return false; }
+        forge mtxt = zip.read_text("manifest.json");
+        if (sys.len(mtxt) == 0) { zip.close(); last_error = "manifest.json ausente"; return false; }
+        json.parse(mtxt);
+        if (!json.ok) { zip.close(); last_error = "manifest.json invalido"; return false; }
+        forge w = json.get_num(0, "width", 0.0) as stone;
+        forge h = json.get_num(0, "height", 0.0) as stone;
+        if (w <= 0 || h <= 0) { zip.close(); last_error = "dimensoes invalidas"; return false; }
+        // copia o que precisamos do manifesto (json e reusado abaixo)
+        forge act = json.get_num(0, "active_layer", 0.0) as stone;
+        forge layers = json.child(0, "layers");
+        forge nl = json.arr_len(layers);
+        forge names: Array<obsidian> = [];
+        forge files: Array<obsidian> = [];
+        forge vis: Array<stone> = [];
+        forge ops: Array<crystal> = [];
+        forge blends: Array<stone> = [];
+        forge locks: Array<stone> = [];
+        forge i = 0;
+        while (i < nl) {
+            forge L = json.arr_at(layers, i);
+            ofs_array_push(names, json.get_str(L, "name", "Layer"));
+            ofs_array_push(files, json.get_str(L, "filename", "layer_" + i + ".png"));
+            ofs_array_push(vis, json.get_bool(L, "visible", true) as stone);
+            ofs_array_push(ops, json.get_num(L, "opacity", 1.0));
+            ofs_array_push(blends, color.blend_from_key(json.get_str(L, "blend_mode", "Normal")));
+            ofs_array_push(locks, json.get_bool(L, "alpha_locked", false) as stone);
+            i++;
+        }
+        // textos
+        forge texts = json.child(0, "text_objects");
+        forge ntx = json.arr_len(texts);
+        forge tvals: Array<obsidian> = [];
+        forge tnums: Array<crystal> = [];
+        forge t = 0;
+        while (t < ntx) {
+            forge T = json.arr_at(texts, t);
+            ofs_array_push(tvals, json.get_str(T, "text", ""));
+            ofs_array_push(tvals, json.get_str(T, "font_family", "SansSerif"));
+            ofs_array_push(tvals, json.get_str(T, "align", "Left"));
+            ofs_array_push(tnums, json.get_num(T, "x", 0.0));
+            ofs_array_push(tnums, json.get_num(T, "y", 0.0));
+            ofs_array_push(tnums, json.get_num(T, "width", -1.0));
+            ofs_array_push(tnums, json.get_num(T, "height", -1.0));
+            ofs_array_push(tnums, json.get_num(T, "font_size", 24.0));
+            forge cn = json.child(T, "color");
+            ofs_array_push(tnums, json.num_at(cn, 0, 0.1));
+            ofs_array_push(tnums, json.num_at(cn, 1, 0.1));
+            ofs_array_push(tnums, json.num_at(cn, 2, 0.1));
+            ofs_array_push(tnums, json.num_at(cn, 3, 1.0));
+            ofs_array_push(tnums, json.get_bool(T, "bold", false) as stone);
+            ofs_array_push(tnums, json.get_bool(T, "italic", false) as stone);
+            ofs_array_push(tnums, json.get_num(T, "letter_spacing", 0.0));
+            ofs_array_push(tnums, json.get_num(T, "line_height", 1.2));
+            ofs_array_push(tnums, json.get_bool(T, "shadow", false) as stone);
+            ofs_array_push(tnums, json.get_num(T, "opacity", 1.0));
+            ofs_array_push(tnums, json.get_bool(T, "visible", true) as stone);
+            ofs_array_push(tnums, json.get_num(T, "rotation", 0.0));
+            t++;
+        }
+        doc.reset(w, h);
+        i = 0;
+        while (i < nl) {
+            forge buf = doc.new_buffer();
+            forge zi = zip.find("layers/" + files[i]);
+            if (zi >= 0 && zip.read(zi)) {
+                forge id = png.decode(zip.data_ptr, zip.data_len);
+                zip.free_data();
+                if (id >= 0) {
+                    forge pw = png.width(id);
+                    forge ph = png.height(id);
+                    forge pb = _png_to_buf(id);
+                    forge yy = 0;
+                    while (yy < sys.mini(ph, h)) {
+                        sys.copy(buf + yy * w * 4, pb + yy * pw * 4, sys.mini(pw, w) * 4);
+                        yy++;
+                    }
+                    sys.free(pb);
+                }
+            }
+            doc.push_layer(names[i], buf);
+            doc.L_vis[i] = vis[i];
+            doc.L_op[i] = ops[i];
+            doc.L_blend[i] = blends[i];
+            doc.L_lock[i] = locks[i];
+            i++;
+        }
+        zip.close();
+        if (doc.count() == 0) { doc.push_layer("Layer 1", doc.new_buffer()); }
+        doc.active = sys.clampi(act, 0, doc.count() - 1);
+        t = 0;
+        while (t < ntx) {
+            forge k = doc.add_text(tvals[t * 3], tnums[t * 17], tnums[t * 17 + 1], tnums[t * 17 + 2], tnums[t * 17 + 3]);
+            doc.T_family[k] = text.family_from_key(tvals[t * 3 + 1]);
+            doc.T_align[k] = text.align_from_key(tvals[t * 3 + 2]);
+            doc.T_size[k] = tnums[t * 17 + 4];
+            doc.T_color[k] = color.from_f(tnums[t * 17 + 5], tnums[t * 17 + 6], tnums[t * 17 + 7], tnums[t * 17 + 8]);
+            doc.T_bold[k] = tnums[t * 17 + 9] as stone;
+            doc.T_italic[k] = tnums[t * 17 + 10] as stone;
+            doc.T_spacing[k] = tnums[t * 17 + 11];
+            doc.T_lineh[k] = tnums[t * 17 + 12];
+            doc.T_shadow[k] = tnums[t * 17 + 13] as stone;
+            doc.T_opacity[k] = tnums[t * 17 + 14];
+            doc.T_visible[k] = tnums[t * 17 + 15] as stone;
+            doc.T_rot[k] = tnums[t * 17 + 16];
+            t++;
+        }
+        if (ntx == 0) { doc.active_text = -1; }
+        doc.touch_all();
+        return true;
+    }
+
+    // ── roteamento por extensao ─────────────────────────────────────────
+    vein load_any(path: obsidian) -> bool {
+        last_error = "";
+        if (sys.ends_with(path, ".sdraw") || sys.ends_with(path, ".ora") || sys.ends_with(path, ".shard")) { return load_project(path); }
+        if (sys.ends_with(path, ".psd")) { return load_psd_layers(path); }
+        forge buf = load_image(path);
+        if (buf == 0) { return false; }
+        doc.reset(img_w, img_h);
+        doc.push_layer("Background", buf);
+        doc.push_layer("Layer 1", doc.new_buffer());
+        doc.active = 1;
+        doc.touch_all();
+        return true;
+    }
+
+    vein save_any(path: obsidian) -> bool {
+        last_error = "";
+        if (sys.ends_with(path, ".sdraw") || sys.ends_with(path, ".ora") || sys.ends_with(path, ".shard")) { return save_project(path); }
+        if (sys.ends_with(path, ".psd")) { return export_psd(path); }
+        if (image.save(path, doc.render(), doc.width, doc.height)) { return true; }
+        last_error = image.last_error;
+        return false;
+    }
+}

@@ -1,0 +1,164 @@
+// Seadrawing — color: empacotamento ARGB, HSV e modos de mesclagem.
+// Cor = 0xAARRGGBB em stone.
+
+namespace color {
+    vein argb(a: stone, r: stone, g: stone, b: stone) -> stone {
+        return ((a & 255) << 24) | ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+    }
+    vein a(c: stone) -> stone { return (c >> 24) & 255; }
+    vein r(c: stone) -> stone { return (c >> 16) & 255; }
+    vein g(c: stone) -> stone { return (c >> 8) & 255; }
+    vein b(c: stone) -> stone { return c & 255; }
+    vein rgb(c: stone) -> stone { return c & 16777215; }
+    vein with_alpha(c: stone, al: stone) -> stone { return (c & 16777215) | ((al & 255) << 24); }
+
+    vein from_f(rf: crystal, gf: crystal, bf: crystal, af: crystal) -> stone {
+        return argb(sys.roundi(sys.clampf(af, 0.0, 1.0) * 255.0), sys.roundi(sys.clampf(rf, 0.0, 1.0) * 255.0),
+            sys.roundi(sys.clampf(gf, 0.0, 1.0) * 255.0), sys.roundi(sys.clampf(bf, 0.0, 1.0) * 255.0));
+    }
+
+    vein lerp(c0: stone, c1: stone, t: crystal) -> stone {
+        forge u = sys.clampf(t, 0.0, 1.0);
+        return argb(a(c0) + ((a(c1) - a(c0)) * u) as stone, r(c0) + ((r(c1) - r(c0)) * u) as stone,
+            g(c0) + ((g(c1) - g(c0)) * u) as stone, b(c0) + ((b(c1) - b(c0)) * u) as stone);
+    }
+
+    vein hex(c: stone) -> obsidian {
+        forge digits = "0123456789ABCDEF";
+        forge s = "#";
+        forge sh = 20;
+        while (sh >= 0) {
+            s = s + sys.sub(digits, (c >> sh) & 15, 1);
+            sh = sh - 4;
+        }
+        return s;
+    }
+
+    // ── HSV (h em graus 0..360, s/v 0..1) ───────────────────────────────
+    forge hh: crystal = 0.0;
+    forge hs: crystal = 0.0;
+    forge hv: crystal = 0.0;
+
+    vein to_hsv(c: stone) -> void {
+        forge rf = r(c) / 255.0;
+        forge gf = g(c) / 255.0;
+        forge bf = b(c) / 255.0;
+        forge mx = sys.maxf(rf, sys.maxf(gf, bf));
+        forge mn = sys.minf(rf, sys.minf(gf, bf));
+        forge d = mx - mn;
+        forge h = 0.0;
+        if (d > 0.00001) {
+            if (mx == rf) {
+                h = 60.0 * fmod((gf - bf) / d, 6.0);
+            } else if (mx == gf) {
+                h = 60.0 * ((bf - rf) / d + 2.0);
+            } else {
+                h = 60.0 * ((rf - gf) / d + 4.0);
+            }
+        }
+        if (h < 0.0) { h = h + 360.0; }
+        hh = h;
+        if (mx <= 0.0) { hs = 0.0; } else { hs = d / mx; }
+        hv = mx;
+    }
+
+    vein from_hsv(h0: crystal, s: crystal, v: crystal, al: stone) -> stone {
+        forge h = fmod(h0, 360.0);
+        if (h < 0.0) { h = h + 360.0; }
+        forge c = v * s;
+        forge x = c * (1.0 - sys.absf(fmod(h / 60.0, 2.0) - 1.0));
+        forge m = v - c;
+        forge rf = 0.0;
+        forge gf = 0.0;
+        forge bf = 0.0;
+        forge sec = (h / 60.0) as stone;
+        if (sec == 0) { rf = c; gf = x; }
+        else if (sec == 1) { rf = x; gf = c; }
+        else if (sec == 2) { gf = c; bf = x; }
+        else if (sec == 3) { gf = x; bf = c; }
+        else if (sec == 4) { rf = x; bf = c; }
+        else { rf = c; bf = x; }
+        return argb(al, sys.clampi(((rf + m) * 255.0) as stone, 0, 255), sys.clampi(((gf + m) * 255.0) as stone, 0, 255),
+            sys.clampi(((bf + m) * 255.0) as stone, 0, 255));
+    }
+
+    // ── modos de mesclagem (mesma ordem do original) ─────────────────────
+    forge NORMAL: stone = 0;
+    forge MULTIPLY: stone = 1;
+    forge SCREEN: stone = 2;
+    forge OVERLAY: stone = 3;
+    forge DARKEN: stone = 4;
+    forge LIGHTEN: stone = 5;
+    forge DODGE: stone = 6;
+    forge BURN: stone = 7;
+    forge HARDLIGHT: stone = 8;
+    forge SOFTLIGHT: stone = 9;
+    forge DIFFERENCE: stone = 10;
+    forge EXCLUSION: stone = 11;
+    forge ADD: stone = 12;
+    forge SUBTRACT: stone = 13;
+    forge BLEND_COUNT: stone = 14;
+
+    forge _bnames: Array<obsidian> = ["Normal", "Multiplicação", "Divisão (Screen)", "Sobreposição", "Escurecer", "Clarear",
+        "Superexposição (Dodge)", "Subexposição (Burn)", "Luz Direta (Hard Light)", "Luz Suave (Soft Light)",
+        "Diferença", "Exclusão", "Adição (Linear Dodge)", "Subtração"];
+    forge _bkeys: Array<obsidian> = ["Normal", "Multiply", "Screen", "Overlay", "Darken", "Lighten", "ColorDodge", "ColorBurn",
+        "HardLight", "SoftLight", "Difference", "Exclusion", "Add", "Subtract"];
+
+    vein blend_name(m: stone) -> obsidian { return _bnames[sys.clampi(m, 0, 13)]; }
+    vein blend_key(m: stone) -> obsidian { return _bkeys[sys.clampi(m, 0, 13)]; }
+    vein blend_from_key(k: obsidian) -> stone {
+        forge i = 0;
+        while (i < 14) {
+            if (sys.eq(_bkeys[i], k)) { return i; }
+            i++;
+        }
+        return 0;
+    }
+
+    // canal 0..1
+    vein blend_channel(m: stone, s: crystal, d: crystal) -> crystal {
+        if (m == 0) { return s; }
+        if (m == 1) { return s * d; }
+        if (m == 2) { return 1.0 - (1.0 - s) * (1.0 - d); }
+        if (m == 3) {
+            if (d < 0.5) { return 2.0 * s * d; }
+            return 1.0 - 2.0 * (1.0 - s) * (1.0 - d);
+        }
+        if (m == 4) { return sys.minf(s, d); }
+        if (m == 5) { return sys.maxf(s, d); }
+        if (m == 6) {
+            if (s >= 1.0) { return 1.0; }
+            return sys.minf(d / (1.0 - s), 1.0);
+        }
+        if (m == 7) {
+            if (s <= 0.0) { return 0.0; }
+            return sys.maxf(1.0 - sys.minf((1.0 - d) / s, 1.0), 0.0);
+        }
+        if (m == 8) {
+            if (s < 0.5) { return 2.0 * s * d; }
+            return 1.0 - 2.0 * (1.0 - s) * (1.0 - d);
+        }
+        if (m == 9) { return (1.0 - 2.0 * s) * d * d + 2.0 * s * d; }
+        if (m == 10) { return sys.absf(s - d); }
+        if (m == 11) { return s + d - 2.0 * s * d; }
+        if (m == 12) { return sys.minf(s + d, 1.0); }
+        if (m == 13) { return sys.maxf(d - s, 0.0); }
+        return s;
+    }
+
+    // "over" simples (Normal) em inteiros: src sobre dst, alfa do src ja modulado
+    vein over(dst: stone, src: stone) -> stone {
+        forge sa = a(src);
+        if (sa == 0) { return dst; }
+        if (sa == 255) { return src; }
+        forge da = a(dst);
+        forge oa = sa * 255 + da * (255 - sa);          // escala 255*255
+        if (oa == 0) { return 0; }
+        forge k = da * (255 - sa);
+        forge orr = (r(src) * sa * 255 + r(dst) * k) / oa;
+        forge og = (g(src) * sa * 255 + g(dst) * k) / oa;
+        forge ob = (b(src) * sa * 255 + b(dst) * k) / oa;
+        return argb((oa + 127) / 255, orr, og, ob);
+    }
+}

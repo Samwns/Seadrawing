@@ -1,0 +1,150 @@
+// Seadrawing — color_wheel: anel de matiz com quadrado saturacao/valor
+// (render_color_wheel do original) e o visualizador de pincel.
+
+namespace wheel {
+    forge _cache: stone = 0;
+    forge _cache_d: stone = 0;
+    forge _cache_h: crystal = -1.0;
+    forge drag: stone = 0;              // 0 nada, 1 anel, 2 quadrado
+    // HSV de trabalho (mantem o matiz quando a cor fica cinza)
+    forge h: crystal = 0.0;
+    forge s: crystal = 0.0;
+    forge v: crystal = 0.1;
+    forge _last: stone = -1;
+
+    vein _ring_r(d: stone) -> crystal { return d / 2.0; }
+
+    // pre-renderiza anel + quadrado (RGB) num buffer d*d
+    vein _render(d: stone) -> void {
+        if (_cache != 0 && _cache_d == d && sys.absf(_cache_h - h) < 0.01) { return; }
+        if (_cache == 0 || _cache_d != d) {
+            sys.free(_cache);
+            _cache = sys.zalloc(d * d * 4);
+        }
+        _cache_d = d;
+        _cache_h = h;
+        forge R = d / 2.0;
+        forge ri = R * 0.80;
+        forge sq = ri * 1.38;
+        forge sq0 = R - sq / 2.0;
+        forge y = 0;
+        while (y < d) {
+            forge x = 0;
+            while (x < d) {
+                forge dx = x + 0.5 - R;
+                forge dy = y + 0.5 - R;
+                forge dist = sys.sqrt(dx * dx + dy * dy);
+                forge c = 0;
+                if (dist <= R && dist >= ri) {
+                    forge ang = atan2(dy, dx) * 180.0 / sys.PI + 90.0;
+                    forge cov = sys.clampf(sys.minf(R - dist, dist - ri), 0.0, 1.0);
+                    c = color.with_alpha(color.from_hsv(ang, 1.0, 1.0, 255), (cov * 255.0) as stone);
+                } else if (x >= sq0 && y >= sq0 && x < sq0 + sq && y < sq0 + sq) {
+                    forge ss = (x - sq0) / sq;
+                    forge vv = 1.0 - (y - sq0) / sq;
+                    c = color.from_hsv(h, ss, vv, 255);
+                }
+                sys.wr32(_cache, y * d + x, c);
+                x++;
+            }
+            y++;
+        }
+    }
+
+    // desenha e edita 'col' (0xAARRGGBB); devolve a cor nova
+    vein show(x: stone, y: stone, d: stone, col: stone) -> stone {
+        if (col != _last) {
+            color.to_hsv(col);
+            if (color.hs > 0.001 && color.hv > 0.001) { h = color.hh; }
+            s = color.hs;
+            v = color.hv;
+        }
+        _render(d);
+        forge i = 0;
+        while (i < d * d) {
+            forge c = sys.rd32(_cache, i);
+            forge a = color.a(c);
+            if (a > 0) { canvas.blend_pixel(gfx.scr, x + i % d, y + i / d, c & 16777215, a); }
+            i++;
+        }
+        forge R = d / 2.0;
+        forge ri = R * 0.80;
+        forge sq = ri * 1.38;
+        forge sq0 = R - sq / 2.0;
+        // marcadores
+        forge ar = (h - 90.0) * sys.PI / 180.0;
+        forge rm = (R + ri) / 2.0;
+        gfx.ring(x + R + cos(ar) * rm, y + R + sin(ar) * rm, (R - ri) / 2.0, 2.0, 16777215);
+        forge mxp = x + sq0 + s * sq;
+        forge myp = y + sq0 + (1.0 - v) * sq;
+        gfx.ring(mxp, myp, 5.0, 2.0, 0);
+        gfx.ring(mxp, myp, 4.0, 1.5, 16777215);
+        // entrada
+        forge out = col;
+        if (gui.pressed && gui.over(x, y, d, d)) {
+            forge dx = gui.mx - x - R;
+            forge dy = gui.my - y - R;
+            forge dist = sys.sqrt(dx * dx + dy * dy);
+            if (dist >= ri && dist <= R) { drag = 1; } else if (gui.mx >= x + sq0 && gui.my >= y + sq0 && gui.mx < x + sq0 + sq && gui.my < y + sq0 + sq) { drag = 2; }
+            if (drag != 0) { gui.eat(); }
+        }
+        if (!gui.down) { drag = 0; }
+        if (drag == 1) {
+            h = atan2(gui.my - y - R, gui.mx - x - R) * 180.0 / sys.PI + 90.0;
+            if (h < 0.0) { h = h + 360.0; }
+            out = color.from_hsv(h, s, v, color.a(col));
+        } else if (drag == 2) {
+            s = sys.clampf((gui.mx - x - sq0) / sq, 0.0, 1.0);
+            v = sys.clampf(1.0 - (gui.my - y - sq0) / sq, 0.0, 1.0);
+            out = color.from_hsv(h, s, v, color.a(col));
+        }
+        _last = out;
+        return out;
+    }
+}
+
+namespace bviz {
+    // pre-visualizacao da curva de traco do pincel (render_brush_stroke_curve)
+    vein stroke_preview(x: stone, y: stone, w: stone, h: stone, sz: crystal, hard: crystal, rnd: crystal, ang: crystal, op: crystal, c: stone) -> void {
+        gfx.rrect(x, y, w, h, 6, gui.C_base);
+        forge r = sys.clampf(sz / 2.0, 1.0, h / 2.0 - 3.0);
+        forge steps = 60;
+        forge i = 0;
+        while (i <= steps) {
+            forge t = (i * 1.0) / steps;
+            forge px = x + 10.0 + t * (w - 20.0);
+            forge py = y + h / 2.0 + sin(t * sys.PI * 2.0) * (h / 2.0 - r - 4.0);
+            forge pr = r * (0.35 + 0.65 * sin(t * sys.PI));
+            forge al = sys.clampf(op * (0.25 + hard * 0.5), 0.05, 1.0);
+            gfx.circle(px, py, sys.maxf(pr, 0.8), color.with_alpha(c, (al * 255.0) as stone));
+            i++;
+        }
+    }
+
+    // ponta do pincel (forma e dureza)
+    vein badge(x: stone, y: stone, d: stone, hard: crystal, rnd: crystal, ang: crystal, c: stone) -> void {
+        gfx.rrect(x, y, d, d, 6, gui.C_base);
+        forge R = d / 2.0 - 4.0;
+        forge cs = cos(ang * sys.PI / 180.0);
+        forge sn = sin(ang * sys.PI / 180.0);
+        forge yy = 0;
+        while (yy < d) {
+            forge xx = 0;
+            while (xx < d) {
+                forge dx = xx - d / 2.0;
+                forge dy = yy - d / 2.0;
+                forge rx = dx * cs + dy * sn;
+                forge ry = (0.0 - dx * sn + dy * cs) / sys.clampf(rnd, 0.05, 1.0);
+                forge dist = sys.sqrt(rx * rx + ry * ry);
+                if (dist <= R) {
+                    forge inner = R * hard;
+                    forge a = 1.0;
+                    if (dist > inner && R > inner) { a = 1.0 - (dist - inner) / (R - inner); }
+                    canvas.blend_pixel(gfx.scr, x + xx, y + yy, c & 16777215, (a * 255.0) as stone);
+                }
+                xx++;
+            }
+            yy++;
+        }
+    }
+}

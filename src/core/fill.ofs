@@ -1,0 +1,104 @@
+// Seadrawing — fill: balde de tinta com tolerancia e selecao contigua
+// (varinha magica). Pilha explicita em memoria crua (sem recursao).
+
+namespace fill {
+    vein _match(c1: stone, c2: stone, tol: stone) -> bool {
+        if (tol == 0) { return c1 == c2; }
+        if (sys.absi(color.r(c1) - color.r(c2)) > tol) { return false; }
+        if (sys.absi(color.g(c1) - color.g(c2)) > tol) { return false; }
+        if (sys.absi(color.b(c1) - color.b(c2)) > tol) { return false; }
+        if (sys.absi(color.a(c1) - color.a(c2)) > tol) { return false; }
+        return true;
+    }
+
+    // marca em 'mask' (u8) os pixels conectados a (x, y) parecidos com ele em 'src'
+    vein region(src: stone, x: stone, y: stone, tol: stone, mask: stone) -> stone {
+        forge w = doc.width;
+        forge h = doc.height;
+        forge target = sys.rd32(src, y * w + x);
+        forge stack = sys.alloc(w * h * 8 + 64);
+        forge sp = 0;
+        sys.wr64(stack, sp, y * w + x);
+        sp++;
+        sys.wr8(mask, y * w + x, 2);
+        forge count = 0;
+        while (sp > 0) {
+            sp--;
+            forge i = sys.rd64(stack, sp);
+            if (_match(sys.rd32(src, i), target, tol)) {
+                sys.wr8(mask, i, 1);
+                count++;
+                forge cx = i % w;
+                forge cy = i / w;
+                if (cx + 1 < w) {
+                    if (sys.rd8(mask, i + 1) == 0) { sys.wr8(mask, i + 1, 2); sys.wr64(stack, sp, i + 1); sp++; }
+                }
+                if (cx > 0) {
+                    if (sys.rd8(mask, i - 1) == 0) { sys.wr8(mask, i - 1, 2); sys.wr64(stack, sp, i - 1); sp++; }
+                }
+                if (cy + 1 < h) {
+                    if (sys.rd8(mask, i + w) == 0) { sys.wr8(mask, i + w, 2); sys.wr64(stack, sp, i + w); sp++; }
+                }
+                if (cy > 0) {
+                    if (sys.rd8(mask, i - w) == 0) { sys.wr8(mask, i - w, 2); sys.wr64(stack, sp, i - w); sp++; }
+                }
+            } else {
+                sys.wr8(mask, i, 3);
+            }
+        }
+        sys.free(stack);
+        return count;
+    }
+
+    vein flood(x: stone, y: stone, c: stone, tol: stone) -> void {
+        if (x < 0 || y < 0 || x >= doc.width || y >= doc.height) { return; }
+        forge buf = doc.cur();
+        forge target = sys.rd32(buf, y * doc.width + x);
+        if (target == c) { return; }
+        forge locked = doc.L_lock[doc.active] != 0;
+        forge n = doc.npix();
+        forge mask = sys.zalloc(n);
+        // a selecao bloqueia a expansao, como no original
+        if (doc.sel != 0) {
+            forge k = 0;
+            while (k < n) {
+                if (sys.rd8(doc.sel, k) == 0) { sys.wr8(mask, k, 3); }
+                k++;
+            }
+        }
+        if (sys.rd8(mask, y * doc.width + x) == 3) { sys.free(mask); return; }
+        region(buf, x, y, tol, mask);
+        forge i = 0;
+        while (i < n) {
+            if (sys.rd8(mask, i) == 1) {
+                if (locked) {
+                    forge o = sys.rd32(buf, i);
+                    if ((o >> 24) != 0) { sys.wr32(buf, i, (c & 16777215) | (o & 4278190080)); }
+                } else {
+                    sys.wr32(buf, i, c);
+                }
+            }
+            i++;
+        }
+        sys.free(mask);
+        doc.touch_all();
+    }
+
+    // varinha magica: seleciona a regiao contigua na imagem composta
+    vein select_contiguous(x: stone, y: stone, tol: stone) -> void {
+        if (x < 0 || y < 0 || x >= doc.width || y >= doc.height) { return; }
+        forge src = doc.render();
+        forge n = doc.npix();
+        forge mask = sys.zalloc(n);
+        region(src, x, y, tol, mask);
+        forge i = 0;
+        while (i < n) {
+            if (sys.rd8(mask, i) != 1) { sys.wr8(mask, i, 0); }
+            i++;
+        }
+        doc.clear_selection();
+        doc.sel = mask;
+        doc.sel_kind = 3;
+        doc.update_sel_bounds();
+    }
+}

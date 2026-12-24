@@ -1,0 +1,532 @@
+// Seadrawing — panels: barra de ferramentas, coluna de ferramentas, dockers
+// esquerdo/direito e barra de status.
+
+namespace panels {
+    forge p_wheel: bool = true;
+    forge p_opts: bool = true;
+    forge p_brush: bool = true;
+    forge p_layers: bool = true;
+    forge p_text: bool = true;
+    forge p_hist: bool = false;
+    forge p_over: bool = false;
+    forge right_scroll: stone = 0;
+    forge right_content: stone = 0;
+    forge renaming: stone = -1;
+    forge rename_text: obsidian = "";
+    forge blend_popup: stone = -1;
+
+    forge QUICK: Array<stone> = [4278190080, 4294967295, 4294914867, 4294945280, 4294962688, 4283223920, 4280984319, 4288952319,
+        4294931647, 4286611584, 4290822336, 4284177243, 4287318812, 4280297016];
+
+    // ── barra de ferramentas (opcoes contextuais) ───────────────────────
+    vein toolbar() -> void {
+        forge y0 = app.MENU_H;
+        forge W = gfx.W;
+        gfx.rect(0, y0, W, app.TOOLBAR_H, gui.C_panel);
+        gfx.rect(0, y0 + app.TOOLBAR_H - 1, W, 1, gui.C_line);
+        forge y = y0 + 8;
+        forge x = 10;
+        // cores FG/BG
+        if (gui.swatch(x, y, 24, 24, app.fg, false)) { app.modal = 4; dialogs.palette_x = x; dialogs.palette_y = y + 30; }
+        if (gui.over(x, y, 24, 24)) { gui.tip("Cor Frontal (FG)"); }
+        if (gui.swatch(x + 18, y + 10, 16, 16, app.bg, false)) {
+            forge tmp = app.fg;
+            app.fg = app.bg;
+            app.bg = tmp;
+        }
+        if (gui.over(x + 18, y + 10, 16, 16)) { gui.tip("Cor de Fundo (BG) — clique troca (X)"); }
+        x = x + 46;
+        gfx.bold(x, y + 5, gfx.fit(app.tool_name(), gui.FS, 150), gui.FS, gui.C_text);
+        x = x + 160;
+        forge tl = app.tool;
+        if (view.brush_like(tl) || tl == app.T_LINE || tl == app.T_POLYLINE) {
+            brush.size = gui.slider(x, y + 3, 220, "Tamanho:", brush.size, 1.0, 250.0, 0);
+            x = x + 232;
+            app.opacity = gui.slider(x, y + 3, 190, "Opacidade:", app.opacity, 0.0, 1.0, -1);
+            x = x + 202;
+            if (view.brush_like(tl)) {
+                brush.hardness = gui.slider(x, y + 3, 170, "Dureza:", brush.hardness, 0.0, 1.0, 2);
+                x = x + 182;
+            }
+        } else if (tl != app.T_TEXT && tl != app.T_CROP && tl != app.T_PAN && tl != app.T_ZOOM && tl != app.T_MEASURE && tl != app.T_TRANSFORM) {
+            app.opacity = gui.slider(x, y + 3, 190, "Opacidade:", app.opacity, 0.0, 1.0, -1);
+            x = x + 202;
+        }
+        if (tl == app.T_FILL || tl == app.T_WAND) {
+            app.tolerance = gui.slider_i(x, y + 3, 190, "Tolerância:", app.tolerance, 0, 100);
+            x = x + 202;
+        }
+        if (tl == app.T_MULTIHAND) {
+            gfx.text(x, y + 5, "Simetria:", gui.FS, gui.C_text);
+            x = x + gfx.tw("Simetria:", gui.FS) + 8;
+            if (gui.button_sel(x, y, 86, 24, "Horizontal", app.symmetry == 0)) { app.symmetry = 0; }
+            if (gui.button_sel(x + 90, y, 74, 24, "Vertical", app.symmetry == 1)) { app.symmetry = 1; }
+            if (gui.button_sel(x + 168, y, 82, 24, "Radial (4)", app.symmetry == 2)) { app.symmetry = 2; }
+            x = x + 262;
+        }
+        if (tl == app.T_RECT || tl == app.T_ELLIPSE || tl == app.T_POLYGON) {
+            gfx.text(x, y + 5, "Modo:", gui.FS, gui.C_text);
+            x = x + 46;
+            if (gui.button_sel(x, y, 80, 24, "Contorno", !app.shape_filled)) { app.shape_filled = false; }
+            if (gui.button_sel(x + 84, y, 92, 24, "Preenchido", app.shape_filled)) { app.shape_filled = true; }
+            x = x + 188;
+        }
+        if (tl == app.T_POLYGON || tl == app.T_POLYLINE) {
+            if (gui.button(x, y, 96, 24, "Finalizar")) { view.finish_poly(); }
+            if (gui.button(x + 100, y, 90, 24, "Cancelar")) { view.PX = []; view.PY = []; }
+            x = x + 200;
+        }
+        if (tl == app.T_TEXT) { _text_options(x, y); }
+        if (tl == app.T_RECTSEL || tl == app.T_ELLSEL || tl == app.T_WAND) {
+            if (gui.button(x, y, 150, 24, "Inverter (Ctrl+Shift+I)")) { doc.invert_selection(); }
+            if (gui.button(x + 154, y, 140, 24, "Desmarcar (Ctrl+D)")) { doc.clear_selection(); }
+            if (gui.button(x + 298, y, 110, 24, "Tudo (Ctrl+A)")) { doc.select_all(); }
+        }
+        if (tl == app.T_CROP) {
+            gfx.text(x, y + 5, "Ferramenta de Corte: arraste sobre o canvas para definir a área de corte.", gui.FS, gui.C_sub);
+        }
+        if (tl == app.T_TRANSFORM) {
+            view.tf_scale = gui.slider(x, y + 3, 210, "Escala:", view.tf_scale, 0.1, 4.0, -1);
+            view.tf_rot = gui.slider(x + 222, y + 3, 230, "Rotação:", view.tf_rot, -180.0, 180.0, 1);
+            if (gui.button(x + 466, y, 80, 24, "Aplicar")) { view.apply_transform(); }
+            if (gui.button(x + 550, y, 80, 24, "Redefinir")) { view.tf_scale = 1.0; view.tf_rot = 0.0; }
+            gfx.text(x + 640, y + 5, "Arraste para mover a camada", gui.FS - 1, gui.C_sub);
+        }
+        if (tl == app.T_REF && view.ref_buf != 0) {
+            view.ref_op = gui.slider(x, y + 3, 200, "Opacidade:", view.ref_op, 0.05, 1.0, -1);
+            if (gui.button(x + 212, y, 120, 24, "Remover ref.")) { sys.free(view.ref_buf); view.ref_buf = 0; }
+        }
+        if (tl == app.T_ZOOM || tl == app.T_PAN) {
+            if (gui.button(x, y, 60, 24, "100%")) { app.zoom = 1.0; app.pan_x = 0.0; app.pan_y = 0.0; app.fitted = true; }
+            if (gui.button(x + 64, y, 80, 24, "Ajustar")) { app.reset_view(); }
+            gfx.text(x + 156, y + 5, "Zoom: " + sys.roundi(app.zoom * 100.0) + "%   (Shift+clique afasta)", gui.FS, gui.C_sub);
+        }
+    }
+
+    forge FAMILY_SHORT: Array<obsidian> = ["Sans-Serif", "Serif", "Monospace", "Display", "Pixel Art", "Tech", "Script"];
+
+    vein _text_options(x0: stone, y: stone) -> void {
+        forge x = x0;
+        forge at = doc.active_text;
+        gfx.text(x, y + 5, "Fonte:", gui.FS, gui.C_text);
+        x = x + 48;
+        if (gui.button(x, y, 110, 24, FAMILY_SHORT[app.text_family])) {
+            app.text_family = (app.text_family + 1) % 7;
+            if (at >= 0) { doc.T_family[at] = app.text_family; }
+        }
+        if (gui.over(x, y, 110, 24)) { gui.tip(text.FAMILY_NAMES[app.text_family] + " — clique para trocar"); }
+        x = x + 118;
+        forge ns = gui.slider(x, y + 3, 190, "Tamanho:", app.text_size, 8.0, 144.0, 0);
+        if (ns != app.text_size) {
+            app.text_size = ns;
+            if (at >= 0) { doc.T_size[at] = ns; }
+        }
+        x = x + 200;
+        if (gui.button_sel(x, y, 26, 24, "B", app.text_bold)) { app.text_bold = !app.text_bold; if (at >= 0) { doc.T_bold[at] = app.text_bold as stone; } }
+        if (gui.over(x, y, 26, 24)) { gui.tip("Negrito"); }
+        if (gui.button_sel(x + 30, y, 26, 24, "I", app.text_italic)) { app.text_italic = !app.text_italic; if (at >= 0) { doc.T_italic[at] = app.text_italic as stone; } }
+        if (gui.over(x + 30, y, 26, 24)) { gui.tip("Itálico"); }
+        if (gui.button_sel(x + 60, y, 26, 24, "S", app.text_shadow)) { app.text_shadow = !app.text_shadow; if (at >= 0) { doc.T_shadow[at] = app.text_shadow as stone; } }
+        if (gui.over(x + 60, y, 26, 24)) { gui.tip("Sombra Projetada"); }
+        x = x + 96;
+        forge al: Array<obsidian> = ["Esq", "Centro", "Dir"];
+        forge i = 0;
+        while (i < 3) {
+            if (gui.button_sel(x, y, 54, 24, al[i], app.text_align == i)) { app.text_align = i; if (at >= 0) { doc.T_align[at] = i; } }
+            x = x + 56;
+            i++;
+        }
+        x = x + 8;
+        if (at >= 0) {
+            forge nr = gui.slider(x, y + 3, 170, "Rotação:", doc.T_rot[at] * 180.0 / sys.PI, -180.0, 180.0, 0);
+            doc.T_rot[at] = nr * sys.PI / 180.0;
+            x = x + 180;
+        }
+        if (gui.button(x, y, 64, 24, t_new())) {
+            forge k = doc.add_text("Texto", 40.0, 40.0, -1.0, -1.0);
+            doc.T_size[k] = app.text_size;
+            doc.T_family[k] = app.text_family;
+            doc.T_color[k] = app.fg | 4278190080;
+        }
+        if (gui.over(x, y, 64, 24)) { gui.tip("Adicionar novo objeto de texto"); }
+        if (gui.button(x + 68, y, 70, 24, i18n.t("text.delete"))) { if (at >= 0) { doc.remove_text(at); } }
+        if (gui.button(x + 142, y, 96, 24, i18n.t("text.rasterize"))) {
+            if (at >= 0) { history.push(); text.rasterize(at); app.set_status("Texto rasterizado na camada ativa"); }
+        }
+        if (gui.over(x + 142, y, 96, 24)) { gui.tip("Converter texto em pixels na camada ativa (aplica rotação)"); }
+    }
+
+    vein t_new() -> obsidian { return i18n.t("text.new"); }
+
+    // ── coluna de ferramentas ───────────────────────────────────────────
+    vein toolcolumn() -> void {
+        forge y0 = app.MENU_H + app.TOOLBAR_H;
+        forge h = gfx.H - y0 - app.STATUS_H;
+        gfx.rect(0, y0, app.TOOLCOL_W, h, gui.C_panel);
+        gfx.rect(app.TOOLCOL_W - 1, y0, 1, h, gui.C_line);
+        forge y = y0 + 6;
+        forge i = 0;
+        while (i < 24) {
+            if (gui.icon_button(6, y, 32, app.TOOL_ICON[i], app.tool == i, app.TOOL_NAME[i])) { app.set_tool(i); }
+            y = y + 34;
+            i++;
+        }
+        // FG/BG no pe da coluna
+        forge fy = y + 6;
+        if (fy + 40 < y0 + h) {
+            gfx.rect(16, fy + 12, 20, 20, color.rgb(app.bg));
+            gfx.frame(16, fy + 12, 20, 20, color.rgb(gui.C_line));
+            gfx.rect(8, fy + 4, 20, 20, color.rgb(app.fg));
+            gfx.frame(8, fy + 4, 20, 20, color.rgb(gui.C_text));
+            if (gui.clicked(8, fy + 4, 28, 28)) {
+                forge tmp = app.fg;
+                app.fg = app.bg;
+                app.bg = tmp;
+                gui.eat();
+            }
+            if (gui.over(8, fy + 4, 28, 28)) { gui.tip("Trocar FG/BG (X)"); }
+        }
+    }
+
+    // ── docker esquerdo: roda de cores + opcoes da ferramenta ──────────
+    vein left_docker() -> void {
+        forge x0 = app.TOOLCOL_W;
+        forge y0 = app.MENU_H + app.TOOLBAR_H;
+        forge w = app.LEFT_W;
+        forge h = gfx.H - y0 - app.STATUS_H;
+        gfx.rect(x0, y0, w, h, gui.C_panel);
+        gfx.rect(x0 + w - 1, y0, 1, h, gui.C_line);
+        gfx.clip(x0, y0, w, h);
+        forge y = y0 + 4;
+        p_wheel = gui.collapsing(x0 + 2, y, w - 4, "Roda de Cores", p_wheel);
+        y = y + 28;
+        if (p_wheel) {
+            forge d = w - 40;
+            app.fg = wheel.show(x0 + 20, y, d, app.fg | 4278190080);
+            y = y + d + 8;
+            gfx.text(x0 + 12, y + 4, "FG:", gui.FS, gui.C_text);
+            gui.swatch(x0 + 40, y, 36, 22, app.fg, false);
+            gfx.text(x0 + 86, y + 4, "BG:", gui.FS, gui.C_text);
+            gui.swatch(x0 + 114, y, 36, 22, app.bg, false);
+            if (gui.button(x0 + 160, y, 60, 22, "Trocar")) {
+                forge tmp = app.fg;
+                app.fg = app.bg;
+                app.bg = tmp;
+            }
+            y = y + 28;
+            gfx.text(x0 + 12, y, color.hex(app.fg), gui.FS - 1, gui.C_sub);
+            y = y + 20;
+            gfx.text(x0 + 12, y, "Amostras Rápidas:", gui.FS - 1, gui.C_sub);
+            y = y + 18;
+            forge i = 0;
+            while (i < ofs_array_len(QUICK)) {
+                forge qx = x0 + 12 + (i % 7) * 30;
+                forge qy = y + (i / 7) * 28;
+                if (gui.swatch(qx, qy, 24, 22, QUICK[i], (app.fg & 16777215) == (QUICK[i] & 16777215))) { app.fg = QUICK[i]; }
+                i++;
+            }
+            y = y + 62;
+        }
+        p_opts = gui.collapsing(x0 + 2, y, w - 4, "Opções da Ferramenta", p_opts);
+        y = y + 28;
+        if (p_opts) {
+            forge tl = app.tool;
+            forge hint = "Ferramenta ativa pronta para uso.";
+            if (view.brush_like(tl)) {
+                brush.hardness = gui.slider(x0 + 12, y, w - 24, "Dureza", brush.hardness, 0.0, 1.0, 2);
+                y = y + 26;
+                brush.spacing = gui.slider(x0 + 12, y, w - 24, "Espaço", brush.spacing, 0.02, 1.0, 2);
+                y = y + 26;
+                brush.roundness = gui.slider(x0 + 12, y, w - 24, "Redondo", brush.roundness, 0.05, 1.0, 2);
+                y = y + 26;
+                brush.angle = gui.slider(x0 + 12, y, w - 24, "Ângulo", brush.angle, -90.0, 90.0, 0);
+                y = y + 30;
+                bviz.badge(x0 + 12, y, 64, brush.hardness, brush.roundness, brush.angle, color.rgb(gui.C_text));
+                bviz.stroke_preview(x0 + 84, y, w - 96, 64, brush.size, brush.hardness, brush.roundness, brush.angle, app.opacity, color.rgb(app.fg));
+                y = y + 72;
+                hint = "Pinte arrastando no canvas. Clique direito abre a paleta rápida.";
+                if (tl == app.T_PATCH) { hint = "Smart Patch: cobre a área com a média das cores em volta."; }
+            } else if (tl == app.T_FILL || tl == app.T_WAND) {
+                app.tolerance = gui.slider_i(x0 + 12, y, w - 24, "Tolerância", app.tolerance, 0, 100);
+                y = y + 30;
+                hint = "Clique para preencher/selecionar a área contígua.";
+            } else if (tl == app.T_POLYGON || tl == app.T_POLYLINE) {
+                gfx.text(x0 + 12, y, "Pontos marcados: " + ofs_array_len(view.PX), gui.FS, gui.C_text);
+                y = y + 22;
+                hint = "Clique no canvas para adicionar vértices e use 'Finalizar' na barra superior.";
+            } else if (tl == app.T_TEXT) { hint = "Clique no canvas para criar um texto (ou arraste uma caixa) e digite."; }
+            else if (tl == app.T_MOVE) { hint = "Clique e arraste no canvas para mover a camada ativa."; }
+            else if (tl == app.T_CROP) { hint = "Arraste para selecionar a área e solte para cortar o canvas."; }
+            else if (tl == app.T_RECTSEL || tl == app.T_ELLSEL) { hint = "Arraste para delimitar a área de seleção."; }
+            else if (tl == app.T_REF) { hint = "Clique para carregar uma imagem de referência; arraste para mover."; }
+            else if (tl == app.T_TRANSFORM) { hint = "Ajuste escala/rotação na barra e clique Aplicar."; }
+            forge lines = ttf.wrap(gfx.font, gui.FS - 1, hint, w - 24);
+            forge li = 0;
+            while (li < ofs_array_len(lines)) {
+                gfx.text(x0 + 12, y, lines[li], gui.FS - 1, gui.C_sub);
+                y = y + 17;
+                li++;
+            }
+        }
+        gfx.unclip();
+    }
+
+    // ── docker direito ──────────────────────────────────────────────────
+    vein right_docker() -> void {
+        forge w = app.RIGHT_W;
+        forge x0 = gfx.W - w;
+        forge y0 = app.MENU_H + app.TOOLBAR_H;
+        forge h = gfx.H - y0 - app.STATUS_H;
+        gfx.rect(x0, y0, w, h, gui.C_panel);
+        gfx.rect(x0, y0, 1, h, gui.C_line);
+        if (gui.over(x0, y0, w, h) && gui.wheel != 0) {
+            right_scroll = sys.clampi(right_scroll + gui.wheel * 40, 0, sys.maxi(right_content - h + 20, 0));
+            gui.wheel = 0;
+        }
+        gfx.clip(x0, y0, w, h);
+        forge y = y0 + 4 - right_scroll;
+        forge ytop = y;
+        forge iw = w - 16;
+        forge ix = x0 + 8;
+
+        // pinceis
+        p_brush = gui.collapsing(x0 + 2, y, w - 4, i18n.t("brush.panel"), p_brush);
+        y = y + 28;
+        if (p_brush) {
+            if (gui.button(ix, y, 80, 24, "Importar")) { dialogs.import_brush(); }
+            if (gui.over(ix, y, 80, 24)) { gui.tip("Importar arquivo .sbrush, .gbr ou PNG"); }
+            if (gui.button(ix + 84, y, 80, 24, "Exportar")) { dialogs.export_brush(); }
+            if (gui.button(ix + 168, y, iw - 168, 24, "Catálogo (F5)")) { app.modal = 5; }
+            y = y + 30;
+            forge i = 0;
+            while (i < presets.count()) {
+                if (gui.item(ix, y, iw, 24, presets.TIP_NAMES[presets.P_tip[i]] + " · " + presets.P_name[i], presets.active == i)) {
+                    app.opacity = presets.apply(i);
+                    if (!view.brush_like(app.tool)) { app.set_tool(app.T_BRUSH); }
+                }
+                y = y + 25;
+                i++;
+            }
+            y = y + 6;
+        }
+
+        // camadas (de cima para baixo)
+        p_layers = gui.collapsing(x0 + 2, y, w - 4, i18n.t("layers.panel"), p_layers);
+        y = y + 28;
+        if (p_layers) {
+            forge li = doc.count() - 1;
+            while (li >= 0) {
+                y = _layer_row(ix, y, iw, li);
+                li--;
+            }
+            y = y + 4;
+            if (gui.button(ix, y, 62, 24, "Nova")) { history.push(); doc.add_layer("Layer " + (doc.count() + 1)); }
+            if (gui.button(ix + 66, y, 26, 24, "↑")) { history.push(); doc.move_layer_up(doc.active); }
+            if (gui.over(ix + 66, y, 26, 24)) { gui.tip("Mover Camada Acima"); }
+            if (gui.button(ix + 94, y, 26, 24, "↓")) { history.push(); doc.move_layer_down(doc.active); }
+            if (gui.over(ix + 94, y, 26, 24)) { gui.tip("Mover Camada Abaixo"); }
+            if (gui.button(ix + 124, y, 40, 24, "Dup")) { history.push(); doc.duplicate_active(); }
+            if (gui.over(ix + 124, y, 40, 24)) { gui.tip("Duplicar Camada"); }
+            if (gui.button(ix + 168, y, 44, 24, "Mescl")) { history.push(); doc.merge_down(); }
+            if (gui.over(ix + 168, y, 44, 24)) { gui.tip("Mesclar Abaixo"); }
+            if (gui.icon_button(ix + iw - 26, y, 26, "eraser", false, "Remover Camada")) { history.push(); doc.remove_layer(doc.active); }
+            y = y + 32;
+        }
+
+        // textos
+        p_text = gui.collapsing(x0 + 2, y, w - 4, i18n.t("text.layer.panel"), p_text);
+        y = y + 28;
+        if (p_text) {
+            if (doc.text_count() == 0) {
+                gfx.text(ix, y, "Nenhum texto. Use a ferramenta Texto (T).", gui.FS - 1, gui.C_sub);
+                y = y + 22;
+            }
+            forge t = 0;
+            while (t < doc.text_count()) {
+                forge prev = doc.T_text[t];
+                if (sys.len(prev) == 0) { prev = "(vazio)"; }
+                forge pl = sys.split_lines(prev);
+                prev = sys.trim(pl[0]);
+                if (gui.item(ix, y, iw - 30, 24, "T  " + prev, doc.active_text == t)) {
+                    doc.active_text = t;
+                    app.set_tool(app.T_TEXT);
+                    doc.active_text = t;
+                }
+                if (gui.button(ix + iw - 26, y + 1, 24, 22, "x")) { doc.remove_text(t); }
+                y = y + 26;
+                t++;
+            }
+            y = y + 4;
+        }
+
+        // historico
+        p_hist = gui.collapsing(x0 + 2, y, w - 4, i18n.t("history.panel"), p_hist);
+        y = y + 28;
+        if (p_hist) {
+            gfx.text(ix, y, "Desfazer: " + history.undo_count() + " passos", gui.FS, gui.C_text);
+            y = y + 20;
+            gfx.text(ix, y, "Refazer: " + history.redo_count() + " passos", gui.FS, gui.C_text);
+            y = y + 24;
+            if (gui.button(ix, y, 100, 24, i18n.t("btn.undo"))) { app.do_undo(); }
+            if (gui.button(ix + 106, y, 100, 24, i18n.t("btn.redo"))) { app.do_redo(); }
+            y = y + 32;
+        }
+
+        // visao geral (miniatura; clique centraliza)
+        p_over = gui.collapsing(x0 + 2, y, w - 4, i18n.t("overview.panel"), p_over);
+        y = y + 28;
+        if (p_over) {
+            forge tw = iw;
+            forge th = tw * doc.height / doc.width;
+            if (th > 200) { th = 200; tw = th * doc.width / doc.height; }
+            forge comp = doc.render();
+            forge yy = 0;
+            while (yy < th) {
+                forge sy = yy * doc.height / th;
+                forge xx = 0;
+                while (xx < tw) {
+                    forge p = sys.rd32(comp, sy * doc.width + xx * doc.width / tw);
+                    forge a = color.a(p);
+                    forge bgc = 16777215;
+                    if (((xx / 6) + (yy / 6)) % 2 == 0) { bgc = 13421772; }
+                    if (a == 255) { gfx.px(ix + xx, y + yy, p); } else { gfx.px(ix + xx, y + yy, color.rgb(color.over(bgc | 4278190080, p))); }
+                    xx++;
+                }
+                yy++;
+            }
+            // retangulo da area visivel
+            view._origin();
+            forge rx0 = (app.vx - view.ox) / app.zoom * tw / doc.width;
+            forge ry0 = (app.vy - view.oy) / app.zoom * th / doc.height;
+            forge rw = app.vw / app.zoom * tw / doc.width;
+            forge rh = app.vh / app.zoom * th / doc.height;
+            gfx.clip(ix, y, tw, th);
+            gfx.frame(ix + (rx0 as stone), y + (ry0 as stone), sys.maxi(rw as stone, 2), sys.maxi(rh as stone, 2), color.rgb(gui.C_accent));
+            gfx.unclip();
+            if (gui.over(ix, y, tw, th) && gui.down && app.modal == 0) {
+                forge cxd = (gui.mx - ix) * 1.0 * doc.width / tw;
+                forge cyd = (gui.my - y) * 1.0 * doc.height / th;
+                app.pan_x = (doc.width / 2.0 - cxd) * app.zoom;
+                app.pan_y = (doc.height / 2.0 - cyd) * app.zoom;
+                app.fitted = true;
+                gui.eat();
+            }
+            y = y + th + 10;
+        }
+        right_content = y - ytop;
+        gfx.unclip();
+        _blend_popup();
+    }
+
+    vein _layer_row(x: stone, y: stone, w: stone, li: stone) -> stone {
+        forge act = doc.active == li;
+        forge h = 54;
+        if (act) { gfx.rrect(x, y, w, h, 5, gui.C_hover); } else { gfx.rrect(x, y, w, h, 5, gui.C_base); }
+        // miniatura
+        forge tb = doc.L_px[li];
+        forge ts = 40;
+        forge yy = 0;
+        while (yy < ts) {
+            forge xx = 0;
+            forge sy = yy * doc.height / ts;
+            while (xx < ts) {
+                forge p = sys.rd32(tb, sy * doc.width + xx * doc.width / ts);
+                forge bgc = 16777215;
+                if (((xx / 5) + (yy / 5)) % 2 == 0) { bgc = 13421772; }
+                gfx.px(x + 6 + xx, y + 7 + yy, color.rgb(color.over(bgc | 4278190080, p)));
+                xx++;
+            }
+            yy++;
+        }
+        // visibilidade e trava
+        forge vis = doc.L_vis[li] != 0;
+        forge eye = "x";
+        if (vis) { eye = "o"; }
+        if (gui.button_sel(x + 52, y + 4, 22, 20, eye, vis)) { doc.L_vis[li] = 1 - doc.L_vis[li]; doc.touch_all(); }
+        if (gui.over(x + 52, y + 4, 22, 20)) { gui.tip(i18n.t("layer.visibility")); }
+        forge lk = doc.L_lock[li] != 0;
+        if (gui.button_sel(x + 52, y + 28, 22, 20, "α", lk)) { doc.L_lock[li] = 1 - doc.L_lock[li]; }
+        if (gui.over(x + 52, y + 28, 22, 20)) {
+            if (lk) { gui.tip("Alpha Lock Ativado"); } else { gui.tip("Travar Transparência (Alpha Lock)"); }
+        }
+        // nome (duplo clique renomeia)
+        forge nx = x + 80;
+        forge nw = w - 84;
+        if (renaming == li) {
+            rename_text = gui.text_field(nx, y + 4, nw, 22, rename_text);
+            if (gui.committed || !gui.editing()) {
+                if (sys.len(sys.trim(rename_text)) > 0) { doc.L_name[li] = rename_text; }
+                renaming = -1;
+            }
+        } else {
+            forge nc = gui.C_text;
+            gfx.bold(nx, y + 7, gfx.fit(doc.L_name[li], gui.FS, nw), gui.FS, nc);
+            if (gui.over(nx, y + 2, nw, 22) && gui.pressed) {
+                if (gui.dbl) {
+                    renaming = li;
+                    rename_text = doc.L_name[li];
+                    gui.focus_id = 0;
+                } else {
+                    doc.active = li;
+                }
+                gui.eat();
+            }
+        }
+        // modo de mesclagem e opacidade
+        if (gui.button(nx, y + 29, 86, 20, color.blend_name(doc.L_blend[li]))) { blend_popup = li; }
+        if (gui.over(nx, y + 29, 86, 20)) { gui.tip(i18n.t("layer.blend_mode") + " " + color.blend_name(doc.L_blend[li])); }
+        forge op = gui.slider(nx + 92, y + 30, nw - 92, "", doc.L_op[li], 0.0, 1.0, -1);
+        if (op != doc.L_op[li]) { doc.L_op[li] = op; doc.touch_all(); }
+        // clique no fundo da linha seleciona
+        if (gui.clicked(x, y, w, h)) { doc.active = li; gui.eat(); }
+        return y + h + 4;
+    }
+
+    vein _blend_popup() -> void {
+        if (blend_popup < 0) { return; }
+        if (blend_popup >= doc.count()) { blend_popup = -1; return; }
+        forge w = 210;
+        forge h = 14 * 24 + 8;
+        forge x = gfx.W - app.RIGHT_W - w - 6;
+        forge y = sys.clampi(gui.press_y - 40, app.MENU_H + 4, gfx.H - h - 30);
+        gfx.rrect(x, y, w, h, 6, gui.C_window);
+        gfx.rframe(x, y, w, h, 6, 1.0, gui.C_line);
+        forge i = 0;
+        while (i < 14) {
+            if (gui.item(x + 4, y + 4 + i * 24, w - 8, 23, color.blend_name(i), doc.L_blend[blend_popup] == i)) {
+                doc.L_blend[blend_popup] = i;
+                doc.touch_all();
+                blend_popup = -1;
+                return;
+            }
+            i++;
+        }
+        if (gui.pressed && !gui.over(x, y, w, h)) { blend_popup = -1; gui.eat(); }
+    }
+
+    // ── barra de status ─────────────────────────────────────────────────
+    vein statusbar() -> void {
+        forge y = gfx.H - app.STATUS_H;
+        forge W = gfx.W;
+        gfx.rect(0, y, W, app.STATUS_H, gui.C_panel);
+        gfx.rect(0, y, W, 1, gui.C_line);
+        forge x = 10;
+        forge fs = gui.FS - 1;
+        x = gfx.text(x, y + 5, "" + doc.width + "x" + doc.height, fs, gui.C_sub) + 16;
+        x = gfx.text(x, y + 5, i18n.t("status.layer") + ": " + doc.L_name[doc.active], fs, gui.C_sub) + 16;
+        x = gfx.text(x, y + 5, i18n.t("status.zoom") + ": " + sys.roundi(app.zoom * 100.0) + "%", fs, gui.C_sub) + 16;
+        x = gfx.text(x, y + 5, i18n.t("status.tool") + ": " + app.tool_name(), fs, gui.C_sub) + 16;
+        if (doc.sel != 0) { x = gfx.text(x, y + 5, "Seleção Ativa", fs, 6604031) + 16; }
+        if (sys.len(app.status) > 0 && sys.now_ms() - app.status_t < 5000) {
+            gfx.text(x, y + 5, gfx.fit(app.status, fs, W - x - 330), fs, 7920780);
+            app.need_redraw = true;
+        }
+        forge eng = "Seadrawing Engine (OFS)";
+        forge ew = gfx.tw(eng, fs);
+        gfx.text(W - ew - 10, y + 5, eng, fs, gui.C_sub);
+        forge kx = W - ew - 90;
+        if (gui.over(kx, y + 2, 70, 20)) { gui.tip("Apoiar o desenvolvimento do Seadrawing no Ko-fi (https://ko-fi.com/samwns#)"); }
+        gfx.bold(kx, y + 5, "Apoie", fs, 16739980);
+        if (gui.clicked(kx, y + 2, 70, 20)) { app.action(91); gui.eat(); }
+    }
+}

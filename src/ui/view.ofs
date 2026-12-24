@@ -1,0 +1,749 @@
+// Seadrawing — view: area do canvas (zoom/pan, xadrez, sobreposicoes) e o
+// comportamento de cada ferramenta (render_canvas da versao Rust).
+
+namespace view {
+    // pontos do poligono / polilinha (coordenadas do documento)
+    forge PX: Array<crystal> = [];
+    forge PY: Array<crystal> = [];
+
+    forge dragging: bool = false;
+    forge panning: bool = false;
+    forge drag_tool: stone = -1;
+    forge sx: crystal = 0.0;            // inicio do arrasto (documento)
+    forge sy: crystal = 0.0;
+    forge ex: crystal = 0.0;            // posicao atual (documento)
+    forge ey: crystal = 0.0;
+    forge last_mx: stone = 0;
+    forge last_my: stone = 0;
+    forge move_acc_x: crystal = 0.0;
+    forge move_acc_y: crystal = 0.0;
+    forge text_box: bool = false;
+
+    // imagem de referencia (flutuante, fora do documento)
+    forge ref_buf: stone = 0;
+    forge ref_w: stone = 0;
+    forge ref_h: stone = 0;
+    forge ref_x: crystal = 0.0;
+    forge ref_y: crystal = 0.0;
+    forge ref_op: crystal = 0.6;
+    forge ref_drag: bool = false;
+
+    // transformar
+    forge tf_scale: crystal = 1.0;
+    forge tf_rot: crystal = 0.0;
+
+    // geometria da tela (atualizada em draw/input)
+    forge ox: crystal = 0.0;
+    forge oy: crystal = 0.0;
+
+    vein _origin() -> void {
+        forge cw = doc.width * app.zoom;
+        forge ch = doc.height * app.zoom;
+        ox = app.vx + app.vw / 2.0 + app.pan_x - cw / 2.0;
+        oy = app.vy + app.vh / 2.0 + app.pan_y - ch / 2.0;
+    }
+
+    vein to_doc_x(sxp: stone) -> crystal { return (sxp - ox) / app.zoom; }
+    vein to_doc_y(syp: stone) -> crystal { return (syp - oy) / app.zoom; }
+    vein to_scr_x(dx: crystal) -> crystal { return ox + dx * app.zoom; }
+    vein to_scr_y(dy: crystal) -> crystal { return oy + dy * app.zoom; }
+
+    vein zoom_at(f: crystal, px: stone, py: stone) -> void {
+        _origin();
+        forge dxp = to_doc_x(px);
+        forge dyp = to_doc_y(py);
+        app.zoom = sys.clampf(app.zoom * f, 0.05, 32.0);
+        app.fitted = true;
+        // mantem o ponto do documento sob o cursor
+        forge cw = doc.width * app.zoom;
+        forge ch = doc.height * app.zoom;
+        app.pan_x = px - dxp * app.zoom - (app.vx + app.vw / 2.0 - cw / 2.0);
+        app.pan_y = py - dyp * app.zoom - (app.vy + app.vh / 2.0 - ch / 2.0);
+    }
+
+    vein _fit() -> void {
+        if (app.fitted) { return; }
+        app.fitted = true;
+        forge aw = sys.maxf(app.vw - 40.0, 100.0);
+        forge ah = sys.maxf(app.vh - 40.0, 100.0);
+        forge z = sys.minf(sys.minf(aw / doc.width, ah / doc.height), 1.0);
+        if (z > 0.05 && z < 1.0) { app.zoom = z; }
+    }
+
+    vein brush_like(tl: stone) -> bool {
+        return tl == app.T_BRUSH || tl == app.T_ERASER || tl == app.T_MULTIHAND || tl == app.T_CALLIGRAPHY || tl == app.T_PATCH;
+    }
+
+    // ── ferramenta: smart patch (preenche com a media do anel em volta) ──
+    vein patch(x: crystal, y: crystal) -> void {
+        forge r = sys.maxf(brush.size / 2.0, 1.0);
+        forge b = doc.cur();
+        forge w = doc.width;
+        forge h = doc.height;
+        forge sa = 0;
+        forge sr = 0;
+        forge sg = 0;
+        forge sb = 0;
+        forge n = 0;
+        forge k = 0;
+        while (k < 24) {
+            forge a = k * sys.PI / 12.0;
+            forge px = (x + cos(a) * r * 1.35) as stone;
+            forge py = (y + sin(a) * r * 1.35) as stone;
+            if (px >= 0 && py >= 0 && px < w && py < h) {
+                forge p = sys.rd32(b, py * w + px);
+                sa = sa + color.a(p); sr = sr + color.r(p); sg = sg + color.g(p); sb = sb + color.b(p);
+                n++;
+            }
+            k++;
+        }
+        if (n == 0) { return; }
+        forge keep = brush.col;
+        forge ke = brush.eraser;
+        brush.col = color.argb(sa / n, sr / n, sg / n, sb / n);
+        brush.eraser = false;
+        brush.stamp(x, y, 1.0);
+        brush.col = keep;
+        brush.eraser = ke;
+    }
+
+    // ── transformar: escala + rotacao da camada ativa em torno do centro ──
+    vein apply_transform() -> void {
+        if (sys.absf(tf_scale - 1.0) < 0.001 && sys.absf(tf_rot) < 0.001) { return; }
+        history.push();
+        forge w = doc.width;
+        forge h = doc.height;
+        forge src = doc.cur();
+        forge dst = sys.zalloc(doc.bytes());
+        forge cx = w / 2.0;
+        forge cy = h / 2.0;
+        forge a = tf_rot * sys.PI / 180.0;
+        forge cs = cos(a);
+        forge sn = sin(a);
+        forge y = 0;
+        while (y < h) {
+            forge x = 0;
+            while (x < w) {
+                forge dx = (x + 0.5 - cx) / tf_scale;
+                forge dy = (y + 0.5 - cy) / tf_scale;
+                forge fx = dx * cs + dy * sn + cx - 0.5;
+                forge fy = 0.0 - dx * sn + dy * cs + cy - 0.5;
+                if (fx > -1.0 && fy > -1.0 && fx < w && fy < h) {
+                    forge x0 = sys.floori(fx);
+                    forge y0 = sys.floori(fy);
+                    forge tx = fx - x0;
+                    forge ty = fy - y0;
+                    forge p00 = _px(src, w, h, x0, y0);
+                    forge p10 = _px(src, w, h, x0 + 1, y0);
+                    forge p01 = _px(src, w, h, x0, y0 + 1);
+                    forge p11 = _px(src, w, h, x0 + 1, y0 + 1);
+                    sys.wr32(dst, y * w + x, color.lerp(color.lerp(p00, p10, tx), color.lerp(p01, p11, tx), ty));
+                }
+                x++;
+            }
+            y++;
+        }
+        sys.free(src);
+        doc.L_px[doc.active] = dst;
+        doc.touch_all();
+        app.set_status("Transformação aplicada (" + sys.roundi(tf_scale * 100.0) + "%, " + sys.ftos(tf_rot, 1) + "°)");
+        tf_scale = 1.0;
+        tf_rot = 0.0;
+    }
+
+    vein _px(b: stone, w: stone, h: stone, x: stone, y: stone) -> stone {
+        if (x < 0 || y < 0 || x >= w || y >= h) { return 0; }
+        return sys.rd32(b, y * w + x);
+    }
+
+    vein load_reference(px: crystal, py: crystal) -> void {
+        forge p = dialogs.pick_open("Imagem de Referência", "Imagens", image.READ_EXT);
+        if (sys.len(p) == 0) { return; }
+        forge b = io.load_image(p);
+        if (b == 0) { app.set_status("Erro na referência: " + io.last_error); return; }
+        sys.free(ref_buf);
+        ref_buf = b;
+        ref_w = io.img_w;
+        ref_h = io.img_h;
+        ref_x = px;
+        ref_y = py;
+        app.set_status("Imagem de referência: " + sys.basename(p) + " (arraste para mover)");
+    }
+
+    vein finish_poly() -> void {
+        forge n = ofs_array_len(PX);
+        if (app.tool == app.T_POLYGON && n >= 3) {
+            history.push();
+            shapes.polygon(PX, PY, app.cur_color(), sys.minf(brush.size, 5.0), app.shape_filled);
+            app.set_status("Polígono desenhado");
+        } else if (app.tool == app.T_POLYLINE && n >= 2) {
+            history.push();
+            shapes.polyline(PX, PY, app.cur_color(), brush.size);
+            app.set_status("Polilinha desenhada");
+        }
+        PX = [];
+        PY = [];
+    }
+
+    // ── inicio / movimento / fim de um gesto no canvas ──────────────────
+    vein _begin(x: crystal, y: crystal) -> void {
+        forge tl = app.tool;
+        drag_tool = tl;
+        sx = x;
+        sy = y;
+        ex = x;
+        ey = y;
+        move_acc_x = 0.0;
+        move_acc_y = 0.0;
+        text_box = false;
+        if (brush_like(tl)) {
+            history.push();
+            brush.col = app.cur_color();
+            brush.eraser = tl == app.T_ERASER;
+            if (tl == app.T_PATCH) {
+                patch(x, y);
+            } else {
+                brush.stroke_begin(tl == app.T_MULTIHAND, app.symmetry);
+                brush.stroke_add(x, y);
+            }
+        } else if (tl == app.T_MOVE || tl == app.T_TRANSFORM) {
+            history.push();
+        } else if (tl == app.T_FILL) {
+            history.push();
+            fill.flood(x as stone, y as stone, app.cur_color(), app.tolerance);
+        } else if (tl == app.T_SAMPLER) {
+            forge c = shapes.sample(x as stone, y as stone);
+            if (c >= 0) { app.fg = c | 4278190080; }
+        } else if (tl == app.T_POLYGON || tl == app.T_POLYLINE) {
+            if (gui.dbl && ofs_array_len(PX) >= 2) { finish_poly(); } else { ofs_array_push(PX, x); ofs_array_push(PY, y); }
+        } else if (tl == app.T_WAND) {
+            fill.select_contiguous(x as stone, y as stone, app.tolerance);
+            app.set_status("Seleção contígua criada");
+        } else if (tl == app.T_ZOOM) {
+            if (gui.shift()) { zoom_at(0.8, gui.mx, gui.my); } else { zoom_at(1.25, gui.mx, gui.my); }
+        } else if (tl == app.T_REF) {
+            if (ref_buf != 0 && x >= ref_x && y >= ref_y && x < ref_x + ref_w && y < ref_y + ref_h) {
+                ref_drag = true;
+            } else {
+                gui.down = false;
+                load_reference(x, y);
+            }
+        } else if (tl == app.T_TEXT) {
+            forge hit = text.hit(x, y);
+            if (hit >= 0) {
+                doc.active_text = hit;
+            } else {
+                text_box = true;
+            }
+        }
+    }
+
+    vein _move(x: crystal, y: crystal) -> void {
+        forge tl = drag_tool;
+        forge px = ex;
+        forge py = ey;
+        ex = x;
+        ey = y;
+        if (brush_like(tl)) {
+            if (tl == app.T_PATCH) {
+                forge dx = x - px;
+                forge dy = y - py;
+                forge d = sys.sqrt(dx * dx + dy * dy);
+                forge stp = sys.maxf(brush.size * 0.25, 1.0);
+                forge n = sys.maxi(sys.ceili(d / stp), 1);
+                forge i = 1;
+                while (i <= n) { patch(px + dx * i / n, py + dy * i / n); i++; }
+            } else {
+                brush.stroke_add(x, y);
+            }
+        } else if (tl == app.T_MOVE || tl == app.T_TRANSFORM) {
+            move_acc_x = move_acc_x + (x - px);
+            move_acc_y = move_acc_y + (y - py);
+            forge mxi = move_acc_x as stone;
+            forge myi = move_acc_y as stone;
+            if (mxi != 0 || myi != 0) {
+                doc.translate_active(mxi, myi);
+                move_acc_x = move_acc_x - mxi;
+                move_acc_y = move_acc_y - myi;
+            }
+        } else if (tl == app.T_SAMPLER) {
+            forge c = shapes.sample(x as stone, y as stone);
+            if (c >= 0) { app.fg = c | 4278190080; }
+        } else if (tl == app.T_REF && ref_drag) {
+            ref_x = ref_x + (x - px);
+            ref_y = ref_y + (y - py);
+        }
+    }
+
+    vein _end() -> void {
+        forge tl = drag_tool;
+        forge a = app.cur_color();
+        if (brush_like(tl) && tl != app.T_PATCH) {
+            brush.stroke_end();
+        } else if (tl == app.T_LINE) {
+            history.push();
+            shapes.line(sx, sy, ex, ey, a, brush.size);
+        } else if (tl == app.T_RECT) {
+            history.push();
+            shapes.rect(sx, sy, ex, ey, a, sys.minf(brush.size, 5.0), app.shape_filled);
+        } else if (tl == app.T_ELLIPSE) {
+            history.push();
+            shapes.ellipse((sx + ex) / 2.0, (sy + ey) / 2.0, sys.absf(ex - sx) / 2.0, sys.absf(ey - sy) / 2.0, a, sys.minf(brush.size, 5.0), app.shape_filled);
+        } else if (tl == app.T_GRADIENT) {
+            history.push();
+            shapes.gradient(sx, sy, ex, ey, a, app.bg);
+        } else if (tl == app.T_CROP) {
+            forge x0 = sys.floori(sys.minf(sx, ex));
+            forge y0 = sys.floori(sys.minf(sy, ey));
+            forge nw = sys.ceili(sys.absf(sx - ex));
+            forge nh = sys.ceili(sys.absf(sy - ey));
+            if (nw > 10 && nh > 10) {
+                history.push();
+                doc.crop(sys.maxi(x0, 0), sys.maxi(y0, 0), sys.mini(nw, doc.width - sys.maxi(x0, 0)), sys.mini(nh, doc.height - sys.maxi(y0, 0)));
+                app.fitted = false;
+                app.pan_x = 0.0;
+                app.pan_y = 0.0;
+                app.set_status("Canvas recortado para " + doc.width + "x" + doc.height);
+            }
+        } else if (tl == app.T_RECTSEL) {
+            if (sys.absf(ex - sx) < 3.0 && sys.absf(ey - sy) < 3.0) {
+                doc.clear_selection();
+                app.set_status("Seleção removida (desmarcado)");
+            } else {
+                doc.select_rect(sx as stone, sy as stone, ex as stone, ey as stone);
+                app.set_status("Seleção retangular criada");
+            }
+        } else if (tl == app.T_ELLSEL) {
+            forge rx = sys.absf(ex - sx) / 2.0;
+            forge ry = sys.absf(ey - sy) / 2.0;
+            if (rx < 3.0 && ry < 3.0) {
+                doc.clear_selection();
+                app.set_status("Seleção removida (desmarcado)");
+            } else {
+                doc.select_ellipse((sx + ex) / 2.0, (sy + ey) / 2.0, rx, ry);
+                app.set_status("Seleção elíptica criada");
+            }
+        } else if (tl == app.T_MEASURE) {
+            forge dx = ex - sx;
+            forge dy = ey - sy;
+            app.set_status("Medição: Distância = " + sys.ftos(sys.sqrt(dx * dx + dy * dy), 1) + " px, Ângulo = " + sys.ftos(atan2(dy, dx) * 180.0 / sys.PI, 1) + "°");
+        } else if (tl == app.T_TEXT && text_box) {
+            forge mnx = sys.minf(sx, ex);
+            forge mny = sys.minf(sy, ey);
+            forge bw = sys.absf(ex - sx);
+            forge bh = sys.absf(ey - sy);
+            forge k = -1;
+            if (bw < 4.0 && bh < 4.0) {
+                k = doc.add_text("", sx, sy, -1.0, -1.0);
+            } else {
+                k = doc.add_text("", mnx, mny, sys.maxf(bw, 50.0), sys.maxf(bh, 30.0));
+            }
+            doc.T_size[k] = app.text_size;
+            doc.T_family[k] = app.text_family;
+            doc.T_color[k] = app.fg | 4278190080;
+            doc.T_opacity[k] = app.opacity;
+            doc.T_bold[k] = app.text_bold as stone;
+            doc.T_italic[k] = app.text_italic as stone;
+            doc.T_shadow[k] = app.text_shadow as stone;
+            doc.T_align[k] = app.text_align;
+            app.set_status("Objeto de texto criado: digite o texto (Esc termina)");
+        }
+        ref_drag = false;
+        drag_tool = -1;
+        text_box = false;
+    }
+
+    vein input() -> void {
+        _fit();
+        _origin();
+        forge inside = gui.over(app.vx, app.vy, app.vw, app.vh);
+        forge space = false;
+        if (!gui.editing() && !(doc.active_text >= 0 && app.tool == app.T_TEXT)) {
+            if (inside || panning) { space = gfx.key_down(32); }
+        }
+        // zoom com a roda
+        if (inside && gui.wheel != 0) {
+            forge f = 1.15;
+            if (gui.wheel > 0) { f = 1.0 / 1.15; }
+            zoom_at(f, gui.mx, gui.my);
+            gui.wheel = 0;
+            _origin();
+        }
+        // pan: botao do meio, Espaco + arrasto, ou ferramenta Pan
+        forge want_pan = gui.mdown || (space && gui.down) || (app.tool == app.T_PAN && gui.down && (panning || inside));
+        if (want_pan && !dragging) {
+            if (!panning) {
+                panning = true;
+                last_mx = gui.mx;
+                last_my = gui.my;
+            }
+            app.pan_x = app.pan_x + (gui.mx - last_mx);
+            app.pan_y = app.pan_y + (gui.my - last_my);
+            last_mx = gui.mx;
+            last_my = gui.my;
+            _origin();
+            if (gui.pressed) { gui.eat(); }
+            return;
+        }
+        panning = false;
+        // menu de contexto (paleta rapida)
+        if (inside && gui.rpressed && !dragging) {
+            dialogs.palette_x = gui.mx;
+            dialogs.palette_y = gui.my;
+            app.modal = 4;
+            gui.eat();
+            return;
+        }
+        if (inside && gui.pressed && !dragging && app.tool != app.T_PAN) {
+            dragging = true;
+            gui.eat();
+            _begin(to_doc_x(gui.press_x), to_doc_y(gui.press_y));
+        }
+        if (dragging) {
+            forge i = 0;
+            forge n = ofs_array_len(gui.PX);
+            while (i < n) {
+                _move(to_doc_x(gui.PX[i]), to_doc_y(gui.PY[i]));
+                i++;
+            }
+            if (n == 0 && gui.mx >= 0) { ex = to_doc_x(gui.mx); ey = to_doc_y(gui.my); }
+            if (!gui.down) {
+                _end();
+                dragging = false;
+            }
+            app.need_redraw = true;
+        }
+    }
+
+    // ── desenho ─────────────────────────────────────────────────────────
+    forge _col: stone = 0;
+    forge _col_n: stone = 0;
+
+    vein _blit_doc() -> void {
+        forge comp = doc.render();
+        forge W = gfx.W;
+        forge dw = doc.width;
+        forge dh = doc.height;
+        forge z = app.zoom;
+        forge sx0 = app.vx;
+        forge sy0 = app.vy;
+        forge sx1 = app.vx + app.vw;
+        forge sy1 = app.vy + app.vh;
+        forge scrb = 0;
+        fracture { scrb = gfx.scr.buffer as stone; }
+        forge work = gui.C_work | 4278190080;
+        // tabela de colunas: indice x do documento (-1 fora)
+        if (_col_n < app.vw) {
+            sys.free(_col);
+            _col = sys.alloc(app.vw * 8 + 8);
+            _col_n = app.vw;
+        }
+        forge x = sx0;
+        while (x < sx1) {
+            forge d = sys.floori((x - ox) / z);
+            if (d < 0 || d >= dw) { d = -1; }
+            sys.wr64(_col, x - sx0, d);
+            x++;
+        }
+        forge checker = app.checker;
+        forge y = sy0;
+        while (y < sy1) {
+            forge dy = sys.floori((y - oy) / z);
+            forge base = y * W;
+            if (dy < 0 || dy >= dh) {
+                x = sx0;
+                while (x < sx1) { sys.wr32(scrb, base + x, work); x++; }
+            } else {
+                forge row = dy * dw;
+                forge cy = ((y - (oy as stone)) / 8) % 2;
+                x = sx0;
+                while (x < sx1) {
+                    forge dx = sys.rd64(_col, x - sx0);
+                    if (dx < 0) {
+                        sys.wr32(scrb, base + x, work);
+                    } else {
+                        forge p = sys.rd32(comp, row + dx);
+                        forge a = (p >> 24) & 255;
+                        if (a == 255) {
+                            sys.wr32(scrb, base + x, p | 4278190080);
+                        } else {
+                            forge bgc = 16777215;
+                            if (checker) {
+                                if ((((x - (ox as stone)) / 8) % 2) == cy) { bgc = 11842740; } else { bgc = 14474460; }
+                            }
+                            if (a == 0) {
+                                sys.wr32(scrb, base + x, bgc | 4278190080);
+                            } else {
+                                forge inv = 255 - a;
+                                forge r = (((p >> 16) & 255) * a + ((bgc >> 16) & 255) * inv) / 255;
+                                forge g = (((p >> 8) & 255) * a + ((bgc >> 8) & 255) * inv) / 255;
+                                forge b = ((p & 255) * a + (bgc & 255) * inv) / 255;
+                                sys.wr32(scrb, base + x, 4278190080 | (r << 16) | (g << 8) | b);
+                            }
+                        }
+                    }
+                    x++;
+                }
+            }
+            y++;
+        }
+    }
+
+    // desenha um buffer RGBA do documento (texto, referencia) por cima, com alfa extra
+    vein _overlay_buf(b: stone, bw: stone, bh: stone, dx0: crystal, dy0: crystal, alpha: crystal) -> void {
+        forge z = app.zoom;
+        forge x0 = sys.maxi(sys.floori(to_scr_x(dx0)), gfx.cx0);
+        forge y0 = sys.maxi(sys.floori(to_scr_y(dy0)), gfx.cy0);
+        forge x1 = sys.mini(sys.ceili(to_scr_x(dx0 + bw)), gfx.cx1);
+        forge y1 = sys.mini(sys.ceili(to_scr_y(dy0 + bh)), gfx.cy1);
+        forge y = y0;
+        while (y < y1) {
+            forge sy = sys.floori((y - oy) / z - dy0);
+            if (sy >= 0 && sy < bh) {
+                forge x = x0;
+                while (x < x1) {
+                    forge sxp = sys.floori((x - ox) / z - dx0);
+                    if (sxp >= 0 && sxp < bw) {
+                        forge p = sys.rd32(b, sy * bw + sxp);
+                        forge a = (((p >> 24) & 255) * alpha) as stone;
+                        if (a > 0) { canvas.blend_pixel(gfx.scr, x, y, p & 16777215, a); }
+                    }
+                    x++;
+                }
+            }
+            y++;
+        }
+    }
+
+    // cache dos textos renderizados (assinatura -> buffer)
+    forge TC_sig: Array<obsidian> = [];
+    forge TC_buf: Array<stone> = [];
+    forge TC_x: Array<stone> = [];
+    forge TC_y: Array<stone> = [];
+    forge TC_w: Array<stone> = [];
+    forge TC_h: Array<stone> = [];
+
+    vein _sig(t: stone) -> obsidian {
+        return doc.T_text[t] + "|" + doc.T_x[t] + "|" + doc.T_y[t] + "|" + doc.T_w[t] + "|" + doc.T_h[t] + "|" + doc.T_family[t] + "|" + doc.T_size[t] + "|" + doc.T_color[t] + "|" + doc.T_bold[t] + doc.T_italic[t] + doc.T_shadow[t] + doc.T_align[t] + "|" + doc.T_spacing[t] + "|" + doc.T_lineh[t] + "|" + doc.T_opacity[t] + "|" + doc.T_rot[t];
+    }
+
+    vein _texts() -> void {
+        forge n = doc.text_count();
+        while (ofs_array_len(TC_sig) < n) {
+            ofs_array_push(TC_sig, "");
+            ofs_array_push(TC_buf, 0);
+            ofs_array_push(TC_x, 0);
+            ofs_array_push(TC_y, 0);
+            ofs_array_push(TC_w, 0);
+            ofs_array_push(TC_h, 0);
+        }
+        forge t = 0;
+        while (t < n) {
+            if (doc.T_visible[t] != 0) {
+                forge s = _sig(t);
+                if (!sys.eq(s, TC_sig[t])) {
+                    sys.free(TC_buf[t]);
+                    text.render(t);
+                    TC_buf[t] = text.out_buf;
+                    TC_x[t] = text.out_x;
+                    TC_y[t] = text.out_y;
+                    TC_w[t] = text.out_w;
+                    TC_h[t] = text.out_h;
+                    TC_sig[t] = s;
+                    text.out_buf = 0;
+                }
+                _overlay_buf(TC_buf[t], TC_w[t], TC_h[t], TC_x[t] * 1.0, TC_y[t] * 1.0, 1.0);
+                if (app.tool == app.T_TEXT) {
+                    text.measure(t);
+                    forge c = 41215;
+                    forge lw = 1.0;
+                    if (t == doc.active_text) { c = color.rgb(gui.C_accent); lw = 1.5; }
+                    gfx.rframe(sys.floori(to_scr_x(doc.T_x[t])) - 2, sys.floori(to_scr_y(doc.T_y[t])) - 2,
+                        sys.ceili(text.box_w * app.zoom) + 4, sys.ceili(text.box_h * app.zoom) + 4, 2, lw, c);
+                    if (t == doc.active_text && (sys.now_ms() / 500) % 2 == 0) {
+                        gfx.rect(sys.floori(to_scr_x(doc.T_x[t] + text.box_w)) + 1, sys.floori(to_scr_y(doc.T_y[t])), 2, sys.ceili(doc.T_size[t] * app.zoom), c);
+                    }
+                }
+            }
+            t++;
+        }
+    }
+
+    vein _ants_rect(x0: crystal, y0: crystal, x1: crystal, y1: crystal) -> void {
+        forge ph = (sys.now_ms() / 80) % 10;
+        forge a = to_scr_x(x0) as stone;
+        forge b = to_scr_y(y0) as stone;
+        forge c = to_scr_x(x1) as stone;
+        forge d = to_scr_y(y1) as stone;
+        gfx.dashed(a, b, c, b, ph);
+        gfx.dashed(c, b, c, d, ph);
+        gfx.dashed(c, d, a, d, ph);
+        gfx.dashed(a, d, a, b, ph);
+    }
+
+    vein _ants_ellipse(cx: crystal, cy: crystal, rx: crystal, ry: crystal) -> void {
+        forge ph = (sys.now_ms() / 80) % 10;
+        forge scx = to_scr_x(cx);
+        forge scy = to_scr_y(cy);
+        forge srx = rx * app.zoom;
+        forge sry = ry * app.zoom;
+        forge n = sys.maxi(((srx + sry) * 1.5) as stone, 24);
+        forge i = 0;
+        while (i < n) {
+            forge a0 = i * 2.0 * sys.PI / n;
+            forge a1 = (i + 1) * 2.0 * sys.PI / n;
+            gfx.dashed((scx + cos(a0) * srx) as stone, (scy + sin(a0) * sry) as stone, (scx + cos(a1) * srx) as stone, (scy + sin(a1) * sry) as stone, ph + i * 3);
+            i++;
+        }
+    }
+
+    // borda de uma mascara livre: pixels da tela cujo pixel do documento esta
+    // selecionado e algum vizinho nao
+    vein _ants_mask() -> void {
+        forge ph = (sys.now_ms() / 80) % 10;
+        forge z = app.zoom;
+        forge x0 = sys.maxi(sys.floori(to_scr_x(doc.sel_x0 * 1.0)) - 1, app.vx);
+        forge y0 = sys.maxi(sys.floori(to_scr_y(doc.sel_y0 * 1.0)) - 1, app.vy);
+        forge x1 = sys.mini(sys.ceili(to_scr_x(doc.sel_x1 * 1.0)) + 1, app.vx + app.vw);
+        forge y1 = sys.mini(sys.ceili(to_scr_y(doc.sel_y1 * 1.0)) + 1, app.vy + app.vh);
+        forge y = y0;
+        while (y < y1) {
+            forge dy = sys.floori((y - oy) / z);
+            forge x = x0;
+            while (x < x1) {
+                forge dx = sys.floori((x - ox) / z);
+                if (doc.sel != 0 && dx >= 0 && dy >= 0 && dx < doc.width && dy < doc.height) {
+                    if (sys.rd8(doc.sel, dy * doc.width + dx) != 0) {
+                        forge e = false;
+                        forge ldx = sys.floori((x - 1 - ox) / z);
+                        forge rdx = sys.floori((x + 1 - ox) / z);
+                        forge udy = sys.floori((y - 1 - oy) / z);
+                        forge bdy = sys.floori((y + 1 - oy) / z);
+                        if (!doc.selected(ldx, dy) || !doc.selected(rdx, dy) || !doc.selected(dx, udy) || !doc.selected(dx, bdy)) { e = true; }
+                        if (e) {
+                            if (((x + y + ph) / 4) % 2 == 0) { gfx.px(x, y, 0); } else { gfx.px(x, y, 16777215); }
+                        }
+                    }
+                }
+                x++;
+            }
+            y++;
+        }
+    }
+
+    vein _pill(x: stone, y: stone, s: obsidian) -> void {
+        forge w = gfx.tw(s, 12) + 16;
+        gfx.rrect(x, y, w, 22, 11, color.argb(215, 20, 22, 28));
+        gfx.text(x + 8, y + 4, s, 12, 16777215);
+    }
+
+    vein draw() -> void {
+        _origin();
+        gfx.clip(app.vx, app.vy, app.vw, app.vh);
+        _blit_doc();
+        // moldura do documento
+        gfx.frame(sys.floori(ox) - 1, sys.floori(oy) - 1, sys.ceili(doc.width * app.zoom) + 2, sys.ceili(doc.height * app.zoom) + 2, color.rgb(gui.C_line));
+        if (ref_buf != 0) { _overlay_buf(ref_buf, ref_w, ref_h, ref_x, ref_y, ref_op); }
+        _texts();
+        // selecao
+        if (doc.sel != 0) {
+            if (doc.sel_kind == 1) { _ants_rect(doc.sel_x0 * 1.0, doc.sel_y0 * 1.0, doc.sel_x1 * 1.0, doc.sel_y1 * 1.0); }
+            else if (doc.sel_kind == 2) { _ants_ellipse((doc.sel_x0 + doc.sel_x1) / 2.0, (doc.sel_y0 + doc.sel_y1) / 2.0, (doc.sel_x1 - doc.sel_x0) / 2.0, (doc.sel_y1 - doc.sel_y0) / 2.0); }
+            else { _ants_mask(); }
+            app.need_redraw = true;
+        }
+        // pre-visualizacao do arrasto
+        forge accent = color.rgb(gui.C_accent);
+        if (dragging) {
+            forge a = to_scr_x(sx);
+            forge b = to_scr_y(sy);
+            forge c = to_scr_x(ex);
+            forge d = to_scr_y(ey);
+            forge col = app.cur_color();
+            if (drag_tool == app.T_LINE) {
+                gfx.line(a, b, c, d, sys.maxf(brush.size * app.zoom, 1.0), col);
+            } else if (drag_tool == app.T_RECT) {
+                if (app.shape_filled) { gfx.rect(sys.minf(a, c) as stone, sys.minf(b, d) as stone, sys.absf(c - a) as stone, sys.absf(d - b) as stone, col); }
+                else { gfx.rframe(sys.minf(a, c) as stone, sys.minf(b, d) as stone, sys.absf(c - a) as stone, sys.absf(d - b) as stone, 0, sys.maxf(sys.minf(brush.size, 5.0) * app.zoom, 1.0), col); }
+            } else if (drag_tool == app.T_ELLIPSE) {
+                _ants_ellipse((sx + ex) / 2.0, (sy + ey) / 2.0, sys.absf(ex - sx) / 2.0, sys.absf(ey - sy) / 2.0);
+            } else if (drag_tool == app.T_GRADIENT) {
+                gfx.line(a, b, c, d, 2.0, accent);
+                gfx.circle(a, b, 5.0, color.rgb(app.fg));
+                gfx.circle(c, d, 5.0, color.rgb(app.bg));
+            } else if (drag_tool == app.T_CROP) {
+                forge l = sys.minf(a, c) as stone;
+                forge tp = sys.minf(b, d) as stone;
+                forge r = sys.maxf(a, c) as stone;
+                forge bt = sys.maxf(b, d) as stone;
+                forge dim = color.argb(130, 0, 0, 0);
+                gfx.rect(app.vx, app.vy, app.vw, tp - app.vy, dim);
+                gfx.rect(app.vx, bt, app.vw, app.vy + app.vh - bt, dim);
+                gfx.rect(app.vx, tp, l - app.vx, bt - tp, dim);
+                gfx.rect(r, tp, app.vx + app.vw - r, bt - tp, dim);
+                gfx.frame(l, tp, r - l, bt - tp, 16777215);
+                _pill(r + 6, bt + 6, "" + sys.ceili(sys.absf(ex - sx)) + " × " + sys.ceili(sys.absf(ey - sy)));
+            } else if (drag_tool == app.T_RECTSEL) {
+                _ants_rect(sys.minf(sx, ex), sys.minf(sy, ey), sys.maxf(sx, ex), sys.maxf(sy, ey));
+            } else if (drag_tool == app.T_ELLSEL) {
+                _ants_ellipse((sx + ex) / 2.0, (sy + ey) / 2.0, sys.absf(ex - sx) / 2.0, sys.absf(ey - sy) / 2.0);
+            } else if (drag_tool == app.T_MEASURE) {
+                gfx.line(a, b, c, d, 1.5, 16766720);
+                gfx.circle(a, b, 3.0, 16766720);
+                gfx.circle(c, d, 3.0, 16766720);
+                forge dx = ex - sx;
+                forge dy = ey - sy;
+                _pill(c as stone + 10, d as stone + 10, sys.ftos(sys.sqrt(dx * dx + dy * dy), 1) + " px  " + sys.ftos(atan2(dy, dx) * 180.0 / sys.PI, 1) + "°");
+            } else if (drag_tool == app.T_TEXT && text_box) {
+                forge l2 = sys.minf(a, c) as stone;
+                forge t2 = sys.minf(b, d) as stone;
+                gfx.rect(l2, t2, sys.absf(c - a) as stone, sys.absf(d - b) as stone, color.argb(30, 0, 160, 255));
+                gfx.rframe(l2, t2, sys.absf(c - a) as stone, sys.absf(d - b) as stone, 2, 1.5, 41215);
+            }
+        }
+        // poligono em construcao
+        forge np = ofs_array_len(PX);
+        if (np > 0) {
+            forge i = 0;
+            while (i < np) {
+                forge qx = to_scr_x(PX[i]);
+                forge qy = to_scr_y(PY[i]);
+                if (i + 1 < np) { gfx.line(qx, qy, to_scr_x(PX[i + 1]), to_scr_y(PY[i + 1]), 1.5, accent); }
+                gfx.circle(qx, qy, 4.0, 16777215);
+                gfx.circle(qx, qy, 2.5, accent);
+                i++;
+            }
+            if (gui.mx >= app.vx) { gfx.line(to_scr_x(PX[np - 1]), to_scr_y(PY[np - 1]), gui.mx * 1.0, gui.my * 1.0, 1.0, color.argb(160, 255, 255, 255)); }
+            _pill(app.vx + 10, app.vy + 10, "Pontos: " + np + "  (Enter/duplo clique finaliza, Esc cancela)");
+        }
+        // pre-visualizacao do transformar (contorno escalado/rotacionado)
+        if (app.tool == app.T_TRANSFORM && (sys.absf(tf_scale - 1.0) > 0.001 || sys.absf(tf_rot) > 0.001)) {
+            forge cxs = to_scr_x(doc.width / 2.0);
+            forge cys = to_scr_y(doc.height / 2.0);
+            forge hw = doc.width * app.zoom * tf_scale / 2.0;
+            forge hh = doc.height * app.zoom * tf_scale / 2.0;
+            forge ar = tf_rot * sys.PI / 180.0;
+            forge cs = cos(ar);
+            forge sn = sin(ar);
+            forge xs: Array<crystal> = [0.0 - hw, hw, hw, 0.0 - hw];
+            forge ys: Array<crystal> = [0.0 - hh, 0.0 - hh, hh, hh];
+            forge k = 0;
+            while (k < 4) {
+                forge j = (k + 1) % 4;
+                gfx.line(cxs + xs[k] * cs - ys[k] * sn, cys + xs[k] * sn + ys[k] * cs, cxs + xs[j] * cs - ys[j] * sn, cys + xs[j] * sn + ys[j] * cs, 1.5, accent);
+                k++;
+            }
+        }
+        // cursor do pincel
+        if (brush_like(app.tool) && gui.over(app.vx, app.vy, app.vw, app.vh) && app.modal == 0 && app.menu_open < 0) {
+            forge r = brush.size * app.zoom / 2.0;
+            gfx.ring(gui.mx * 1.0, gui.my * 1.0, sys.maxf(r, 1.5), 1.0, 0);
+            gfx.ring(gui.mx * 1.0, gui.my * 1.0, sys.maxf(r - 1.0, 1.0), 1.0, 16777215);
+            if (!app.crosshair_alt || gui.alt()) {
+                gfx.rect(gui.mx - 5, gui.my, 11, 1, 16777215);
+                gfx.rect(gui.mx, gui.my - 5, 1, 11, 16777215);
+            }
+        }
+        gfx.unclip();
+    }
+}

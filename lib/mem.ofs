@@ -1,0 +1,105 @@
+// lib/mem — memoria crua para as bibliotecas de lib/ (independente do app).
+// Enderecos sao stone; os blocos vem do ofs_alloc do runtime.
+claim rift
+
+extern vein ofs_alloc(size: stone) -> *stone
+extern vein ofs_free(ptr: *stone) -> void
+extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
+extern vein memset(dst: *stone, c: i32, size: stone) -> *stone
+extern vein fopen(path: obsidian, mode: obsidian) -> *stone
+extern vein fclose(f: *stone) -> i32
+extern vein fread(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
+extern vein fwrite(buf: *stone, sz: stone, n: stone, f: *stone) -> stone
+extern vein fseek(f: *stone, offset: stone, whence: i32) -> i32
+extern vein ftell(f: *stone) -> stone
+
+namespace mem {
+    vein alloc(n: stone) -> stone {
+        forge p: *stone = ofs_alloc(n + 8);
+        fracture { return p as stone; }
+    }
+    vein zalloc(n: stone) -> stone {
+        forge p: *stone = ofs_alloc(n + 8);
+        memset(p, 0 as i32, n + 8);
+        fracture { return p as stone; }
+    }
+    vein free(a: stone) -> void {
+        if (a == 0) { return; }
+        fracture { ofs_free(a as *stone); }
+    }
+    vein copy(dst: stone, src: stone, n: stone) -> void {
+        if (n <= 0) { return; }
+        fracture { memcpy(dst as *stone, src as *stone, n); }
+    }
+    vein set(dst: stone, v: stone, n: stone) -> void {
+        if (n <= 0) { return; }
+        fracture { memset(dst as *stone, (v & 255) as i32, n); }
+    }
+    vein rd8(b: stone, i: stone) -> stone {
+        forge v = 0;
+        fracture {
+            forge p: *u8 = (b + i) as *u8;
+            v = (*p) as stone;
+        }
+        return v & 255;
+    }
+    vein wr8(b: stone, i: stone, v: stone) -> void {
+        fracture {
+            forge p: *u8 = (b + i) as *u8;
+            *p = (v & 255) as u8;
+        }
+    }
+    vein rd32(b: stone, i: stone) -> stone {
+        forge v = 0;
+        fracture {
+            forge p: *u32 = (b + i * 4) as *u32;
+            v = (*p) as stone;
+        }
+        return v;
+    }
+    vein wr32(b: stone, i: stone, v: stone) -> void {
+        fracture {
+            forge p: *u32 = (b + i * 4) as *u32;
+            *p = (v & 4294967295) as u32;
+        }
+    }
+    vein rd64(b: stone, i: stone) -> stone {
+        forge v = 0;
+        fracture {
+            forge p: *stone = (b + i * 8) as *stone;
+            v = *p;
+        }
+        return v;
+    }
+    vein wr64(b: stone, i: stone, v: stone) -> void {
+        fracture {
+            forge p: *stone = (b + i * 8) as *stone;
+            *p = v;
+        }
+    }
+
+    // le o arquivo inteiro; 0 se falhar; tamanho em mem.last_len
+    forge last_len: stone = 0;
+    vein read_file(path: obsidian) -> stone {
+        last_len = 0;
+        forge f = fopen(path, "rb");
+        if (f == null) { return 0; }
+        fseek(f, 0, 2 as i32);
+        forge n = ftell(f);
+        fseek(f, 0, 0 as i32);
+        forge b = alloc(n + 1);
+        fracture { fread(b as *stone, 1, n, f); }
+        fclose(f);
+        wr8(b, n, 0);
+        last_len = n;
+        return b;
+    }
+    vein write_file(path: obsidian, b: stone, n: stone) -> bool {
+        forge f = fopen(path, "wb");
+        if (f == null) { return false; }
+        forge w = 0;
+        fracture { w = fwrite(b as *stone, 1, n, f); }
+        fclose(f);
+        return w == n;
+    }
+}

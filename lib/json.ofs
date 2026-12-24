@@ -1,0 +1,270 @@
+// lib/json — leitor/escritor JSON minimo em OFS puro.
+//
+//   attach {F:lib/json.ofs}
+//   json.parse(texto)                      // json.ok diz se deu certo; o no 0 e a raiz
+//   forge w = json.get_num(0, "width", 0.0)
+//   forge camadas = json.child(0, "layers")
+//   forge c0 = json.arr_at(camadas, 0)
+//   forge s = "{\"nome\": " + json.str(nome) + "}"   // escrita: json.str escapa o texto
+//
+// Arvore em arrays paralelos (N_kind, N_num, N_str, N_key, N_first, N_next).
+claim rift
+attach {F:mem.ofs}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+extern vein ofs_obsidian_to_crystal(s: obsidian) -> crystal
+
+namespace json {
+    vein _len(s: obsidian) -> stone { return ofs_str_len(s); }
+    vein _ch(s: obsidian, i: stone) -> stone { return ofs_str_char_at(s, i) & 255; }
+    vein _sub(s: obsidian, a: stone, n: stone) -> obsidian {
+        if (n <= 0) { return ""; }
+        return ofs_str_substr(s, a, n);
+    }
+    forge K_NULL: stone = 0;
+    forge K_BOOL: stone = 1;
+    forge K_NUM: stone = 2;
+    forge K_STR: stone = 3;
+    forge K_ARR: stone = 4;
+    forge K_OBJ: stone = 5;
+
+    forge N_kind: Array<stone> = [];
+    forge N_num: Array<crystal> = [];
+    forge N_str: Array<obsidian> = [];
+    forge N_key: Array<obsidian> = [];
+    forge N_first: Array<stone> = [];
+    forge N_next: Array<stone> = [];
+    forge ok: bool = false;
+
+    forge _s: obsidian = "";
+    forge _i: stone = 0;
+    forge _n: stone = 0;
+
+    // ── escrita ─────────────────────────────────────────────────────────
+    vein str(s: obsidian) -> obsidian {
+        forge out = "\"";
+        forge n = _len(s);
+        forge i = 0;
+        forge st = 0;
+        while (i < n) {
+            forge c = _ch(s, i);
+            forge esc = "";
+            if (c == 34) { esc = "\\\""; }
+            else if (c == 92) { esc = "\\\\"; }
+            else if (c == 10) { esc = "\\n"; }
+            else if (c == 13) { esc = "\\r"; }
+            else if (c == 9) { esc = "\\t"; }
+            if (_len(esc) > 0) {
+                out = out + _sub(s, st, i - st) + esc;
+                st = i + 1;
+            }
+            i++;
+        }
+        return out + _sub(s, st, n - st) + "\"";
+    }
+
+    vein bool_s(b: bool) -> obsidian { if (b) { return "true"; } return "false"; }
+
+    // ── leitura ─────────────────────────────────────────────────────────
+    vein _node(k: stone) -> stone {
+        ofs_array_push(N_kind, k);
+        ofs_array_push(N_num, 0.0);
+        ofs_array_push(N_str, "");
+        ofs_array_push(N_key, "");
+        ofs_array_push(N_first, -1);
+        ofs_array_push(N_next, -1);
+        return ofs_array_len(N_kind) - 1;
+    }
+
+    vein _ws() -> void {
+        while (_i < _n && _ch(_s, _i) <= 32) { _i++; }
+    }
+
+    vein _hex(c: stone) -> stone {
+        if (c >= 48 && c <= 57) { return c - 48; }
+        if (c >= 97 && c <= 102) { return c - 87; }
+        if (c >= 65 && c <= 70) { return c - 55; }
+        return 0;
+    }
+
+    vein _utf8(cp: stone) -> obsidian {
+        forge b = mem.zalloc(8);
+        if (cp < 128) { mem.wr8(b, 0, cp); }
+        else if (cp < 2048) { mem.wr8(b, 0, 192 | (cp >> 6)); mem.wr8(b, 1, 128 | (cp & 63)); }
+        else { mem.wr8(b, 0, 224 | (cp >> 12)); mem.wr8(b, 1, 128 | ((cp >> 6) & 63)); mem.wr8(b, 2, 128 | (cp & 63)); }
+        forge s = "";
+        fracture { s = (b as *stone) as obsidian; }
+        return s;
+    }
+
+    vein _string() -> obsidian {
+        _i++;
+        forge out = "";
+        forge st = _i;
+        while (_i < _n) {
+            forge c = _ch(_s, _i);
+            if (c == 34) {
+                out = out + _sub(_s, st, _i - st);
+                _i++;
+                return out;
+            }
+            if (c == 92) {
+                out = out + _sub(_s, st, _i - st);
+                _i++;
+                forge e = _ch(_s, _i);
+                if (e == 110) { out = out + "\n"; }
+                else if (e == 116) { out = out + "\t"; }
+                else if (e == 114) { out = out + "\r"; }
+                else if (e == 117) {
+                    forge cp = (_hex(_ch(_s, _i + 1)) << 12) | (_hex(_ch(_s, _i + 2)) << 8) | (_hex(_ch(_s, _i + 3)) << 4) | _hex(_ch(_s, _i + 4));
+                    out = out + _utf8(cp);
+                    _i = _i + 4;
+                } else { out = out + _sub(_s, _i, 1); }
+                _i++;
+                st = _i;
+            } else {
+                _i++;
+            }
+        }
+        ok = false;
+        return out;
+    }
+
+    vein _value() -> stone {
+        _ws();
+        if (_i >= _n) { ok = false; return _node(K_NULL); }
+        forge c = _ch(_s, _i);
+        if (c == 123) {
+            forge o = _node(K_OBJ);
+            _i++;
+            forge last = -1;
+            _ws();
+            if (_i < _n && _ch(_s, _i) == 125) { _i++; return o; }
+            while (_i < _n && ok) {
+                _ws();
+                if (_ch(_s, _i) != 34) { ok = false; return o; }
+                forge k = _string();
+                _ws();
+                if (_ch(_s, _i) != 58) { ok = false; return o; }
+                _i++;
+                forge v = _value();
+                N_key[v] = k;
+                if (last < 0) { N_first[o] = v; } else { N_next[last] = v; }
+                last = v;
+                _ws();
+                forge d = _ch(_s, _i);
+                _i++;
+                if (d == 125) { return o; }
+                if (d != 44) { ok = false; return o; }
+            }
+            return o;
+        }
+        if (c == 91) {
+            forge a = _node(K_ARR);
+            _i++;
+            forge last2 = -1;
+            _ws();
+            if (_i < _n && _ch(_s, _i) == 93) { _i++; return a; }
+            while (_i < _n && ok) {
+                forge v2 = _value();
+                if (last2 < 0) { N_first[a] = v2; } else { N_next[last2] = v2; }
+                last2 = v2;
+                _ws();
+                forge d2 = _ch(_s, _i);
+                _i++;
+                if (d2 == 93) { return a; }
+                if (d2 != 44) { ok = false; return a; }
+            }
+            return a;
+        }
+        if (c == 34) {
+            forge sn = _node(K_STR);
+            N_str[sn] = _string();
+            return sn;
+        }
+        if (c == 116) { _i = _i + 4; forge t = _node(K_BOOL); N_num[t] = 1.0; return t; }
+        if (c == 102) { _i = _i + 5; return _node(K_BOOL); }
+        if (c == 110) { _i = _i + 4; return _node(K_NULL); }
+        // numero
+        forge st = _i;
+        while (_i < _n) {
+            forge q = _ch(_s, _i);
+            if ((q >= 48 && q <= 57) || q == 45 || q == 43 || q == 46 || q == 101 || q == 69) { _i++; } else { break; }
+        }
+        if (_i == st) { ok = false; _i++; return _node(K_NULL); }
+        forge nn = _node(K_NUM);
+        N_num[nn] = ofs_obsidian_to_crystal(_sub(_s, st, _i - st));
+        return nn;
+    }
+
+    vein parse(text: obsidian) -> void {
+        N_kind = [];
+        N_num = [];
+        N_str = [];
+        N_key = [];
+        N_first = [];
+        N_next = [];
+        _s = text;
+        _i = 0;
+        _n = _len(text);
+        ok = true;
+        _value();
+    }
+
+    vein child(node: stone, key: obsidian) -> stone {
+        if (node < 0 || node >= ofs_array_len(N_kind)) { return -1; }
+        forge c = N_first[node];
+        while (c >= 0) {
+            if (ofs_str_eq(N_key[c], key)) { return c; }
+            c = N_next[c];
+        }
+        return -1;
+    }
+
+    vein get_str(node: stone, key: obsidian, def: obsidian) -> obsidian {
+        forge c = child(node, key);
+        if (c < 0 || N_kind[c] != K_STR) { return def; }
+        return N_str[c];
+    }
+
+    vein get_num(node: stone, key: obsidian, def: crystal) -> crystal {
+        forge c = child(node, key);
+        if (c < 0 || (N_kind[c] != K_NUM && N_kind[c] != K_BOOL)) { return def; }
+        return N_num[c];
+    }
+
+    vein get_bool(node: stone, key: obsidian, def: bool) -> bool {
+        forge c = child(node, key);
+        if (c < 0 || N_kind[c] != K_BOOL) { return def; }
+        return N_num[c] != 0.0;
+    }
+
+    vein arr_len(node: stone) -> stone {
+        if (node < 0) { return 0; }
+        forge n = 0;
+        forge c = N_first[node];
+        while (c >= 0) { n++; c = N_next[c]; }
+        return n;
+    }
+
+    vein arr_at(node: stone, idx: stone) -> stone {
+        if (node < 0) { return -1; }
+        forge c = N_first[node];
+        forge k = 0;
+        while (c >= 0) {
+            if (k == idx) { return c; }
+            k++;
+            c = N_next[c];
+        }
+        return -1;
+    }
+
+    vein num_at(node: stone, idx: stone, def: crystal) -> crystal {
+        forge c = arr_at(node, idx);
+        if (c < 0) { return def; }
+        return N_num[c];
+    }
+}

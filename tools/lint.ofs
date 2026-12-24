@@ -1,0 +1,248 @@
+// tools/lint — acha, antes do llc, dois erros que o ofscc 2.0 deixa passar:
+//   1. chamada a vein inexistente de namespace (`sys.system(...)` sem
+//      `vein system` em `namespace sys`): o typeck aceita e o llc falha
+//      com "use of undefined value";
+//   2. builtin do runtime `ofs_*` usado sem `extern vein`: vira `call ptr`
+//      e gera IR invalido.
+//
+//   OFS_LINT=src/main.ofs ./build/lint     (segue os attach a partir do arquivo)
+//
+// Saida: arquivo:linha: mensagem; codigo 1 se achar algo.
+claim rift
+attach {F:../lib/mem.ofs}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+extern vein ofs_str_eq(a: obsidian, b: obsidian) -> bool
+extern vein ofs_getenv(name: obsidian) -> obsidian
+extern vein ofs_exit(code: stone) -> void
+extern vein realpath(path: obsidian, out: *stone) -> *stone
+
+namespace lint {
+    forge F_path: Array<obsidian> = [];
+    forge D_ns: Array<obsidian> = [];      // nome qualificado "ns.vein" ou "vein"
+    forge NS: Array<obsidian> = [];        // namespaces conhecidos
+    forge EXT: Array<obsidian> = [];       // externs declarados
+    forge problems: stone = 0;
+    // builtins que o llvmgen ja tipa sem extern (medido no OFS 2.0.0); os
+    // outros ofs_* sem extern geram IR invalido
+    forge SAFE: Array<obsidian> = ["ofs_str_len", "ofs_str_char_at", "ofs_str_char_at_known", "ofs_str_substr", "ofs_str_eq",
+        "ofs_str_contains", "ofs_str_concat", "ofs_str_concat_ex", "ofs_stone_to_obsidian", "ofs_crystal_to_obsidian", "ofs_sqrt",
+        "ofs_pow", "ofs_alloc", "ofs_free", "ofs_array_new", "ofs_array_len", "ofs_array_get", "ofs_array_set", "ofs_array_push",
+        "ofs_array_pop", "ofs_array_free", "ofs_arena_open", "ofs_arena_close", "ofs_arena_lift", "ofs_exit"];
+    forge stdlib: obsidian = "";
+
+    vein len(s: obsidian) -> stone { return ofs_str_len(s); }
+    vein ch(s: obsidian, i: stone) -> stone {
+        if (i < 0 || i >= ofs_str_len(s)) { return 0; }
+        return ofs_str_char_at(s, i) & 255;
+    }
+    vein sub(s: obsidian, a: stone, n: stone) -> obsidian {
+        if (n <= 0) { return ""; }
+        return ofs_str_substr(s, a, n);
+    }
+    vein is_id(c: stone) -> bool { return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c == 95; }
+    vein has(a: Array<obsidian>, s: obsidian) -> bool {
+        forge i = 0;
+        while (i < ofs_array_len(a)) {
+            if (ofs_str_eq(a[i], s)) { return true; }
+            i++;
+        }
+        return false;
+    }
+    vein add(a: Array<obsidian>, s: obsidian) -> void { if (!has(a, s)) { ofs_array_push(a, s); } }
+
+    vein real(p: obsidian) -> obsidian {
+        forge buf = mem.zalloc(4200);
+        forge r: *stone = null;
+        fracture { r = realpath(p, buf as *stone); }
+        if (r == null) { return ""; }
+        forge s = "";
+        fracture { s = (buf as *stone) as obsidian; }
+        return s;
+    }
+
+    vein dir_of(p: obsidian) -> obsidian {
+        forge i = len(p) - 1;
+        while (i >= 0 && ch(p, i) != 47) { i--; }
+        if (i < 0) { return "."; }
+        return sub(p, 0, i);
+    }
+
+    vein read(p: obsidian) -> obsidian {
+        forge b = mem.read_file(p);
+        if (b == 0) { return ""; }
+        forge s = "";
+        fracture { s = (b as *stone) as obsidian; }
+        return s;
+    }
+
+    // linha sem comentario e sem o conteudo das strings
+    vein clean(l: obsidian) -> obsidian {
+        forge out = "";
+        forge n = len(l);
+        forge i = 0;
+        forge st = 0;
+        forge inq = false;
+        while (i < n) {
+            forge c = ch(l, i);
+            if (inq) {
+                if (c == 92) { i++; } else if (c == 34) { inq = false; st = i; }
+            } else {
+                if (c == 34) { out = out + sub(l, st, i - st + 1); inq = true; }
+                else if (c == 47 && ch(l, i + 1) == 47) { return out + sub(l, st, i - st); }
+            }
+            i++;
+        }
+        if (inq) { return out; }
+        return out + sub(l, st, n - st);
+    }
+
+    vein word_at(l: obsidian, i0: stone) -> obsidian {
+        forge i = i0;
+        while (i < len(l) && is_id(ch(l, i))) { i++; }
+        return sub(l, i0, i - i0);
+    }
+
+    vein skip_ws(l: obsidian, i0: stone) -> stone {
+        forge i = i0;
+        while (i < len(l) && (ch(l, i) == 32 || ch(l, i) == 9)) { i++; }
+        return i;
+    }
+
+    vein starts(l: obsidian, i: stone, w: obsidian) -> bool {
+        return ofs_str_eq(sub(l, i, len(w)), w) && !is_id(ch(l, i + len(w)));
+    }
+
+    // ── 1a passada: arquivos (seguindo attach) e definicoes ─────────────
+    vein visit(path: obsidian) -> void {
+        forge rp = real(path);
+        if (len(rp) == 0 || has(F_path, rp)) { return; }
+        ofs_array_push(F_path, rp);
+        forge lines = split(read(rp));
+        forge ns = "";
+        forge depth = 0;
+        forge ns_depth = -1;
+        forge k = 0;
+        while (k < ofs_array_len(lines)) {
+            forge l = clean(lines[k]);
+            forge i = skip_ws(l, 0);
+            if (starts(l, i, "attach")) {
+                forge a = i + 6;
+                while (a < len(l) && ch(l, a) != 123) { a++; }
+                forge b = a;
+                while (b < len(l) && ch(l, b) != 125) { b++; }
+                forge t = sub(l, a + 1, b - a - 1);
+                while (len(t) > 0 && ch(t, 0) == 32) { t = sub(t, 1, len(t) - 1); }
+                while (len(t) > 0 && ch(t, len(t) - 1) == 32) { t = sub(t, 0, len(t) - 1); }
+                if (len(t) > 2 && ch(t, 0) == 70 && ch(t, 1) == 58) {
+                    forge rel = sub(t, 2, len(t) - 2);
+                    if (ch(rel, 0) == 47) { visit(rel); }
+                    else if (len(real(dir_of(rp) + "/" + rel)) > 0) { visit(dir_of(rp) + "/" + rel); }
+                    else { visit(stdlib + "/" + rel); }
+                } else if (len(t) > 0) {
+                    forge nm = "";
+                    forge q = 0;
+                    while (q < len(t)) {
+                        if (ch(t, q) == 45) { nm = nm + "_"; } else { nm = nm + sub(t, q, 1); }
+                        q++;
+                    }
+                    if (len(real(stdlib + "/" + nm + ".ofs")) > 0) { visit(stdlib + "/" + nm + ".ofs"); }
+                    else { visit(dir_of(rp) + "/" + nm + ".ofs"); }
+                }
+            } else if (starts(l, i, "namespace")) {
+                ns = word_at(l, skip_ws(l, i + 9));
+                ns_depth = depth;
+                add(NS, ns);
+            } else if (starts(l, i, "extern") || starts(l, i, "rift")) {
+                forge v = i;
+                while (v < len(l) && !starts(l, v, "vein")) { v++; }
+                if (v < len(l)) { add(EXT, word_at(l, skip_ws(l, v + 4))); }
+            } else {
+                forge j = i;
+                if (starts(l, j, "fracture") || starts(l, j, "abyss") || starts(l, j, "bedrock")) { j = skip_ws(l, j + word_len(l, j)); }
+                if (starts(l, j, "vein")) {
+                    forge name = word_at(l, skip_ws(l, j + 4));
+                    if (len(ns) > 0) { add(D_ns, ns + "." + name); } else { add(D_ns, name); }
+                }
+            }
+            depth = depth + count(l, 123) - count(l, 125);
+            if (len(ns) > 0 && depth <= ns_depth) { ns = ""; ns_depth = -1; }
+            k++;
+        }
+    }
+
+    vein word_len(l: obsidian, i: stone) -> stone { return len(word_at(l, i)); }
+
+    vein count(l: obsidian, c: stone) -> stone {
+        forge n = 0;
+        forge i = 0;
+        while (i < len(l)) { if (ch(l, i) == c) { n++; } i++; }
+        return n;
+    }
+
+    vein split(s: obsidian) -> Array<obsidian> {
+        forge out: Array<obsidian> = [];
+        forge st = 0;
+        forge i = 0;
+        forge n = len(s);
+        while (i < n) {
+            if (ch(s, i) == 10) { ofs_array_push(out, sub(s, st, i - st)); st = i + 1; }
+            i++;
+        }
+        ofs_array_push(out, sub(s, st, n - st));
+        return out;
+    }
+
+    // ── 2a passada: chamadas ────────────────────────────────────────────
+    vein check_file(rp: obsidian) -> void {
+        // o stdlib e o runtime nao sao do projeto
+        if (len(stdlib) > 0 && ofs_str_eq(sub(rp, 0, len(stdlib)), stdlib)) { return; }
+        forge lines = split(read(rp));
+        forge k = 0;
+        while (k < ofs_array_len(lines)) {
+            forge l = clean(lines[k]);
+            forge i = 0;
+            forge n = len(l);
+            while (i < n) {
+                if (is_id(ch(l, i)) && (i == 0 || (!is_id(ch(l, i - 1)) && ch(l, i - 1) != 46))) {
+                    forge w = word_at(l, i);
+                    forge e = i + len(w);
+                    if (ch(l, e) == 46 && has(NS, w)) {
+                        forge f = word_at(l, e + 1);
+                        if (ch(l, e + 1 + len(f)) == 40 && !has(D_ns, w + "." + f)) {
+                            echo(rp + ":" + (k + 1) + ": '" + w + "." + f + "' nao existe em namespace " + w + " (o ofscc aceita e o llc falha)");
+                            problems++;
+                        }
+                    } else if (ch(l, e) == 40 && ofs_str_eq(sub(w, 0, 4), "ofs_") && !has(EXT, w) && !has(SAFE, w)) {
+                        echo(rp + ":" + (k + 1) + ": builtin '" + w + "' usado sem 'extern vein' (vira call ptr e IR invalido)");
+                        problems++;
+                    }
+                    i = e;
+                } else {
+                    i++;
+                }
+            }
+            k++;
+        }
+    }
+}
+
+core main() {
+    forge root = ofs_getenv("OFS_LINT");
+    if (root == null || lint.len(root) == 0) {
+        echo("uso: OFS_LINT=arquivo.ofs lint");
+        ofs_exit(2);
+    }
+    forge sp = ofs_getenv("OFS_STDLIB_PATH");
+    if (sp != null) { lint.stdlib = lint.real(sp); }
+    lint.visit(root);
+    forge i = 0;
+    while (i < ofs_array_len(lint.F_path)) {
+        lint.check_file(lint.F_path[i]);
+        i++;
+    }
+    echo("lint: " + ofs_array_len(lint.F_path) + " arquivos, " + ofs_array_len(lint.D_ns) + " veins, " + lint.problems + " problema(s)");
+    if (lint.problems > 0) { ofs_exit(1); }
+}

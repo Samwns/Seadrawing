@@ -1,0 +1,68 @@
+// Testes das bibliotecas de lib/ (independentes do app). Rodar: ./build.sh test
+attach {F:../lib/rgba.ofs}
+attach {F:../lib/json.ofs}
+attach {F:../lib/compat.ofs}
+attach {F:../lib/keystate.ofs}
+attach {F:../lib/filedialog.ofs}
+
+forge falhas: stone = 0;
+vein check(nome: obsidian, ok: bool) -> void {
+    if (ok) { echo("OK     " + nome); } else { echo("FALHA  " + nome); falhas++; }
+}
+
+vein bate(m: stone, quer: bool) -> bool { return compat.beq((m & 4) != 0, quer); }
+
+core main() {
+    // rgba: alfa preservado
+    forge img = rgba.create(64, 32);
+    rgba.set(img, 1, 1, 2164195328);
+    check("rgba guarda alfa (0x80FF0000)", rgba.get(img, 1, 1) == 2164195328);
+    rgba.fill_rect(img, 0, 0, 64, 32, 4278190335);
+    rgba.blend(img, 1, 1, 2164195328);
+    forge m = rgba.get(img, 1, 1);
+    check("rgba over: vermelho 50% sobre azul", ((m >> 16) & 255) >= 127 && ((m >> 16) & 255) <= 129 && (m & 255) >= 126 && (m & 255) <= 128);
+    // recorte por imagem: outra imagem nao e afetada
+    forge other = rgba.create(16, 16);
+    rgba.push_clip(img, 40, 0, 24, 32);
+    rgba.set(img, 5, 5, 4294967295);
+    rgba.set(other, 5, 5, 4294967295);
+    check("recorte vale so para a propria imagem", rgba.get(img, 5, 5) != 4294967295 && rgba.get(other, 5, 5) == 4294967295);
+    rgba.pop_clip(img);
+    rgba.set(img, 5, 5, 4294967295);
+    check("pop_clip restaura", rgba.get(img, 5, 5) == 4294967295);
+    // recorte global do canvas.ofs ativo nao estraga rgba.text
+    forge tela = canvas.create(100, 100);
+    canvas.push_clip(tela, 50, 50, 50, 50);
+    forge f = ttf.load("/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf");
+    forge t = rgba.create(120, 40);
+    rgba.text(t, f, 20, 4, 28, "OFS", 4278190080);
+    forge cobertos = 0;
+    forge i = 0;
+    while (i < 120 * 40) { if (((mem.rd32(t.px, i) >> 24) & 255) > 128) { cobertos++; } i++; }
+    check("rgba.text desenha com recorte global ativo (" + cobertos + " px)", cobertos > 40);
+    canvas.pop_clip(tela);
+    // PNG: grava e rele
+    check("pngw grava", rgba.save_png(img, "lib_t.png"));
+    forge back = rgba.load("lib_t.png");
+    forge igual = back.w == 64 && back.h == 32;
+    i = 0;
+    while (igual && i < 64 * 32) {
+        if (mem.rd32(back.px, i) != mem.rd32(img.px, i)) { igual = false; }
+        i++;
+    }
+    check("PNG ida e volta identico", igual);
+    // JPEG
+    check("JPEG grava", jpeg.save("lib_t.jpg", img.px, 64, 32, 92));
+    forge j = rgba.load("lib_t.jpg");
+    check("JPEG ida e volta " + j.w + "x" + j.h, j.w == 64 && j.h == 32);
+    // JSON
+    json.parse("{\"nome\": \"Olá \\u00e9\", \"n\": 2.5, \"ok\": true, \"lista\": [1, 2, 3]}");
+    check("json le texto com escape", json.ok && ofs_str_eq(json.get_str(0, "nome", ""), "Olá é"));
+    check("json numeros, bool e arrays", json.get_num(0, "n", 0.0) == 2.5 && json.get_bool(0, "ok", false) && json.arr_len(json.child(0, "lista")) == 3);
+    // compat: comparacao bool que antes gerava IR invalido
+    check("compat.beq contorna o bug 2", bate(4, true) && !bate(0, true) && bate(0, false));
+    // filedialog / keystate: so compilam e respondem sem janela
+    check("filedialog.quote", ofs_str_eq(filedialog.quote("a'b"), "'a'\\''b'"));
+    check("keystate sem janela devolve false", !keystate.down(keystate.SPACE));
+    if (falhas == 0) { echo("todos os testes das bibliotecas passaram"); } else { echo("" + falhas + " falha(s)"); }
+}

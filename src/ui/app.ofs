@@ -1,0 +1,661 @@
+// Seadrawing — app: estado do aplicativo, barra de menus, atalhos e o quadro.
+
+namespace app {
+    // ── ferramentas (mesma lista/ordem do standard_tools.rs) ────────────
+    forge T_TRANSFORM: stone = 0;
+    forge T_BRUSH: stone = 1;
+    forge T_LINE: stone = 2;
+    forge T_RECT: stone = 3;
+    forge T_ELLIPSE: stone = 4;
+    forge T_POLYGON: stone = 5;
+    forge T_POLYLINE: stone = 6;
+    forge T_MULTIHAND: stone = 7;
+    forge T_CALLIGRAPHY: stone = 8;
+    forge T_TEXT: stone = 9;
+    forge T_FILL: stone = 10;
+    forge T_GRADIENT: stone = 11;
+    forge T_SAMPLER: stone = 12;
+    forge T_MEASURE: stone = 13;
+    forge T_PATCH: stone = 14;
+    forge T_ERASER: stone = 15;
+    forge T_RECTSEL: stone = 16;
+    forge T_ELLSEL: stone = 17;
+    forge T_WAND: stone = 18;
+    forge T_CROP: stone = 19;
+    forge T_MOVE: stone = 20;
+    forge T_PAN: stone = 21;
+    forge T_ZOOM: stone = 22;
+    forge T_REF: stone = 23;
+
+    forge TOOL_ICON: Array<obsidian> = ["sdraw_tool_transform", "brush", "line", "rectangle", "ellipse", "sdraw_tool_polygon", "polyline",
+        "sdraw_tool_multihand", "calligraphy", "draw-text", "fill", "gradient", "colorsampler", "sdraw_tool_measure",
+        "sdraw_tool_smart_patch", "eraser", "tool_rect_selection", "tool_elliptical_selection", "tool_contiguous_selection",
+        "tool_crop", "move", "tool_pan", "tool_zoom", "sdraw_tool_reference_images"];
+    forge TOOL_NAME: Array<obsidian> = ["Transform (Ctrl+T)", "Brush (B)", "Line (L)", "Rectangle (R)", "Ellipse (E)", "Polygon", "Polyline",
+        "Multibrush", "Calligraphy", "Texto (T)", "Fill (F)", "Gradient (G)", "Color Sampler (P)", "Measure", "Smart Patch",
+        "Eraser (E)", "Rectangular Selection", "Elliptical Selection", "Contiguous Selection", "Crop", "Move (T)", "Pan", "Zoom",
+        "Reference Images"];
+
+    // ── estado ──────────────────────────────────────────────────────────
+    forge state: stone = 0;            // 0 tela inicial, 1 editor
+    forge running: bool = true;
+    forge tool: stone = 1;
+    forge fg: stone = 4280163870;      // 0xFF1A1A1A
+    forge bg: stone = 4294967295;
+    forge opacity: crystal = 1.0;
+    forge tolerance: stone = 16;
+    forge symmetry: stone = 0;
+    forge shape_filled: bool = false;
+    forge text_family: stone = 0;
+    forge text_size: crystal = 28.0;
+    forge text_bold: bool = false;
+    forge text_italic: bool = false;
+    forge text_shadow: bool = false;
+    forge text_align: stone = 0;
+
+    forge zoom: crystal = 1.0;
+    forge pan_x: crystal = 0.0;
+    forge pan_y: crystal = 0.0;
+    forge fitted: bool = false;
+
+    forge show_left: bool = true;
+    forge show_right: bool = true;
+    forge checker: bool = true;
+    forge crosshair_alt: bool = true;
+    forge skip_welcome: bool = false;
+    forge screencast: bool = false;
+    forge screencast_pos: stone = 0;   // 0 inf. esq., 1 inf. dir., 2 sup. dir.
+
+    forge file_path: obsidian = "";
+    forge status: obsidian = "";
+    forge status_t: stone = 0;
+    forge modal: stone = 0;            // 0 nenhum, 1 prefs, 2 sobre, 3 filtro, 4 paleta, 5 catalogo de pinceis, 6 prompt, 7 tamanho
+    forge menu_open: stone = -1;
+    forge need_redraw: bool = true;
+    forge frame_no: stone = 0;
+
+    // telas e layout (calculados por quadro)
+    forge MENU_H: stone = 26;
+    forge TOOLBAR_H: stone = 40;
+    forge STATUS_H: stone = 24;
+    forge TOOLCOL_W: stone = 44;
+    forge LEFT_W: stone = 236;
+    forge RIGHT_W: stone = 278;
+    forge vx: stone = 0;
+    forge vy: stone = 0;
+    forge vw: stone = 0;
+    forge vh: stone = 0;
+
+    vein set_status(msg: obsidian) -> void {
+        status = msg;
+        status_t = sys.now_ms();
+        echo("[seadrawing] " + msg);
+    }
+
+    vein t(key: obsidian) -> obsidian { return i18n.t(key); }
+
+    vein tool_name() -> obsidian { return TOOL_NAME[tool]; }
+
+    vein cur_color() -> stone { return color.with_alpha(fg, sys.roundi(opacity * 255.0)); }
+
+    vein set_tool(tl: stone) -> void {
+        if (tl != T_POLYGON && tl != T_POLYLINE) { view.PX = []; view.PY = []; }
+        if (tl != T_TEXT) { doc.active_text = -1; }
+        tool = tl;
+        if (tl == T_CALLIGRAPHY) {
+            forge k = presets.find("calligraphy_45");
+            if (k >= 0) { opacity = presets.apply(k); }
+        }
+    }
+
+    // ── documento ───────────────────────────────────────────────────────
+    vein reset_view() -> void {
+        zoom = 1.0;
+        pan_x = 0.0;
+        pan_y = 0.0;
+        fitted = false;
+    }
+
+    vein new_document(w: stone, h: stone, bgc: stone) -> void {
+        doc.create(w, h, bgc);
+        history.clear();
+        reset_view();
+        file_path = "";
+        state = 1;
+        need_redraw = true;
+    }
+
+    vein open_path(path: obsidian) -> bool {
+        if (sys.len(path) == 0) { return false; }
+        if (io.load_any(path)) {
+            history.clear();
+            reset_view();
+            file_path = path;
+            state = 1;
+            prefs.add_recent(path, doc.width, doc.height);
+            set_status("Arquivo aberto com sucesso: " + sys.basename(path));
+            return true;
+        }
+        set_status("Erro ao abrir arquivo: " + io.last_error);
+        return false;
+    }
+
+    vein save_to(path: obsidian) -> bool {
+        if (sys.len(path) == 0) { return false; }
+        if (io.save_any(path)) {
+            if (sys.ends_with(path, ".sdraw") || sys.ends_with(path, ".ora") || sys.ends_with(path, ".shard")) {
+                file_path = path;
+                prefs.add_recent(path, doc.width, doc.height);
+            }
+            set_status("Salvo em: " + sys.basename(path));
+            return true;
+        }
+        set_status("Erro ao salvar: " + io.last_error);
+        return false;
+    }
+
+    vein cmd_open() -> void {
+        open_path(dialogs.pick_open("Abrir", "Todos os suportados", "*.sdraw *.ora *.shard " + image.READ_EXT));
+    }
+    vein cmd_save() -> void {
+        if (sys.len(file_path) > 0) {
+            if (io.save_any(file_path)) { set_status("Projeto salvo!"); } else { set_status("Erro ao salvar: " + io.last_error); }
+            return;
+        }
+        cmd_save_as();
+    }
+    vein cmd_save_as() -> void {
+        save_to(dialogs.pick_save("Salvar Como", "projeto.sdraw", "Projeto Seadrawing (*.sdraw, *.ora, *.psd)", "*.sdraw *.ora *.psd"));
+    }
+    vein cmd_export() -> void {
+        forge p = dialogs.pick_save("Exportar Imagem", "imagem.png", "Imagens", image.WRITE_EXT);
+        if (sys.len(p) == 0) { return; }
+        if (io.save_any(p)) { set_status("Imagem exportada com sucesso!"); } else { set_status("Erro ao exportar: " + io.last_error); }
+    }
+
+    vein do_undo() -> void {
+        if (history.undo()) { set_status("Desfeito"); }
+    }
+    vein do_redo() -> void {
+        if (history.redo()) { set_status("Refeito"); }
+    }
+
+    vein fill_with(c: stone) -> void {
+        history.push();
+        doc.fill_active(c);
+    }
+
+    // ── atalhos de teclado (os do original + os que so estavam nos menus) ──
+    vein shortcuts() -> void {
+        if (gui.editing()) { return; }
+        // texto ativo recebe as teclas (como no original)
+        if (doc.active_text >= 0 && tool == T_TEXT) {
+            forge i = 0;
+            forge at = doc.active_text;
+            while (i < ofs_array_len(gui.KS)) {
+                forge k = gui.KS[i];
+                if (k == 65307) { doc.active_text = -1; }
+                else if (k == 65288) { doc.T_text[at] = sys.pop_char(doc.T_text[at]); doc.version++; }
+                else if (k == 65293 || k == 65421) { doc.T_text[at] = doc.T_text[at] + "\n"; doc.version++; }
+                else if ((gui.KM[i] & 4) == 0 && sys.len(gui.KT[i]) > 0) { doc.T_text[at] = doc.T_text[at] + gui.KT[i]; doc.version++; }
+                if (doc.active_text < 0) { i = ofs_array_len(gui.KS); }
+                i++;
+            }
+            return;
+        }
+        if (gui.shortcut(122, true, false)) { do_undo(); }
+        if (gui.shortcut(122, true, true)) { do_redo(); }
+        if (gui.shortcut(121, true, false)) { do_redo(); }
+        if (gui.shortcut(97, true, false)) { doc.select_all(); set_status("Tudo selecionado"); }
+        if (gui.shortcut(100, true, false)) { doc.clear_selection(); set_status("Seleção desmarcada"); }
+        if (gui.shortcut(105, true, true)) { doc.invert_selection(); set_status("Seleção invertida"); }
+        if (gui.shortcut(48, true, false)) { reset_view(); }
+        if (gui.shortcut(49, true, false)) { zoom = 1.0; pan_x = 0.0; pan_y = 0.0; fitted = true; }
+        if (gui.shortcut(111, true, false)) { cmd_open(); }
+        if (gui.shortcut(115, true, false)) { cmd_save(); }
+        if (gui.shortcut(115, true, true)) { cmd_save_as(); }
+        if (gui.shortcut(101, true, false)) { cmd_export(); }
+        if (gui.shortcut(99, true, false)) { doc.copy_active(); set_status("Camada copiada"); }
+        if (gui.shortcut(118, true, false)) {
+            if (doc.clip != 0) { history.push(); doc.paste_as_new_layer(); set_status("Camada colada"); }
+        }
+        if (gui.shortcut(116, true, false)) { set_tool(T_TRANSFORM); }
+        if (gui.key(65474)) { if (modal == 5) { modal = 0; } else { modal = 5; } }
+        if (gui.key(65535) && !gui.ctrl() && !gui.alt()) { history.push(); doc.clear_active(); }
+        if (gui.key(65535) && gui.alt()) { fill_with(cur_color()); }
+        if (gui.key(65535) && gui.ctrl()) { fill_with(bg); }
+        if (gui.key(43) || gui.key(65451) || gui.key(61)) { view.zoom_at(1.25, vx + vw / 2, vy + vh / 2); }
+        if (gui.key(45) || gui.key(65453)) { view.zoom_at(0.8, vx + vw / 2, vy + vh / 2); }
+        if (!gui.ctrl() && !gui.alt()) {
+            if (gui.key(98)) { set_tool(T_BRUSH); }
+            if (gui.key(101)) { set_tool(T_ERASER); }
+            if (gui.key(108)) { set_tool(T_LINE); }
+            if (gui.key(114)) { set_tool(T_RECT); }
+            if (gui.key(102)) { set_tool(T_FILL); }
+            if (gui.key(112)) { set_tool(T_SAMPLER); }
+            if (gui.key(116)) { set_tool(T_MOVE); }
+            if (gui.key(103)) { set_tool(T_GRADIENT); }
+            if (gui.key(120)) {
+                forge tmp = fg;
+                fg = bg;
+                bg = tmp;
+            }
+            if (gui.key(65293) && ofs_array_len(view.PX) > 0) { view.finish_poly(); }
+            if (gui.key(65307)) {
+                view.PX = [];
+                view.PY = [];
+                menu_open = -1;
+                if (modal != 0) { modal = 0; }
+            }
+        }
+    }
+
+    // ── barra de menus ──────────────────────────────────────────────────
+    forge MENU_KEYS: Array<obsidian> = ["menu.file", "menu.edit", "menu.view", "menu.image", "menu.layer", "menu.select", "menu.filter", "menu.settings", "menu.help"];
+    forge MX: Array<stone> = [];
+    // itens do menu aberto, montados a cada quadro
+    forge IT_label: Array<obsidian> = [];
+    forge IT_key: Array<obsidian> = [];
+    forge IT_act: Array<stone> = [];     // codigo da acao (-1 separador, -2 titulo)
+
+    vein _it(lbl: obsidian, key: obsidian, act: stone) -> void {
+        ofs_array_push(IT_label, lbl);
+        ofs_array_push(IT_key, key);
+        ofs_array_push(IT_act, act);
+    }
+    vein _sep() -> void { _it("", "", -1); }
+    vein _title(s: obsidian) -> void { _it(s, "", -2); }
+
+    vein _check(b: bool) -> obsidian { if (b) { return "[x] "; } return "[  ] "; }
+
+    vein _build_menu(m: stone) -> void {
+        IT_label = [];
+        IT_key = [];
+        IT_act = [];
+        if (m == 0) {
+            _it("Tela Inicial (Hub de Projetos)", "", 1);
+            _sep();
+            _it("Novo…", "", 2);
+            _it("Abrir…", "Ctrl+O", 3);
+            _it("Importar PSD (Photoshop)…", "", 4);
+            _sep();
+            _it("Importar Pincel…", "", 5);
+            _it("Exportar Pincel Ativo…", "", 6);
+            _sep();
+            _it("Salvar", "Ctrl+S", 7);
+            _it("Salvar Como…", "Ctrl+Shift+S", 8);
+            _sep();
+            _it("Exportar Imagem…", "Ctrl+E", 9);
+            _it("Exportar Camadas em Lote…", "", 10);
+            _sep();
+            _it("Sair", "", 11);
+        } else if (m == 1) {
+            _it("Desfazer", "Ctrl+Z", 20);
+            _it("Refazer", "Ctrl+Shift+Z", 21);
+            _sep();
+            _it("Copiar Camada", "Ctrl+C", 22);
+            _it("Colar Nova Camada", "Ctrl+V", 23);
+            _it("Colar na Camada Ativa", "", 24);
+            _sep();
+            _it("Limpar Camada / Seleção", "Del", 25);
+            _sep();
+            _it("Preencher com Cor Frontal", "Alt+Del", 26);
+            _it("Preencher com Cor de Fundo", "Ctrl+Del", 27);
+        } else if (m == 2) {
+            _it("Zoom In", "+", 30);
+            _it("Zoom Out", "-", 31);
+            _it("Zoom 100%", "Ctrl+1", 32);
+            _it("Resetar Posição e Zoom", "Ctrl+0", 33);
+            _sep();
+            _it(_check(checker) + "Fundo xadrez", "", 34);
+        } else if (m == 3) {
+            _title("Rotacionar");
+            _it("90° Horário", "", 40);
+            _it("90° Anti-Horário", "", 41);
+            _it("180°", "", 42);
+            _sep();
+            _it("Espelhar Horizontal", "", 43);
+            _it("Espelhar Vertical", "", 44);
+            _sep();
+            _it("Redimensionar Imagem…", "", 45);
+            _it("Tamanho da Tela…", "", 46);
+            _sep();
+            _it("Achatar Imagem", "", 47);
+        } else if (m == 4) {
+            _it(t("layer.new"), "", 50);
+            _it(t("layer.duplicate"), "", 51);
+            _it(t("layer.delete"), "", 52);
+            _sep();
+            _it(t("layer.move_up"), "", 53);
+            _it(t("layer.move_down"), "", 54);
+            _sep();
+            _it(t("layer.merge_down"), "", 55);
+        } else if (m == 5) {
+            _it("Tudo", "Ctrl+A", 60);
+            _it("Deselecionar", "Ctrl+D", 61);
+            _it("Inverter Seleção", "Ctrl+Shift+I", 62);
+        } else if (m == 6) {
+            _title("Cores & Ajustes");
+            _it("Inverter Cores", "", 70);
+            _it("Escala de Cinza", "", 71);
+            _it("Matiz / Saturação (HSV)…", "", 72);
+            _it("Brilho / Contraste…", "", 73);
+            _it("Limiar (Threshold)…", "", 74);
+            _it("Posterizar…", "", 75);
+            _title("Artístico & Efeitos");
+            _it("Desfoque Gaussiano…", "", 76);
+            _it("Nitidez (Sharpen)", "", 77);
+            _it("Pixelizar…", "", 78);
+            _it("Detecção de Bordas (Sobel)", "", 79);
+            _title("Plugins OFS (magma.cast)");
+            forge i = 0;
+            forge any = false;
+            while (i < plugins.count()) {
+                if (sys.len(plugins.P_path[i]) > 0) { _it(plugins.P_name[i], "", 1000 + i); any = true; }
+                i++;
+            }
+            if (!any) { _title("  (nenhum em plugins/)"); }
+        } else if (m == 7) {
+            _it("Preferências…", "", 80);
+            _sep();
+            _it(_check(show_left) + "Docker Esquerdo", "", 81);
+            _it(_check(show_right) + "Docker Direito", "", 82);
+        } else {
+            _it("Sobre Seadrawing", "", 90);
+            _it("Apoiar no Ko-fi…", "", 91);
+        }
+    }
+
+    vein _filter(kind: stone) -> void {
+        dialogs.filter_kind = kind;
+        dialogs.f1 = 0.0;
+        dialogs.f2 = 1.0;
+        dialogs.f3 = 1.0;
+        if (kind == 1) { dialogs.f1 = 0.0; dialogs.f2 = 0.0; }
+        if (kind == 2) { dialogs.f1 = 128.0; }
+        if (kind == 3) { dialogs.f1 = 4.0; }
+        if (kind == 4) { dialogs.f1 = 3.0; }
+        if (kind == 5) { dialogs.f1 = 8.0; }
+        modal = 3;
+    }
+
+    vein action(a: stone) -> void {
+        if (a == 1) { state = 0; }
+        else if (a == 2) {
+            new_document(1280, 720, color.argb(255, 255, 255, 255));
+            set_status("Novo projeto criado (1280x720)");
+        }
+        else if (a == 3) { cmd_open(); }
+        else if (a == 4) {
+            forge p = dialogs.pick_open("Importar PSD", "Photoshop Document (*.psd)", "*.psd");
+            if (open_path(p)) { set_status("PSD importado"); }
+        }
+        else if (a == 5) { dialogs.import_brush(); }
+        else if (a == 6) { dialogs.export_brush(); }
+        else if (a == 7) { cmd_save(); }
+        else if (a == 8) { cmd_save_as(); }
+        else if (a == 9) { cmd_export(); }
+        else if (a == 10) {
+            forge dir = dialogs.pick_dir("Pasta para exportar as camadas");
+            if (sys.len(dir) > 0) { set_status("" + plugins.batch_export(dir) + " camadas exportadas em " + dir); }
+        }
+        else if (a == 11) { running = false; }
+        else if (a == 20) { do_undo(); }
+        else if (a == 21) { do_redo(); }
+        else if (a == 22) { doc.copy_active(); set_status("Camada copiada"); }
+        else if (a == 23) { if (doc.clip != 0) { history.push(); doc.paste_as_new_layer(); set_status("Camada colada"); } }
+        else if (a == 24) { if (doc.clip != 0) { history.push(); doc.paste_onto_active(); set_status("Colado na camada ativa"); } }
+        else if (a == 25) { history.push(); doc.clear_active(); }
+        else if (a == 26) { fill_with(cur_color()); }
+        else if (a == 27) { fill_with(bg); }
+        else if (a == 30) { view.zoom_at(1.25, vx + vw / 2, vy + vh / 2); }
+        else if (a == 31) { view.zoom_at(0.8, vx + vw / 2, vy + vh / 2); }
+        else if (a == 32) { zoom = 1.0; pan_x = 0.0; pan_y = 0.0; fitted = true; }
+        else if (a == 33) { reset_view(); }
+        else if (a == 34) { checker = !checker; prefs.save(); }
+        else if (a == 40) { history.push(); doc.rotate_90cw(); }
+        else if (a == 41) { history.push(); doc.rotate_90ccw(); }
+        else if (a == 42) { history.push(); doc.rotate_180(); }
+        else if (a == 43) { history.push(); doc.mirror_horizontal(); }
+        else if (a == 44) { history.push(); doc.mirror_vertical(); }
+        else if (a == 45) { dialogs.size_mode = 0; dialogs.size_w = sys.itos(doc.width); dialogs.size_h = sys.itos(doc.height); modal = 7; }
+        else if (a == 46) { dialogs.size_mode = 1; dialogs.size_w = sys.itos(doc.width); dialogs.size_h = sys.itos(doc.height); modal = 7; }
+        else if (a == 47) { history.push(); doc.flatten(); set_status("Imagem achatada"); }
+        else if (a == 50) { history.push(); doc.add_layer("Layer " + (doc.count() + 1)); }
+        else if (a == 51) { history.push(); doc.duplicate_active(); }
+        else if (a == 52) { history.push(); doc.remove_layer(doc.active); }
+        else if (a == 53) { history.push(); doc.move_layer_up(doc.active); }
+        else if (a == 54) { history.push(); doc.move_layer_down(doc.active); }
+        else if (a == 55) { history.push(); doc.merge_down(); }
+        else if (a == 60) { doc.select_all(); set_status("Tudo selecionado"); }
+        else if (a == 61) { doc.clear_selection(); set_status("Seleção removida"); }
+        else if (a == 62) { if (doc.sel != 0) { doc.invert_selection(); set_status("Seleção invertida"); } }
+        else if (a == 70) { history.push(); filters.invert(); }
+        else if (a == 71) { history.push(); filters.grayscale(); }
+        else if (a == 72) { _filter(0); }
+        else if (a == 73) { _filter(1); }
+        else if (a == 74) { _filter(2); }
+        else if (a == 75) { _filter(3); }
+        else if (a == 76) { _filter(4); }
+        else if (a == 77) { history.push(); filters.sharpen(); }
+        else if (a == 78) { _filter(5); }
+        else if (a == 79) { history.push(); filters.sobel(); }
+        else if (a == 80) { modal = 1; }
+        else if (a == 81) { show_left = !show_left; }
+        else if (a == 82) { show_right = !show_right; }
+        else if (a == 90) { modal = 2; }
+        else if (a == 91) { system("xdg-open 'https://ko-fi.com/samwns#' >/dev/null 2>&1 &"); }
+        else if (a >= 1000) {
+            history.push();
+            set_status(script.run_plugin(plugins.P_path[a - 1000]));
+        }
+    }
+
+    vein menubar() -> void {
+        forge W = gfx.W;
+        gfx.rect(0, 0, W, MENU_H, gui.C_panel);
+        gfx.rect(0, MENU_H - 1, W, 1, gui.C_line);
+        gui.layer = 1;
+        MX = [];
+        forge x = 6;
+        forge i = 0;
+        while (i < 9) {
+            forge lbl = t(MENU_KEYS[i]);
+            forge w = gfx.tw(lbl, gui.FS) + 18;
+            ofs_array_push(MX, x);
+            forge hov = gui.mx >= x && gui.mx < x + w && gui.my >= 0 && gui.my < MENU_H && modal == 0;
+            if (menu_open == i) { gfx.rrect(x, 3, w, MENU_H - 6, 4, gui.C_accent); } else if (hov) { gfx.rrect(x, 3, w, MENU_H - 6, 4, gui.C_hover); }
+            forge fgc = gui.C_text;
+            if (menu_open == i) { fgc = gui.accent_text(); }
+            gfx.text(x + 9, 6, lbl, gui.FS, fgc);
+            if (hov && gui.pressed) {
+                if (menu_open == i) { menu_open = -1; } else { menu_open = i; }
+                gui.eat();
+            } else if (hov && menu_open >= 0 && menu_open != i) {
+                menu_open = i;
+            }
+            x = x + w + 2;
+            i++;
+        }
+        gui.layer = 0;
+    }
+
+    vein dropdown() -> void {
+        if (menu_open < 0) { return; }
+        gui.layer = 1;
+        _build_menu(menu_open);
+        forge n = ofs_array_len(IT_act);
+        forge w = 250;
+        forge i = 0;
+        while (i < n) {
+            forge lw = gfx.tw(IT_label[i], gui.FS) + gfx.tw(IT_key[i], gui.FS - 1) + 60;
+            if (lw > w) { w = lw; }
+            i++;
+        }
+        forge h = 8;
+        i = 0;
+        while (i < n) {
+            if (IT_act[i] == -1) { h = h + 9; } else { h = h + 26; }
+            i++;
+        }
+        forge x = MX[menu_open];
+        if (x + w > gfx.W - 4) { x = gfx.W - 4 - w; }
+        forge y = MENU_H - 1;
+        gfx.rrect(x + 2, y + 3, w, h, 6, color.argb(90, 0, 0, 0));
+        gfx.rrect(x, y, w, h, 6, gui.C_window);
+        gfx.rframe(x, y, w, h, 6, 1.0, gui.C_line);
+        forge yy = y + 4;
+        forge chosen = -1;
+        i = 0;
+        while (i < n) {
+            forge a = IT_act[i];
+            if (a == -1) {
+                gui.separator(x + 8, yy + 4, w - 16);
+                yy = yy + 9;
+            } else if (a == -2) {
+                gfx.bold(x + 10, yy + 6, IT_label[i], gui.FS - 1, gui.C_sub);
+                yy = yy + 26;
+            } else {
+                if (gui.item(x + 4, yy, w - 8, 24, IT_label[i], false)) { chosen = a; }
+                if (sys.len(IT_key[i]) > 0) {
+                    gfx.text(x + w - 12 - gfx.tw(IT_key[i], gui.FS - 1), yy + 5, IT_key[i], gui.FS - 1, gui.C_sub);
+                }
+                yy = yy + 26;
+            }
+            i++;
+        }
+        if (chosen >= 0) {
+            menu_open = -1;
+            gui.layer = 0;
+            action(chosen);
+            return;
+        }
+        // clique fora fecha
+        if (gui.pressed && !gui.over(x, y, w, h)) {
+            menu_open = -1;
+            gui.eat();
+        }
+        gui.layer = 0;
+    }
+
+    // ── quadro ──────────────────────────────────────────────────────────
+    vein do_layout() -> void {
+        vx = TOOLCOL_W;
+        if (show_left) { vx = vx + LEFT_W; }
+        vy = MENU_H + TOOLBAR_H;
+        vw = gfx.W - vx;
+        if (show_right) { vw = vw - RIGHT_W; }
+        vh = gfx.H - vy - STATUS_H;
+        if (vw < 50) { vw = 50; }
+        if (vh < 50) { vh = 50; }
+    }
+
+    vein frame() -> void {
+        frame_no++;
+        gui.begin_frame();
+        gui.top_layer = 0;
+        if (menu_open >= 0) { gui.top_layer = 1; }
+        if (modal != 0) { gui.top_layer = 2; menu_open = -1; }
+        screencast_feed();
+        if (state == 0) {
+            gfx.rect(0, 0, gfx.W, gfx.H, gui.C_window);
+            dialogs.welcome();
+        } else {
+            shortcuts();
+            do_layout();
+            view.input();
+            view.draw();
+            panels.toolcolumn();
+            if (show_left) { panels.left_docker(); }
+            if (show_right) { panels.right_docker(); }
+            panels.toolbar();
+            panels.statusbar();
+            menubar();
+            dropdown();
+        }
+        dialogs.modals();
+        screencast_hud();
+        gui.tooltip();
+        if (gui.cursor_text) { x11win.set_cursor(x11win.CURSOR_TEXT); }
+        else if (gui.cursor_hand) { x11win.set_cursor(x11win.CURSOR_HAND); }
+        else { x11win.set_cursor(x11win.CURSOR_ARROW); }
+    }
+
+    // ── screencast keys (HUD estilo Blender) ────────────────────────────
+    forge SC_text: Array<obsidian> = [];
+    forge SC_time: Array<stone> = [];
+
+    vein _keyname(k: stone) -> obsidian {
+        if (k >= 97 && k <= 122) { return sys.sub("ABCDEFGHIJKLMNOPQRSTUVWXYZ", k - 97, 1); }
+        if (k >= 65 && k <= 90) { return sys.sub("ABCDEFGHIJKLMNOPQRSTUVWXYZ", k - 65, 1); }
+        if (k >= 48 && k <= 57) { return sys.itos(k - 48); }
+        if (k == 32) { return "Space"; }
+        if (k == 65293) { return "Enter"; }
+        if (k == 65307) { return "Esc"; }
+        if (k == 65288) { return "Backspace"; }
+        if (k == 65535) { return "Del"; }
+        if (k == 65289) { return "Tab"; }
+        if (k >= 65470 && k <= 65481) { return "F" + (k - 65469); }
+        if (k == 43 || k == 65451) { return "+"; }
+        if (k == 45 || k == 65453) { return "-"; }
+        return "";
+    }
+
+    vein screencast_feed() -> void {
+        if (!screencast) { return; }
+        forge i = 0;
+        while (i < ofs_array_len(gui.KS)) {
+            forge nm = _keyname(gui.KS[i]);
+            if (sys.len(nm) > 0) {
+                forge m = gui.KM[i];
+                forge s = "";
+                if ((m & 4) != 0) { s = s + "Ctrl + "; }
+                if ((m & 1) != 0) { s = s + "Shift + "; }
+                if ((m & 8) != 0) { s = s + "Alt + "; }
+                ofs_array_push(SC_text, s + nm);
+                ofs_array_push(SC_time, sys.now_ms());
+            }
+            i++;
+        }
+        if (gui.pressed) { ofs_array_push(SC_text, "LMB"); ofs_array_push(SC_time, sys.now_ms()); }
+        if (gui.rpressed) { ofs_array_push(SC_text, "RMB"); ofs_array_push(SC_time, sys.now_ms()); }
+        while (ofs_array_len(SC_text) > 6) {
+            forge nt: Array<obsidian> = [];
+            forge nm2: Array<stone> = [];
+            forge j = 1;
+            while (j < ofs_array_len(SC_text)) { ofs_array_push(nt, SC_text[j]); ofs_array_push(nm2, SC_time[j]); j++; }
+            SC_text = nt;
+            SC_time = nm2;
+        }
+    }
+
+    vein screencast_hud() -> void {
+        if (!screencast) { return; }
+        forge now = sys.now_ms();
+        forge n = ofs_array_len(SC_text);
+        forge live = 0;
+        forge i = 0;
+        while (i < n) { if (now - SC_time[i] < 2500) { live++; } i++; }
+        if (live == 0) { return; }
+        forge w = 230;
+        forge h = 30 + live * 26;
+        forge x = 16;
+        forge y = gfx.H - STATUS_H - h - 16;
+        if (screencast_pos == 1) { x = gfx.W - w - 16; }
+        if (screencast_pos == 2) { x = gfx.W - w - 16; y = MENU_H + TOOLBAR_H + 16; }
+        gfx.rrect(x, y, w, h, 8, color.argb(200, 15, 17, 22));
+        gfx.text(x + 12, y + 8, "Screencast Keys", 11, 9474192);
+        forge yy = y + 28;
+        i = 0;
+        while (i < n) {
+            if (now - SC_time[i] < 2500) {
+                forge c = 16777215;
+                if (i == n - 1) { c = color.rgb(gui.C_accent) | 0; }
+                gfx.bold(x + 12, yy, SC_text[i], 14, c);
+                yy = yy + 26;
+            }
+            i++;
+        }
+        need_redraw = true;
+    }
+}

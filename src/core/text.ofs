@@ -1,0 +1,295 @@
+// Seadrawing — text: objetos de texto vetoriais. Cada objeto vira um buffer
+// RGBA (com antialiasing do ttf.ofs, sombra, espacamento, alinhamento e
+// rotacao) usado na sobreposicao da tela e em "Rasterizar".
+
+namespace text {
+    forge FAMILY_NAMES: Array<obsidian> = ["Inter / Sans-Serif", "Editorial / Serif", "Monospace / Code", "Bold Display / Impact",
+        "Pixel Art / 8-Bit", "Modern Tech / Cyber", "Cursive / Calligraphy"];
+    forge FAMILY_KEYS: Array<obsidian> = ["SansSerif", "Serif", "Monospace", "Display", "PixelArt", "Tech", "Script"];
+    forge FAMILY_SAMPLES: Array<obsidian> = ["Modern Clean Typography (Aa Gg 123)", "Classic Editorial Elegance (Aa Gg 123)",
+        "0101_monospace_terminal (Aa Gg 123)", "BOLD IMPACT HEADLINE (Aa Gg 123)", "8-BIT RETRO ARCADE (Aa Gg 123)",
+        "TECHNO GEOMETRIC SYSTEM", "Handwritten Calligraphy Script"];
+    forge ALIGN_KEYS: Array<obsidian> = ["Left", "Center", "Right"];
+    forge PIXEL: stone = 4;
+
+    vein family_key(f: stone) -> obsidian { return FAMILY_KEYS[sys.clampi(f, 0, 6)]; }
+    vein align_key(a: stone) -> obsidian { return ALIGN_KEYS[sys.clampi(a, 0, 2)]; }
+    vein family_from_key(k: obsidian) -> stone {
+        forge i = 0;
+        while (i < 7) { if (sys.eq(FAMILY_KEYS[i], k)) { return i; } i++; }
+        return 0;
+    }
+    vein align_from_key(k: obsidian) -> stone {
+        forge i = 0;
+        while (i < 3) { if (sys.eq(ALIGN_KEYS[i], k)) { return i; } i++; }
+        return 0;
+    }
+
+    // ── fontes (carregadas sob demanda; -1 = indisponivel) ──────────────
+    forge _font_ids: Array<stone> = [];
+    forge FD: obsidian = "/usr/share/fonts/";
+
+    vein _first(a: obsidian, b: obsidian, c: obsidian) -> stone {
+        forge f = -1;
+        if (sys.exists(FD + a)) { f = ttf.load(FD + a); }
+        if (f < 0 && sys.exists(FD + b)) { f = ttf.load(FD + b); }
+        if (f < 0 && sys.exists(FD + c)) { f = ttf.load(FD + c); }
+        return f;
+    }
+
+    vein _load(slot: stone) -> stone {
+        // slot = familia*4 + bold*2 + italic
+        forge fam = slot / 4;
+        forge bold = (slot / 2) % 2 == 1;
+        forge it = slot % 2 == 1;
+        forge sans = "dejavu-sans-fonts/DejaVuSans.ttf";
+        if (fam == 1) {
+            if (bold) { return _first("dejavu-serif-fonts/DejaVuSerif-Bold.ttf", "dejavu-serif-fonts/DejaVuSerif.ttf", sans); }
+            if (it) { return _first("dejavu-serif-fonts/DejaVuSerif-Italic.ttf", "dejavu-serif-fonts/DejaVuSerif.ttf", sans); }
+            return _first("dejavu-serif-fonts/DejaVuSerif.ttf", sans, sans);
+        }
+        if (fam == 2) {
+            if (bold) { return _first("dejavu-sans-mono-fonts/DejaVuSansMono-Bold.ttf", "dejavu-sans-mono-fonts/DejaVuSansMono.ttf", sans); }
+            return _first("dejavu-sans-mono-fonts/DejaVuSansMono.ttf", "jetbrains-mono-fonts/JetBrainsMono-Regular.otf", sans);
+        }
+        if (fam == 3) { return _first("rsms-inter-fonts/InterDisplay-ExtraBold.ttf", "dejavu-sans-fonts/DejaVuSans-Bold.ttf", sans); }
+        if (fam == 5) {
+            if (bold) { return _first("jetbrains-mono-fonts/JetBrainsMono-ExtraBold.otf", "julietaula-montserrat-fonts/Montserrat-Bold.otf", sans); }
+            return _first("jetbrains-mono-fonts/JetBrainsMono-Medium.otf", "julietaula-montserrat-fonts/Montserrat-Regular.otf", sans);
+        }
+        if (fam == 6) {
+            if (bold) { return _first("dejavu-serif-fonts/DejaVuSerif-BoldItalic.ttf", "rsms-inter-fonts/Inter-BoldItalic.ttf", sans); }
+            return _first("dejavu-serif-fonts/DejaVuSerif-Italic.ttf", "rsms-inter-fonts/Inter-Italic.ttf", sans);
+        }
+        if (bold && it) { return _first("rsms-inter-fonts/Inter-BoldItalic.ttf", "dejavu-sans-fonts/DejaVuSans-BoldOblique.ttf", sans); }
+        if (bold) { return _first("rsms-inter-fonts/Inter-Bold.ttf", "dejavu-sans-fonts/DejaVuSans-Bold.ttf", sans); }
+        if (it) { return _first("rsms-inter-fonts/Inter-Italic.ttf", "dejavu-sans-fonts/DejaVuSans-Oblique.ttf", sans); }
+        return _first("rsms-inter-fonts/Inter-Regular.ttf", sans, "google-droid-sans-fonts/DroidSans.ttf");
+    }
+
+    vein font(fam: stone, bold: bool, it: bool) -> stone {
+        if (ofs_array_len(_font_ids) == 0) {
+            forge k = 0;
+            while (k < 28) { ofs_array_push(_font_ids, -2); k++; }
+        }
+        forge slot = sys.clampi(fam, 0, 6) * 4 + (bold as stone) * 2 + (it as stone);
+        if (_font_ids[slot] == -2) { _font_ids[slot] = _load(slot); }
+        return _font_ids[slot];
+    }
+
+    // ── medida ──────────────────────────────────────────────────────────
+    vein _line_w(t: stone, f: stone, sz: stone, s: obsidian) -> crystal {
+        if (doc.T_family[t] == 4) { return sys.len(s) * 6.0 * sys.maxi(sz / 8, 1); }
+        if (f < 0) { return sys.len(s) * sz * 0.6; }
+        forge sp = doc.T_spacing[t];
+        if (sp == 0.0) { return ttf.width(f, sz, s) * 1.0; }
+        // com espacamento: soma por caractere (UTF-8)
+        forge w = 0.0;
+        forge i = 0;
+        forge n = sys.len(s);
+        while (i < n) {
+            forge j = i + 1;
+            while (j < n && (sys.ch(s, j) & 192) == 128) { j++; }
+            w = w + ttf.width(f, sz, sys.sub(s, i, j - i)) + sp;
+            i = j;
+        }
+        return w;
+    }
+
+    forge box_w: crystal = 0.0;
+    forge box_h: crystal = 0.0;
+
+    // tamanho (sem rotacao) do objeto t, em pixels do documento
+    vein measure(t: stone) -> void {
+        forge sz = sys.maxi(doc.T_size[t] as stone, 4);
+        forge f = font(doc.T_family[t], doc.T_bold[t] != 0, doc.T_italic[t] != 0);
+        forge lines = sys.split_lines(doc.T_text[t]);
+        forge mw = 0.0;
+        forge i = 0;
+        while (i < ofs_array_len(lines)) {
+            mw = sys.maxf(mw, _line_w(t, f, sz, lines[i]));
+            i++;
+        }
+        forge lh = sz * doc.T_lineh[t];
+        box_w = sys.maxf(mw, 30.0);
+        box_h = sys.maxf(ofs_array_len(lines) * lh, sz * 1.0);
+        if (doc.T_w[t] > 0.0) { box_w = doc.T_w[t]; }
+        if (doc.T_h[t] > 0.0) { box_h = sys.maxf(doc.T_h[t], box_h); }
+    }
+
+    // ── renderizacao em buffer RGBA ─────────────────────────────────────
+    forge out_buf: stone = 0;
+    forge out_x: stone = 0;      // posicao no documento
+    forge out_y: stone = 0;
+    forge out_w: stone = 0;
+    forge out_h: stone = 0;
+
+    // desenha as linhas num Canvas de cobertura (preto, texto branco)
+    vein _cover(t: stone, cv: Canvas, ox: crystal, oy: crystal) -> void {
+        forge sz = sys.maxi(doc.T_size[t] as stone, 4);
+        forge fam = doc.T_family[t];
+        forge f = font(fam, doc.T_bold[t] != 0, doc.T_italic[t] != 0);
+        forge lines = sys.split_lines(doc.T_text[t]);
+        forge lh = sz * doc.T_lineh[t];
+        forge li = 0;
+        while (li < ofs_array_len(lines)) {
+            forge s = lines[li];
+            forge lw = _line_w(t, f, sz, s);
+            forge x = ox;
+            if (doc.T_align[t] == 1) { x = ox + (box_w - lw) / 2.0; }
+            if (doc.T_align[t] == 2) { x = ox + box_w - lw; }
+            forge top = oy + li * lh;
+            if (fam == 4 || f < 0) {
+                // pixel art: fonte bitmap 5x7 do original
+                forge sc = sys.maxi(sz / 8, 1);
+                forge i = 0;
+                while (i < sys.len(s)) {
+                    forge code = sys.ch(s, i);
+                    forge gi = 0;
+                    if (code >= 32 && code < 123) { gi = code - 32; }
+                    forge col = 0;
+                    while (col < 5) {
+                        forge bits = shapes.FONT[gi * 5 + col];
+                        forge row = 0;
+                        while (row < 7) {
+                            if ((bits & (1 << row)) != 0) {
+                                canvas.fill_rect(cv, (x as stone) + i * 6 * sc + col * sc, (top as stone) + row * sc, sc, sc, 16777215);
+                            }
+                            row++;
+                        }
+                        col++;
+                    }
+                    i++;
+                }
+            } else {
+                forge base = top + ttf.ascent(f, sz) + (lh - sz) / 2.0;
+                forge sp = doc.T_spacing[t];
+                if (sp == 0.0) {
+                    ttf.draw(cv, f, sz, x, base as stone, s, 16777215);
+                } else {
+                    forge i2 = 0;
+                    forge n = sys.len(s);
+                    forge cx = x;
+                    while (i2 < n) {
+                        forge j = i2 + 1;
+                        while (j < n && (sys.ch(s, j) & 192) == 128) { j++; }
+                        forge g = sys.sub(s, i2, j - i2);
+                        ttf.draw(cv, f, sz, cx, base as stone, g, 16777215);
+                        cx = cx + ttf.width(f, sz, g) + sp;
+                        i2 = j;
+                    }
+                }
+            }
+            li++;
+        }
+    }
+
+    // gera out_buf para o objeto t (o chamador libera com sys.free)
+    vein render(t: stone) -> void {
+        measure(t);
+        forge pad = 4;
+        forge sh = 0;
+        if (doc.T_shadow[t] != 0) { sh = sys.maxi((doc.T_size[t] / 12.0) as stone, 2); }
+        forge bw = (box_w as stone) + pad * 2 + sh;
+        forge bh = (box_h as stone) + pad * 2 + sh;
+        forge cv = canvas.create(bw, bh);
+        canvas.clear(cv, 0);
+        // a pilha de recorte do canvas.ofs e global (nao e por Canvas): sem
+        // isso o recorte da tela cortaria o desenho neste Canvas temporario
+        rgba.canvas_clip_save(cv);
+        _cover(t, cv, pad * 1.0, pad * 1.0);
+        rgba.canvas_clip_restore();
+        forge c = doc.T_color[t];
+        forge op = sys.clampf(doc.T_opacity[t], 0.0, 1.0) * (color.a(c) / 255.0);
+        forge tmp = sys.zalloc(bw * bh * 4);
+        forge y = 0;
+        while (y < bh) {
+            forge x = 0;
+            while (x < bw) {
+                forge out = 0;
+                if (sh > 0 && x >= sh && y >= sh) {
+                    forge cs = canvas.get_pixel(cv, x - sh, y - sh) & 255;
+                    if (cs > 0) { out = color.argb((cs * op * 0.5) as stone, 0, 0, 0); }
+                }
+                forge cov = canvas.get_pixel(cv, x, y) & 255;
+                if (cov > 0) { out = color.over(out, color.with_alpha(c, (cov * op) as stone)); }
+                sys.wr32(tmp, y * bw + x, out);
+                x++;
+            }
+            y++;
+        }
+        canvas.destroy(cv);
+        forge rot = doc.T_rot[t];
+        forge ox = (doc.T_x[t] as stone) - pad;
+        forge oy = (doc.T_y[t] as stone) - pad;
+        if (sys.absf(rot) < 0.0001) {
+            out_buf = tmp;
+            out_x = ox;
+            out_y = oy;
+            out_w = bw;
+            out_h = bh;
+            return;
+        }
+        // rotacao em torno do centro da caixa (vizinho mais proximo, amostragem inversa)
+        forge cs2 = cos(rot);
+        forge sn = sin(rot);
+        forge hw = bw / 2.0;
+        forge hh = bh / 2.0;
+        forge rw = sys.ceili(sys.absf(bw * cs2) + sys.absf(bh * sn)) + 2;
+        forge rh = sys.ceili(sys.absf(bw * sn) + sys.absf(bh * cs2)) + 2;
+        forge rb = sys.zalloc(rw * rh * 4);
+        forge yy = 0;
+        while (yy < rh) {
+            forge xx = 0;
+            while (xx < rw) {
+                forge dx = xx - rw / 2.0;
+                forge dy = yy - rh / 2.0;
+                forge sx = (dx * cs2 + dy * sn + hw) as stone;
+                forge sy = (0.0 - dx * sn + dy * cs2 + hh) as stone;
+                if (sx >= 0 && sy >= 0 && sx < bw && sy < bh) { sys.wr32(rb, yy * rw + xx, sys.rd32(tmp, sy * bw + sx)); }
+                xx++;
+            }
+            yy++;
+        }
+        sys.free(tmp);
+        out_buf = rb;
+        out_x = ox + bw / 2 - rw / 2;
+        out_y = oy + bh / 2 - rh / 2;
+        out_w = rw;
+        out_h = rh;
+    }
+
+    // grava o texto na camada ativa e remove o objeto (como "Rasterizar" do original)
+    vein rasterize(t: stone) -> void {
+        if (t < 0 || t >= doc.text_count()) { return; }
+        render(t);
+        forge buf = doc.cur();
+        forge y = 0;
+        while (y < out_h) {
+            forge x = 0;
+            while (x < out_w) {
+                forge s = sys.rd32(out_buf, y * out_w + x);
+                if ((s >> 24) != 0) { shapes.blend_at(buf, out_x + x, out_y + y, s, doc.L_lock[doc.active] != 0); }
+                x++;
+            }
+            y++;
+        }
+        sys.free(out_buf);
+        out_buf = 0;
+        doc.remove_text(t);
+        doc.touch_all();
+    }
+
+    // indice do texto sob (x, y) no documento, ou -1 (com margem de 10 px, como o original)
+    vein hit(x: crystal, y: crystal) -> stone {
+        forge i = doc.text_count() - 1;
+        while (i >= 0) {
+            if (doc.T_visible[i] != 0) {
+                measure(i);
+                if (x >= doc.T_x[i] - 10.0 && y >= doc.T_y[i] - 10.0 && x <= doc.T_x[i] + box_w + 10.0 && y <= doc.T_y[i] + box_h + 10.0) { return i; }
+            }
+            i--;
+        }
+        return -1;
+    }
+}

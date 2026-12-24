@@ -1,0 +1,45 @@
+claim rift
+attach {x11win}
+attach {raster}
+attach {F:../src/seadrawing_core.ofs}
+attach {F:../src/core/i18n.ofs}
+attach {F:../src/ui/gfx.ofs}
+attach {F:../src/ui/gui.ofs}
+attach {F:../src/ui/color_wheel.ofs}
+attach {F:../src/ui/app.ofs}
+attach {F:../src/ui/view.ofs}
+attach {F:../src/ui/panels.ofs}
+attach {F:../src/ui/dialogs.ofs}
+core main() {
+    chdir("..");
+    gui.set_theme(0);
+    presets.load_defaults();
+    gfx.init_fonts();
+    gfx.resize(1920, 1080);
+    app.new_document(1920, 1080, 4294967295);
+    app.frame();
+    forge t0 = sys.now_ms();
+    forge i = 0;
+    while (i < 30) { app.frame(); i++; }
+    forge t1 = sys.now_ms();
+    echo("quadro completo 1920x1080 (ocioso): " + ((t1 - t0) / 30) + " ms");
+    brush.size = 40.0;
+    brush.col = 4294901760;
+    t0 = sys.now_ms();
+    i = 0;
+    while (i < 30) {
+        brush.stroke_begin(false, 0);
+        brush.stroke_add(100.0 + i * 50, 500.0);
+        brush.stroke_add(130.0 + i * 50, 520.0);
+        brush.stroke_end();
+        app.frame();
+        i++;
+    }
+    t1 = sys.now_ms();
+    echo("quadro com pincelada: " + ((t1 - t0) / 30) + " ms");
+    t0 = sys.now_ms();
+    doc.touch_all();
+    doc.render();
+    echo("composicao total 1920x1080, 2 camadas: " + (sys.now_ms() - t0) + " ms");
+}
+extern vein chdir(p: obsidian) -> i32

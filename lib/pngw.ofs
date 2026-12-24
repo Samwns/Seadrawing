@@ -1,0 +1,244 @@
+// lib/pngw — codificador PNG em OFS puro (o png.ofs do stdlib so decodifica).
+//
+//   attach {F:lib/pngw.ofs}
+//   pngw.save("saida.png", px, w, h)      // px: w*h pixels u32 0xAARRGGBB
+//   pngw.encode(px, w, h)                 // so em memoria: pngw.ob / pngw.ob_len (libere com mem.free)
+//
+// RGBA 8 bits, filtro Sub por linha, deflate com LZ77 (hash de 3 bytes,
+// janela de 32 KB) + Huffman fixo, zlib com adler32, CRC dos chunks.
+claim rift
+attach {sha256}
+attach {F:mem.ofs}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+
+namespace pngw {
+    // buffer de saida que cresce
+    forge ob: stone = 0;
+    forge ob_len: stone = 0;
+    forge ob_cap: stone = 0;
+
+    vein out_begin(cap: stone) -> void {
+        ob = mem.alloc(cap);
+        ob_cap = cap;
+        ob_len = 0;
+    }
+    vein _grow(extra: stone) -> void {
+        if (ob_len + extra <= ob_cap) { return; }
+        forge nc = ob_cap * 2;
+        while (nc < ob_len + extra) { nc = nc * 2; }
+        forge nb = mem.alloc(nc);
+        mem.copy(nb, ob, ob_len);
+        mem.free(ob);
+        ob = nb;
+        ob_cap = nc;
+    }
+    vein put8(v: stone) -> void {
+        _grow(1);
+        mem.wr8(ob, ob_len, v);
+        ob_len++;
+    }
+    vein put_be32(v: stone) -> void {
+        put8(v >> 24);
+        put8(v >> 16);
+        put8(v >> 8);
+        put8(v);
+    }
+    vein put_be16(v: stone) -> void { put8(v >> 8); put8(v); }
+    vein put_le32(v: stone) -> void { put8(v); put8(v >> 8); put8(v >> 16); put8(v >> 24); }
+    vein put_le16(v: stone) -> void { put8(v); put8(v >> 8); }
+    vein put_bytes(src: stone, n: stone) -> void {
+        _grow(n);
+        mem.copy(ob + ob_len, src, n);
+        ob_len = ob_len + n;
+    }
+    vein put_str(s: obsidian) -> void {
+        forge i = 0;
+        while (i < ofs_str_len(s)) { put8(ofs_str_char_at(s, i) & 255); i++; }
+    }
+
+    // ── deflate (LZ77 com hash + Huffman fixo) ──────────────────────────
+    forge _bitbuf: stone = 0;
+    forge _bitcnt: stone = 0;
+    forge LBASE: Array<stone> = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+    forge LEXT: Array<stone> = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+    forge DBASE: Array<stone> = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+    forge DEXT: Array<stone> = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+
+    vein _bits(v: stone, n: stone) -> void {
+        _bitbuf = _bitbuf | ((v & ((1 << n) - 1)) << _bitcnt);
+        _bitcnt = _bitcnt + n;
+        while (_bitcnt >= 8) {
+            put8(_bitbuf & 255);
+            _bitbuf = _bitbuf >> 8;
+            _bitcnt = _bitcnt - 8;
+        }
+    }
+
+    vein _rev(v: stone, n: stone) -> stone {
+        forge r = 0;
+        forge i = 0;
+        while (i < n) {
+            r = (r << 1) | ((v >> i) & 1);
+            i++;
+        }
+        return r;
+    }
+
+    // simbolo literal/comprimento no codigo fixo
+    vein _sym(s: stone) -> void {
+        if (s < 144) { _bits(_rev(48 + s, 8), 8); }
+        else if (s < 256) { _bits(_rev(400 + s - 144, 9), 9); }
+        else if (s < 280) { _bits(_rev(s - 256, 7), 7); }
+        else { _bits(_rev(192 + s - 280, 8), 8); }
+    }
+
+    vein _match(len: stone, dist: stone) -> void {
+        forge li = 28;
+        while (LBASE[li] > len) { li--; }
+        _sym(257 + li);
+        if (LEXT[li] > 0) { _bits(len - LBASE[li], LEXT[li]); }
+        forge di = 29;
+        while (DBASE[di] > dist) { di--; }
+        _bits(_rev(di, 5), 5);
+        if (DEXT[di] > 0) { _bits(dist - DBASE[di], DEXT[di]); }
+    }
+
+    // comprime src[0..n) em ob (deflate cru, um bloco fixo)
+    vein deflate(src: stone, n: stone) -> void {
+        _bitbuf = 0;
+        _bitcnt = 0;
+        _bits(1, 1);          // BFINAL
+        _bits(1, 2);          // BTYPE = 01 (fixo)
+        forge HN = 65536;
+        forge head = mem.alloc(HN * 8);
+        forge k = 0;
+        while (k < HN) { mem.wr64(head, k, -1); k++; }
+        forge i = 0;
+        while (i < n) {
+            forge best = 0;
+            forge bdist = 0;
+            if (i + 2 < n) {
+                forge h = ((mem.rd8(src, i) << 10) ^ (mem.rd8(src, i + 1) << 5) ^ mem.rd8(src, i + 2)) & 65535;
+                forge cand = mem.rd64(head, h);
+                mem.wr64(head, h, i);
+                if (cand >= 0 && i - cand <= 32768) {
+                    forge maxl = n - i;
+                    if (maxl > 258) { maxl = 258; }
+                    forge l = 0;
+                    while (l < maxl && mem.rd8(src, cand + l) == mem.rd8(src, i + l)) { l++; }
+                    if (l >= 3) {
+                        best = l;
+                        bdist = i - cand;
+                    }
+                }
+            }
+            if (best >= 3) {
+                _match(best, bdist);
+                // indexa algumas posicoes dentro do casamento
+                forge j = 1;
+                while (j < best && j < 16) {
+                    forge p = i + j;
+                    if (p + 2 < n) {
+                        forge h2 = ((mem.rd8(src, p) << 10) ^ (mem.rd8(src, p + 1) << 5) ^ mem.rd8(src, p + 2)) & 65535;
+                        mem.wr64(head, h2, p);
+                    }
+                    j++;
+                }
+                i = i + best;
+            } else {
+                _sym(mem.rd8(src, i));
+                i++;
+            }
+        }
+        _sym(256);
+        if (_bitcnt > 0) { _bits(0, 8 - _bitcnt); }
+        mem.free(head);
+    }
+
+    vein adler32(b: stone, n: stone) -> stone {
+        forge a = 1;
+        forge c = 0;
+        forge i = 0;
+        while (i < n) {
+            a = (a + mem.rd8(b, i)) % 65521;
+            c = (c + a) % 65521;
+            i++;
+        }
+        return (c << 16) | a;
+    }
+
+    vein _chunk(tag: obsidian, data: stone, n: stone) -> void {
+        put_be32(n);
+        forge start = ob_len;
+        put_str(tag);
+        if (n > 0) { put_bytes(data, n); }
+        put_be32(sha256.crc32_update(0, ob + start, n + 4));
+    }
+
+    // codifica buffer u32 ARGB (w x h) como PNG RGBA em ob/ob_len
+    vein encode(px: stone, w: stone, h: stone) -> void {
+        // linhas filtradas (filtro Sub) em RGBA
+        forge rawn = h * (w * 4 + 1);
+        forge raw = mem.alloc(rawn + 8);
+        forge y = 0;
+        while (y < h) {
+            forge ro = y * (w * 4 + 1);
+            mem.wr8(raw, ro, 1);
+            forge pr = 0;
+            forge pg = 0;
+            forge pb = 0;
+            forge pa = 0;
+            forge x = 0;
+            while (x < w) {
+                forge p = mem.rd32(px, y * w + x);
+                forge r = (p >> 16) & 255;
+                forge g = (p >> 8) & 255;
+                forge bb = p & 255;
+                forge a = (p >> 24) & 255;
+                forge o = ro + 1 + x * 4;
+                mem.wr8(raw, o, r - pr);
+                mem.wr8(raw, o + 1, g - pg);
+                mem.wr8(raw, o + 2, bb - pb);
+                mem.wr8(raw, o + 3, a - pa);
+                pr = r;
+                pg = g;
+                pb = bb;
+                pa = a;
+                x++;
+            }
+            y++;
+        }
+        // zlib = cabecalho + deflate + adler32, montado em ob e copiado
+        out_begin(rawn / 2 + 1024);
+        put8(120);
+        put8(1);
+        deflate(raw, rawn);
+        put_be32(adler32(raw, rawn));
+        mem.free(raw);
+        forge z = ob;
+        forge zn = ob_len;
+        out_begin(zn + 1024);
+        put8(137); put_str("PNG"); put8(13); put8(10); put8(26); put8(10);
+        forge ih = mem.zalloc(16);
+        mem.wr8(ih, 0, w >> 24); mem.wr8(ih, 1, w >> 16); mem.wr8(ih, 2, w >> 8); mem.wr8(ih, 3, w);
+        mem.wr8(ih, 4, h >> 24); mem.wr8(ih, 5, h >> 16); mem.wr8(ih, 6, h >> 8); mem.wr8(ih, 7, h);
+        mem.wr8(ih, 8, 8);
+        mem.wr8(ih, 9, 6);
+        _chunk("IHDR", ih, 13);
+        _chunk("IDAT", z, zn);
+        _chunk("IEND", 0, 0);
+        mem.free(ih);
+        mem.free(z);
+    }
+
+    vein save(path: obsidian, px: stone, w: stone, h: stone) -> bool {
+        encode(px, w, h);
+        forge ok = mem.write_file(path, ob, ob_len);
+        mem.free(ob);
+        ob = 0;
+        return ok;
+    }
+
+}

@@ -1,0 +1,403 @@
+// Seadrawing — brush: motor de pincel (carimbo, linha, spline Catmull-Rom,
+// simetria/multihand) e presets de pincel.
+
+namespace brush {
+    // parametros do pincel atual
+    forge size: crystal = 16.0;
+    forge hardness: crystal = 0.8;
+    forge col: stone = 4280163870;        // 0xFF1A1A1A
+    forge eraser: bool = false;
+    forge spacing: crystal = 0.1;
+    forge roundness: crystal = 1.0;
+    forge angle: crystal = 0.0;           // graus
+    // ponta personalizada: mascara u8 (0 = redonda)
+    forge tip: stone = 0;
+    forge tip_w: stone = 0;
+    forge tip_h: stone = 0;
+
+    // carimbo em (x, y) com pressao 0..1 na camada ativa
+    vein stamp(x: crystal, y: crystal, pressure: crystal) -> void {
+        if (doc.active < 0 || doc.active >= doc.count()) { return; }
+        forge p = sys.clampf(pressure, 0.1, 1.0);
+        forge eff = sys.maxf(size * p, 1.0);
+        forge radius = eff / 2.0;
+        forge w = doc.width;
+        forge h = doc.height;
+        forge x0 = sys.maxi(sys.floori(x - radius), 0);
+        forge x1 = sys.mini(sys.ceili(x + radius), w - 1);
+        forge y0 = sys.maxi(sys.floori(y - radius), 0);
+        forge y1 = sys.mini(sys.ceili(y + radius), h - 1);
+        if (x1 < x0 || y1 < y0) { return; }
+        forge locked = doc.L_lock[doc.active] != 0;
+        forge buf = doc.cur();
+        forge selm = doc.sel;
+        forge inner = radius * hardness;
+        forge ca = color.a(col) / 255.0;
+        forge cr = color.r(col);
+        forge cg = color.g(col);
+        forge cb = color.b(col);
+        forge rnd = sys.clampf(roundness, 0.05, 1.0);
+        forge elliptic = rnd < 0.999;
+        forge ar = angle * sys.PI / 180.0;
+        forge cs = cos(ar);
+        forge sn = sin(ar);
+        forge py = y0;
+        while (py <= y1) {
+            forge px = x0;
+            while (px <= x1) {
+                forge idx = py * w + px;
+                forge skip = false;
+                if (selm != 0) {
+                    if (sys.rd8(selm, idx) == 0) { skip = true; }
+                }
+                if (!skip) {
+                    forge dx = px - x;
+                    forge dy = py - y;
+                    forge dist = 0.0;
+                    forge alpha = 0.0;
+                    if (tip != 0) {
+                        // ponta de imagem: amostra a mascara escalada ao diametro
+                        forge u = ((dx + radius) / eff * tip_w) as stone;
+                        forge v = ((dy + radius) / eff * tip_h) as stone;
+                        if (u >= 0 && v >= 0 && u < tip_w && v < tip_h) {
+                            alpha = sys.rd8(tip, v * tip_w + u) / 255.0;
+                        }
+                    } else {
+                        if (elliptic) {
+                            forge rx = dx * cs + dy * sn;
+                            forge ry = (0.0 - dx * sn + dy * cs) / rnd;
+                            dist = sys.sqrt(rx * rx + ry * ry);
+                        } else {
+                            dist = sys.sqrt(dx * dx + dy * dy);
+                        }
+                        if (dist <= radius) {
+                            alpha = 1.0;
+                            if (dist > inner && radius > inner) {
+                                alpha = 1.0 - (dist - inner) / (radius - inner);
+                            }
+                        }
+                    }
+                    if (alpha > 0.0) {
+                        forge o = sys.rd32(buf, idx);
+                        forge oa = ((o >> 24) & 255) / 255.0;
+                        if (!(locked && oa == 0.0)) {
+                            if (eraser) {
+                                if (!locked) {
+                                    forge ea = ca * alpha * p;
+                                    forge na = sys.maxf(oa - ea, 0.0);
+                                    sys.wr32(buf, idx, (o & 16777215) | (((na * 255.0) as stone) << 24));
+                                }
+                            } else {
+                                forge sa = ca * alpha * p;
+                                forge outa = sa + oa * (1.0 - sa);
+                                if (locked) { outa = oa; }
+                                if (outa > 0.0) {
+                                    forge den = sys.maxf(sa + oa * (1.0 - sa), 0.0001);
+                                    forge k = oa * (1.0 - sa);
+                                    forge nr = (cr * sa + ((o >> 16) & 255) * k) / den;
+                                    forge ng = (cg * sa + ((o >> 8) & 255) * k) / den;
+                                    forge nb = (cb * sa + (o & 255) * k) / den;
+                                    sys.wr32(buf, idx, color.argb((sys.clampf(outa, 0.0, 1.0) * 255.0) as stone,
+                                        sys.clampi(nr as stone, 0, 255), sys.clampi(ng as stone, 0, 255), sys.clampi(nb as stone, 0, 255)));
+                                }
+                            }
+                        }
+                    }
+                }
+                px++;
+            }
+            py++;
+        }
+        doc.touch(x0, y0, x1 + 1, y1 + 1);
+    }
+
+    vein line(x0: crystal, y0: crystal, x1: crystal, y1: crystal, p0: crystal, p1: crystal) -> void {
+        forge dx = x1 - x0;
+        forge dy = y1 - y0;
+        forge dist = sys.sqrt(dx * dx + dy * dy);
+        forge avg = sys.maxf(size * (p0 + p1) * 0.5, 1.0);
+        forge sp = sys.maxf(avg * spacing, 1.0);
+        forge steps = sys.maxi(sys.ceili(dist / sp), 1);
+        forge i = 0;
+        while (i <= steps) {
+            forge t = (i * 1.0) / steps;
+            stamp(x0 + dx * t, y0 + dy * t, p0 + (p1 - p0) * t);
+            i++;
+        }
+    }
+
+    vein spline(ax: crystal, ay: crystal, bx: crystal, by: crystal, cx: crystal, cy: crystal, ex: crystal, ey: crystal) -> void {
+        forge dx = cx - bx;
+        forge dy = cy - by;
+        forge dist = sys.sqrt(dx * dx + dy * dy);
+        forge avg = sys.maxf(size, 1.0);
+        forge sp = sys.maxf(avg * spacing, 0.75);
+        forge steps = sys.maxi(sys.ceili(dist / sp * 1.5), 4);
+        forge i = 0;
+        while (i <= steps) {
+            forge t = (i * 1.0) / steps;
+            forge t2 = t * t;
+            forge t3 = t2 * t;
+            forge x = 0.5 * ((2.0 * bx) + (0.0 - ax + cx) * t + (2.0 * ax - 5.0 * bx + 4.0 * cx - ex) * t2 + (0.0 - ax + 3.0 * bx - 3.0 * cx + ex) * t3);
+            forge y = 0.5 * ((2.0 * by) + (0.0 - ay + cy) * t + (2.0 * ay - 5.0 * by + 4.0 * cy - ey) * t2 + (0.0 - ay + 3.0 * by - 3.0 * cy + ey) * t3);
+            stamp(x, y, 1.0);
+            i++;
+        }
+    }
+
+    // ── simetria (multihand) ─────────────────────────────────────────────
+    forge SYM_H: stone = 0;
+    forge SYM_V: stone = 1;
+    forge SYM_R4: stone = 2;
+
+    vein _mx(x: crystal) -> crystal { return doc.width - x; }
+    vein _my(y: crystal) -> crystal { return doc.height - y; }
+
+    vein line_sym(x0: crystal, y0: crystal, x1: crystal, y1: crystal, mode: stone) -> void {
+        line(x0, y0, x1, y1, 1.0, 1.0);
+        if (mode == SYM_H || mode == SYM_R4) { line(_mx(x0), y0, _mx(x1), y1, 1.0, 1.0); }
+        if (mode == SYM_V || mode == SYM_R4) { line(x0, _my(y0), x1, _my(y1), 1.0, 1.0); }
+        if (mode == SYM_R4) { line(_mx(x0), _my(y0), _mx(x1), _my(y1), 1.0, 1.0); }
+    }
+
+    vein spline_sym(ax: crystal, ay: crystal, bx: crystal, by: crystal, cx: crystal, cy: crystal, ex: crystal, ey: crystal, mode: stone) -> void {
+        spline(ax, ay, bx, by, cx, cy, ex, ey);
+        if (mode == SYM_H || mode == SYM_R4) { spline(_mx(ax), ay, _mx(bx), by, _mx(cx), cy, _mx(ex), ey); }
+        if (mode == SYM_V || mode == SYM_R4) { spline(ax, _my(ay), bx, _my(by), cx, _my(cy), ex, _my(ey)); }
+        if (mode == SYM_R4) { spline(_mx(ax), _my(ay), _mx(bx), _my(by), _mx(cx), _my(cy), _mx(ex), _my(ey)); }
+    }
+
+    vein stamp_sym(x: crystal, y: crystal, mode: stone) -> void {
+        stamp(x, y, 1.0);
+        if (mode == SYM_H || mode == SYM_R4) { stamp(_mx(x), y, 1.0); }
+        if (mode == SYM_V || mode == SYM_R4) { stamp(x, _my(y), 1.0); }
+        if (mode == SYM_R4) { stamp(_mx(x), _my(y), 1.0); }
+    }
+
+    // ── traco em andamento (mesma logica do original) ───────────────────
+    forge SX: Array<crystal> = [];
+    forge SY: Array<crystal> = [];
+    forge sym_on: bool = false;
+    forge sym_mode: stone = 0;
+
+    vein stroke_begin(sym: bool, mode: stone) -> void {
+        SX = [];
+        SY = [];
+        sym_on = sym;
+        sym_mode = mode;
+    }
+
+    vein _l(a: stone, b: stone) -> void {
+        if (sym_on) { line_sym(SX[a], SY[a], SX[b], SY[b], sym_mode); } else { line(SX[a], SY[a], SX[b], SY[b], 1.0, 1.0); }
+    }
+
+    vein _s(a: stone, b: stone, c: stone, d: stone) -> void {
+        if (sym_on) {
+            spline_sym(SX[a], SY[a], SX[b], SY[b], SX[c], SY[c], SX[d], SY[d], sym_mode);
+        } else {
+            spline(SX[a], SY[a], SX[b], SY[b], SX[c], SY[c], SX[d], SY[d]);
+        }
+    }
+
+    vein stroke_add(x: crystal, y: crystal) -> void {
+        forge n = ofs_array_len(SX);
+        if (n > 0) {
+            forge dx = x - SX[n - 1];
+            forge dy = y - SY[n - 1];
+            if (dx * dx + dy * dy < 1.0) { return; }
+        }
+        ofs_array_push(SX, x);
+        ofs_array_push(SY, y);
+        n = n + 1;
+        if (n == 1) {
+            if (sym_on) { stamp_sym(x, y, sym_mode); } else { stamp(x, y, 1.0); }
+        } else if (n == 2) {
+            _l(0, 1);
+        } else if (n == 3) {
+            _s(0, 0, 1, 2);
+        } else {
+            _s(n - 4, n - 3, n - 2, n - 1);
+        }
+    }
+
+    vein stroke_end() -> void {
+        forge n = ofs_array_len(SX);
+        if (n >= 3) { _s(n - 3, n - 2, n - 1, n - 1); }
+        SX = [];
+        SY = [];
+    }
+}
+
+// ── presets ─────────────────────────────────────────────────────────────
+namespace presets {
+    forge TIP_NAMES: Array<obsidian> = ["Redondo Duro", "Redondo Suave", "Lápis", "Tinta Nanquim", "Aerógrafo",
+        "Caligrafia 45°", "Marcador Chato", "Aquarela", "Giz / Pastel", "Ponta Customizada"];
+    forge TIP_KEYS: Array<obsidian> = ["Round", "Soft", "Pencil", "InkPen", "Airbrush", "Calligraphy", "Flat", "Watercolor", "Chalk", "Custom"];
+
+    forge P_id: Array<obsidian> = [];
+    forge P_name: Array<obsidian> = [];
+    forge P_cat: Array<obsidian> = [];
+    forge P_size: Array<crystal> = [];
+    forge P_hard: Array<crystal> = [];
+    forge P_op: Array<crystal> = [];
+    forge P_spacing: Array<crystal> = [];
+    forge P_round: Array<crystal> = [];
+    forge P_angle: Array<crystal> = [];
+    forge P_tip: Array<stone> = [];
+    forge P_stamp: Array<stone> = [];     // mascara u8 (ponta custom) ou 0
+    forge P_stw: Array<stone> = [];
+    forge P_sth: Array<stone> = [];
+    forge active: stone = 0;
+
+    vein count() -> stone { return ofs_array_len(P_id); }
+
+    vein add(id: obsidian, name: obsidian, cat: obsidian, sz: crystal, hd: crystal, op: crystal, sp: crystal, rn: crystal, an: crystal, t: stone) -> stone {
+        ofs_array_push(P_id, id);
+        ofs_array_push(P_name, name);
+        ofs_array_push(P_cat, cat);
+        ofs_array_push(P_size, sz);
+        ofs_array_push(P_hard, hd);
+        ofs_array_push(P_op, op);
+        ofs_array_push(P_spacing, sp);
+        ofs_array_push(P_round, rn);
+        ofs_array_push(P_angle, an);
+        ofs_array_push(P_tip, t);
+        ofs_array_push(P_stamp, 0);
+        ofs_array_push(P_stw, 0);
+        ofs_array_push(P_sth, 0);
+        return count() - 1;
+    }
+
+    vein load_defaults() -> void {
+        add("round_hard", "Pincel Redondo Duro", "Básicos", 16.0, 0.95, 1.0, 0.08, 1.0, 0.0, 0);
+        add("round_soft", "Pincel Redondo Suave", "Básicos", 24.0, 0.35, 0.9, 0.1, 1.0, 0.0, 1);
+        add("pencil_2b", "Lápis de Esboço 2B", "Esboço & Desenho", 4.0, 0.85, 0.8, 0.08, 1.0, 0.0, 2);
+        add("ink_pen", "Caneta Tinta / Nanquim", "Arte-Final & Tinta", 8.0, 1.0, 1.0, 0.06, 1.0, 0.0, 3);
+        add("airbrush", "Aerógrafo Suave", "Pintura & Sombras", 48.0, 0.05, 0.55, 0.12, 1.0, 0.0, 4);
+        add("calligraphy_45", "Caneta de Caligrafia 45°", "Arte-Final & Tinta", 18.0, 0.95, 1.0, 0.06, 0.25, 45.0, 5);
+        add("flat_marker", "Marcador Chato", "Pintura & Sombras", 22.0, 0.9, 0.85, 0.08, 0.35, 0.0, 6);
+        add("watercolor", "Aquarela Suave", "Pintura & Sombras", 36.0, 0.2, 0.45, 0.15, 1.0, 0.0, 7);
+        add("chalk_pastel", "Giz Texturizado / Pastel", "Texturas & Efeitos", 16.0, 0.75, 0.8, 0.1, 0.85, 15.0, 8);
+    }
+
+    vein find(id: obsidian) -> stone {
+        forge i = 0;
+        while (i < count()) {
+            if (sys.eq(P_id[i], id)) { return i; }
+            i++;
+        }
+        return -1;
+    }
+
+    // aplica o preset ao pincel; devolve a opacidade dele
+    vein apply(i: stone) -> crystal {
+        if (i < 0 || i >= count()) { return 1.0; }
+        active = i;
+        brush.size = P_size[i];
+        brush.hardness = P_hard[i];
+        brush.spacing = P_spacing[i];
+        brush.roundness = P_round[i];
+        brush.angle = P_angle[i];
+        brush.tip = P_stamp[i];
+        brush.tip_w = P_stw[i];
+        brush.tip_h = P_sth[i];
+        return P_op[i];
+    }
+
+    // ── exportar/importar .sbrush (JSON) ────────────────────────────────
+    vein to_json(i: stone) -> obsidian {
+        forge s = "{\n";
+        s = s + "  \"id\": " + json.str(P_id[i]) + ",\n";
+        s = s + "  \"name\": " + json.str(P_name[i]) + ",\n";
+        s = s + "  \"category\": " + json.str(P_cat[i]) + ",\n";
+        s = s + "  \"size\": " + P_size[i] + ",\n";
+        s = s + "  \"hardness\": " + P_hard[i] + ",\n";
+        s = s + "  \"opacity\": " + P_op[i] + ",\n";
+        s = s + "  \"spacing\": " + P_spacing[i] + ",\n";
+        s = s + "  \"roundness\": " + P_round[i] + ",\n";
+        s = s + "  \"angle\": " + P_angle[i] + ",\n";
+        s = s + "  \"tip_shape\": " + json.str(TIP_KEYS[P_tip[i]]) + ",\n";
+        s = s + "  \"custom_stamp_base64\": null\n}\n";
+        return s;
+    }
+
+    vein export_file(i: stone, path: obsidian) -> bool { return sys.write_text(path, to_json(i)); }
+
+    vein _tip_from_key(k: obsidian) -> stone {
+        forge i = 0;
+        while (i < 10) {
+            if (sys.eq(TIP_KEYS[i], k)) { return i; }
+            i++;
+        }
+        return 0;
+    }
+
+    vein import_json(path: obsidian) -> stone {
+        forge txt = sys.read_text(path);
+        if (sys.len(txt) == 0) { return -1; }
+        json.parse(txt);
+        if (!json.ok) { return -1; }
+        forge root = 0;
+        forge id = json.get_str(root, "id", "");
+        if (sys.len(id) == 0) { return -1; }
+        forge i = add(id + "_imp", json.get_str(root, "name", "Importado"), json.get_str(root, "category", "Personalizados"),
+            json.get_num(root, "size", 16.0), json.get_num(root, "hardness", 0.8), json.get_num(root, "opacity", 1.0),
+            json.get_num(root, "spacing", 0.1), json.get_num(root, "roundness", 1.0), json.get_num(root, "angle", 0.0),
+            _tip_from_key(json.get_str(root, "tip_shape", "Round")));
+        return i;
+    }
+
+    // imagem (qualquer formato do lib/image) como ponta: mascara = luminancia invertida * alfa
+    vein import_image_stamp(path: obsidian) -> stone {
+        forge src = image.load(path);
+        if (src == 0) { return -1; }
+        forge w = image.width;
+        forge h = image.height;
+        forge m = sys.zalloc(w * h);
+        forge i = 0;
+        while (i < w * h) {
+            forge v = sys.rd32(src, i);
+            forge lum = (color.r(v) * 299 + color.g(v) * 587 + color.b(v) * 114) / 1000;
+            sys.wr8(m, i, ((255 - lum) * color.a(v)) / 255);
+            i++;
+        }
+        sys.free(src);
+        forge name = sys.basename(path);
+        forge k = add("custom_" + sys.now_ms(), name, "Personalizados", sys.clampf(sys.maxi(w, h) * 1.0, 8.0, 128.0), 0.8, 1.0, 0.1, 1.0, 0.0, 9);
+        P_stamp[k] = m;
+        P_stw[k] = w;
+        P_sth[k] = h;
+        return k;
+    }
+
+    // pincel .gbr do GIMP/Krita (versao 2, 1 ou 4 bytes por pixel)
+    vein import_gbr(path: obsidian) -> stone {
+        forge b = sys.read_file(path);
+        forge n = sys.last_len;
+        if (b == 0 || n < 28) { return -1; }
+        forge hs = io.be32(b, 0);
+        forge w = io.be32(b, 8);
+        forge h = io.be32(b, 12);
+        forge bpp = io.be32(b, 16);
+        if (w <= 0 || h <= 0 || (bpp != 1 && bpp != 4) || hs + w * h * bpp > n) { return -1; }
+        forge nm = "";
+        if (hs > 28) {
+            forge nb = sys.zalloc(hs - 28 + 1);
+            sys.copy(nb, b + 28, hs - 28 - 1);
+            fracture { nm = (nb as *stone) as obsidian; }
+        }
+        if (sys.len(nm) == 0) { nm = sys.basename(path); }
+        forge m = sys.zalloc(w * h);
+        forge i = 0;
+        while (i < w * h) {
+            if (bpp == 1) { sys.wr8(m, i, sys.rd8(b, hs + i)); }
+            else { sys.wr8(m, i, sys.rd8(b, hs + i * 4 + 3)); }
+            i++;
+        }
+        forge k = add("gbr_" + sys.now_ms(), nm, "Personalizados", sys.clampf(sys.maxi(w, h) * 1.0, 4.0, 256.0), 0.8, 1.0, 0.1, 1.0, 0.0, 9);
+        P_stamp[k] = m;
+        P_stw[k] = w;
+        P_sth[k] = h;
+        return k;
+    }
+}

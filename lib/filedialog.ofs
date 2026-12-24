@@ -1,0 +1,90 @@
+// lib/filedialog — dialogos de arquivo nativos (zenity ou kdialog).
+//
+//   attach {F:lib/filedialog.ofs}
+//   forge p = filedialog.open("Abrir", "Imagens", "*.png *.jpg")   // "" se cancelar
+//   forge q = filedialog.save("Salvar", "saida.png", "PNG", "*.png")
+//   forge d = filedialog.dir("Escolha a pasta")
+//   if (!filedialog.available()) { ... pedir o caminho num campo de texto ... }
+//
+// Chama o programa por popen; a janela do app fica parada enquanto o
+// dialogo esta aberto (como um dialogo modal).
+claim rift
+attach {F:mem.ofs}
+
+extern vein popen(cmd: obsidian, mode: obsidian) -> *stone
+extern vein pclose(f: *stone) -> i32
+extern vein fgets(buf: *stone, n: i32, f: *stone) -> *stone
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+extern vein ofs_str_substr(s: obsidian, start: stone, len: stone) -> obsidian
+
+namespace filedialog {
+    forge tool: stone = -1;        // 0 zenity, 1 kdialog, 2 nenhum
+
+    vein quote(s: obsidian) -> obsidian {
+        forge out = "'";
+        forge i = 0;
+        forge n = ofs_str_len(s);
+        while (i < n) {
+            if ((ofs_str_char_at(s, i) & 255) == 39) { out = out + "'\\''"; } else { out = out + ofs_str_substr(s, i, 1); }
+            i++;
+        }
+        return out + "'";
+    }
+
+    // primeira linha da saida do comando, sem espacos nas pontas
+    vein run(cmd: obsidian) -> obsidian {
+        forge f = popen(cmd, "r");
+        if (f == null) { return ""; }
+        forge buf = mem.zalloc(4096);
+        forge r: *stone = null;
+        fracture { r = fgets(buf as *stone, 4095 as i32, f); }
+        pclose(f);
+        if (r == null) { mem.free(buf); return ""; }
+        forge s = "";
+        fracture { s = (buf as *stone) as obsidian; }
+        forge a = 0;
+        forge b = ofs_str_len(s);
+        while (a < b && (ofs_str_char_at(s, a) & 255) <= 32) { a++; }
+        while (b > a && (ofs_str_char_at(s, b - 1) & 255) <= 32) { b--; }
+        if (b <= a) { return ""; }
+        return ofs_str_substr(s, a, b - a);
+    }
+
+    vein _detect() -> void {
+        if (tool >= 0) { return; }
+        if (ofs_str_len(run("command -v zenity")) > 0) { tool = 0; }
+        else if (ofs_str_len(run("command -v kdialog")) > 0) { tool = 1; }
+        else { tool = 2; }
+    }
+
+    vein available() -> bool {
+        _detect();
+        return tool != 2;
+    }
+
+    vein open(title: obsidian, desc: obsidian, pats: obsidian) -> obsidian {
+        _detect();
+        if (tool == 0) {
+            return run("zenity --file-selection --title=" + quote(title) + " --file-filter=" + quote(desc + " | " + pats) + " --file-filter='Todos | *' 2>/dev/null");
+        }
+        if (tool == 1) { return run("kdialog --getopenfilename . " + quote(pats + "|" + desc) + " 2>/dev/null"); }
+        return "";
+    }
+
+    vein save(title: obsidian, name: obsidian, desc: obsidian, pats: obsidian) -> obsidian {
+        _detect();
+        if (tool == 0) {
+            return run("zenity --file-selection --save --confirm-overwrite --title=" + quote(title) + " --filename=" + quote(name) + " --file-filter=" + quote(desc + " | " + pats) + " 2>/dev/null");
+        }
+        if (tool == 1) { return run("kdialog --getsavefilename " + quote(name) + " " + quote(pats + "|" + desc) + " 2>/dev/null"); }
+        return "";
+    }
+
+    vein dir(title: obsidian) -> obsidian {
+        _detect();
+        if (tool == 0) { return run("zenity --file-selection --directory --title=" + quote(title) + " 2>/dev/null"); }
+        if (tool == 1) { return run("kdialog --getexistingdirectory . 2>/dev/null"); }
+        return "";
+    }
+}

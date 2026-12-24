@@ -1,0 +1,740 @@
+// Seadrawing — canvas: documento com camadas RGBA, selecao e textos.
+// Camadas ficam em arrays paralelos (indice 0 = fundo). Cada camada e um
+// bloco u32 (0xAARRGGBB) de w*h. A composicao fica em cache (`comp`) e so
+// e refeita no retangulo sujo.
+
+namespace doc {
+    forge width: stone = 0;
+    forge height: stone = 0;
+    forge active: stone = 0;
+
+    // camadas
+    forge L_name: Array<obsidian> = [];
+    forge L_px: Array<stone> = [];
+    forge L_vis: Array<stone> = [];
+    forge L_op: Array<crystal> = [];
+    forge L_blend: Array<stone> = [];
+    forge L_lock: Array<stone> = [];
+
+    // selecao: mascara u8 (1 = selecionado) ou 0 = sem selecao
+    forge sel: stone = 0;
+    forge sel_kind: stone = 0;          // 0 nenhuma, 1 ret, 2 elipse, 3 mascara livre
+    forge sel_x0: stone = 0;
+    forge sel_y0: stone = 0;
+    forge sel_x1: stone = 0;
+    forge sel_y1: stone = 0;
+
+    // objetos de texto (vetoriais, desenhados por cima; "rasterizar" grava na camada)
+    forge T_text: Array<obsidian> = [];
+    forge T_x: Array<crystal> = [];
+    forge T_y: Array<crystal> = [];
+    forge T_w: Array<crystal> = [];     // < 0 = automatico
+    forge T_h: Array<crystal> = [];
+    forge T_family: Array<stone> = [];
+    forge T_size: Array<crystal> = [];
+    forge T_color: Array<stone> = [];
+    forge T_bold: Array<stone> = [];
+    forge T_italic: Array<stone> = [];
+    forge T_align: Array<stone> = [];   // 0 esq, 1 centro, 2 dir
+    forge T_spacing: Array<crystal> = [];
+    forge T_lineh: Array<crystal> = [];
+    forge T_shadow: Array<stone> = [];
+    forge T_opacity: Array<crystal> = [];
+    forge T_visible: Array<stone> = [];
+    forge T_rot: Array<crystal> = [];
+    forge active_text: stone = -1;
+
+    // composicao em cache
+    forge comp: stone = 0;
+    forge dirty: bool = true;
+    forge dx0: stone = 0;
+    forge dy0: stone = 0;
+    forge dx1: stone = 0;
+    forge dy1: stone = 0;
+    forge version: stone = 0;           // muda a cada alteracao (a UI usa para redesenhar)
+
+    vein count() -> stone { return ofs_array_len(L_px); }
+    vein px(i: stone) -> stone { return L_px[i]; }
+    vein cur() -> stone { return L_px[active]; }
+    vein npix() -> stone { return width * height; }
+    vein bytes() -> stone { return width * height * 4; }
+
+    // ── sujeira ──────────────────────────────────────────────────────────
+    vein touch_all() -> void {
+        dirty = true;
+        dx0 = 0;
+        dy0 = 0;
+        dx1 = width;
+        dy1 = height;
+        version++;
+    }
+
+    vein touch(x0: stone, y0: stone, x1: stone, y1: stone) -> void {
+        forge a = sys.clampi(x0, 0, width);
+        forge b = sys.clampi(y0, 0, height);
+        forge c = sys.clampi(x1, 0, width);
+        forge d = sys.clampi(y1, 0, height);
+        if (c <= a || d <= b) { return; }
+        if (!dirty) {
+            dx0 = a;
+            dy0 = b;
+            dx1 = c;
+            dy1 = d;
+            dirty = true;
+        } else {
+            dx0 = sys.mini(dx0, a);
+            dy0 = sys.mini(dy0, b);
+            dx1 = sys.maxi(dx1, c);
+            dy1 = sys.maxi(dy1, d);
+        }
+        version++;
+    }
+
+    // ── criacao ──────────────────────────────────────────────────────────
+    vein _clear_layers() -> void {
+        forge i = 0;
+        while (i < count()) {
+            sys.free(L_px[i]);
+            i++;
+        }
+        L_name = [];
+        L_px = [];
+        L_vis = [];
+        L_op = [];
+        L_blend = [];
+        L_lock = [];
+    }
+
+    vein _clear_texts() -> void {
+        T_text = [];
+        T_x = [];
+        T_y = [];
+        T_w = [];
+        T_h = [];
+        T_family = [];
+        T_size = [];
+        T_color = [];
+        T_bold = [];
+        T_italic = [];
+        T_align = [];
+        T_spacing = [];
+        T_lineh = [];
+        T_shadow = [];
+        T_opacity = [];
+        T_visible = [];
+        T_rot = [];
+        active_text = -1;
+    }
+
+    vein push_layer(name: obsidian, buf: stone) -> void {
+        ofs_array_push(L_name, name);
+        ofs_array_push(L_px, buf);
+        ofs_array_push(L_vis, 1);
+        ofs_array_push(L_op, 1.0);
+        ofs_array_push(L_blend, 0);
+        ofs_array_push(L_lock, 0);
+    }
+
+    vein new_buffer() -> stone { return sys.zalloc(bytes()); }
+
+    // documento vazio (sem camadas) do tamanho pedido
+    vein reset(w: stone, h: stone) -> void {
+        _clear_layers();
+        _clear_texts();
+        clear_selection();
+        width = sys.clampi(w, 1, 16384);
+        height = sys.clampi(h, 1, 16384);
+        active = 0;
+        sys.free(comp);
+        comp = sys.zalloc(bytes());
+        touch_all();
+    }
+
+    // igual ao Canvas::new: fundo com a cor dada + "Layer 1" transparente
+    vein create(w: stone, h: stone, bg: stone) -> void {
+        reset(w, h);
+        forge b = new_buffer();
+        sys.fill32(b, npix(), bg);
+        push_layer("Background", b);
+        push_layer("Layer 1", new_buffer());
+        active = 1;
+        touch_all();
+    }
+
+    // ── camadas ─────────────────────────────────────────────────────────
+    vein _swap(i: stone, j: stone) -> void {
+        forge n = L_name[i];
+        L_name[i] = L_name[j];
+        L_name[j] = n;
+        forge p = L_px[i];
+        L_px[i] = L_px[j];
+        L_px[j] = p;
+        forge v = L_vis[i];
+        L_vis[i] = L_vis[j];
+        L_vis[j] = v;
+        forge o = L_op[i];
+        L_op[i] = L_op[j];
+        L_op[j] = o;
+        forge bl = L_blend[i];
+        L_blend[i] = L_blend[j];
+        L_blend[j] = bl;
+        forge lk = L_lock[i];
+        L_lock[i] = L_lock[j];
+        L_lock[j] = lk;
+    }
+
+    // insere a camada no indice 'at' (move a ultima ate la)
+    vein insert_layer(at: stone, name: obsidian, buf: stone) -> void {
+        push_layer(name, buf);
+        forge i = count() - 1;
+        while (i > at) {
+            _swap(i, i - 1);
+            i--;
+        }
+        touch_all();
+    }
+
+    vein add_layer(name: obsidian) -> void {
+        push_layer(name, new_buffer());
+        active = count() - 1;
+        touch_all();
+    }
+
+    vein duplicate_active() -> void {
+        forge b = sys.clone(cur(), bytes());
+        insert_layer(active + 1, L_name[active] + " (copy)", b);
+        L_vis[active + 1] = L_vis[active];
+        L_op[active + 1] = L_op[active];
+        L_blend[active + 1] = L_blend[active];
+        L_lock[active + 1] = L_lock[active];
+        active = active + 1;
+    }
+
+    vein remove_layer(idx: stone) -> void {
+        if (count() <= 1 || idx < 0 || idx >= count()) { return; }
+        forge i = idx;
+        while (i < count() - 1) {
+            _swap(i, i + 1);
+            i++;
+        }
+        sys.free(L_px[count() - 1]);
+        ofs_array_pop(L_name);
+        ofs_array_pop(L_px);
+        ofs_array_pop(L_vis);
+        ofs_array_pop(L_op);
+        ofs_array_pop(L_blend);
+        ofs_array_pop(L_lock);
+        if (active >= count()) { active = count() - 1; }
+        touch_all();
+    }
+
+    vein move_layer_up(idx: stone) -> void {
+        if (idx + 1 < count()) {
+            _swap(idx, idx + 1);
+            if (active == idx) { active = idx + 1; }
+            touch_all();
+        }
+    }
+
+    vein move_layer_down(idx: stone) -> void {
+        if (idx > 0 && idx < count()) {
+            _swap(idx, idx - 1);
+            if (active == idx) { active = idx - 1; }
+            touch_all();
+        }
+    }
+
+    // ── composicao ──────────────────────────────────────────────────────
+    // compoe as camadas visiveis [from, to) no retangulo dado, em 'out'
+    vein compose_into(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone) -> void {
+        forge simple = true;
+        forge li = from;
+        while (li < to) {
+            if (L_vis[li] != 0 && L_blend[li] != 0) { simple = false; }
+            li++;
+        }
+        forge y = y0;
+        while (y < y1) {
+            forge row = y * width;
+            forge x = x0;
+            if (simple) {
+                while (x < x1) {
+                    forge i = row + x;
+                    forge acc = 0;
+                    forge l = from;
+                    while (l < to) {
+                        if (L_vis[l] != 0) {
+                            forge s = sys.rd32(L_px[l], i);
+                            forge sa = (s >> 24) & 255;
+                            if (sa != 0) {
+                                forge opf = L_op[l];
+                                if (opf < 1.0) { sa = (sa * opf) as stone; }
+                                if (sa >= 255 && (acc >> 24) == 0) {
+                                    acc = s;
+                                } else if (sa > 0) {
+                                    acc = color.over(acc, (s & 16777215) | (sa << 24));
+                                }
+                            }
+                        }
+                        l++;
+                    }
+                    sys.wr32(out, i, acc);
+                    x++;
+                }
+            } else {
+                while (x < x1) {
+                    forge i = row + x;
+                    forge dr = 0.0;
+                    forge dg = 0.0;
+                    forge db = 0.0;
+                    forge da = 0.0;
+                    forge l = from;
+                    while (l < to) {
+                        if (L_vis[l] != 0) {
+                            forge s = sys.rd32(L_px[l], i);
+                            forge sa = (((s >> 24) & 255) / 255.0) * L_op[l];
+                            if (sa > 0.0) {
+                                forge m = L_blend[l];
+                                forge sr = ((s >> 16) & 255) / 255.0;
+                                forge sg = ((s >> 8) & 255) / 255.0;
+                                forge sb = (s & 255) / 255.0;
+                                forge oa = sa + da * (1.0 - sa);
+                                if (oa > 0.0) {
+                                    forge k1 = sa * (1.0 - da);
+                                    forge k2 = sa * da;
+                                    forge k3 = da * (1.0 - sa);
+                                    dr = sys.clampf((k1 * sr + k2 * color.blend_channel(m, sr, dr) + k3 * dr) / oa, 0.0, 1.0);
+                                    dg = sys.clampf((k1 * sg + k2 * color.blend_channel(m, sg, dg) + k3 * dg) / oa, 0.0, 1.0);
+                                    db = sys.clampf((k1 * sb + k2 * color.blend_channel(m, sb, db) + k3 * db) / oa, 0.0, 1.0);
+                                    da = sys.clampf(oa, 0.0, 1.0);
+                                }
+                            }
+                        }
+                        l++;
+                    }
+                    sys.wr32(out, i, color.argb((da * 255.0) as stone, (dr * 255.0) as stone, (dg * 255.0) as stone, (db * 255.0) as stone));
+                    x++;
+                }
+            }
+            y++;
+        }
+    }
+
+    // atualiza o cache e devolve o endereco da imagem composta
+    vein render() -> stone {
+        if (dirty) {
+            compose_into(comp, 0, count(), dx0, dy0, dx1, dy1);
+            dirty = false;
+        }
+        return comp;
+    }
+
+    // copia nova da imagem achatada
+    vein flattened() -> stone {
+        render();
+        return sys.clone(comp, bytes());
+    }
+
+    vein flatten() -> void {
+        forge flat = flattened();
+        _clear_layers();
+        push_layer("Background", flat);
+        active = 0;
+        touch_all();
+    }
+
+    vein merge_down() -> void {
+        if (active <= 0 || active >= count()) { return; }
+        forge out = sys.zalloc(bytes());
+        // compoe so as duas camadas, como o original (resultado opaco 100%, Normal)
+        forge bot = active - 1;
+        forge vb = L_vis[bot];
+        forge vt = L_vis[active];
+        L_vis[bot] = 1;
+        L_vis[active] = 1;
+        compose_into(out, bot, active + 1, 0, 0, width, height);
+        L_vis[bot] = vb;
+        L_vis[active] = vt;
+        sys.free(L_px[bot]);
+        L_px[bot] = out;
+        L_op[bot] = 1.0;
+        L_vis[bot] = 1;
+        L_blend[bot] = 0;
+        remove_layer(active);
+        active = bot;
+        touch_all();
+    }
+
+    // ── selecao ─────────────────────────────────────────────────────────
+    vein clear_selection() -> void {
+        sys.free(sel);
+        sel = 0;
+        sel_kind = 0;
+    }
+
+    vein selected(x: stone, y: stone) -> bool {
+        if (sel == 0) { return true; }
+        if (x < 0 || y < 0 || x >= width || y >= height) { return false; }
+        return sys.rd8(sel, y * width + x) != 0;
+    }
+
+    vein select_rect(ax: stone, ay: stone, bx: stone, by: stone) -> void {
+        clear_selection();
+        sel = sys.zalloc(npix());
+        forge x0 = sys.clampi(sys.mini(ax, bx), 0, width - 1);
+        forge x1 = sys.clampi(sys.maxi(ax, bx), 0, width - 1);
+        forge y0 = sys.clampi(sys.mini(ay, by), 0, height - 1);
+        forge y1 = sys.clampi(sys.maxi(ay, by), 0, height - 1);
+        forge y = y0;
+        while (y <= y1) {
+            sys.fill_bytes(sel + y * width + x0, x1 - x0 + 1, 1);
+            y++;
+        }
+        sel_kind = 1;
+        sel_x0 = x0;
+        sel_y0 = y0;
+        sel_x1 = x1 + 1;
+        sel_y1 = y1 + 1;
+        version++;
+    }
+
+    vein select_all() -> void { select_rect(0, 0, width - 1, height - 1); }
+
+    vein select_ellipse(cx: crystal, cy: crystal, rx: crystal, ry: crystal) -> void {
+        clear_selection();
+        sel = sys.zalloc(npix());
+        sel_kind = 2;
+        if (rx <= 0.0 || ry <= 0.0) { return; }
+        forge x0 = sys.maxi(sys.floori(cx - rx), 0);
+        forge x1 = sys.mini(sys.ceili(cx + rx), width - 1);
+        forge y0 = sys.maxi(sys.floori(cy - ry), 0);
+        forge y1 = sys.mini(sys.ceili(cy + ry), height - 1);
+        forge y = y0;
+        while (y <= y1) {
+            forge dy = (y - cy) / ry;
+            forge x = x0;
+            while (x <= x1) {
+                forge dxx = (x - cx) / rx;
+                if (dxx * dxx + dy * dy <= 1.0) { sys.wr8(sel, y * width + x, 1); }
+                x++;
+            }
+            y++;
+        }
+        sel_x0 = x0;
+        sel_y0 = y0;
+        sel_x1 = x1 + 1;
+        sel_y1 = y1 + 1;
+        version++;
+    }
+
+    vein invert_selection() -> void {
+        if (sel == 0) { return; }
+        forge n = npix();
+        forge i = 0;
+        while (i < n) {
+            sys.wr8(sel, i, 1 - sys.rd8(sel, i));
+            i++;
+        }
+        sel_kind = 3;
+        update_sel_bounds();
+    }
+
+    vein update_sel_bounds() -> void {
+        forge mnx = width;
+        forge mny = height;
+        forge mxx = -1;
+        forge mxy = -1;
+        forge y = 0;
+        while (y < height) {
+            forge x = 0;
+            while (x < width) {
+                if (sys.rd8(sel, y * width + x) != 0) {
+                    if (x < mnx) { mnx = x; }
+                    if (x > mxx) { mxx = x; }
+                    if (y < mny) { mny = y; }
+                    if (y > mxy) { mxy = y; }
+                }
+                x++;
+            }
+            y++;
+        }
+        if (mxx < 0) {
+            sel_x0 = 0;
+            sel_y0 = 0;
+            sel_x1 = 0;
+            sel_y1 = 0;
+        } else {
+            sel_x0 = mnx;
+            sel_y0 = mny;
+            sel_x1 = mxx + 1;
+            sel_y1 = mxy + 1;
+        }
+        version++;
+    }
+
+    // ── edicao de pixels da camada ativa ────────────────────────────────
+    vein fill_active(c: stone) -> void {
+        forge b = cur();
+        forge locked = L_lock[active] != 0;
+        forge n = npix();
+        forge i = 0;
+        while (i < n) {
+            if (sel == 0 || sys.rd8(sel, i) != 0) {
+                if (locked) {
+                    forge o = sys.rd32(b, i);
+                    if ((o >> 24) != 0) { sys.wr32(b, i, (c & 16777215) | (o & 4278190080)); }
+                } else {
+                    sys.wr32(b, i, c);
+                }
+            }
+            i++;
+        }
+        touch_all();
+    }
+
+    vein clear_active() -> void {
+        forge b = cur();
+        forge n = npix();
+        forge i = 0;
+        while (i < n) {
+            if (sel == 0 || sys.rd8(sel, i) != 0) { sys.wr32(b, i, 0); }
+            i++;
+        }
+        touch_all();
+    }
+
+    vein translate_active(ddx: stone, ddy: stone) -> void {
+        if (ddx == 0 && ddy == 0) { return; }
+        forge b = cur();
+        forge orig = sys.clone(b, bytes());
+        forge y = 0;
+        while (y < height) {
+            forge sy = y - ddy;
+            forge x = 0;
+            while (x < width) {
+                forge sx = x - ddx;
+                if (sx >= 0 && sx < width && sy >= 0 && sy < height) {
+                    sys.wr32(b, y * width + x, sys.rd32(orig, sy * width + sx));
+                } else {
+                    sys.wr32(b, y * width + x, 0);
+                }
+                x++;
+            }
+            y++;
+        }
+        sys.free(orig);
+        touch_all();
+    }
+
+    // ── geometria do documento ──────────────────────────────────────────
+    // aplica 'f' de remapeamento: cada camada vira um buffer nw x nh
+    // modo: 0 crop(ox,oy), 1 resize canvas, 2 rot90 cw, 3 rot90 ccw, 4 rot180, 5 espelho H, 6 espelho V, 7 escala
+    vein _remap(mode: stone, nw: stone, nh: stone, ox: stone, oy: stone) -> void {
+        forge w = width;
+        forge h = height;
+        forge li = 0;
+        while (li < count()) {
+            forge src = L_px[li];
+            forge dst = sys.zalloc(nw * nh * 4);
+            forge y = 0;
+            while (y < nh) {
+                forge x = 0;
+                while (x < nw) {
+                    forge sx = -1;
+                    forge sy = -1;
+                    if (mode == 0) { sx = x + ox; sy = y + oy; }
+                    else if (mode == 1) { sx = x; sy = y; }
+                    else if (mode == 2) { sx = y; sy = h - 1 - x; }
+                    else if (mode == 3) { sx = w - 1 - y; sy = x; }
+                    else if (mode == 4) { sx = w - 1 - x; sy = h - 1 - y; }
+                    else if (mode == 5) { sx = w - 1 - x; sy = y; }
+                    else if (mode == 6) { sx = x; sy = h - 1 - y; }
+                    else { sx = (x * w) / nw; sy = (y * h) / nh; }
+                    if (sx >= 0 && sy >= 0 && sx < w && sy < h) {
+                        sys.wr32(dst, y * nw + x, sys.rd32(src, sy * w + sx));
+                    }
+                    x++;
+                }
+                y++;
+            }
+            sys.free(src);
+            L_px[li] = dst;
+            li++;
+        }
+        width = nw;
+        height = nh;
+        clear_selection();
+        sys.free(comp);
+        comp = sys.zalloc(bytes());
+        touch_all();
+    }
+
+    vein crop(x: stone, y: stone, nw: stone, nh: stone) -> void {
+        if (nw <= 0 || nh <= 0) { return; }
+        _remap(0, nw, nh, x, y);
+    }
+    vein resize_canvas(nw: stone, nh: stone) -> void { _remap(1, sys.clampi(nw, 1, 16384), sys.clampi(nh, 1, 16384), 0, 0); }
+    vein rotate_90cw() -> void { _remap(2, height, width, 0, 0); }
+    vein rotate_90ccw() -> void { _remap(3, height, width, 0, 0); }
+    vein rotate_180() -> void { _remap(4, width, height, 0, 0); }
+    vein mirror_horizontal() -> void { _remap(5, width, height, 0, 0); }
+    vein mirror_vertical() -> void { _remap(6, width, height, 0, 0); }
+
+    // escala bilinear de todas as camadas (o original usava Lanczos3)
+    vein resize_image(nw0: stone, nh0: stone) -> void {
+        forge nw = sys.clampi(nw0, 1, 16384);
+        forge nh = sys.clampi(nh0, 1, 16384);
+        forge w = width;
+        forge h = height;
+        forge li = 0;
+        while (li < count()) {
+            forge src = L_px[li];
+            forge dst = sys.zalloc(nw * nh * 4);
+            forge y = 0;
+            while (y < nh) {
+                forge fy = sys.clampf((y + 0.5) * h / nh - 0.5, 0.0, h - 1.0);
+                forge y0 = fy as stone;
+                forge y1 = sys.mini(y0 + 1, h - 1);
+                forge ty = fy - y0;
+                forge x = 0;
+                while (x < nw) {
+                    forge fx = sys.clampf((x + 0.5) * w / nw - 0.5, 0.0, w - 1.0);
+                    forge x0 = fx as stone;
+                    forge x1 = sys.mini(x0 + 1, w - 1);
+                    forge tx = fx - x0;
+                    forge top = color.lerp(sys.rd32(src, y0 * w + x0), sys.rd32(src, y0 * w + x1), tx);
+                    forge bot = color.lerp(sys.rd32(src, y1 * w + x0), sys.rd32(src, y1 * w + x1), tx);
+                    sys.wr32(dst, y * nw + x, color.lerp(top, bot, ty));
+                    x++;
+                }
+                y++;
+            }
+            sys.free(src);
+            L_px[li] = dst;
+            li++;
+        }
+        width = nw;
+        height = nh;
+        clear_selection();
+        sys.free(comp);
+        comp = sys.zalloc(bytes());
+        touch_all();
+    }
+
+    // ── area de transferencia (interna, como no original) ───────────────
+    forge clip: stone = 0;
+    forge clip_w: stone = 0;
+    forge clip_h: stone = 0;
+
+    vein copy_active() -> void {
+        sys.free(clip);
+        clip = sys.clone(cur(), bytes());
+        clip_w = width;
+        clip_h = height;
+    }
+
+    vein paste_as_new_layer() -> void {
+        if (clip == 0) { return; }
+        forge b = new_buffer();
+        forge w = sys.mini(width, clip_w);
+        forge h = sys.mini(height, clip_h);
+        forge y = 0;
+        while (y < h) {
+            sys.copy(b + y * width * 4, clip + y * clip_w * 4, w * 4);
+            y++;
+        }
+        push_layer("Pasted", b);
+        active = count() - 1;
+        touch_all();
+    }
+
+    vein paste_onto_active() -> void {
+        if (clip == 0) { return; }
+        forge b = cur();
+        forge w = sys.mini(width, clip_w);
+        forge h = sys.mini(height, clip_h);
+        forge y = 0;
+        while (y < h) {
+            forge x = 0;
+            while (x < w) {
+                forge i = y * width + x;
+                sys.wr32(b, i, color.over(sys.rd32(b, i), sys.rd32(clip, y * clip_w + x)));
+                x++;
+            }
+            y++;
+        }
+        touch_all();
+    }
+
+    // ── textos ──────────────────────────────────────────────────────────
+    vein text_count() -> stone { return ofs_array_len(T_text); }
+
+    vein add_text(s: obsidian, x: crystal, y: crystal, w: crystal, h: crystal) -> stone {
+        ofs_array_push(T_text, s);
+        ofs_array_push(T_x, x);
+        ofs_array_push(T_y, y);
+        ofs_array_push(T_w, w);
+        ofs_array_push(T_h, h);
+        ofs_array_push(T_family, 0);
+        ofs_array_push(T_size, 24.0);
+        ofs_array_push(T_color, color.argb(255, 26, 26, 26));
+        ofs_array_push(T_bold, 0);
+        ofs_array_push(T_italic, 0);
+        ofs_array_push(T_align, 0);
+        ofs_array_push(T_spacing, 0.0);
+        ofs_array_push(T_lineh, 1.2);
+        ofs_array_push(T_shadow, 0);
+        ofs_array_push(T_opacity, 1.0);
+        ofs_array_push(T_visible, 1);
+        ofs_array_push(T_rot, 0.0);
+        active_text = text_count() - 1;
+        version++;
+        return active_text;
+    }
+
+    vein remove_text(idx: stone) -> void {
+        forge n = text_count();
+        if (idx < 0 || idx >= n) { return; }
+        // reconstroi sem o item (arrays nao tem remove no meio)
+        forge i = idx;
+        while (i < n - 1) {
+            T_text[i] = T_text[i + 1];
+            T_x[i] = T_x[i + 1];
+            T_y[i] = T_y[i + 1];
+            T_w[i] = T_w[i + 1];
+            T_h[i] = T_h[i + 1];
+            T_family[i] = T_family[i + 1];
+            T_size[i] = T_size[i + 1];
+            T_color[i] = T_color[i + 1];
+            T_bold[i] = T_bold[i + 1];
+            T_italic[i] = T_italic[i + 1];
+            T_align[i] = T_align[i + 1];
+            T_spacing[i] = T_spacing[i + 1];
+            T_lineh[i] = T_lineh[i + 1];
+            T_shadow[i] = T_shadow[i + 1];
+            T_opacity[i] = T_opacity[i + 1];
+            T_visible[i] = T_visible[i + 1];
+            T_rot[i] = T_rot[i + 1];
+            i++;
+        }
+        ofs_array_pop(T_text);
+        ofs_array_pop(T_x);
+        ofs_array_pop(T_y);
+        ofs_array_pop(T_w);
+        ofs_array_pop(T_h);
+        ofs_array_pop(T_family);
+        ofs_array_pop(T_size);
+        ofs_array_pop(T_color);
+        ofs_array_pop(T_bold);
+        ofs_array_pop(T_italic);
+        ofs_array_pop(T_align);
+        ofs_array_pop(T_spacing);
+        ofs_array_pop(T_lineh);
+        ofs_array_pop(T_shadow);
+        ofs_array_pop(T_opacity);
+        ofs_array_pop(T_visible);
+        ofs_array_pop(T_rot);
+        if (text_count() == 0) { active_text = -1; } else { active_text = sys.maxi(idx - 1, 0); }
+        version++;
+    }
+}

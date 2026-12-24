@@ -1,0 +1,548 @@
+// Seadrawing — dialogs: tela inicial (hub de projetos), modais (preferencias,
+// sobre, filtros, paleta rapida, catalogo de pinceis, tamanho), dialogos de
+// arquivo (zenity/kdialog) e preferencias persistentes.
+
+namespace prefs {
+    forge dir: obsidian = "";
+    forge R_path: Array<obsidian> = [];
+    forge R_w: Array<stone> = [];
+    forge R_h: Array<stone> = [];
+
+    vein init() -> void {
+        forge home = sys.env("HOME");
+        forge cfg = sys.env("XDG_CONFIG_HOME");
+        if (sys.len(cfg) == 0) { cfg = home + "/.config"; }
+        mkdir(cfg, 493 as i32);
+        dir = cfg + "/seadrawing";
+        mkdir(dir, 493 as i32);
+    }
+
+    vein save() -> void {
+        forge s = "theme=" + gui.theme + "\nlang=" + i18n.lang + "\nskip_welcome=" + (app.skip_welcome as stone) + "\nchecker=" + (app.checker as stone);
+        s = s + "\nscreencast=" + (app.screencast as stone) + "\nscreencast_pos=" + app.screencast_pos + "\ncrosshair_alt=" + (app.crosshair_alt as stone) + "\n";
+        sys.write_text(dir + "/prefs.txt", s);
+        forge r = "";
+        forge i = 0;
+        while (i < ofs_array_len(R_path)) {
+            r = r + R_path[i] + "\t" + R_w[i] + "\t" + R_h[i] + "\n";
+            i++;
+        }
+        sys.write_text(dir + "/recent.txt", r);
+    }
+
+    vein load() -> void {
+        forge lines = sys.split_lines(sys.read_text(dir + "/prefs.txt"));
+        forge i = 0;
+        while (i < ofs_array_len(lines)) {
+            forge l = lines[i];
+            forge n = sys.len(l);
+            forge k = 0;
+            while (k < n && sys.ch(l, k) != 61) { k++; }
+            if (k < n) {
+                forge key = sys.sub(l, 0, k);
+                forge v = sys.to_int(sys.sub(l, k + 1, n - k - 1));
+                if (sys.eq(key, "theme")) { gui.set_theme(v); }
+                if (sys.eq(key, "lang")) { i18n.lang = sys.clampi(v, 0, 5); }
+                if (sys.eq(key, "skip_welcome")) { app.skip_welcome = v != 0; }
+                if (sys.eq(key, "checker")) { app.checker = v != 0; }
+                if (sys.eq(key, "screencast")) { app.screencast = v != 0; }
+                if (sys.eq(key, "screencast_pos")) { app.screencast_pos = sys.clampi(v, 0, 2); }
+                if (sys.eq(key, "crosshair_alt")) { app.crosshair_alt = v != 0; }
+            }
+            i++;
+        }
+        forge rl = sys.split_lines(sys.read_text(dir + "/recent.txt"));
+        i = 0;
+        while (i < ofs_array_len(rl)) {
+            forge parts: Array<obsidian> = [];
+            forge l2 = rl[i];
+            forge st = 0;
+            forge j = 0;
+            while (j <= sys.len(l2)) {
+                if (j == sys.len(l2) || sys.ch(l2, j) == 9) { ofs_array_push(parts, sys.sub(l2, st, j - st)); st = j + 1; }
+                j++;
+            }
+            if (ofs_array_len(parts) >= 3 && sys.len(parts[0]) > 0) {
+                ofs_array_push(R_path, parts[0]);
+                ofs_array_push(R_w, sys.to_int(parts[1]));
+                ofs_array_push(R_h, sys.to_int(parts[2]));
+            }
+            i++;
+        }
+    }
+
+    vein remove_recent(idx: stone) -> void {
+        forge np: Array<obsidian> = [];
+        forge nw: Array<stone> = [];
+        forge nh: Array<stone> = [];
+        forge i = 0;
+        while (i < ofs_array_len(R_path)) {
+            if (i != idx) { ofs_array_push(np, R_path[i]); ofs_array_push(nw, R_w[i]); ofs_array_push(nh, R_h[i]); }
+            i++;
+        }
+        R_path = np;
+        R_w = nw;
+        R_h = nh;
+        save();
+    }
+
+    vein add_recent(path: obsidian, w: stone, h: stone) -> void {
+        forge i = 0;
+        while (i < ofs_array_len(R_path)) {
+            if (sys.eq(R_path[i], path)) { remove_recent(i); i = ofs_array_len(R_path); }
+            i++;
+        }
+        forge np: Array<obsidian> = [path];
+        forge nw: Array<stone> = [w];
+        forge nh: Array<stone> = [h];
+        i = 0;
+        while (i < ofs_array_len(R_path) && i < 9) {
+            ofs_array_push(np, R_path[i]); ofs_array_push(nw, R_w[i]); ofs_array_push(nh, R_h[i]);
+            i++;
+        }
+        R_path = np;
+        R_w = nw;
+        R_h = nh;
+        save();
+    }
+}
+
+namespace dialogs {
+    // ── dialogos de arquivo (lib/filedialog; sem zenity/kdialog, caixa de texto) ──
+    forge prompt_title: obsidian = "";
+    forge prompt_text: obsidian = "";
+    forge prompt_kind: stone = 0;      // 1 abrir, 2 salvar como
+
+    vein pick_open(title: obsidian, desc: obsidian, pats: obsidian) -> obsidian {
+        if (filedialog.available()) { return filedialog.open(title, desc, pats); }
+        prompt_title = title + " (caminho do arquivo)";
+        prompt_kind = 1;
+        app.modal = 6;
+        return "";
+    }
+
+    vein pick_save(title: obsidian, name: obsidian, desc: obsidian, pats: obsidian) -> obsidian {
+        if (filedialog.available()) { return filedialog.save(title, name, desc, pats); }
+        prompt_title = title + " (caminho do arquivo)";
+        prompt_text = name;
+        prompt_kind = 2;
+        app.modal = 6;
+        return "";
+    }
+
+    vein pick_dir(title: obsidian) -> obsidian {
+        if (filedialog.available()) { return filedialog.dir(title); }
+        return sys.env("HOME") + "/seadrawing_export";
+    }
+
+    vein import_brush() -> void {
+        forge p = pick_open("Importar Pincel", "Pincéis & Presets (.sbrush, .gbr, imagens)", "*.sbrush *.shardbrush *.gbr *.json " + image.READ_EXT);
+        if (sys.len(p) == 0) { return; }
+        forge k = -1;
+        if (sys.ends_with(p, ".gbr")) { k = presets.import_gbr(p); }
+        else if (sys.ends_with(p, ".sbrush") || sys.ends_with(p, ".shardbrush") || sys.ends_with(p, ".json")) { k = presets.import_json(p); }
+        else { k = presets.import_image_stamp(p); }
+        if (k >= 0) {
+            app.opacity = presets.apply(k);
+            app.set_status("Pincel importado: " + presets.P_name[k]);
+        } else {
+            app.set_status("Erro ao importar pincel: formato inválido");
+        }
+    }
+
+    vein export_brush() -> void {
+        forge i = presets.active;
+        forge p = pick_save("Exportar Pincel", presets.P_id[i] + ".sbrush", "Pincel Seadrawing (*.sbrush)", "*.sbrush *.json");
+        if (sys.len(p) == 0) { return; }
+        if (presets.export_file(i, p)) { app.set_status("Pincel exportado: " + sys.basename(p)); } else { app.set_status("Erro ao exportar pincel"); }
+    }
+
+    // ── tela inicial ────────────────────────────────────────────────────
+    forge new_w: obsidian = "1920";
+    forge new_h: obsidian = "1080";
+    forge new_bg: stone = 4294967295;
+
+    forge PRE_name: Array<obsidian> = ["Full HD", "HD Padrão", "Quadrado", "4K Ultra HD", "Pixel Art"];
+    forge PRE_w: Array<stone> = [1920, 1280, 1080, 3840, 128];
+    forge PRE_h: Array<stone> = [1080, 720, 1080, 2160, 128];
+
+    vein welcome() -> void {
+        forge W = gfx.W;
+        forge H = gfx.H;
+        // barra lateral
+        forge sw = 270;
+        gfx.rect(0, 0, sw, H, gui.C_panel);
+        gfx.rect(sw - 1, 0, 1, H, gui.C_line);
+        gfx.bold(30, 44, "Seadrawing", 28, gui.C_text);
+        gfx.text(30, 84, "Digital Painting &", 13, gui.C_sub);
+        gfx.text(30, 102, "Drawing Studio", 13, gui.C_sub);
+        gfx.text(30, 126, "OFS 3.0", 11, gui.C_accent);
+        forge by = 172;
+        if (gui.button(24, by, sw - 48, 34, "Abrir Arquivo…")) { app.cmd_open(); }
+        if (gui.button(24, by + 42, sw - 48, 34, "Importar PSD…")) { app.action(4); }
+        if (gui.button(24, by + 84, sw - 48, 34, "Apoiar no Ko-fi")) { app.action(91); }
+        forge ns = gui.checkbox(24, H - 40, "Não mostrar na inicialização", app.skip_welcome);
+        if (ns != app.skip_welcome) { app.skip_welcome = ns; prefs.save(); }
+
+        // novo projeto
+        forge x0 = sw + 40;
+        forge cw = W - x0 - 40;
+        gfx.bold(x0, 34, "Novo Projeto", 20, gui.C_text);
+        forge cardw = sys.mini((cw - 4 * 14) / 5, 170);
+        forge i = 0;
+        while (i < 5) {
+            forge cx = x0 + i * (cardw + 14);
+            forge cy = 72;
+            forge hov = gui.over(cx, cy, cardw, 120);
+            forge bgc = gui.C_base;
+            if (hov) { bgc = gui.C_hover; }
+            gfx.rrect(cx, cy, cardw, 120, 8, bgc);
+            // miniatura proporcional
+            forge pw = PRE_w[i];
+            forge ph = PRE_h[i];
+            forge mw = cardw - 60;
+            forge mh = 48;
+            forge tw = mw;
+            forge th = mw * ph / pw;
+            if (th > mh) { th = mh; tw = mh * pw / ph; }
+            gfx.rrect(cx + (cardw - tw) / 2, cy + 14 + (mh - th) / 2, tw, th, 2, color.rgb(gui.C_accent));
+            gfx.text_c(cx, cy + 66, cardw, 20, PRE_name[i], 13, gui.C_text);
+            gfx.text_c(cx, cy + 86, cardw, 20, "" + pw + " × " + ph, 12, gui.C_sub);
+            if (hov) { gui.cursor_hand = true; }
+            if (hov && gui.pressed) {
+                gui.eat();
+                app.new_document(pw, ph, new_bg);
+                app.set_status("Novo projeto: " + pw + "×" + ph);
+            }
+            i++;
+        }
+        // personalizado
+        forge py = 214;
+        gfx.text(x0, py + 5, "Personalizado:", 13, gui.C_sub);
+        gfx.text(x0 + 110, py + 5, "W", 12, gui.C_sub);
+        new_w = gui.text_field(x0 + 126, py, 80, 26, new_w);
+        gfx.text(x0 + 216, py + 5, "H", 12, gui.C_sub);
+        new_h = gui.text_field(x0 + 232, py, 80, 26, new_h);
+        gfx.text(x0 + 324, py + 5, "BG", 12, gui.C_sub);
+        if (gui.swatch(x0 + 348, py + 2, 22, 22, new_bg, new_bg == 4294967295)) { new_bg = 4294967295; }
+        if (gui.swatch(x0 + 376, py + 2, 22, 22, 4278190080, new_bg == 4278190080)) { new_bg = 4278190080; }
+        if (gui.swatch(x0 + 404, py + 2, 22, 22, 0, new_bg == 0)) { new_bg = 0; }
+        if (gui.over(x0 + 404, py + 2, 22, 22)) { gui.tip("Transparente"); }
+        if (gui.swatch(x0 + 432, py + 2, 22, 22, app.fg | 4278190080, new_bg == (app.fg | 4278190080))) { new_bg = app.fg | 4278190080; }
+        if (gui.over(x0 + 432, py + 2, 22, 22)) { gui.tip("Cor frontal atual"); }
+        if (gui.button_sel(x0 + 470, py, 90, 26, "Criar", true)) {
+            forge w = sys.clampi(sys.to_int(new_w), 1, 16384);
+            forge h = sys.clampi(sys.to_int(new_h), 1, 16384);
+            app.new_document(w, h, new_bg);
+            app.set_status("Canvas personalizado: " + w + "×" + h);
+        }
+
+        // recentes
+        forge ry = 280;
+        gfx.bold(x0, ry, "Projetos Recentes", 20, gui.C_text);
+        ry = ry + 40;
+        if (ofs_array_len(prefs.R_path) == 0) {
+            gfx.text(x0, ry, "Nenhum projeto aberto ainda.", 13, gui.C_sub);
+        }
+        i = 0;
+        while (i < ofs_array_len(prefs.R_path) && ry + 56 < H - 20) {
+            forge p = prefs.R_path[i];
+            forge hov2 = gui.over(x0, ry, cw, 52);
+            forge bg2 = gui.C_base;
+            if (hov2) { bg2 = gui.C_hover; }
+            gfx.rrect(x0, ry, cw, 52, 6, bg2);
+            gfx.bold(x0 + 14, ry + 8, sys.basename(p), 14, gui.C_text);
+            forge fmt = "PNG";
+            if (sys.ends_with(p, ".sdraw")) { fmt = "SDRAW"; }
+            if (sys.ends_with(p, ".shard")) { fmt = "SHARD"; }
+            if (sys.ends_with(p, ".ora")) { fmt = "ORA"; }
+            if (sys.ends_with(p, ".psd")) { fmt = "PSD"; }
+            if (sys.ends_with(p, ".bmp")) { fmt = "BMP"; }
+            if (sys.ends_with(p, ".jpg") || sys.ends_with(p, ".jpeg")) { fmt = "JPEG"; }
+            gfx.text(x0 + 14, ry + 29, fmt + " • " + prefs.R_w[i] + "×" + prefs.R_h[i] + " px • " + gfx.fit(p, 12, cw - 200), 12, gui.C_sub);
+            if (gui.button(x0 + cw - 40, ry + 13, 26, 26, "x")) {
+                prefs.remove_recent(i);
+                return;
+            }
+            if (hov2 && gui.pressed) {
+                gui.eat();
+                if (sys.exists(p)) { app.open_path(p); } else { app.set_status("Arquivo não encontrado: " + p); }
+                return;
+            }
+            ry = ry + 58;
+            i++;
+        }
+    }
+
+    // ── modais ──────────────────────────────────────────────────────────
+    forge pref_tab: stone = 0;
+    forge script_line: obsidian = "checkerboard 32";
+    forge script_out: obsidian = "";
+    forge filter_kind: stone = 0;      // 0 hsv, 1 brilho/contraste, 2 limiar, 3 posterizar, 4 desfoque, 5 pixelizar
+    forge f1: crystal = 0.0;
+    forge f2: crystal = 1.0;
+    forge f3: crystal = 1.0;
+    forge palette_x: stone = 0;
+    forge palette_y: stone = 0;
+    forge size_mode: stone = 0;
+    forge size_w: obsidian = "";
+    forge size_h: obsidian = "";
+
+    vein modals() -> void {
+        gui.layer = 2;
+        if (app.modal == 1) { _prefs(); }
+        else if (app.modal == 2) { _about(); }
+        else if (app.modal == 3) { _filter(); }
+        else if (app.modal == 4) { _palette(); }
+        else if (app.modal == 5) { _catalog(); }
+        else if (app.modal == 6) { _prompt(); }
+        else if (app.modal == 7) { _size(); }
+        gui.layer = 0;
+    }
+
+    forge PREF_TABS: Array<obsidian> = ["pref.appearance", "pref.screencast", "pref.canvas", "pref.brush", "pref.general", "pref.plugins", "pref.language"];
+
+    vein _prefs() -> void {
+        gui.window(i18n.t("pref.title"), 760, 520);
+        forge x = gui.wx;
+        forge y = gui.wy + 48;
+        forge i = 0;
+        while (i < 7) {
+            if (gui.item(x + 8, y + i * 30, 190, 28, i18n.t(PREF_TABS[i]), pref_tab == i)) { pref_tab = i; }
+            i++;
+        }
+        gfx.rect(x + 206, y, 1, gui.wh - 100, gui.C_line);
+        forge cx = x + 222;
+        forge cy = y + 4;
+        forge cw = gui.ww - 240;
+        if (pref_tab == 0) {
+            gui.heading(cx, cy, "Temas de Interface");
+            gui.sub(cx, cy + 26, "Escolha o esquema de cores e contraste do estúdio:");
+            i = 0;
+            while (i < 7) {
+                forge ty = cy + 52 + i * 44;
+                if (gui.item(cx, ty, cw, 40, "", gui.theme == i)) { gui.set_theme(i); prefs.save(); }
+                forge tc = gui.C_text;
+                if (gui.theme == i) { tc = gui.accent_text(); }
+                gfx.bold(cx + 10, ty + 4, gui.THEME_NAMES[i], 13, tc);
+                gfx.text(cx + 10, ty + 22, gui.THEME_DESC[i], 11, tc);
+                i++;
+            }
+        } else if (pref_tab == 1) {
+            gui.heading(cx, cy, "Screencast Keys (HUD no Estilo Blender)");
+            gui.sub(cx, cy + 26, "Exibe atalhos e cliques de mouse na tela para tutoriais e lives.");
+            forge on = gui.checkbox(cx, cy + 56, "Ativar Screencast Keys", app.screencast);
+            if (on != app.screencast) { app.screencast = on; prefs.save(); }
+            gfx.text(cx, cy + 92, "Posição na Tela:", 13, gui.C_text);
+            forge pos: Array<obsidian> = ["Inferior Esquerdo", "Inferior Direito", "Superior Direito"];
+            i = 0;
+            while (i < 3) {
+                if (gui.button_sel(cx + i * 150, cy + 114, 144, 26, pos[i], app.screencast_pos == i)) { app.screencast_pos = i; prefs.save(); }
+                i++;
+            }
+        } else if (pref_tab == 2) {
+            gui.heading(cx, cy, "Canvas & Renderização");
+            forge ck = gui.checkbox(cx, cy + 40, "Fundo xadrez para áreas com transparência alfa", app.checker);
+            if (ck != app.checker) { app.checker = ck; prefs.save(); }
+            gui.sub(cx + 22, cy + 62, "Permite visualizar recortes e camadas vazias com clareza.");
+        } else if (pref_tab == 3) {
+            gui.heading(cx, cy, "Pincéis & Cursor");
+            forge ca = gui.checkbox(cx, cy + 40, "Mostrar apenas o círculo do pincel (mira com ALT)", app.crosshair_alt);
+            if (ca != app.crosshair_alt) { app.crosshair_alt = ca; prefs.save(); }
+            gui.sub(cx + 22, cy + 62, "A mira central de precisão aparecerá apenas quando segurar a tecla ALT.");
+        } else if (pref_tab == 4) {
+            gui.heading(cx, cy, "Configurações Gerais");
+            history.max_steps = gui.slider_i(cx, cy + 40, 360, "Passos de histórico:", history.max_steps, 1, 100);
+            gfx.text(cx, cy + 74, "Memória máxima do histórico: " + (history.budget / 1048576) + " MB", 13, gui.C_text);
+            gfx.text(cx, cy + 98, "Preferências em: " + prefs.dir, 12, gui.C_sub);
+        } else if (pref_tab == 5) {
+            gui.heading(cx, cy, "Plugins & Scripting Procedural");
+            gui.sub(cx, cy + 26, "Plugins OFS são compilados em execução com magma.cast (pasta plugins/).");
+            gfx.bold(cx, cy + 52, "Plugins Registrados:", 13, gui.C_text);
+            i = 0;
+            forge py = cy + 74;
+            while (i < plugins.count()) {
+                gfx.text(cx, py, "• " + plugins.P_name[i] + " (v" + plugins.P_ver[i] + ") - " + gfx.fit(plugins.P_desc[i], 12, cw - 200), 12, gui.C_text);
+                py = py + 20;
+                i++;
+            }
+            py = py + 10;
+            gfx.bold(cx, py, "Console de Execução de Comandos:", 13, gui.C_text);
+            script_line = gui.text_field(cx, py + 22, cw - 110, 28, script_line);
+            if (gui.button(cx + cw - 100, py + 22, 100, 28, "Executar") || gui.committed) {
+                history.push();
+                forge msg = script.run_line(script_line);
+                if (script.last_ok) { script_out = "Script: " + msg; } else { script_out = "Erro: " + msg; }
+                app.set_status(script_out);
+            }
+            forge lines = ttf.wrap(gfx.font, 12, script_out, cw);
+            forge li = 0;
+            while (li < ofs_array_len(lines) && li < 4) {
+                gfx.text(cx, py + 58 + li * 16, lines[li], 12, gui.C_sub);
+                li++;
+            }
+            gui.sub(cx, py + 126, "Ex.: 'canvas resize 1920 1080', 'layer Rascunho', 'vignette 0.8 0.5', 'plugin plugins/sepia.ofs'");
+        } else {
+            gui.heading(cx, cy, i18n.t("pref.language"));
+            gui.sub(cx, cy + 26, "Selecione o idioma da interface / Select Interface Language");
+            i = 0;
+            while (i < 6) {
+                if (gui.item(cx, cy + 56 + i * 32, 300, 30, i18n.LANG_LABELS[i], i18n.lang == i)) { i18n.lang = i; prefs.save(); }
+                i++;
+            }
+        }
+        if (gui.button(gui.wx + gui.ww - 110, gui.wy + gui.wh - 42, 96, 30, i18n.t("btn.close"))) { app.modal = 0; }
+    }
+
+    vein _about() -> void {
+        gui.window("Sobre o Seadrawing", 520, 260);
+        gfx.bold(gui.wx + 24, gui.wy + 62, "Seadrawing", 22, gui.C_text);
+        gfx.text(gui.wx + 24, gui.wy + 96, "Digital Painting & Drawing Studio — Obsidian Fault Script 3.0", 13, gui.C_sub);
+        gfx.text(gui.wx + 24, gui.wy + 120, "Projetos .SDRAW / .ORA e imagens PNG, JPEG, PSD, GIF, BMP, TGA, QOI, TIFF", 12, gui.C_sub);
+        if (gui.button(gui.wx + 24, gui.wy + 162, 220, 30, "Apoie no Ko-fi")) { app.action(91); }
+        if (gui.button(gui.wx + 520 - 110, gui.wy + 260 - 42, 96, 30, i18n.t("btn.close"))) { app.modal = 0; }
+    }
+
+    vein _filter() -> void {
+        gui.window("Ajuste de Filtro", 460, 250);
+        forge x = gui.wx + 20;
+        forge y = gui.wy + 56;
+        forge w = 420;
+        if (filter_kind == 0) {
+            gui.heading(x, y, "Ajuste de Matiz, Saturação e Luminosidade");
+            f1 = gui.slider(x, y + 36, w, "Matiz (Hue)", f1, -180.0, 180.0, 0);
+            f2 = gui.slider(x, y + 66, w, "Saturação", f2, 0.0, 3.0, 2);
+            f3 = gui.slider(x, y + 96, w, "Luminosidade", f3, 0.0, 3.0, 2);
+        } else if (filter_kind == 1) {
+            gui.heading(x, y, "Brilho e Contraste");
+            f1 = gui.slider(x, y + 36, w, "Brilho", f1, -1.0, 1.0, 2);
+            f2 = gui.slider(x, y + 66, w, "Contraste", f2, -1.0, 1.0, 2);
+        } else if (filter_kind == 2) {
+            gui.heading(x, y, "Limiar Preto e Branco");
+            f1 = gui.slider(x, y + 36, w, "Limiar", f1, 0.0, 255.0, 0);
+        } else if (filter_kind == 3) {
+            gui.heading(x, y, "Posterização (Redução de Cores)");
+            f1 = gui.slider(x, y + 36, w, "Níveis", f1, 2.0, 32.0, 0);
+        } else if (filter_kind == 4) {
+            gui.heading(x, y, "Desfoque Gaussiano");
+            f1 = gui.slider(x, y + 36, w, "Raio", f1, 1.0, 25.0, 0);
+        } else {
+            gui.heading(x, y, "Efeito Pixel Art");
+            f1 = gui.slider(x, y + 36, w, "Tamanho do Bloco", f1, 2.0, 64.0, 0);
+        }
+        if (gui.button_sel(gui.wx + 460 - 220, gui.wy + 250 - 44, 100, 30, i18n.t("btn.apply"), true)) {
+            history.push();
+            if (filter_kind == 0) { filters.hsv(f1, f2, f3); }
+            else if (filter_kind == 1) {
+                if (f1 != 0.0) { filters.brightness(f1); }
+                if (f2 != 0.0) { filters.contrast(f2); }
+            }
+            else if (filter_kind == 2) { filters.threshold(sys.roundi(f1)); }
+            else if (filter_kind == 3) { filters.posterize(sys.roundi(f1)); }
+            else if (filter_kind == 4) { filters.blur(sys.roundi(f1)); }
+            else { filters.pixelate(sys.roundi(f1)); }
+            app.set_status("Filtro aplicado");
+            app.modal = 0;
+        }
+        if (gui.button(gui.wx + 460 - 112, gui.wy + 250 - 44, 100, 30, i18n.t("btn.cancel"))) { app.modal = 0; }
+    }
+
+    // paleta rapida (clique direito no canvas)
+    vein _palette() -> void {
+        forge w = 270;
+        forge h = 300;
+        forge x = sys.clampi(palette_x - w / 2, 4, gfx.W - w - 4);
+        forge y = sys.clampi(palette_y - 20, 4, gfx.H - h - 4);
+        gfx.rrect(x + 3, y + 4, w, h, 10, color.argb(90, 0, 0, 0));
+        gfx.rrect(x, y, w, h, 10, gui.C_window);
+        gfx.rframe(x, y, w, h, 10, 1.0, gui.C_line);
+        gfx.bold(x + 14, y + 10, "Paleta Rápida", 13, gui.C_text);
+        forge i = 0;
+        while (i < ofs_array_len(panels.QUICK)) {
+            forge qx = x + 14 + (i % 7) * 35;
+            forge qy = y + 36 + (i / 7) * 30;
+            if (gui.swatch(qx, qy, 28, 24, panels.QUICK[i], (app.fg & 16777215) == (panels.QUICK[i] & 16777215))) { app.fg = panels.QUICK[i]; }
+            i++;
+        }
+        brush.size = gui.slider(x + 14, y + 104, w - 28, "Tam:", brush.size, 1.0, 150.0, 0);
+        app.opacity = gui.slider(x + 14, y + 132, w - 28, "Opac:", app.opacity, 0.0, 1.0, -1);
+        if (gui.button(x + 14, y + 164, 118, 26, "Pincel")) { app.set_tool(app.T_BRUSH); app.modal = 0; return; }
+        if (gui.button(x + 138, y + 164, 118, 26, "Borracha")) { app.set_tool(app.T_ERASER); app.modal = 0; return; }
+        if (gui.button(x + 14, y + 196, 118, 26, "Mover")) { app.set_tool(app.T_MOVE); app.modal = 0; return; }
+        if (gui.button(x + 138, y + 196, 118, 26, "Gotas")) { app.set_tool(app.T_SAMPLER); app.modal = 0; return; }
+        if (gui.button(x + 14, y + 236, 118, 26, "Deselecionar")) { doc.clear_selection(); app.modal = 0; return; }
+        if (gui.button(x + 138, y + 236, 118, 26, "Inverter Sel.")) { doc.invert_selection(); app.modal = 0; return; }
+        if ((gui.pressed || gui.rpressed) && !gui.over(x, y, w, h)) { app.modal = 0; gui.eat(); }
+    }
+
+    // catalogo de pinceis (F5)
+    vein _catalog() -> void {
+        gui.window("Catálogo de Pincéis (F5)", 720, 480);
+        forge cols = 3;
+        forge cw = (720 - 40 - (cols - 1) * 12) / cols;
+        forge i = 0;
+        while (i < presets.count()) {
+            forge cx = gui.wx + 20 + (i % cols) * (cw + 12);
+            forge cy = gui.wy + 54 + (i / cols) * 96;
+            if (cy + 90 < gui.wy + 430) {
+                forge sel = presets.active == i;
+                forge hov = gui.over(cx, cy, cw, 88);
+                forge bg = gui.C_base;
+                if (hov) { bg = gui.C_hover; }
+                gfx.rrect(cx, cy, cw, 88, 8, bg);
+                if (sel) { gfx.rframe(cx, cy, cw, 88, 8, 2.0, color.rgb(gui.C_accent)); }
+                bviz.badge(cx + 8, cy + 8, 44, presets.P_hard[i], presets.P_round[i], presets.P_angle[i], color.rgb(gui.C_text));
+                gfx.bold(cx + 60, cy + 10, gfx.fit(presets.P_name[i], 13, cw - 68), 13, gui.C_text);
+                gfx.text(cx + 60, cy + 30, presets.P_cat[i], 11, gui.C_sub);
+                gfx.text(cx + 60, cy + 48, "Tam " + sys.roundi(presets.P_size[i]) + " · Dur " + sys.ftos(presets.P_hard[i], 2) + " · Op " + sys.roundi(presets.P_op[i] * 100.0) + "%", 11, gui.C_sub);
+                bviz.stroke_preview(cx + 8, cy + 58, cw - 16, 24, sys.minf(presets.P_size[i], 18.0), presets.P_hard[i], presets.P_round[i], presets.P_angle[i], presets.P_op[i], color.rgb(gui.C_text));
+                if (hov && gui.pressed) {
+                    gui.eat();
+                    app.opacity = presets.apply(i);
+                    if (!view.brush_like(app.tool)) { app.set_tool(app.T_BRUSH); }
+                    app.modal = 0;
+                    return;
+                }
+            }
+            i++;
+        }
+        if (gui.button(gui.wx + 20, gui.wy + 480 - 44, 110, 30, "Importar…")) { import_brush(); }
+        if (gui.button(gui.wx + 136, gui.wy + 480 - 44, 110, 30, "Exportar…")) { export_brush(); }
+        if (gui.button(gui.wx + 720 - 110, gui.wy + 480 - 44, 96, 30, i18n.t("btn.close"))) { app.modal = 0; }
+    }
+
+    // caminho digitado (quando nao ha zenity/kdialog)
+    vein _prompt() -> void {
+        gui.window(prompt_title, 620, 170);
+        prompt_text = gui.text_field(gui.wx + 20, gui.wy + 60, 580, 30, prompt_text);
+        forge go = gui.committed;
+        if (gui.button_sel(gui.wx + 620 - 220, gui.wy + 170 - 44, 100, 30, "OK", true)) { go = true; }
+        if (gui.button(gui.wx + 620 - 112, gui.wy + 170 - 44, 100, 30, i18n.t("btn.cancel"))) { app.modal = 0; return; }
+        if (go) {
+            app.modal = 0;
+            if (prompt_kind == 1) { app.open_path(prompt_text); }
+            else { app.save_to(prompt_text); }
+        }
+    }
+
+    vein _size() -> void {
+        forge title = "Redimensionar Imagem";
+        if (size_mode == 1) { title = "Tamanho da Tela"; }
+        gui.window(title, 420, 200);
+        gfx.text(gui.wx + 20, gui.wy + 64, "Largura", 13, gui.C_text);
+        size_w = gui.text_field(gui.wx + 100, gui.wy + 58, 120, 28, size_w);
+        gfx.text(gui.wx + 20, gui.wy + 102, "Altura", 13, gui.C_text);
+        size_h = gui.text_field(gui.wx + 100, gui.wy + 96, 120, 28, size_h);
+        gfx.text(gui.wx + 236, gui.wy + 64, "atual: " + doc.width + "×" + doc.height, 12, gui.C_sub);
+        if (gui.button_sel(gui.wx + 420 - 220, gui.wy + 200 - 44, 100, 30, i18n.t("btn.apply"), true)) {
+            forge w = sys.clampi(sys.to_int(size_w), 1, 16384);
+            forge h = sys.clampi(sys.to_int(size_h), 1, 16384);
+            history.push();
+            if (size_mode == 0) { doc.resize_image(w, h); } else { doc.resize_canvas(w, h); }
+            app.fitted = false;
+            app.set_status(title + ": " + w + "×" + h);
+            app.modal = 0;
+        }
+        if (gui.button(gui.wx + 420 - 112, gui.wy + 200 - 44, 100, 30, i18n.t("btn.cancel"))) { app.modal = 0; }
+    }
+}

@@ -1,0 +1,263 @@
+// Seadrawing — gfx: desenho da interface na tela (Canvas do stdlib, u32
+// 0xFFRRGGBB por pixel) com recorte, retangulos rapidos, cantos arredondados
+// (raster), texto TrueType (ttf) e icones PNG.
+claim rift
+
+attach {F:../../lib/keystate.ofs}
+
+namespace gfx {
+    forge scr: Canvas = canvas.create(8, 8);
+    forge W: stone = 8;
+    forge H: stone = 8;
+
+    // recorte atual (pilha)
+    forge CL: Array<stone> = [];
+    forge cx0: stone = 0;
+    forge cy0: stone = 0;
+    forge cx1: stone = 8;
+    forge cy1: stone = 8;
+
+    forge font: stone = -1;
+    forge font_b: stone = -1;
+
+    vein resize(w: stone, h: stone) -> void {
+        canvas.destroy(scr);
+        scr.width = sys.maxi(w, 8);
+        scr.height = sys.maxi(h, 8);
+        scr.buffer = canvas.alloc_pixels(scr.width, scr.height);
+        W = scr.width;
+        H = scr.height;
+        CL = [];
+        cx0 = 0;
+        cy0 = 0;
+        cx1 = W;
+        cy1 = H;
+        canvas.clear_clips(scr);
+    }
+
+    vein init_fonts() -> void {
+        forge fd = "/usr/share/fonts/";
+        font = text._first("rsms-inter-fonts/Inter-Regular.ttf", "dejavu-sans-fonts/DejaVuSans.ttf", "google-droid-sans-fonts/DroidSans.ttf");
+        font_b = text._first("rsms-inter-fonts/Inter-SemiBold.ttf", "rsms-inter-fonts/Inter-Bold.ttf", "dejavu-sans-fonts/DejaVuSans-Bold.ttf");
+        if (font_b < 0) { font_b = font; }
+        // japones e outros glifos que faltarem (o NotoSansCJK-VF e variavel/CFF2,
+        // que o ttf.ofs nao le; o Droid Sans Fallback tem contornos glyf)
+        if (sys.exists(fd + "google-droid-sans-fonts/DroidSansFallbackFull.ttf")) {
+            ttf.set_fallback_file(fd + "google-droid-sans-fonts/DroidSansFallbackFull.ttf", "");
+        } else if (sys.exists(fd + "google-droid-sans-fonts/DroidSansJapanese.ttf")) {
+            ttf.set_fallback_file(fd + "google-droid-sans-fonts/DroidSansJapanese.ttf", "");
+        } else if (sys.exists(fd + "dejavu-sans-fonts/DejaVuSans.ttf")) {
+            ttf.set_fallback_file(fd + "dejavu-sans-fonts/DejaVuSans.ttf", "");
+        }
+    }
+
+    // ── recorte ─────────────────────────────────────────────────────────
+    vein clip(x: stone, y: stone, w: stone, h: stone) -> void {
+        ofs_array_push(CL, cx0);
+        ofs_array_push(CL, cy0);
+        ofs_array_push(CL, cx1);
+        ofs_array_push(CL, cy1);
+        cx0 = sys.maxi(cx0, x);
+        cy0 = sys.maxi(cy0, y);
+        cx1 = sys.mini(cx1, x + w);
+        cy1 = sys.mini(cy1, y + h);
+        canvas.push_clip(scr, cx0, cy0, sys.maxi(cx1 - cx0, 0), sys.maxi(cy1 - cy0, 0));
+    }
+
+    vein unclip() -> void {
+        forge n = ofs_array_len(CL);
+        if (n < 4) { return; }
+        cy1 = ofs_array_pop(CL);
+        cx1 = ofs_array_pop(CL);
+        cy0 = ofs_array_pop(CL);
+        cx0 = ofs_array_pop(CL);
+        canvas.pop_clip(scr);
+    }
+
+    // ── primitivas ─────────────────────────────────────────────────────
+    vein rect(x: stone, y: stone, w: stone, h: stone, c: stone) -> void {
+        forge a0 = sys.maxi(x, cx0);
+        forge b0 = sys.maxi(y, cy0);
+        forge a1 = sys.mini(x + w, cx1);
+        forge b1 = sys.mini(y + h, cy1);
+        if (a1 <= a0 || b1 <= b0) { return; }
+        forge buf = 0;
+        fracture { buf = scr.buffer as stone; }
+        forge al = color.a(c);
+        forge rgb = c & 16777215;
+        forge opq = rgb | 4278190080;
+        forge yy = b0;
+        while (yy < b1) {
+            forge xx = a0;
+            forge base = yy * W;
+            if (al == 0 || al == 255) {
+                while (xx < a1) { sys.wr32(buf, base + xx, opq); xx++; }
+            } else {
+                while (xx < a1) {
+                    forge d = sys.rd32(buf, base + xx);
+                    forge inv = 255 - al;
+                    sys.wr32(buf, base + xx, 4278190080 | ((((rgb >> 16) & 255) * al + ((d >> 16) & 255) * inv) / 255 << 16)
+                        | ((((rgb >> 8) & 255) * al + ((d >> 8) & 255) * inv) / 255 << 8)
+                        | (((rgb & 255) * al + (d & 255) * inv) / 255));
+                    xx++;
+                }
+            }
+            yy++;
+        }
+    }
+
+    vein frame(x: stone, y: stone, w: stone, h: stone, c: stone) -> void {
+        rect(x, y, w, 1, c);
+        rect(x, y + h - 1, w, 1, c);
+        rect(x, y, 1, h, c);
+        rect(x + w - 1, y, 1, h, c);
+    }
+
+    vein rrect(x: stone, y: stone, w: stone, h: stone, r: stone, c: stone) -> void {
+        if (r <= 0) { rect(x, y, w, h, c); return; }
+        raster.fill_round_rect(scr, x * 1.0, y * 1.0, w * 1.0, h * 1.0, r * 1.0, c);
+    }
+
+    vein rframe(x: stone, y: stone, w: stone, h: stone, r: stone, lw: crystal, c: stone) -> void {
+        raster.stroke_round_rect(scr, x + 0.5, y + 0.5, w - 1.0, h - 1.0, r * 1.0, lw, c);
+    }
+
+    vein line(x0: crystal, y0: crystal, x1: crystal, y1: crystal, lw: crystal, c: stone) -> void {
+        raster.stroke_line(scr, x0, y0, x1, y1, lw, c);
+    }
+
+    vein circle(cx: crystal, cy: crystal, r: crystal, c: stone) -> void { raster.fill_circle(scr, cx, cy, r, c); }
+
+    vein ring(cx: crystal, cy: crystal, r: crystal, lw: crystal, c: stone) -> void {
+        if (r < 1.0) { return; }
+        raster.begin(sys.floori(cx - r - lw - 2.0), sys.floori(cy - r - lw - 2.0), sys.ceili(2.0 * (r + lw) + 4.0), sys.ceili(2.0 * (r + lw) + 4.0));
+        raster.add_circle(cx, cy, r + lw / 2.0);
+        raster.add_circle_hole(cx, cy, sys.maxf(r - lw / 2.0, 0.1));
+        raster.fill(scr, c);
+    }
+
+    // pixel cru (com recorte)
+    vein px(x: stone, y: stone, c: stone) -> void {
+        if (x < cx0 || y < cy0 || x >= cx1 || y >= cy1) { return; }
+        forge buf = 0;
+        fracture { buf = scr.buffer as stone; }
+        sys.wr32(buf, y * W + x, (c & 16777215) | 4278190080);
+    }
+
+    // linha tracejada de 1px (formigas marchando); fase anima
+    vein dashed(x0: stone, y0: stone, x1: stone, y1: stone, phase: stone) -> void {
+        forge dx = x1 - x0;
+        forge dy = y1 - y0;
+        forge n = sys.maxi(sys.absi(dx), sys.absi(dy));
+        if (n == 0) { return; }
+        forge i = 0;
+        while (i <= n) {
+            forge x = x0 + dx * i / n;
+            forge y = y0 + dy * i / n;
+            if (((i + phase) / 5) % 2 == 0) { px(x, y, 0); } else { px(x, y, 16777215); }
+            i++;
+        }
+    }
+
+    // ── texto ───────────────────────────────────────────────────────────
+    vein text(x: stone, y: stone, s: obsidian, size: stone, c: stone) -> stone {
+        if (font < 0) { canvas.draw_text(scr, x, y + 2, s, c); return x + sys.len(s) * 6; }
+        return x + ttf.draw(scr, font, size, x, y + ttf.ascent(font, size), s, c);
+    }
+
+    vein bold(x: stone, y: stone, s: obsidian, size: stone, c: stone) -> stone {
+        if (font_b < 0) { return text(x, y, s, size, c); }
+        return x + ttf.draw(scr, font_b, size, x, y + ttf.ascent(font_b, size), s, c);
+    }
+
+    vein tw(s: obsidian, size: stone) -> stone {
+        if (font < 0) { return sys.len(s) * 6; }
+        return ttf.width(font, size, s);
+    }
+
+    vein bw(s: obsidian, size: stone) -> stone {
+        if (font_b < 0) { return tw(s, size); }
+        return ttf.width(font_b, size, s);
+    }
+
+    // texto centralizado na caixa
+    vein text_c(x: stone, y: stone, w: stone, h: stone, s: obsidian, size: stone, c: stone) -> void {
+        text(x + (w - tw(s, size)) / 2, y + (h - size) / 2 - 1, s, size, c);
+    }
+
+    // corta com "…" para caber em w
+    vein fit(s: obsidian, size: stone, w: stone) -> obsidian {
+        if (font < 0) { return s; }
+        return ttf.ellipsize(font, size, s, w);
+    }
+
+    // ── icones PNG (assets/icons) ───────────────────────────────────────
+    forge IC_name: Array<obsidian> = [];
+    forge IC_id: Array<stone> = [];
+    forge icon_dir: obsidian = "assets/icons/";
+
+    vein icon_id(name: obsidian) -> stone {
+        forge i = 0;
+        while (i < ofs_array_len(IC_name)) {
+            if (sys.eq(IC_name[i], name)) { return IC_id[i]; }
+            i++;
+        }
+        forge id = png.load(icon_dir + name + ".png");
+        ofs_array_push(IC_name, name);
+        ofs_array_push(IC_id, id);
+        return id;
+    }
+
+    // desenha o icone tingido: cada pixel usa o alfa do PNG e a cor 'tint'
+    vein icon(name: obsidian, x: stone, y: stone, size: stone, tint: stone) -> void {
+        forge id = icon_id(name);
+        if (id < 0) { rect(x + size / 4, y + size / 4, size / 2, size / 2, tint); return; }
+        forge iw = png.width(id);
+        forge ih = png.height(id);
+        forge src: stone = png.img_px[id];
+        forge yy = 0;
+        while (yy < size) {
+            forge xx = 0;
+            forge sy = yy * ih / size;
+            while (xx < size) {
+                forge v = sys.rd64(src, sy * iw + xx * iw / size);
+                forge a = (v >> 24) & 255;
+                if (a > 0) {
+                    // mantem a variacao de luminancia do icone original
+                    forge lum = ((v >> 16) & 255);
+                    forge k = 140 + lum * 115 / 255;
+                    forge c = color.argb(a, color.r(tint) * k / 255, color.g(tint) * k / 255, color.b(tint) * k / 255);
+                    if (x + xx >= cx0 && y + yy >= cy0 && x + xx < cx1 && y + yy < cy1) {
+                        canvas.blend_pixel(scr, x + xx, y + yy, c & 16777215, a);
+                    }
+                }
+                xx++;
+            }
+            yy++;
+        }
+    }
+
+    // imagem PNG escalada
+    vein image(id: stone, x: stone, y: stone, w: stone, h: stone) -> void {
+        if (id < 0) { return; }
+        png.draw(scr, id, x, y, w, h);
+    }
+
+    // ── teclado: estado real das teclas (lib/keystate: o x11win nao entrega KeyRelease) ──
+    vein key_down(keysym: stone) -> bool { return keystate.down(keysym); }
+
+    // grava a tela como PNG (testes e capturas)
+    vein save_png(path: obsidian) -> bool {
+        forge b = sys.alloc(W * H * 4);
+        forge src = 0;
+        fracture { src = scr.buffer as stone; }
+        forge i = 0;
+        while (i < W * H) {
+            sys.wr32(b, i, sys.rd32(src, i) | 4278190080);
+            i++;
+        }
+        forge ok = io.save_png(path, b, W, H);
+        sys.free(b);
+        return ok;
+    }
+}
