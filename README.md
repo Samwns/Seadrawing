@@ -1,84 +1,105 @@
 <p align="center">
-  <img src="assets/icon_crop.png" width="160" alt="Seadrawing">
+  <img src="assets/icon_512.png" width="160" alt="Seadrawing">
 </p>
 
 <h1 align="center">Seadrawing</h1>
 <p align="center"><b>Native Digital Studio for Art, Retouch &amp; Draw</b><br>
-Digital painting and drawing studio written in <a href="https://github.com/Samwns/Obsidian-Fault-Script">Obsidian Fault Script</a> (OFS 3.0)</p>
+Cross-platform digital painting and drawing studio (Linux + Windows Desktop + Android Phone &amp; Tablet APK) written in <a href="https://github.com/Samwns/Obsidian-Fault-Script">Obsidian Fault Script</a> (OFS 3.0)</p>
+
+<p align="center">
+  <b>English</b> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.it.md">Italiano</a> · <a href="README.ja.md">日本語</a>
+</p>
+
+---
+
+## Support Independent Development
+
+If any tool, compiler, or project of mine has been useful to you, you can support independent development:
+
+[![LivePix](https://img.shields.io/badge/APOIAR_VIA-LIVEPIX-000000?style=for-the-badge&labelColor=e8e8e8)](https://livepix.gg/samnws)
+[![APOIA.se](https://img.shields.io/badge/APOIAR_VIA-APOIA.SE-000000?style=for-the-badge&labelColor=e8e8e8)](https://apoia.se/samwns)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-samwns-000000?style=for-the-badge&logo=kofi&logoColor=e8e8e8)](https://ko-fi.com/samwns)
+[![patreon](https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8)](https://www.patreon.com/cw/Samwns)
 
 ---
 
 ## Overview
 
-**Seadrawing** is a native digital painting and drawing studio with layered composition, custom brushes, selections, filters, vector text, and `.sdraw` project files. It is built entirely in **OFS** — no Rust, no C UI toolkit, no Electron. The X11 window, rasterization, TrueType fonts, image codecs, zip archives, and the entire immediate-mode interface are pure OFS (stdlib + this repository).
+**Seadrawing** is a native digital painting and drawing studio with layered composition, physical Kubelka-Munk pigment-mixing brushes, sub-pixel anti-aliased strokes, full selection & marching ants tools, real HD Timelapse recording & export, filters, vector text, and `.sdraw` project files. It is built entirely in pure **OFS** — no Rust, no C UI toolkit, no Electron. Windowing (Wayland/X11/Android), rasterization, TrueType fonts, image/GIF codecs, zip archives, and the adaptive Desktop + Tablet + Mobile UI are pure OFS.
 
 ## Features
 
-- **Layers:** new, duplicate, delete, reorder, merge down, flatten, visibility, opacity, alpha lock, and 14 blend modes (Normal, Multiply, Screen, Overlay, Darken, Lighten, Color Dodge, Color Burn, Hard Light, Soft Light, Difference, Exclusion, Linear Dodge, Subtract).
-- **Brush Engine:** hardness, spacing, elliptical tip (roundness/angle), Catmull-Rom stroke smoothing, 9 built-in presets, custom tips imported from PNG and `.gbr` (GIMP/Krita), and `.sbrush` preset import/export.
-- **24 Tools:** brush, eraser, calligraphy, multibrush with symmetry (Horizontal, Vertical, Radial 4), smart patch, line, rectangle, ellipse, polygon, polyline, gradient, flood fill with tolerance, color sampler, vector text, move, transform (scale/rotation), crop, rectangular/elliptical/contiguous selection, measure, pan, zoom, and floating reference images.
-- **Filters & Generators:** invert, grayscale, HSV, brightness/contrast, threshold, posterize, Gaussian blur, sharpen, pixelate, edge detection (Sobel), plus checkerboard, vignette, and scanlines.
-- **Vector Text:** 7 font families, bold, italic, drop shadow, alignment, rotation, and rasterization onto the active layer.
-- **File Formats:**
-  - Projects: `.sdraw` / `.ora` (zip containing `layers/layer_N.png` + `manifest.json`) and layered `.psd` read/write.
-  - Images (read): PNG, JPEG, GIF, BMP, TGA, QOI, PPM/PGM/PBM, ICO/CUR, TIFF, PSD.
-  - Images (write): PNG, JPEG, BMP, TGA, QOI, PPM, PSD.
-  - Drag-and-drop file opening via X11 XDND.
-- **Live OFS Plugins:** `.ofs` files in `plugins/` are compiled at runtime with `magma.cast` and exposed under *Filter › Plugins OFS* (example: `plugins/sepia.ofs`).
-- **Interface:** project hub with canvas presets and recent files, 7 themes, 6 languages, color wheel, right-click quick palette, brush catalog (`F5`), undo/redo history, navigator overview, and Blender-style Screencast Keys.
+- **Adaptive Hybrid Interface (Desktop + Tablet + Phone):**
+  - **Linux Desktop (Frameless):** Unified edge-to-edge topbar across every screen, Photoshop-inspired welcome hub, hybrid Krita / Clip Studio Paint / Photoshop studio with vertical tool rail + FG/BG swatches, contextual options bar, docked Color Wheel / Navigator / Brushes / Layers panels, status bar with live `(X, Y)` coordinates, and **native OS cursor hiding over the canvas** (Wayland & X11) showing only the real-time brush ring / magnifier / pan / eyedropper cursor.
+  - **Android Tablets & Stylus:** Automatic free rotation, responsive Hybrid Tablet Studio layout without desktop window chrome, velocity/pressure brush dynamics, and palm rejection.
+  - **Android Phones:** Touch-first portrait & landscape layout with side rail or bottom dock presets, button-order inversion, Clean Mode (Essential) vs. Full Mode, plain-language tool tips, 360° internal canvas rotation, and multi-touch gestures (pinch zoom/rotate, 2-finger Undo, 3-finger Redo).
+- **Physical Paint-Mixing & Anti-Aliased Brush Engine:** Sub-pixel smoothstep anti-aliasing + zoom-out area supersampling (zero jaggedness), Kubelka-Munk physical pigment mixing (blue + yellow blends into vibrant green), virtual bristle pickup/charge/flow, paper grain texture, automatic taper, stabilizer (0–10), 11 artist presets (including 1-tap *SAI Mixer Brush* & *Vivid Oil/Gouache*), custom `.gbr`/PNG tips, and `.sbrush` import/export.
+- **Full Selection System:** Rectangle (`S`), Ellipse, Freehand Lasso (`L`), and Magic Wand (`W`) selections with animated **Marching Ants**, floating Selection Action Bar (*Move, Cut, Copy, Paste, Invert, Clear*), moving **only selected pixels** (`V`), `Ctrl+C`/`Ctrl+X`/`Ctrl+V`/`Ctrl+A`/`Ctrl+D`/`Ctrl+Shift+I`, and deleting/erasing straight to checkerboard transparency.
+- **Real Smooth Timelapse + HD Export:** Captures lossless QOI frame snapshots (`.sdtl` up to `960px` on PC / `540px` on Mobile) with area-averaged downscaling and bilinear playback (`1x`–`8x`), instant scrubbing, and direct export to **30 FPS MP4 (H.264)** on Desktop and pure-OFS **Animated GIF89a** on Android & Desktop.
+- **Layers, 25 Tools, Filters & Vector Text:** 14 blend modes, opacity, visibility, alpha lock, 13 filters/generators, 7 vector text font families, `.sdraw` / `.ora` / layered `.psd`, plus PNG, JPEG, GIF, BMP, TGA, QOI, PNM, ICO, TIFF.
+- **In-App Updates & Auto-Releases:** Built-in **Settings → Updates** checker connected to GitHub Releases (`Samwns/Seadrawing`) with automatic Linux & Android APK builds via GitHub Actions.
+- **6 In-App Languages:** Português (BR), English, Español, Français, Deutsch, Italiano.
 
 ## Build & Run
 
-Requires **OFS 3.0+** (`ofs` + `ofscc`) and X11 (runs on Wayland via XWayland).
+Requires **OFS 3.0+** (`ofs` + `ofscc`).
 
 ```sh
-./build.sh                                # builds ./seadrawing (uses `ofs` on PATH)
-OFS_HOME=/path/to/ofs/dist ./build.sh     # or target a specific OFS build
-./run.sh
+ofs run main.ofs                                                  # run Linux Desktop studio directly
+ofs build main.ofs -o seadrawing                                  # build native Linux Desktop binary
+ofs build --target windows seadrawing.oal -o seadrawing.exe       # Windows x64 (.exe)
+ofs build --target android seadrawing.oal -o seadrawing.apk       # build Android ARM64 APK
+ofs build --target android seadrawing.oal -o seadrawing.apk --install  # build, install & launch via adb
+ofs run tests/core_test.ofs                                       # run core unit tests
 ```
 
-Run the full automated test suite (linter, core tests, library tests, image format tests, frame benchmark, and simulated-event UI tests):
+## Desktop Navigation & Shortcuts
 
-```sh
-./build.sh test
-```
-
-Headless scene capture (no X11 window required):
-
-```sh
-SEADRAWING_SHOT=preview.png SEADRAWING_SCENE=1 ./seadrawing
-```
-
-Scenes `0`–`8`: welcome hub, editor, menu, preferences, brush catalog, filter modal, text tool, light theme, Japanese locale.
-
-## Shortcuts
-
-| Shortcut | Action | Shortcut | Action |
+| Shortcut / Input | Action | Shortcut / Input | Action |
 |---|---|---|---|
-| `B` / `E` | Brush / Eraser | `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / Redo |
-| `L` / `R` | Line / Rectangle | `Ctrl+A` / `Ctrl+D` | Select All / Deselect |
-| `F` / `G` | Flood Fill / Gradient | `Ctrl+Shift+I` | Invert Selection |
-| `P` / `T` | Color Sampler / Move | `Ctrl+O` / `Ctrl+S` / `Ctrl+E` | Open / Save / Export |
-| `X` | Swap FG/BG | `Ctrl+C` / `Ctrl+V` | Copy / Paste Layer |
-| `F5` | Brush Catalog | `Del` / `Alt+Del` / `Ctrl+Del` | Clear / Fill FG / Fill BG |
-| `Space` + drag / Middle click | Pan | `+` / `-` / Wheel | Zoom |
-| `Ctrl+0` / `Ctrl+1` | Fit / 100% | `Enter` / `Esc` | Finish / Cancel Polygon |
+| **Hold `Z` + Drag** | Scrubby Zoom at click point | **Middle-Click + Drag** | Free Canvas Pan |
+| **Hold `Space` + Drag** | Free Canvas Pan | **Mouse Wheel** | Zoom anchored at cursor |
+| **Right-Click** | Instant Eyedropper | `B` / `M` / `E` | Brush / SAI Mixer / Eraser |
+| `S` / `L` / `W` | Rect / Lasso / Magic Wand Selection | `Ctrl+A` / `Ctrl+D` / `Ctrl+Shift+I` | Select All / Deselect / Invert |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste Selection | `Delete` | Clear Selection to Transparency |
+| `G` / `I` / `V` / `T` | Fill / Eyedropper / Move / Text | `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / Redo |
+| `[` / `]` | Decrease / Increase Brush Size | `Ctrl+S` / `Ctrl+E` | Save `.sdraw` / Export PNG |
+| `Q` / `R` / `0` | Rotate -15° / +15° / Fit 0° | `X` / `Tab` / `F2` | Swap FG-BG / Clean View / Theme |
+
+## Roadmap
+
+- [x] Full layer stack with 14 blend modes, alpha lock, opacity, merge & flatten
+- [x] Kubelka-Munk physical pigment-mixing brush engine & 11 artist presets
+- [x] Sub-pixel anti-aliased brush engine & zoom-out area supersampling
+- [x] Adaptive Hybrid UI for Linux Desktop (Wayland/X11 frameless), Android Tablets & Phones
+- [x] Native OS cursor hiding on canvas + dynamic brush/tool cursors
+- [x] Pro desktop navigation (Hold `Z` Scrubby Zoom, Middle-Click / `Space` Pan, Wheel Zoom, Right-Click Eyedropper)
+- [x] Full Selection system (Rect, Ellipse, Freehand Lasso, Magic Wand, Marching Ants, Floating Bar, Move/Cut/Copy/Paste)
+- [x] Real smooth `.sdtl` Timelapse playback & 30 FPS HD MP4 / Animated GIF89a export
+- [x] Native codecs (`.sdraw`, `.ora`, layered `.psd`, PNG, JPEG, GIF, BMP, TGA, QOI, PNM, ICO, TIFF)
+- [x] 6 in-app languages & Dark/Light themes
+- [x] GitHub Actions Auto-Releases & in-app Updates section
+- [x] Native Windows x64 build (Win32, tested on Wine) in Auto-Releases
+- [ ] Hardware stylus pressure & tilt via Android `MotionEvent` / Linux XInput2
+- [ ] System image clipboard integration (`wl-copy`/`wl-paste`/`xclip`)
+- [ ] Multi-threaded full-canvas layer compositing
+- [ ] Live real-time filter preview dialogs
+- [ ] WebP image codec & Lanczos3 image resampling
+- [ ] Content-aware inpainting for Smart Patch
+- [ ] Variable CFF2 & color emoji glyph rendering in `ttf.ofs`
 
 ## Architecture
 
 ```text
+main.ofs                 # Desktop Pro entry (Wayland/X11 cursor hiding, Hold Z zoom, Middle-click pan)
+seadrawing.oal           # Unified Android + Tablet + Desktop OAL screen & shortcut specification
 src/
-├── main.ofs             # X11 window, event loop, XDND drop, headless test/capture modes
-├── seadrawing_core.ofs  # core bundle (shared by app and tests)
-├── core/                # document, layers, brush, shapes, fill, filters,
-│                        # history, text, I/O (.sdraw/.ora/PSD/images), i18n
-├── ui/                  # gfx (u32 canvas), gui (immediate-mode widgets), app,
-│                        # view (canvas & tools), panels, dialogs, color_wheel
-└── plugins/             # procedural script runner & magma.cast plugin registry
-lib/                     # standalone OFS libraries (image codecs, PSD, JPEG, PNG encoder, JSON, clipboard, dialogs)
-plugins/                 # runtime OFS filter plugins (e.g. sepia.ofs)
-assets/                  # app icon and tool icons
-tests/                   # core, library, format, and benchmark test suites
+├── oal/seadrawing.ofs   # Adaptive Desktop/Tablet/Mobile Studio UI, Selections, Real Timelapse, Updates
+├── seadrawing_oal_core.ofs / seadrawing_core.ofs  # Portable & desktop engine bundles
+├── core/                # canvas/layers, Kubelka-Munk AA brush, shapes, fill, filters, history, text, io, i18n
+├── main.ofs / ui/       # Classic X11 immediate-mode UI & simulated-event UI test harness
+└── plugins/             # Runtime magma.cast OFS filter plugins
+lib/                     # Standalone OFS libs (PNG, JPEG, GIF89a, QOI, PSD, ZIP, JSON, keystate)
+assets/                  # App icon (icon_512.png) and 40+ vector SVG tool icons
+tests/                   # Core, selection/AA, format, library, benchmark & UI test suites
 ```
-
-See [FALTA.md](FALTA.md) for the remaining roadmap items.

@@ -1,0 +1,25 @@
+// Seadrawing — nucleo portatil para OAL (Android + PC).
+// Mesmo motor de documento, camadas, pinceis, formas, filtros, texto e I/O
+// (.sdraw/.ora/.psd/PNG/JPEG/GIF/BMP/TGA/QOI/PNM/ICO/TIFF), sem dependencias
+// exclusivas de Linux desktop (magma/zenity).
+attach {canvas}
+attach {png}
+attach {zip}
+attach {sha256}
+attach {ttf}
+attach {F:core/sys.ofs}
+attach {F:core/color.ofs}
+attach {F:../lib/json.ofs}
+attach {F:core/canvas.ofs}
+attach {F:core/history.ofs}
+attach {F:core/brush.ofs}
+attach {F:core/shapes.ofs}
+attach {F:core/fill.ofs}
+attach {F:core/filters.ofs}
+attach {F:core/text.ofs}
+attach {F:../lib/pngw.ofs}
+attach {F:../lib/gifw.ofs}
+attach {F:../lib/jpeg.ofs}
+attach {F:../lib/image.ofs}
+attach {F:../lib/rgba.ofs}
+attach {F:core/io.ofs}

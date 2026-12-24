@@ -1,0 +1,716 @@
+// Seadrawing 3.0 — interface unificada OAL (Android + PC).
+// Identidade propria Seadrawing: Tela Inicial com 4 botoes com bordas e
+// previa de desenhos recentes, modo Play (Timelapse) na galeria, controles
+// na lateral por padrao (com presets nas Configuracoes para lateral esquerda,
+// barra inferior e inversao de botoes), rotacao interna da folha 360°,
+// anti-aliasing + estabilizador de traco, e animacoes fluidas com mola.
+//
+// Telas (indices sd.S_*):
+//   0 inicio  | 1 galeria | 2 novo | 3 estudio | 4 config
+//   5 ferramentas | 6 pinceis | 7 cores | 8 camadas | 9 filtros | 10 texto
+
+use "src/oal/seadrawing.ofs"
+
+app "Seadrawing" "com.samwns.seadrawing"
+  version "0.3.4"
+  icon "assets/icon_512.png"
+  orientation auto
+  permission android.permission.MANAGE_EXTERNAL_STORAGE storage
+
+desktop "Seadrawing"
+  size 1200 800
+  min 380 640
+  resizable
+  frameless
+  icon "assets/icon_512.png"
+  app_id "com.samwns.seadrawing"
+
+transition fade 120ms ease=out
+scroll inertia
+
+// ── estilos dinamicos (sem pressed scale em cards com borda para evitar fantasmas) ──
+style screen
+  fill @bg
+  ink @fg
+
+style bar
+  fill @bar
+  ink @fg
+
+style card
+  fill @surface
+  ink @fg
+  curve 16
+  border 2 @divider
+  pressed fill @surface_hi
+
+style button
+  fill @button
+  ink @button_fg
+  curve 14
+  border 1 @divider
+  pressed fill @button_hi
+
+style button.primario
+  fill @accent
+  ink @accent_fg
+  curve 16
+  border 0
+  pressed fill @accent
+
+style button.ativo
+  fill @badge
+  ink @accent
+  curve 14
+  border 2 @accent
+  pressed fill @surface_hi
+
+style button.atalho_pri
+  fill @badge
+  ink @accent
+  curve 16
+  border 2 @accent
+  pressed fill @surface_hi
+
+style button.atalho
+  fill @surface_hi
+  ink @fg
+  curve 16
+  border 2 @divider
+  pressed fill @badge
+
+style button.ambar
+  fill #473717
+  ink #F7CE78
+  curve 14
+  border 1 #7C5E22
+  pressed fill #5E491F
+
+style button.perigo
+  fill #522132
+  ink #FFD2DD
+  curve 14
+  border 1 #80344E
+  pressed fill #6E2C43
+
+style frame.painel
+  fill @surface
+  curve 16
+  border 1 @divider
+  pad 12 12
+  gap 10
+
+style frame.sutil
+  fill @surface
+  curve 14
+  border 1 @divider
+  pad 10 10
+  gap 8
+
+style fab.novo
+  fill @accent
+  ink @accent_fg
+  curve 28
+  border 0
+  pressed fill @accent
+
+style frame.corpo
+  fill @bg
+  curve 0
+  border 0
+  pad 16 14
+  gap 12
+
+style frame.topbar
+  fill @bar
+  curve 0
+  border 0
+  pad 12 8
+  gap 6
+
+style button.win
+  fill @bar
+  ink @fg
+  curve 8
+  border 0
+  pressed fill @surface_hi
+
+style button.win_close
+  fill @bar
+  ink @muted
+  curve 8
+  border 0
+  pressed fill #D6264B
+
+// ── eventos globais ──────────────────────────────────────────────────────
+on start -> sd.init
+on back -> sd.on_back
+on rotate -> sd.on_rotate
+on frame -> sd.tick
+on drop -> sd.open_external(item)
+
+// ── 0: tela inicial (Desktop: Hub estilo Photoshop; Mobile: 4 botoes + previa) ──
+screen inicio
+  key "F2" -> sd.toggle_theme
+
+  if sd.is_desktop()
+    canvas full draw=sd.paint_desk_home touch=sd.touch_desk_home
+  else
+    bar "Seadrawing"
+      button.icon "assets/sdraw_theme.svg" -> sd.toggle_theme
+      button.icon "assets/sdraw_settings.svg" -> sd.nav(4)
+
+    // Banner da mascote + resumo rapido (sem borda dupla externa)
+    canvas draw=sd.paint_home_hero touch=sd.touch_home_hero height=92
+    if sd.can_continue()
+      row
+        button.primario sd.lbl_continue() icon="assets/brush.svg" -> sd.resume_latest
+        button sd.lbl_play_tl() icon="play" -> sd.play_latest
+
+    // 4 botoes principais com bordas nitidas (identidade Seadrawing)
+    frame.sutil
+      title sd.lbl_shortcuts()
+      row
+        button.atalho_pri sd.lbl_new_canvas() icon="assets/sdraw_new_canvas.svg" -> sd.nav(2)
+        button.atalho sd.lbl_gallery() icon="assets/sdraw_gallery.svg" -> sd.nav(1)
+      row
+        button.atalho sd.lbl_open_file() icon="folder" -> sd.open_file_dialog
+        button.atalho sd.lbl_settings() icon="assets/sdraw_settings.svg" -> sd.nav(4)
+
+    // Previa embaixo de desenhos recentes (toque abre Continuar / Play)
+    frame.sutil
+      title sd.lbl_recent()
+      grid recentes from sd.obras columns=2 landscape=4 height=156
+        card title=item.nome sub=item.sub image=item.thumb icon="assets/brush.svg" badge=item.badge long=sd.open_obra_pop(item) -> sd.open_obra_pop(item)
+        empty sd.lbl_empty_recent()
+
+  if sd.pop_is(2)
+    popup sheet blur title=sd.pop_obra_title() -> sd.close_pop
+      item title=sd.lbl_continue_draw() icon="assets/brush.svg" -> sd.pop_obra_open
+      item title=sd.lbl_play_tl() icon="play" -> sd.pop_obra_play
+      item title=sd.lbl_export_tl() icon="download" -> sd.pop_obra_export_timelapse
+      item title=sd.lbl_export_png() icon="image" -> sd.pop_obra_export
+      item.perigo title=sd.lbl_remove_gallery() icon="trash" -> sd.pop_obra_delete
+      item title=sd.lbl_cancel() icon="close" -> sd.close_pop
+
+// ── 1: minha galeria (com previa e modo Play + Continuar) ────────────────
+screen galeria pad=0 gap=0
+  key "F2" -> sd.toggle_theme
+
+  if sd.is_frameless()
+    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
+  else
+    bar sd.lbl_gallery()
+      button.icon "back" -> sd.nav(0)
+      button.icon "assets/sdraw_theme.svg" -> sd.toggle_theme
+      button.icon "plus" -> sd.nav(2)
+
+  frame.corpo
+    if sd.has_doc()
+      frame.painel
+        title sd.active_title()
+        text sd.active_summary()
+        row
+          button.primario sd.lbl_continue_draw() icon="assets/brush.svg" -> sd.resume_studio
+          button "Play" icon="play" -> sd.play_current
+
+    frame.sutil
+      title sd.gallery_header()
+      grid obras from sd.obras columns=2 landscape=4 height=170
+        card title=item.nome sub=item.sub image=item.thumb icon="assets/brush.svg" badge=item.badge long=sd.open_obra_pop(item) -> sd.open_obra_pop(item)
+        empty sd.lbl_empty_gallery()
+
+  fab.novo.icon "plus" corner=bottom_right -> sd.nav(2)
+
+  if sd.pop_is(2)
+    popup sheet blur title=sd.pop_obra_title() -> sd.close_pop
+      item title=sd.lbl_continue_draw() icon="assets/brush.svg" -> sd.pop_obra_open
+      item title=sd.lbl_play_tl() icon="play" -> sd.pop_obra_play
+      item title=sd.lbl_export_tl() icon="download" -> sd.pop_obra_export_timelapse
+      item title=sd.lbl_export_png() icon="image" -> sd.pop_obra_export
+      item.perigo title=sd.lbl_remove_gallery() icon="trash" -> sd.pop_obra_delete
+      item title=sd.lbl_cancel() icon="close" -> sd.close_pop
+
+// ── 2: nova tela (categorizada) ──────────────────────────────────────────
+screen novo pad=0 gap=0
+  key "F2" -> sd.toggle_theme
+
+  if sd.is_frameless()
+    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
+  else
+    bar sd.lbl_new_canvas()
+      button.icon "back" -> sd.nav_back
+      button.icon "assets/sdraw_theme.svg" -> sd.toggle_theme
+
+  frame.corpo
+    frame.painel
+      title sd.lbl_sheet_fmt()
+      canvas draw=sd.paint_new_presets touch=sd.touch_new_presets height=340
+
+    frame.painel
+      title sd.lbl_custom_sz()
+      input value=sd.new_name hint="Nome do desenho" -> sd.set_new_name(item)
+      slider "Largura (px)" value=sd.new_w min=128 max=2048 -> sd.set_new_w(item)
+      slider "Altura (px)" value=sd.new_h min=128 max=2048 -> sd.set_new_h(item)
+      text sd.new_dim_label()
+      button "Inverter Largura / Altura" icon="rotate" -> sd.swap_new_dims
+      text "Fundo inicial"
+      tabs
+        tab "Branco" selected=sd.new_bg_is(0) -> sd.set_new_bg(0)
+        tab "Transparente" selected=sd.new_bg_is(1) -> sd.set_new_bg(1)
+        tab "Escuro" selected=sd.new_bg_is(2) -> sd.set_new_bg(2)
+      button.primario sd.lbl_create_canvas() icon="check" -> sd.create_custom_doc
+
+// ── 3: estúdio de pintura (Desktop/Tablet hibrido | Celular lateral 360°) ──
+screen estudio
+  transition fade 110ms ease=out
+  key "Ctrl+Z" -> sd.undo
+  key "Ctrl+Shift+Z" -> sd.redo
+  key "Ctrl+Y" -> sd.redo
+  key "Ctrl+S" -> sd.quick_save
+  key "Ctrl+E" -> sd.quick_export_png
+  key "Ctrl+A" -> sd.sel_all
+  key "Ctrl+D" -> sd.sel_clear
+  key "Ctrl+Shift+I" -> sd.sel_invert
+  key "Ctrl+C" -> sd.sel_copy
+  key "Ctrl+X" -> sd.sel_cut
+  key "Ctrl+V" -> sd.sel_paste
+  key "Delete" -> sd.sel_delete
+  key "Ctrl+0" -> sd.fit_view
+  key "Ctrl+1" -> sd.zoom_100
+  key "0" -> sd.fit_view
+  key "B" -> sd.pick_tool_stay(1)
+  key "M" -> sd.toggle_mixer_brush
+  key "E" -> sd.pick_tool_stay(15)
+  key "G" -> sd.pick_tool_stay(10)
+  key "F" -> sd.pick_tool_stay(10)
+  key "I" -> sd.pick_tool_stay(12)
+  key "P" -> sd.pick_tool_stay(12)
+  key "S" -> sd.pick_tool_stay(16)
+  key "L" -> sd.pick_tool_stay(24)
+  key "W" -> sd.pick_tool_stay(18)
+  key "U" -> sd.pick_tool_stay(3)
+  key "C" -> sd.pick_tool_stay(4)
+  key "V" -> sd.pick_tool_stay(20)
+  key "H" -> sd.pick_tool_stay(21)
+  key "Z" -> sd.toggle_z_zoom
+  key "T" -> sd.open_text_screen
+  key "X" -> sd.swap_colors
+  key "[" -> sd.brush_dec
+  key "]" -> sd.brush_inc
+  key "=" -> sd.zoom_in
+  key "-" -> sd.zoom_out
+  key "Q" -> sd.rotate_view_ccw
+  key "R" -> sd.rotate_view_cw
+  key "Tab" -> sd.toggle_hud
+  key "F2" -> sd.toggle_theme
+
+  canvas full draw=sd.paint touch=sd.touch
+
+  compact
+    spacer
+
+  if sd.pop_is(4)
+    popup sheet blur title=sd.lbl_exit_studio() -> sd.close_pop
+      item title=sd.lbl_save_exit() icon="save" -> sd.save_and_exit
+      item title=sd.lbl_exit_nosave() icon="home" -> sd.exit_no_save
+      item title=sd.lbl_continue_draw() icon="close" -> sd.close_pop
+
+// ── 4: configurações (idioma, tablet, updates, layout, anti-serrilhado, tema) ───
+screen config pad=0 gap=0
+  key "F2" -> sd.toggle_theme
+
+  if sd.is_frameless()
+    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
+  else
+    bar sd.lbl_settings()
+      button.icon "back" -> sd.nav_back
+      button.icon "assets/sdraw_theme.svg" -> sd.toggle_theme
+
+  frame.corpo
+    frame.painel
+      title sd.lbl_lang_title()
+      row
+        if sd.lang_is(0)
+          button.ativo "Português" -> sd.set_lang(0)
+        else
+          button "Português" -> sd.set_lang(0)
+        if sd.lang_is(1)
+          button.ativo "English" -> sd.set_lang(1)
+        else
+          button "English" -> sd.set_lang(1)
+        if sd.lang_is(2)
+          button.ativo "Español" -> sd.set_lang(2)
+        else
+          button "Español" -> sd.set_lang(2)
+      row
+        if sd.lang_is(3)
+          button.ativo "Français" -> sd.set_lang(3)
+        else
+          button "Français" -> sd.set_lang(3)
+        if sd.lang_is(4)
+          button.ativo "Deutsch" -> sd.set_lang(4)
+        else
+          button "Deutsch" -> sd.set_lang(4)
+        if sd.lang_is(5)
+          button.ativo "Italiano" -> sd.set_lang(5)
+        else
+          button "Italiano" -> sd.set_lang(5)
+
+    frame.painel
+      title sd.lbl_tablet_title()
+      tabs
+        tab "Automático" selected=sd.tablet_mode_is(0) -> sd.set_tablet_mode(0)
+        tab "Modo Tablet" selected=sd.tablet_mode_is(1) -> sd.set_tablet_mode(1)
+        tab "Modo Celular" selected=sd.tablet_mode_is(2) -> sd.set_tablet_mode(2)
+      toggle "Dinâmica de Pressão / Velocidade (Caneta)" value=sd.pressure_dyn -> sd.set_pressure_dyn(item)
+      toggle "Rejeição de Palma (Ignora toques extras)" value=sd.palm_reject -> sd.set_palm_reject(item)
+
+    frame.painel
+      title sd.lbl_updates_title()
+      text sd.upd_status_text()
+      row
+        button.primario "Verificar Atualizações" icon="reload" -> sd.check_updates
+        if sd.has_update()
+          button "Baixar / Atualizar" icon="download" -> sd.apply_update
+
+    frame.painel
+      title sd.lbl_layout_title()
+      canvas draw=sd.paint_layout_preview height=136
+      text "Nível da Interface (menos ou mais botões na tela)"
+      tabs
+        tab "Modo Limpo (Essencial)" selected=sd.simple_ui -> sd.set_simple_ui(1)
+        tab "Modo Completo" selected=sd.is_full_ui() -> sd.set_simple_ui(0)
+      text "Posição dos Controles"
+      row
+        if sd.dock_is(0)
+          button.ativo "Direita" icon="assets/sdraw_dock_right.svg" -> sd.set_dock_pos(0)
+        else
+          button "Direita" icon="assets/sdraw_dock_right.svg" -> sd.set_dock_pos(0)
+        if sd.dock_is(1)
+          button.ativo "Esquerda" icon="assets/sdraw_dock_left.svg" -> sd.set_dock_pos(1)
+        else
+          button "Esquerda" icon="assets/sdraw_dock_left.svg" -> sd.set_dock_pos(1)
+        if sd.dock_is(2)
+          button.ativo "Embaixo" icon="assets/sdraw_dock_bottom.svg" -> sd.set_dock_pos(2)
+        else
+          button "Embaixo" icon="assets/sdraw_dock_bottom.svg" -> sd.set_dock_pos(2)
+      toggle "Inverter Ordem dos Botões" value=sd.dock_invert -> sd.set_dock_invert(item)
+      toggle "Mostrar Sliders Rápidos" value=sd.sliders_open -> sd.set_sliders_open(item)
+      toggle "Explicação Rápida das Ferramentas (?)" value=sd.guide_open -> sd.set_guide_open(item)
+
+    frame.painel
+      title sd.lbl_stroke_title()
+      slider "Estabilizador / Anti-serrilhado (0-10)" value=sd.stabilizer min=0 max=10 -> sd.set_stabilizer(item)
+      toggle "Suavização Bilinear + Superamostragem (Anti-serrilhado)" value=sd.aa_view -> sd.set_aa_view(item)
+      toggle "Girar Folha com 2 Dedos (360°)" value=sd.rot_enabled -> sd.set_rot_enabled(item)
+      toggle "Conta-gotas ao Segurar (0.45s)" value=sd.quick_eyedrop -> sd.set_quick_eyedrop(item)
+
+    frame.painel
+      title sd.lbl_theme_title()
+      tabs
+        tab sd.lbl_dark_theme() selected=sd.dark_mode -> sd.set_dark_mode(1)
+        tab sd.lbl_light_theme() selected=sd.is_light_mode() -> sd.set_dark_mode(0)
+      tabs
+        tab "Retrato (Vertical)" selected=sd.orient_portrait -> sd.set_orient_portrait(1)
+        tab "Rotação Livre (Tablet)" selected=sd.is_orient_auto() -> sd.set_orient_portrait(0)
+      row
+        button sd.lbl_restore_def() icon="assets/sdraw_invert.svg" -> sd.reset_settings
+        if sd.has_doc()
+          button.primario sd.lbl_back_studio() icon="assets/brush.svg" -> sd.resume_studio
+
+// ── 5: todas as 25 ferramentas (tambem embute todos os SVGs dos baloes) ──
+screen ferramentas pad=0 gap=0
+  if sd.is_frameless()
+    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
+  else
+    bar "Todas as Ferramentas"
+      button.icon "back" -> sd.nav_back
+
+  frame.corpo
+    frame.painel
+      title sd.active_tool_header()
+      text sd.active_tool_desc()
+      if sd.tool_is_multihand()
+        text "Simetria (Multibrush)"
+        tabs
+          tab "Horizontal" selected=sd.sym_is(0) -> sd.set_sym(0)
+          tab "Vertical" selected=sd.sym_is(1) -> sd.set_sym(1)
+          tab "Radial 4x" selected=sd.sym_is(2) -> sd.set_sym(2)
+      if sd.tool_is_shape()
+        toggle "Forma Preenchida" value=sd.shape_filled -> sd.set_shape_filled(item)
+      if sd.tool_is_fill_or_wand()
+        slider "Tolerância de Cor" value=sd.tolerance min=0 max=100 -> sd.set_tolerance(item)
+      if sd.tool_is_selection()
+        row
+          button "Selecionar Tudo" icon="assets/tool_rect_selection.svg" -> sd.sel_all
+          button "Inverter" icon="rotate" -> sd.sel_invert
+          button "Desmarcar" icon="close" -> sd.sel_clear
+        row
+          button "Cortar" -> sd.sel_cut
+          button "Copiar" -> sd.sel_copy
+          button "Colar" -> sd.sel_paste
+          button.ambar "Limpar" -> sd.sel_delete
+      if sd.tool_is_transform()
+        slider "Escala (%)" value=sd.tf_scale_pct min=10 max=400 -> sd.set_tf_scale(item)
+        slider "Rotação (°)" value=sd.tf_rot_deg min=-180 max=180 -> sd.set_tf_rot(item)
+        row
+          button.primario "Aplicar Transformação" icon="check" -> sd.apply_transform
+          button "Redefinir" icon="reload" -> sd.reset_transform
+      if sd.tool_is_text()
+        button.primario "Abrir Editor de Texto..." icon="assets/draw-text.svg" -> sd.nav(10)
+      if sd.tool_is_ref()
+        button "Carregar Referência (PC / Galeria)" icon="assets/sdraw_tool_reference_images.svg" -> sd.load_ref_dialog
+
+    frame.sutil
+      title "Pintura & Borrachas"
+      grid g_paint columns=3 landscape=6 height=92
+        card title="Pincel" icon="assets/brush.svg" badge=sd.tool_badge(1) -> sd.pick_tool(1)
+        card title="Mistura (SAI)" icon="star" -> sd.pick_mixer_brush
+        card title="Borracha" icon="assets/eraser.svg" badge=sd.tool_badge(15) -> sd.pick_tool(15)
+        card title="Borracha Suave" icon="assets/eraser_soft.svg" -> sd.pick_soft_eraser
+        card title="Borracha Limpa" icon="assets/eraser_clear.svg" -> sd.pick_hard_eraser
+        card title="Simetria" icon="assets/sdraw_tool_multihand.svg" badge=sd.tool_badge(7) -> sd.pick_tool(7)
+        card title="Caligrafia" icon="assets/calligraphy.svg" badge=sd.tool_badge(8) -> sd.pick_tool(8)
+        card title="Smart Patch" icon="assets/sdraw_tool_smart_patch.svg" badge=sd.tool_badge(14) -> sd.pick_tool(14)
+        card title="Balde" icon="assets/fill.svg" badge=sd.tool_badge(10) -> sd.pick_tool(10)
+        card title="Gradiente" icon="assets/gradient.svg" badge=sd.tool_badge(11) -> sd.pick_tool(11)
+        card title="Conta-gotas" icon="assets/colorsampler.svg" badge=sd.tool_badge(12) -> sd.pick_tool(12)
+
+    frame.sutil
+      title "Formas & Texto"
+      grid g_shapes columns=3 landscape=6 height=92
+        card title="Linha" icon="assets/line.svg" badge=sd.tool_badge(2) -> sd.pick_tool(2)
+        card title="Retângulo" icon="assets/rectangle.svg" badge=sd.tool_badge(3) -> sd.pick_tool(3)
+        card title="Elipse" icon="assets/ellipse.svg" badge=sd.tool_badge(4) -> sd.pick_tool(4)
+        card title="Polígono" icon="assets/sdraw_tool_polygon.svg" badge=sd.tool_badge(5) -> sd.pick_tool(5)
+        card title="Polilinha" icon="assets/polyline.svg" badge=sd.tool_badge(6) -> sd.pick_tool(6)
+        card title="Texto" icon="assets/draw-text.svg" badge=sd.tool_badge(9) -> sd.pick_tool(9)
+
+    frame.sutil
+      title "Seleção & Edição"
+      grid g_edit columns=3 landscape=6 height=92
+        card title="Sel. Retang." icon="assets/tool_rect_selection.svg" badge=sd.tool_badge(16) -> sd.pick_tool(16)
+        card title="Sel. Elipse" icon="assets/tool_elliptical_selection.svg" badge=sd.tool_badge(17) -> sd.pick_tool(17)
+        card title="Laço Livre" icon="assets/tool_rect_selection.svg" badge=sd.tool_badge(24) -> sd.pick_tool(24)
+        card title="Varinha" icon="assets/tool_contiguous_selection.svg" badge=sd.tool_badge(18) -> sd.pick_tool(18)
+        card title="Transformar" icon="assets/sdraw_tool_transform.svg" badge=sd.tool_badge(0) -> sd.pick_tool(0)
+        card title="Mover" icon="assets/move.svg" badge=sd.tool_badge(20) -> sd.pick_tool(20)
+        card title="Cortar" icon="assets/tool_crop.svg" badge=sd.tool_badge(19) -> sd.pick_tool(19)
+
+    frame.sutil
+      title "Navegação & Apoio"
+      grid g_nav columns=3 landscape=6 height=92
+        card title="Mão / Pan" icon="assets/tool_pan.svg" badge=sd.tool_badge(21) -> sd.pick_tool(21)
+        card title="Zoom" icon="assets/tool_zoom.svg" badge=sd.tool_badge(22) -> sd.pick_tool(22)
+        card title="Régua" icon="assets/sdraw_tool_measure.svg" badge=sd.tool_badge(13) -> sd.pick_tool(13)
+        card title="Referência" icon="assets/sdraw_tool_reference_images.svg" badge=sd.tool_badge(23) -> sd.pick_tool(23)
+        card title="Desfazer" icon="assets/sdraw_undo.svg" -> sd.undo
+        card title="Refazer" icon="assets/sdraw_redo.svg" -> sd.redo
+        card title="Camadas" icon="assets/sdraw_layers.svg" -> sd.nav(8)
+        card title="Girar Folha" icon="assets/sdraw_rotate_canvas.svg" -> sd.rotate_view_cw
+        card title="Filtros FX" icon="assets/sdraw_fx.svg" -> sd.nav(9)
+        card title="Troca Rápida" icon="assets/sdraw_swap.svg" -> sd.toggle_brush_eraser
+
+// ── 6: pincéis (fallback tela cheia) ─────────────────────────────────────
+screen pinceis pad=0 gap=0
+  if sd.is_frameless()
+    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
+  else
+    bar "Pincéis"
+      button.icon "back" -> sd.nav_back
+
+  frame.corpo
+    frame.painel
+      canvas draw=sd.paint_brush_preview height=86
+      text sd.active_brush_desc()
+      tabs
+        tab "Presets (11)" selected=sd.brush_tab_is(0) -> sd.set_brush_tab(0)
+        tab "Mistura & Ajustes" selected=sd.brush_tab_is(1) -> sd.set_brush_tab(1)
+
+    if sd.brush_tab_is(0)
+      list pinceis_lista from sd.pinceis
+        item title=item.nome sub=item.sub icon="assets/brush.svg" badge=item.badge -> sd.apply_preset(item)
+    else
+      frame.painel
+        slider "Tamanho (px)" value=sd.brush_size_i() min=1 max=250 -> sd.set_brush_size(item)
+        slider "Opacidade (%)" value=sd.opacity_pct() min=1 max=100 -> sd.set_opacity_pct(item)
+        slider "Mistura / Puxar Cor (%)" value=sd.mix_pct() min=0 max=100 -> sd.set_mix_pct(item)
+        slider "Carga de Tinta (%)" value=sd.charge_pct() min=0 max=100 -> sd.set_charge_pct(item)
+        slider "Fluxo (%)" value=sd.flow_pct() min=5 max=100 -> sd.set_flow_pct(item)
+        slider "Borda / Dureza (%)" value=sd.hardness_pct() min=0 max=100 -> sd.set_hardness_pct(item)
+        slider "Grão de Papel (%)" value=sd.grain_pct() min=0 max=100 -> sd.set_grain_pct(item)
+        slider "Ponta Fina / Taper (%)" value=sd.taper_pct() min=0 max=100 -> sd.set_taper_pct(item)
+        slider "Espaçamento (%)" value=sd.spacing_pct() min=2 max=100 -> sd.set_spacing_pct(item)
+        slider "Redondeza (%)" value=sd.roundness_pct() min=5 max=100 -> sd.set_roundness_pct(item)
+        slider "Ângulo (°)" value=sd.angle_i() min=-90 max=90 -> sd.set_angle_i(item)
+
+// ── 7: cores (fallback tela cheia) ───────────────────────────────────────
+screen cores pad=0 gap=0
+  if sd.is_frameless()
+    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
+  else
+    bar "Cores"
+      button.icon "back" -> sd.nav_back
+      button "Trocar FG/BG" icon="rotate" -> sd.swap_colors
+
+  frame.corpo
+    frame.painel
+      canvas draw=sd.paint_fgbg touch=sd.touch_fgbg height=58
+      colorpicker value=sd.fg_rgb() -> sd.set_fg_rgb(item)
+
+    frame.sutil
+      title "Paleta Rápida"
+      canvas draw=sd.paint_swatches touch=sd.touch_swatches height=96
+
+// ── 8: camadas (fallback tela cheia) ─────────────────────────────────────
+screen camadas pad=0 gap=0
+  if sd.is_frameless()
+    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
+  else
+    bar "Camadas"
+      button.icon "back" -> sd.nav_back
+      button.icon "plus" -> sd.layer_add
+
+  frame.corpo
+    frame.painel
+      title sd.active_layer_title()
+      slider "Opacidade da Camada (%)" value=sd.layer_op_pct() min=0 max=100 -> sd.set_layer_op_pct(item)
+      row
+        text "Mesclagem:"
+        select value=sd.layer_blend() from sd.blends -> sd.set_layer_blend(item)
+      toggle "Visível" value=sd.layer_vis() -> sd.set_layer_vis(item)
+      toggle "Travar Alfa (pinta só onde já tem desenho)" value=sd.layer_lock() -> sd.set_layer_lock(item)
+      row
+        button "Subir" icon="shift" -> sd.layer_up
+        button "Descer" icon="download" -> sd.layer_down
+        button "Duplicar" icon="tabs" -> sd.layer_dup
+      row
+        button "Mesclar" icon="check" -> sd.layer_merge
+        button.ambar "Limpar" icon="assets/eraser.svg" -> sd.layer_clear
+        button.perigo "Apagar" icon="trash" -> sd.layer_del
+
+    frame.sutil
+      title "Pilha de Camadas (topo ao fundo)"
+      list camadas_lista from sd.camadas
+        item title=item.nome sub=item.sub icon=item.icone badge=item.badge long=sd.open_layer_pop(item) -> sd.select_layer(item)
+
+  if sd.pop_is(5)
+    popup sheet blur title=sd.pop_layer_title() -> sd.close_pop
+      item title="Alternar Visibilidade" icon="eye" -> sd.pop_layer_vis
+      item title="Alternar Trava de Alfa" icon="lock" -> sd.pop_layer_lock
+      item title="Duplicar Camada" icon="tabs" -> sd.pop_layer_dup
+      item title="Mesclar para Baixo" icon="check" -> sd.pop_layer_merge
+      item title="Achatar Tudo (Flatten)" icon="image" -> sd.pop_layer_flatten
+      item.perigo title="Excluir Camada" icon="trash" -> sd.pop_layer_del
+      item title="Cancelar" icon="close" -> sd.close_pop
+
+// ── 9: filtros, geometria da tela e exportação ───────────────────────────
+screen filtros pad=0 gap=0
+  if sd.is_frameless()
+    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
+  else
+    bar "Filtros & Exportar"
+      button.icon "back" -> sd.nav_back
+
+  frame.corpo
+    tabs
+      tab "Filtros" selected=sd.fx_tab_is(0) -> sd.set_fx_tab(0)
+      tab "Tela" selected=sd.fx_tab_is(1) -> sd.set_fx_tab(1)
+      tab "Exportar" selected=sd.fx_tab_is(2) -> sd.set_fx_tab(2)
+
+    if sd.fx_tab_is(0)
+      frame.painel
+        title "Efeitos Instantâneos (Camada Ativa)"
+        row
+          button "Inverter Cores" -> sd.fx_invert
+          button "Escala de Cinza" -> sd.fx_gray
+          button "Nitidez" -> sd.fx_sharpen
+        row
+          button "Bordas (Sobel)" -> sd.fx_sobel
+          button "Vinheta" -> sd.fx_vignette
+          button "Scanlines" -> sd.fx_scanlines
+          button "Xadrez" -> sd.fx_checker
+
+      frame.painel
+        title "Desfoque (Blur)"
+        slider "Raio (px)" value=sd.fx_blur_r min=1 max=20 -> sd.set_fx_blur(item)
+        button.primario "Aplicar Desfoque" icon="check" -> sd.apply_fx_blur
+
+      frame.painel
+        title "Brilho & Contraste"
+        slider "Brilho (%)" value=sd.fx_bright min=-100 max=100 -> sd.set_fx_bright(item)
+        slider "Contraste (%)" value=sd.fx_contrast min=-100 max=100 -> sd.set_fx_contrast(item)
+        button.primario "Aplicar Brilho/Contraste" icon="check" -> sd.apply_fx_bc
+
+      frame.painel
+        title "Matiz & Saturação (HSV)"
+        slider "Matiz (°)" value=sd.fx_hue min=-180 max=180 -> sd.set_fx_hue(item)
+        slider "Saturação (%)" value=sd.fx_sat min=0 max=200 -> sd.set_fx_sat(item)
+        button.primario "Aplicar HSV" icon="check" -> sd.apply_fx_hsv
+
+      frame.painel
+        title "Estilização"
+        slider "Posterizar (níveis)" value=sd.fx_post min=2 max=16 -> sd.set_fx_post(item)
+        button "Aplicar Posterizar" -> sd.apply_fx_post
+        slider "Pixelizar (bloco px)" value=sd.fx_pix min=2 max=32 -> sd.set_fx_pix(item)
+        button "Aplicar Pixelizar" -> sd.apply_fx_pix
+        slider "Limiar (Threshold)" value=sd.fx_thresh min=0 max=255 -> sd.set_fx_thresh(item)
+        button "Aplicar Limiar" -> sd.apply_fx_thresh
+
+    if sd.fx_tab_is(1)
+      frame.painel
+        title "Transformar Tela Inteira"
+        row
+          button "Girar +90°" icon="rotate" -> sd.canvas_rot_cw
+          button "Girar -90°" icon="rotate" -> sd.canvas_rot_ccw
+          button "Girar 180°" icon="rotate" -> sd.canvas_rot_180
+        row
+          button "Espelhar H" icon="landscape" -> sd.canvas_flip_h
+          button "Espelhar V" icon="portrait" -> sd.canvas_flip_v
+        row
+          button "Preencher FG" icon="assets/fill.svg" -> sd.layer_fill_fg
+          button "Achatar Camadas" icon="image" -> sd.canvas_flatten
+          button.perigo "Limpar Camada" icon="trash" -> sd.layer_clear
+
+    if sd.fx_tab_is(2)
+      frame.painel
+        title "Salvar Projeto & Exportar"
+        text sd.export_dir_label()
+        input value=sd.proj_name hint="Nome do arquivo (sem extensão)" -> sd.set_proj_name(item)
+        button.primario "Salvar Projeto (.sdraw)" icon="save" -> sd.save_sdraw_here
+        button "Exportar Timelapse (Vídeo MP4 / GIF)" icon="play" -> sd.export_timelapse
+        button "Exportar PNG (com transparência)" icon="image" -> sd.export_format_png
+        button "Exportar JPEG" icon="image" -> sd.export_format_jpg
+        button "Exportar PSD (com camadas)" icon="file" -> sd.export_format_psd
+        if sd.is_desktop()
+          button "Salvar Como... (Escolher Pasta)" icon="folder" -> sd.save_as_dialog
+
+// ── 10: editor de texto vetorial ─────────────────────────────────────────
+screen texto pad=0 gap=0
+  if sd.is_frameless()
+    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
+  else
+    bar "Texto Vetorial"
+      button.icon "back" -> sd.nav_back
+
+  frame.corpo
+    frame.painel
+      title "Conteúdo e Estilo"
+      input value=sd.txt_content hint="Digite o texto aqui" -> sd.set_txt_content(item)
+      row
+        text "Fonte:"
+        select value=sd.txt_family from sd.font_fams -> sd.set_txt_family(item)
+      slider "Tamanho (px)" value=sd.txt_size min=8 max=144 -> sd.set_txt_size(item)
+      slider "Rotação (°)" value=sd.txt_rot min=-180 max=180 -> sd.set_txt_rot(item)
+      toggle "Negrito" value=sd.txt_bold -> sd.set_txt_bold(item)
+      toggle "Itálico" value=sd.txt_italic -> sd.set_txt_italic(item)
+      toggle "Sombra" value=sd.txt_shadow -> sd.set_txt_shadow(item)
+      tabs
+        tab "Esquerda" selected=sd.txt_align_is(0) -> sd.set_txt_align(0)
+        tab "Centro" selected=sd.txt_align_is(1) -> sd.set_txt_align(1)
+        tab "Direita" selected=sd.txt_align_is(2) -> sd.set_txt_align(2)
+      row
+        button.primario "Aplicar Texto" icon="check" -> sd.apply_text_obj
+        button.ambar "Rasterizar" icon="assets/draw-text.svg" -> sd.rasterize_text_obj
+        button.perigo "Remover" icon="trash" -> sd.delete_text_obj

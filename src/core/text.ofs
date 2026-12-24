@@ -34,7 +34,25 @@ namespace text {
         if (sys.exists(FD + a)) { f = ttf.load(FD + a); }
         if (f < 0 && sys.exists(FD + b)) { f = ttf.load(FD + b); }
         if (f < 0 && sys.exists(FD + c)) { f = ttf.load(FD + c); }
+        if (f < 0 && sys.exists(a)) { f = ttf.load(a); }
+        if (f < 0 && sys.exists(b)) { f = ttf.load(b); }
+        if (f < 0 && sys.exists(c)) { f = ttf.load(c); }
         return f;
+    }
+
+    vein _android_fallback(fam: stone, bold: bool, it: bool) -> stone {
+        if (fam == 1) {
+            if (bold) { return _first("/system/fonts/NotoSerif-Bold.ttf", "/system/fonts/NotoSerif-Regular.ttf", "/system/fonts/Roboto-Bold.ttf"); }
+            if (it) { return _first("/system/fonts/NotoSerif-Italic.ttf", "/system/fonts/NotoSerif-Regular.ttf", "/system/fonts/Roboto-Regular.ttf"); }
+            return _first("/system/fonts/NotoSerif-Regular.ttf", "/system/fonts/DroidSerif-Regular.ttf", "/system/fonts/Roboto-Regular.ttf");
+        }
+        if (fam == 2 || fam == 5) {
+            return _first("/system/fonts/DroidSansMono.ttf", "/system/fonts/CutiveMono.ttf", "/system/fonts/Roboto-Regular.ttf");
+        }
+        if (bold && it) { return _first("/system/fonts/Roboto-BoldItalic.ttf", "/system/fonts/Roboto-Bold.ttf", "/system/fonts/Roboto-Regular.ttf"); }
+        if (bold || fam == 3) { return _first("/system/fonts/Roboto-Bold.ttf", "/system/fonts/Roboto-Medium.ttf", "/system/fonts/Roboto-Regular.ttf"); }
+        if (it || fam == 6) { return _first("/system/fonts/Roboto-Italic.ttf", "/system/fonts/DancingScript-Regular.ttf", "/system/fonts/Roboto-Regular.ttf"); }
+        return _first("/system/fonts/Roboto-Regular.ttf", "/system/fonts/DroidSans.ttf", "/system/fonts/NotoSansCJK-Regular.ttc");
     }
 
     vein _load(slot: stone) -> stone {
@@ -43,28 +61,33 @@ namespace text {
         forge bold = (slot / 2) % 2 == 1;
         forge it = slot % 2 == 1;
         forge sans = "dejavu-sans-fonts/DejaVuSans.ttf";
+        forge f = -1;
         if (fam == 1) {
-            if (bold) { return _first("dejavu-serif-fonts/DejaVuSerif-Bold.ttf", "dejavu-serif-fonts/DejaVuSerif.ttf", sans); }
-            if (it) { return _first("dejavu-serif-fonts/DejaVuSerif-Italic.ttf", "dejavu-serif-fonts/DejaVuSerif.ttf", sans); }
-            return _first("dejavu-serif-fonts/DejaVuSerif.ttf", sans, sans);
+            if (bold) { f = _first("dejavu-serif-fonts/DejaVuSerif-Bold.ttf", "dejavu-serif-fonts/DejaVuSerif.ttf", sans); }
+            else if (it) { f = _first("dejavu-serif-fonts/DejaVuSerif-Italic.ttf", "dejavu-serif-fonts/DejaVuSerif.ttf", sans); }
+            else { f = _first("dejavu-serif-fonts/DejaVuSerif.ttf", sans, sans); }
+        } else if (fam == 2) {
+            if (bold) { f = _first("dejavu-sans-mono-fonts/DejaVuSansMono-Bold.ttf", "dejavu-sans-mono-fonts/DejaVuSansMono.ttf", sans); }
+            else { f = _first("dejavu-sans-mono-fonts/DejaVuSansMono.ttf", "jetbrains-mono-fonts/JetBrainsMono-Regular.otf", sans); }
+        } else if (fam == 3) {
+            f = _first("rsms-inter-fonts/InterDisplay-ExtraBold.ttf", "dejavu-sans-fonts/DejaVuSans-Bold.ttf", sans);
+        } else if (fam == 5) {
+            if (bold) { f = _first("jetbrains-mono-fonts/JetBrainsMono-ExtraBold.otf", "julietaula-montserrat-fonts/Montserrat-Bold.otf", sans); }
+            else { f = _first("jetbrains-mono-fonts/JetBrainsMono-Medium.otf", "julietaula-montserrat-fonts/Montserrat-Regular.otf", sans); }
+        } else if (fam == 6) {
+            if (bold) { f = _first("dejavu-serif-fonts/DejaVuSerif-BoldItalic.ttf", "rsms-inter-fonts/Inter-BoldItalic.ttf", sans); }
+            else { f = _first("dejavu-serif-fonts/DejaVuSerif-Italic.ttf", "rsms-inter-fonts/Inter-Italic.ttf", sans); }
+        } else if (bold && it) {
+            f = _first("rsms-inter-fonts/Inter-BoldItalic.ttf", "dejavu-sans-fonts/DejaVuSans-BoldOblique.ttf", sans);
+        } else if (bold) {
+            f = _first("rsms-inter-fonts/Inter-Bold.ttf", "dejavu-sans-fonts/DejaVuSans-Bold.ttf", sans);
+        } else if (it) {
+            f = _first("rsms-inter-fonts/Inter-Italic.ttf", "dejavu-sans-fonts/DejaVuSans-Oblique.ttf", sans);
+        } else {
+            f = _first("rsms-inter-fonts/Inter-Regular.ttf", sans, "google-droid-sans-fonts/DroidSans.ttf");
         }
-        if (fam == 2) {
-            if (bold) { return _first("dejavu-sans-mono-fonts/DejaVuSansMono-Bold.ttf", "dejavu-sans-mono-fonts/DejaVuSansMono.ttf", sans); }
-            return _first("dejavu-sans-mono-fonts/DejaVuSansMono.ttf", "jetbrains-mono-fonts/JetBrainsMono-Regular.otf", sans);
-        }
-        if (fam == 3) { return _first("rsms-inter-fonts/InterDisplay-ExtraBold.ttf", "dejavu-sans-fonts/DejaVuSans-Bold.ttf", sans); }
-        if (fam == 5) {
-            if (bold) { return _first("jetbrains-mono-fonts/JetBrainsMono-ExtraBold.otf", "julietaula-montserrat-fonts/Montserrat-Bold.otf", sans); }
-            return _first("jetbrains-mono-fonts/JetBrainsMono-Medium.otf", "julietaula-montserrat-fonts/Montserrat-Regular.otf", sans);
-        }
-        if (fam == 6) {
-            if (bold) { return _first("dejavu-serif-fonts/DejaVuSerif-BoldItalic.ttf", "rsms-inter-fonts/Inter-BoldItalic.ttf", sans); }
-            return _first("dejavu-serif-fonts/DejaVuSerif-Italic.ttf", "rsms-inter-fonts/Inter-Italic.ttf", sans);
-        }
-        if (bold && it) { return _first("rsms-inter-fonts/Inter-BoldItalic.ttf", "dejavu-sans-fonts/DejaVuSans-BoldOblique.ttf", sans); }
-        if (bold) { return _first("rsms-inter-fonts/Inter-Bold.ttf", "dejavu-sans-fonts/DejaVuSans-Bold.ttf", sans); }
-        if (it) { return _first("rsms-inter-fonts/Inter-Italic.ttf", "dejavu-sans-fonts/DejaVuSans-Oblique.ttf", sans); }
-        return _first("rsms-inter-fonts/Inter-Regular.ttf", sans, "google-droid-sans-fonts/DroidSans.ttf");
+        if (f < 0) { f = _android_fallback(fam, bold, it); }
+        return f;
     }
 
     vein font(fam: stone, bold: bool, it: bool) -> stone {

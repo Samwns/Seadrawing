@@ -18,11 +18,26 @@ namespace doc {
 
     // selecao: mascara u8 (1 = selecionado) ou 0 = sem selecao
     forge sel: stone = 0;
-    forge sel_kind: stone = 0;          // 0 nenhuma, 1 ret, 2 elipse, 3 mascara livre
+    forge sel_kind: stone = 0;          // 0 nenhuma, 1 ret, 2 elipse, 3 mascara livre / laco
     forge sel_x0: stone = 0;
     forge sel_y0: stone = 0;
     forge sel_x1: stone = 0;
     forge sel_y1: stone = 0;
+
+    // area de transferencia interna de pixels (Ctrl+C / Ctrl+X / Ctrl+V)
+    forge sel_clip_buf: stone = 0;
+    forge sel_clip_w: stone = 0;
+    forge sel_clip_h: stone = 0;
+    forge sel_clip_x: stone = 0;
+    forge sel_clip_y: stone = 0;
+
+    // selecao flutuante para Mover (V) apenas os pixels selecionados
+    forge _fl_on: bool = false;
+    forge _fl_base: stone = 0;
+    forge _fl_pix: stone = 0;
+    forge _fl_mask: stone = 0;
+    forge _fl_dx: stone = 0;
+    forge _fl_dy: stone = 0;
 
     // objetos de texto (vetoriais, desenhados por cima; "rasterizar" grava na camada)
     forge T_text: Array<obsidian> = [];
@@ -524,6 +539,210 @@ namespace doc {
         }
         sys.free(orig);
         touch_all();
+    }
+
+    // ── laco livre (scanline par-impar), copiar/cortar/colar e mover selecao ──
+    vein select_lasso(xs: Array<crystal>, ys: Array<crystal>) -> void {
+        forge np = ofs_array_len(xs);
+        if (np < 3) { return; }
+        clear_selection();
+        sel = sys.zalloc(npix());
+        sel_kind = 3;
+        forge mny = height;
+        forge mxy = 0;
+        forge i = 0;
+        while (i < np) {
+            forge iy = sys.floori(ys[i]);
+            if (iy < mny) { mny = iy; }
+            if (iy > mxy) { mxy = iy; }
+            i++;
+        }
+        mny = sys.clampi(mny, 0, height - 1);
+        mxy = sys.clampi(mxy, 0, height - 1);
+        forge y = mny;
+        while (y <= mxy) {
+            forge fy = y + 0.5;
+            forge nodes: Array<stone> = [];
+            forge j = np - 1;
+            forge k = 0;
+            while (k < np) {
+                forge yk = ys[k];
+                forge yj = ys[j];
+                if ((yk < fy && yj >= fy) || (yj < fy && yk >= fy)) {
+                    forge ix = sys.roundi(xs[k] + (fy - yk) / (yj - yk) * (xs[j] - xs[k]));
+                    ofs_array_push(nodes, ix);
+                }
+                j = k;
+                k++;
+            }
+            forge nn = ofs_array_len(nodes);
+            // ordena cruzamentos da linha por insercao
+            forge a = 1;
+            while (a < nn) {
+                forge key = nodes[a];
+                forge b = a - 1;
+                while (b >= 0 && nodes[b] > key) {
+                    nodes[b + 1] = nodes[b];
+                    b--;
+                }
+                nodes[b + 1] = key;
+                a++;
+            }
+            forge p = 0;
+            while (p + 1 < nn) {
+                forge x0 = sys.clampi(nodes[p], 0, width - 1);
+                forge x1 = sys.clampi(nodes[p + 1], 0, width - 1);
+                if (x1 >= x0) {
+                    sys.fill_bytes(sel + y * width + x0, x1 - x0 + 1, 1);
+                }
+                p = p + 2;
+            }
+            y++;
+        }
+        update_sel_bounds();
+    }
+
+    vein copy_selection() -> bool {
+        if (active < 0 || active >= count()) { return false; }
+        forge x0 = 0; forge y0 = 0; forge x1 = width; forge y1 = height;
+        if (sel != 0) {
+            if (sel_x1 <= sel_x0 || sel_y1 <= sel_y0) { return false; }
+            x0 = sel_x0; y0 = sel_y0; x1 = sel_x1; y1 = sel_y1;
+        }
+        forge cw = x1 - x0;
+        forge ch = y1 - y0;
+        if (cw <= 0 || ch <= 0) { return false; }
+        sys.free(sel_clip_buf);
+        sel_clip_buf = sys.zalloc(cw * ch * 4);
+        sel_clip_w = cw;
+        sel_clip_h = ch;
+        sel_clip_x = x0;
+        sel_clip_y = y0;
+        forge src = cur();
+        forge y = 0;
+        while (y < ch) {
+            forge sy = y0 + y;
+            forge x = 0;
+            while (x < cw) {
+                forge sx = x0 + x;
+                forge idx = sy * width + sx;
+                if (sel == 0 || sys.rd8(sel, idx) != 0) {
+                    sys.wr32(sel_clip_buf, y * cw + x, sys.rd32(src, idx));
+                }
+                x++;
+            }
+            y++;
+        }
+        return true;
+    }
+
+    vein cut_selection() -> bool {
+        if (!copy_selection()) { return false; }
+        clear_active();
+        return true;
+    }
+
+    vein paste_clipboard() -> bool {
+        if (sel_clip_buf == 0 || sel_clip_w <= 0 || sel_clip_h <= 0) { return false; }
+        add_layer("Colado");
+        forge dst = cur();
+        forge ox = sys.clampi(sel_clip_x, 0, sys.maxi(width - sel_clip_w, 0));
+        forge oy = sys.clampi(sel_clip_y, 0, sys.maxi(height - sel_clip_h, 0));
+        clear_selection();
+        sel = sys.zalloc(npix());
+        sel_kind = 3;
+        forge y = 0;
+        while (y < sel_clip_h && oy + y < height) {
+            forge x = 0;
+            while (x < sel_clip_w && ox + x < width) {
+                forge p = sys.rd32(sel_clip_buf, y * sel_clip_w + x);
+                if (((p >> 24) & 255) > 0) {
+                    forge didx = (oy + y) * width + (ox + x);
+                    sys.wr32(dst, didx, p);
+                    sys.wr8(sel, didx, 1);
+                }
+                x++;
+            }
+            y++;
+        }
+        update_sel_bounds();
+        touch_all();
+        return true;
+    }
+
+    vein float_begin() -> bool {
+        if (sel == 0 || active < 0 || active >= count()) { return false; }
+        if (_fl_on) { float_commit(); }
+        forge src = cur();
+        _fl_base = sys.clone(src, bytes());
+        _fl_pix = sys.zalloc(bytes());
+        _fl_mask = sys.clone(sel, npix());
+        forge n = npix();
+        forge i = 0;
+        while (i < n) {
+            if (sys.rd8(sel, i) != 0) {
+                sys.wr32(_fl_pix, i, sys.rd32(src, i));
+                sys.wr32(_fl_base, i, 0);
+            }
+            i++;
+        }
+        _fl_dx = 0;
+        _fl_dy = 0;
+        _fl_on = true;
+        return true;
+    }
+
+    vein float_move(ddx: stone, ddy: stone) -> void {
+        if (!_fl_on || (ddx == 0 && ddy == 0)) { return; }
+        _fl_dx = _fl_dx + ddx;
+        _fl_dy = _fl_dy + ddy;
+        forge dst = cur();
+        sys.copy(dst, _fl_base, bytes());
+        sys.zero(sel, npix());
+        forge mnx = width; forge mny = height; forge mxx = -1; forge mxy = -1;
+        forge y = 0;
+        while (y < height) {
+            forge dy = y + _fl_dy;
+            if (dy >= 0 && dy < height) {
+                forge x = 0;
+                while (x < width) {
+                    forge dx = x + _fl_dx;
+                    if (dx >= 0 && dx < width) {
+                        forge si = y * width + x;
+                        if (sys.rd8(_fl_mask, si) != 0) {
+                            forge di = dy * width + dx;
+                            sys.wr8(sel, di, 1);
+                            if (dx < mnx) { mnx = dx; }
+                            if (dx > mxx) { mxx = dx; }
+                            if (dy < mny) { mny = dy; }
+                            if (dy > mxy) { mxy = dy; }
+                            forge fp = sys.rd32(_fl_pix, si);
+                            if (((fp >> 24) & 255) > 0) {
+                                sys.wr32(dst, di, color.over(sys.rd32(dst, di), fp));
+                            }
+                        }
+                    }
+                    x++;
+                }
+            }
+            y++;
+        }
+        if (mxx >= 0) {
+            sel_x0 = mnx; sel_y0 = mny; sel_x1 = mxx + 1; sel_y1 = mxy + 1;
+        } else {
+            sel_x0 = 0; sel_y0 = 0; sel_x1 = 0; sel_y1 = 0;
+        }
+        touch_all();
+    }
+
+    vein float_commit() -> void {
+        if (!_fl_on) { return; }
+        sys.free(_fl_base); _fl_base = 0;
+        sys.free(_fl_pix); _fl_pix = 0;
+        sys.free(_fl_mask); _fl_mask = 0;
+        _fl_on = false;
+        _fl_dx = 0;
+        _fl_dy = 0;
     }
 
     // ── geometria do documento ──────────────────────────────────────────

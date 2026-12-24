@@ -1,0 +1,290 @@
+// lib/gifw — codificador GIF89a animado em OFS puro (para exportar Timelapse no Android e PC).
+//
+//   attach {F:lib/gifw.ofs}
+//   gifw.begin(w, h)
+//   gifw.add_frame(px_u32, delay_cs)   // px: w*h pixels u32 0xAARRGGBB; delay_cs em 1/100s (ex.: 4 = 25fps)
+//   gifw.finish("timelapse.gif")       // grava o arquivo e libera buffers
+//
+// Paleta global de 256 cores: cubo RGB 6x6x6 (0..215) + rampa de 40 tons de cinza (216..255),
+// dithering ordenado Bayer 2x2 e compressao LZW 12-bit padrao GIF89a com loop NETSCAPE2.0.
+claim rift
+attach {F:mem.ofs}
+
+extern vein ofs_str_len(s: obsidian) -> stone
+extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
+
+namespace gifw {
+    forge ob: stone = 0;
+    forge ob_len: stone = 0;
+    forge ob_cap: stone = 0;
+    forge _w: stone = 0;
+    forge _h: stone = 0;
+
+    // sub-bloco GIF (ate 255 bytes por bloco) + buffer de bits LZW
+    forge _sb: stone = 0;
+    forge _sb_n: stone = 0;
+    forge _bits: stone = 0;
+    forge _nbits: stone = 0;
+
+    // tabela hash LZW (8192 slots: key = (prefix << 8) | k + 1, val = code)
+    forge _ht_k: stone = 0;
+    forge _ht_v: stone = 0;
+    forge _HT_SZ: stone = 8192;
+    forge _HT_MSK: stone = 8191;
+
+    vein _out_begin(cap: stone) -> void {
+        if (ob != 0) { mem.free(ob); }
+        ob = mem.alloc(cap);
+        ob_cap = cap;
+        ob_len = 0;
+    }
+
+    vein _grow(extra: stone) -> void {
+        if (ob_len + extra <= ob_cap) { return; }
+        forge nc = ob_cap * 2;
+        while (nc < ob_len + extra) { nc = nc * 2; }
+        forge nb = mem.alloc(nc);
+        mem.copy(nb, ob, ob_len);
+        mem.free(ob);
+        ob = nb;
+        ob_cap = nc;
+    }
+
+    vein _put8(v: stone) -> void {
+        _grow(1);
+        mem.wr8(ob, ob_len, v & 255);
+        ob_len++;
+    }
+
+    vein _put_le16(v: stone) -> void {
+        _put8(v & 255);
+        _put8((v >> 8) & 255);
+    }
+
+    vein _put_str(s: obsidian) -> void {
+        forge i = 0;
+        forge n = ofs_str_len(s);
+        while (i < n) {
+            _put8(ofs_str_char_at(s, i) & 255);
+            i++;
+        }
+    }
+
+    vein _sb_flush() -> void {
+        if (_sb_n <= 0) { return; }
+        _grow(_sb_n + 1);
+        mem.wr8(ob, ob_len, _sb_n & 255);
+        ob_len++;
+        mem.copy(ob + ob_len, _sb, _sb_n);
+        ob_len = ob_len + _sb_n;
+        _sb_n = 0;
+    }
+
+    vein _sb_byte(b: stone) -> void {
+        mem.wr8(_sb, _sb_n, b & 255);
+        _sb_n++;
+        if (_sb_n >= 255) { _sb_flush(); }
+    }
+
+    vein _lzw_emit(code: stone, width: stone) -> void {
+        _bits = _bits | (code << _nbits);
+        _nbits = _nbits + width;
+        while (_nbits >= 8) {
+            _sb_byte(_bits & 255);
+            _bits = _bits >> 8;
+            _nbits = _nbits - 8;
+        }
+    }
+
+    vein _ht_clear() -> void {
+        mem.set(_ht_k, 0, _HT_SZ * 4);
+    }
+
+    vein _clamp255(v: stone) -> stone {
+        if (v < 0) { return 0; }
+        if (v > 255) { return 255; }
+        return v;
+    }
+
+    // Mapeia RGB (0..255) para a paleta global 256 cores (0..215 cubo 6x6x6, 216..255 40 cinzas)
+    vein _rgb_to_idx(r: stone, g: stone, b: stone, x: stone, y: stone) -> stone {
+        // quase cinza -> rampa suave de 40 cinzas (evita serrilhado em desenhos P&B / esbocos)
+        forge mx = r;
+        if (g > mx) { mx = g; }
+        if (b > mx) { mx = b; }
+        forge mn = r;
+        if (g < mn) { mn = g; }
+        if (b < mn) { mn = b; }
+        if (mx - mn <= 10) {
+            forge lum = (r * 77 + g * 150 + b * 29) >> 8;
+            if (lum <= 2) { return 0; }
+            if (lum >= 253) { return 215; }
+            forge gi = (lum * 39 + 127) / 255;
+            if (gi < 0) { gi = 0; }
+            if (gi > 39) { gi = 39; }
+            return 216 + gi;
+        }
+        // dithering ordenado Bayer 2x2 leve (+-12) para degradês suaves
+        forge d = -12;
+        forge bm = ((y & 1) << 1) | (x & 1);
+        if (bm == 1) { d = 12; }
+        else if (bm == 2) { d = 4; }
+        else if (bm == 3) { d = -4; }
+        forge r6 = (_clamp255(r + d) * 5 + 127) / 255;
+        forge g6 = (_clamp255(g + d) * 5 + 127) / 255;
+        forge b6 = (_clamp255(b + d) * 5 + 127) / 255;
+        return r6 * 36 + g6 * 6 + b6;
+    }
+
+    vein begin(w: stone, h: stone) -> void {
+        _w = w;
+        _h = h;
+        _out_begin(65536);
+        if (_sb == 0) { _sb = mem.alloc(264); }
+        if (_ht_k == 0) { _ht_k = mem.alloc(_HT_SZ * 4); }
+        if (_ht_v == 0) { _ht_v = mem.alloc(_HT_SZ * 4); }
+        // Header GIF89a + Logical Screen Descriptor
+        _put_str("GIF89a");
+        _put_le16(w);
+        _put_le16(h);
+        _put8(247); // GCT=1, color_res=7, sort=0, size=7 (256 cores)
+        _put8(215); // cor de fundo: branco (indice 215)
+        _put8(0);   // aspect ratio
+        // Global Color Table: 0..215 cubo 6x6x6
+        forge ri = 0;
+        while (ri < 6) {
+            forge gi = 0;
+            while (gi < 6) {
+                forge bi = 0;
+                while (bi < 6) {
+                    _put8(ri * 51);
+                    _put8(gi * 51);
+                    _put8(bi * 51);
+                    bi++;
+                }
+                gi++;
+            }
+            ri++;
+        }
+        // 216..255: 40 tons de cinza suaves
+        forge gr = 0;
+        while (gr < 40) {
+            forge lv = (gr * 255 + 19) / 39;
+            _put8(lv);
+            _put8(lv);
+            _put8(lv);
+            gr++;
+        }
+        // NETSCAPE2.0 loop infinito
+        _put8(33); _put8(255); _put8(11);
+        _put_str("NETSCAPE2.0");
+        _put8(3); _put8(1); _put_le16(0); _put8(0);
+    }
+
+    // Adiciona um quadro (px: w*h u32 ARGB, delay_cs: centesimos de segundo)
+    vein add_frame(px: stone, delay_cs: stone) -> void {
+        if (ob == 0 || _w <= 0 || _h <= 0) { return; }
+        forge dly = delay_cs;
+        if (dly < 2) { dly = 2; }
+        // Graphic Control Extension
+        _put8(33); _put8(249); _put8(4);
+        _put8(4); // disposal = do not dispose (1), sem transparencia
+        _put_le16(dly);
+        _put8(0);
+        _put8(0);
+        // Image Descriptor
+        _put8(44);
+        _put_le16(0);
+        _put_le16(0);
+        _put_le16(_w);
+        _put_le16(_h);
+        _put8(0); // sem LCT, sem interlace
+        // LZW Minimum Code Size = 8
+        _put8(8);
+
+        _sb_n = 0;
+        _bits = 0;
+        _nbits = 0;
+        _ht_clear();
+
+        forge code_size = 9;
+        forge next_code = 258;
+        forge max_code = 512;
+        _lzw_emit(256, code_size); // Clear Code
+
+        forge p0 = mem.rd32(px, 0);
+        forge prefix = _rgb_to_idx((p0 >> 16) & 255, (p0 >> 8) & 255, p0 & 255, 0, 0);
+
+        forge total = _w * _h;
+        forge idx = 1;
+        forge x = 1;
+        forge y = 0;
+        if (x >= _w) { x = 0; y = 1; }
+        while (idx < total) {
+            forge p = mem.rd32(px, idx);
+            forge k = _rgb_to_idx((p >> 16) & 255, (p >> 8) & 255, p & 255, x, y);
+            forge key = ((prefix << 8) | k) + 1;
+            forge h = ((prefix * 313 + k * 97) ^ (prefix >> 3)) & _HT_MSK;
+            forge found = -1;
+            while (true) {
+                forge ek = mem.rd32(_ht_k, h);
+                if (ek == 0) { break; }
+                if (ek == key) { found = mem.rd32(_ht_v, h); break; }
+                h = (h + 1) & _HT_MSK;
+            }
+            if (found >= 0) {
+                prefix = found;
+            } else {
+                _lzw_emit(prefix, code_size);
+                if (next_code < 4096) {
+                    mem.wr32(_ht_k, h, key);
+                    mem.wr32(_ht_v, h, next_code);
+                    if (next_code == max_code && code_size < 12) {
+                        code_size++;
+                        max_code = max_code << 1;
+                    }
+                    next_code++;
+                } else {
+                    _lzw_emit(256, code_size);
+                    _ht_clear();
+                    code_size = 9;
+                    next_code = 258;
+                    max_code = 512;
+                }
+                prefix = k;
+            }
+            idx++;
+            x++;
+            if (x >= _w) { x = 0; y++; }
+        }
+        _lzw_emit(prefix, code_size);
+        _lzw_emit(257, code_size); // EOI
+        if (_nbits > 0) {
+            _sb_byte(_bits & 255);
+            _bits = 0;
+            _nbits = 0;
+        }
+        _sb_flush();
+        _put8(0); // block terminator
+    }
+
+    vein finish(path: obsidian) -> bool {
+        if (ob == 0) { return false; }
+        _put8(59); // GIF Trailer ';'
+        forge ok = mem.write_file(path, ob, ob_len);
+        mem.free(ob);
+        ob = 0;
+        ob_len = 0;
+        ob_cap = 0;
+        return ok;
+    }
+
+    vein abort() -> void {
+        if (ob != 0) {
+            mem.free(ob);
+            ob = 0;
+            ob_len = 0;
+            ob_cap = 0;
+        }
+    }
+}

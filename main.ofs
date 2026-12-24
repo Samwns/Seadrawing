@@ -1,0 +1,320 @@
+// Seadrawing — Ponto de entrada Desktop Pro (OFS 3.0+ / OAL)
+//
+// Rodar direto:
+//   ofs run main.ofs
+//
+// Compilar binario nativo:
+//   ofs build main.ofs -o seadrawing
+//
+// Compilar APK Android:
+//   ofs build --target android seadrawing.oal -o seadrawing.apk
+//
+// Recursos extras no Desktop (Wayland & X11):
+//   - Oculta o ponteiro do sistema sobre a folha (mantendo apenas o anel do pincel / lupa / mao)
+//   - Segurar Z + arrastar: Scrubby Zoom suave centrado no ponto do clique
+//   - Botao do meio (scroll click) + arrastar ou segurar Espaco + arrastar: Pan livre
+//   - Roda do mouse: Zoom suave centrado no cursor
+//   - Botao direito: Conta-gotas instantaneo
+
+claim rift, abyss
+
+attach {F:seadrawing.oal}
+attach {F:lib/keystate.ofs}
+
+namespace sd_desk {
+    forge _cur_hidden: bool = false;
+    forge _wl_hide_ser: stone = -1;
+    forge _x11_blank: stone = 0;
+    forge _x11_lib: stone = 0;
+    forge _fn_xmkbm: stone = 0;
+    forge _fn_xmkcur: stone = 0;
+    forge _fn_xfreepm: stone = 0;
+    forge _fn_xdefcur: stone = 0;
+    forge _fn_xflush: stone = 0;
+    forge _x11_colbuf: stone = 0;
+    forge _x11_zbuf: stone = 0;
+
+    abyss vein _x11_ensure_blank() -> bool {
+        if (_x11_blank != 0) { return true; }
+        if (x11win._disp == null || x11win._win == 0) { return false; }
+        if (_x11_lib == 0) {
+            fracture {
+                _x11_lib = dlopen("libX11.so.6", 1) as stone;
+                if (_x11_lib != 0) {
+                    _fn_xmkbm = dlsym(_x11_lib as *stone, "XCreateBitmapFromData") as stone;
+                    _fn_xmkcur = dlsym(_x11_lib as *stone, "XCreatePixmapCursor") as stone;
+                    _fn_xfreepm = dlsym(_x11_lib as *stone, "XFreePixmap") as stone;
+                    _fn_xdefcur = dlsym(_x11_lib as *stone, "XDefineCursor") as stone;
+                    _fn_xflush = dlsym(_x11_lib as *stone, "XFlush") as stone;
+                }
+            }
+        }
+        if (_fn_xmkbm == 0 || _fn_xmkcur == 0 || _fn_xdefcur == 0) { return false; }
+        if (_x11_colbuf == 0) { _x11_colbuf = mem.zalloc(64); }
+        if (_x11_zbuf == 0) { _x11_zbuf = mem.zalloc(16); }
+        forge dp = 0;
+        fracture { dp = x11win._disp as stone; }
+        forge pm = fault_call(_fn_xmkbm, dp, x11win._win, _x11_zbuf, 1, 1);
+        if (pm == 0) { return false; }
+        _x11_blank = fault_call(_fn_xmkcur, dp, pm, pm, _x11_colbuf, _x11_colbuf, 0, 0);
+        if (_fn_xfreepm != 0) { fault_call(_fn_xfreepm, dp, pm); }
+        return _x11_blank != 0;
+    }
+
+    abyss vein sync_cursor() -> void {
+        forge want = sd.want_hide_os_cursor();
+        if (ofswin._kind == 2) {
+            // Wayland: wl_pointer.set_cursor(serial, NULL, 0, 0) oculta o cursor nativo
+            if (want) {
+                if (wlwin._ptr_in && wlwin._pointer != 0) {
+                    if (!_cur_hidden || wlwin._ptr_serial != _wl_hide_ser) {
+                        wlwin._aw(0, wlwin._ptr_serial);
+                        wlwin._aw(1, 0);
+                        wlwin._aw(2, 0);
+                        wlwin._aw(3, 0);
+                        wlwin._req(wlwin._pointer, 0, 0, fault_call(wlwin.F_proxy_version, wlwin._pointer), 0);
+                        fault_call(wlwin.F_flush, wlwin._display);
+                        _cur_hidden = true;
+                        _wl_hide_ser = wlwin._ptr_serial;
+                    }
+                }
+            } else if (_cur_hidden) {
+                _cur_hidden = false;
+                _wl_hide_ser = -1;
+                wlwin._cur_cursor = -1;
+                ofswin.set_cursor(ofswin.CURSOR_ARROW);
+            }
+        } else if (ofswin._kind == 1) {
+            // X11: cursor 1x1 transparente via XCreatePixmapCursor
+            if (want) {
+                if (!_cur_hidden && _x11_ensure_blank()) {
+                    forge dp = 0;
+                    fracture { dp = x11win._disp as stone; }
+                    fault_call(_fn_xdefcur, dp, x11win._win, _x11_blank);
+                    if (_fn_xflush != 0) { fault_call(_fn_xflush, dp); }
+                    _cur_hidden = true;
+                }
+            } else if (_cur_hidden) {
+                _cur_hidden = false;
+                x11win._cur_cursor = -1;
+                ofswin.set_cursor(ofswin.CURSOR_ARROW);
+            }
+        }
+    }
+
+    vein has_hw_hold() -> bool {
+        if (ofswin._kind == 1) { return true; }
+        if (ofswin._kind == 2 && wlwin._rep_rate > 0) { return true; }
+        return false;
+    }
+
+    vein sync_hold_keys() -> void {
+        if (oal.screen != sd.S_ESTUDIO || !sd.has_doc() || sd.replay_active) {
+            sd.set_hold_z(false);
+            sd.set_hold_space(false);
+            return;
+        }
+        forge hz = false;
+        forge hs = false;
+        if (ofswin._kind == 2) {
+            if (wlwin._rep_code != 0) {
+                if (wlwin._rep_sym == 122 || wlwin._rep_sym == 90) { hz = true; }
+                if (wlwin._rep_sym == 32) { hs = true; }
+            }
+        } else if (ofswin._kind == 1) {
+            hz = keystate.down(122) || keystate.down(90);
+            hs = keystate.down(32);
+        }
+        sd.set_hold_z(hz);
+        sd.set_hold_space(hs);
+    }
+
+    abyss vein run(title: obsidian) -> void {
+        oal.desk_title(title);
+        ofswin.set_frameless(true);
+        oal.win_frameless = true;
+        oal.desk_set(1200, 800, 720, 520, true);
+        ofswin.set_app_id("com.samwns.seadrawing");
+        if (!ofswin.open(title, 1200, 800)) {
+            echo("seadrawing: nao abriu a janela (Wayland e X11 indisponiveis)");
+            return;
+        }
+        forge kd = (oal_desk_dpi() * 100) / 96;
+        if (kd < 50) { kd = 100; }
+        if (kd != 100) {
+            ofswin.close();
+            ofswin.open(title, (1200 * kd) / 100, (800 * kd) / 100);
+        }
+        forge ic_path = oal_desk_first(
+            "assets/icon_512.png",
+            oal_desk_beside("assets/icon_512.png"),
+            oal_desk_beside("../assets/icon_512.png"),
+            "src/oal/../../assets/icon_512.png",
+            "", "", "", "", "", "", "", ""
+        );
+        if (ofs_str_len(ic_path) > 0) {
+            forge ic = oal.icon_canvas(ic_path, 128);
+            ofswin.set_icon(ic);
+        }
+        oal.win_alpha = ofswin.alpha_ok();
+        if (ofs_str_eq(oal_desk_env("OAL_PERF"), "1")) { oal.prof = true; }
+        forge s = ofswin.scale();
+        if (s < 1) { s = 1; }
+        oal.set_density((160 * 100 * kd * s) / 10000);
+        forge f_reg = oal_desk_first(
+            oal_desk_env("OAL_FONT"),
+            "/usr/share/fonts/rsms-inter-fonts/Inter-Regular.ttf",
+            "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+            "/usr/share/fonts/google-droid-sans-fonts/DroidSans.ttf",
+            "C:/Windows/Fonts/segoeui.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "C:/Windows/Fonts/tahoma.ttf",
+            "/Library/Fonts/Inter-Regular.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+        );
+        forge f_bold = oal_desk_first(
+            oal_desk_env("OAL_FONT_BOLD"),
+            "/usr/share/fonts/rsms-inter-fonts/Inter-SemiBold.ttf",
+            "/usr/share/fonts/google-noto/NotoSans-Bold.ttf",
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/google-droid-sans-fonts/DroidSans-Bold.ttf",
+            "C:/Windows/Fonts/segoeuib.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "C:/Windows/Fonts/tahomabd.ttf",
+            "/Library/Fonts/Inter-SemiBold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+            f_reg
+        );
+        forge f_sym = oal_desk_first(
+            "",
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/segoeui.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "", "", "", "", "",
+            f_reg
+        );
+        oal.start(f_reg, f_bold, f_sym);
+        oal.set_font_mono(oal_desk_first(
+            oal_desk_env("OAL_FONT_MONO"),
+            "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
+            "/usr/share/fonts/liberation-mono-fonts/LiberationMono-Regular.ttf",
+            "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+            "C:/Windows/Fonts/consola.ttf",
+            "", "", "", "", "", "",
+            f_reg
+        ));
+        oal.resize(ofswin.width() * s, ofswin.height() * s);
+        ofswin.set_min_size((720 * kd) / 100, (520 * kd) / 100);
+        forge shot = getenv("OAL_SHOT");
+        forge shot_frames = 0;
+        if (shot != null && ofs_str_len(shot) > 0) {
+            echo("seadrawing: backend=" + ofswin.backend());
+            echo("seadrawing: fonte=" + f_reg);
+        }
+        forge mid_dn = false;
+        while (ofswin.is_open() && !oal.desk_quit) {
+            forge s2 = ofswin.scale();
+            if (s2 >= 1 && s2 != s) {
+                s = s2;
+                oal.set_density((160 * 100 * kd * s) / 10000);
+                oal.resize(ofswin.width() * s, ofswin.height() * s);
+                oal.redraw();
+            }
+            ofswin.set_alpha(oal.window_alpha_wanted());
+            oal.frame(oal._clock_ms());
+            forge ev = ofswin.poll();
+            while (ev != 0) {
+                if (ev == ofswin.EV_CLOSE) { oal.quit(); }
+                if (ev == ofswin.EV_RESIZE || ev == ofswin.EV_EXPOSE) {
+                    if (oal.desk_resizable) { oal.resize(ofswin.width() * s, ofswin.height() * s); }
+                    oal.redraw();
+                }
+                if (ev == ofswin.EV_LEAVE) {
+                    sd.cur_hover_on = false;
+                    sd.set_hold_z(false);
+                    sd.set_hold_space(false);
+                    if (mid_dn) { mid_dn = false; sd.on_mid_up(); }
+                    oal.redraw();
+                }
+                if (ev == ofswin.EV_MOUSE_DOWN) {
+                    forge mx = ofswin.ev_x * s;
+                    forge my = ofswin.ev_y * s;
+                    sd.cur_mx = mx;
+                    sd.cur_my = my;
+                    sd.cur_hover_on = true;
+                    if (ofswin.ev_button == 1) { oal.touch_down(mx, my); }
+                    else if (ofswin.ev_button == 2) { mid_dn = true; sd.on_mid_down(mx, my); }
+                    else if (ofswin.ev_button == 3) { sd.on_right_down(mx, my); }
+                }
+                if (ev == ofswin.EV_MOUSE_MOVE) {
+                    forge mx = ofswin.ev_x * s;
+                    forge my = ofswin.ev_y * s;
+                    sd.cur_mx = mx;
+                    sd.cur_my = my;
+                    sd.cur_hover_on = true;
+                    if (mid_dn) { sd.on_mid_move(mx, my); }
+                    else { oal.touch_move(mx, my); }
+                }
+                if (ev == ofswin.EV_MOUSE_UP) {
+                    forge mx = ofswin.ev_x * s;
+                    forge my = ofswin.ev_y * s;
+                    if (ofswin.ev_button == 1) { oal.touch_up(mx, my); }
+                    else if (ofswin.ev_button == 2) { mid_dn = false; sd.on_mid_up(); }
+                }
+                if (ev == ofswin.EV_WHEEL) {
+                    forge mx = ofswin.ev_x * s;
+                    forge my = ofswin.ev_y * s;
+                    if (!sd.on_wheel_zoom(mx, my, ofswin.ev_button)) {
+                        oal.wheel(ofswin.ev_button * oal.dp(48));
+                    }
+                }
+                oal.set_mods(ofswin.ev_mods);
+                if (ev == ofswin.EV_KEY) {
+                    forge k = ofswin.ev_key;
+                    // No estudio com deteccao fisica de tecla segurada, Z e Espaco funcionam ao segurar
+                    forge hold_key = has_hw_hold() && oal.screen == sd.S_ESTUDIO && !sd.replay_active
+                        && (ofswin.ev_mods & 12) == 0 && (k == 122 || k == 90 || k == 32);
+                    if (!hold_key) {
+                        if (!oal.key_event(k, ofswin.ev_mods, ofswin.ev_text)) {
+                            if (k == 65307 || k == 65288) { oal.on_back(); }
+                        }
+                    }
+                }
+                if (ev == ofswin.EV_DROP) { oal.drop_file(ofswin.ev_text); }
+                oal_desk_win();
+                ev = ofswin.poll();
+            }
+            sync_hold_keys();
+            sync_cursor();
+            if (oal.render() || (shot != null && ofs_str_len(shot) > 0)) {
+                forge cv: Canvas;
+                cv.width = oal.width;
+                cv.height = oal.height;
+                cv.buffer = oal.pixels;
+                ofswin.present(cv);
+                shot_frames++;
+            }
+            if (shot != null && ofs_str_len(shot) > 0 && shot_frames >= 2) {
+                forge cv2: Canvas;
+                cv2.width = oal.width;
+                cv2.height = oal.height;
+                cv2.buffer = oal.pixels;
+                canvas.save_ppm(cv2, shot);
+                oal.quit();
+            }
+            ofswin.sleep_ms(8);
+        }
+        ofswin.close();
+    }
+}
+
+core main() {
+    _oal_app_aberta = true;
+    sd_desk.run("Seadrawing");
+}

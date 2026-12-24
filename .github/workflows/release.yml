@@ -1,0 +1,121 @@
+name: Auto Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (ex.: v0.3.4; vazio usa VERSION)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Seadrawing (Linux + Android APK)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Seadrawing
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${{ github.event.inputs.tag }}" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="v$(tr -d '[:space:]' < VERSION)"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm curl jq zip unzip \
+            libx11-dev libxext-dev libfreetype6-dev libfontconfig1-dev \
+            libwayland-dev libxkbcommon-dev
+
+      - name: Install OFS 3.0 toolchain
+        run: |
+          DEB_URL=$(curl -fsSL https://api.github.com/repos/Samwns/Obsidian-Fault-Script/releases/latest \
+            | jq -r '.assets[] | select(.name | test("ofs-debian-ubuntu-x64-installer-.*\\.deb$")) | .browser_download_url' \
+            | head -n 1)
+          if [ -z "$DEB_URL" ] || [ "$DEB_URL" = "null" ]; then
+            echo "Erro: nao foi possivel localizar o pacote .deb da release mais recente do OFS." >&2
+            exit 1
+          fi
+          echo "Downloading OFS from $DEB_URL"
+          curl -fsSL "$DEB_URL" -o /tmp/ofs.deb
+          sudo apt-get install -y /tmp/ofs.deb
+          ofs version
+
+      - name: Run core automated tests
+        run: |
+          mkdir -p build
+          ofs build tests/core_test.ofs -o build/core_test
+          (cd build && ./core_test)
+          if [ -f build/t_status.txt ]; then
+            cat build/t_status.txt
+            exit 1
+          fi
+
+      - name: Build Linux Desktop (x86_64)
+        run: |
+          mkdir -p dist
+          ofs build main.ofs -o dist/seadrawing-linux-x86_64
+          chmod +x dist/seadrawing-linux-x86_64
+
+      - name: Build Windows x64 (.exe)
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y --no-install-recommends lld || true
+          ofs build --target windows seadrawing.oal -o dist/seadrawing-windows-x64.exe
+          mkdir -p win-pkg/Seadrawing
+          cp dist/seadrawing-windows-x64.exe win-pkg/Seadrawing/seadrawing.exe
+          cp -r assets win-pkg/Seadrawing/assets
+          (cd win-pkg && zip -qr ../dist/seadrawing-windows-x64.zip Seadrawing)
+
+      - name: Setup Android SDK/NDK & Build Android ARM64 APK
+        continue-on-error: true
+        id: android
+        run: |
+          export ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_HOME="$ANDROID_SDK"
+          if [ -d "$ANDROID_SDK" ]; then
+            if [ -z "$(ls -d "$ANDROID_SDK"/ndk/* 2>/dev/null | head -1)" ]; then
+              yes | "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;26.3.11579264" "platforms;android-34" "build-tools;34.0.0" || true
+            fi
+            ofs build --target android seadrawing.oal -o dist/seadrawing-android-arm64.apk
+            echo "apk_ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Android SDK not available on runner; skipping APK."
+          fi
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Seadrawing ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/seadrawing-linux-x86_64
+            dist/seadrawing-windows-x64.exe
+            dist/seadrawing-windows-x64.zip
+            dist/seadrawing-android-arm64.apk
+            dist/SHA256SUMS.txt

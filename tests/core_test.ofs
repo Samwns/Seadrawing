@@ -157,12 +157,124 @@ core main() {
     script.run_line("abc");
     check("script comando desconhecido", !script.last_ok);
 
-    // ── JSON de pincel ──
+    // ── JSON de pincel + mistura pigmentar (Kubelka-Munk) ──
     presets.load_defaults();
-    check("9 presets padrao", presets.count() == 9);
-    presets.export_file(5, "t_brush.sbrush");
+    check("11 presets padrao", presets.count() == 11);
+    presets.export_file(9, "t_brush.sbrush");
     forge k = presets.import_json("t_brush.sbrush");
-    check("pincel exporta/importa", k == 9 && presets.P_round[k] == 0.25 && presets.P_angle[k] == 45.0 && presets.P_tip[k] == 5);
+    check("pincel exporta/importa (mistura + grao)", k == 11 && presets.P_mix[k] > 0.8 && presets.P_charge[k] < 0.25 && presets.P_tip[k] == 10);
+
+    // mistura pigmentar fisica: azul + amarelo -> verde vivo (nao cinza morto)
+    brush.mix_pigment_rgb(25.0, 95.0, 235.0, 250.0, 225.0, 30.0, 0.5);
+    check("mistura Kubelka-Munk azul+amarelo gera verde", brush._km_g > brush._km_r + 25.0 && brush._km_g > brush._km_b + 25.0);
+
+    // pincel Mistura (SAI) mistura duas cores adjacentes na camada sem borrar para preto
+    doc.create(120, 80, 0);
+    presets.apply(0);
+    brush.size = 28.0;
+    brush.col = color.argb(255, 25, 95, 235);
+    brush.stroke_begin(false, 0);
+    brush.stroke_add(24.0, 40.0);
+    brush.stroke_add(44.0, 40.0);
+    brush.stroke_end();
+    brush.col = color.argb(255, 250, 225, 30);
+    brush.stroke_begin(false, 0);
+    brush.stroke_add(72.0, 40.0);
+    brush.stroke_add(96.0, 40.0);
+    brush.stroke_end();
+    presets.apply(9);
+    brush.size = 26.0;
+    brush.col = color.argb(240, 255, 255, 255);
+    brush.stroke_begin(false, 0);
+    brush.stroke_add(36.0, 40.0);
+    brush.stroke_add(50.0, 40.0);
+    brush.stroke_add(64.0, 40.0);
+    brush.stroke_add(78.0, 40.0);
+    brush.stroke_end();
+    forge mid1 = px_at(62, 40);
+    forge mid2 = px_at(70, 40);
+    forge endy = px_at(88, 40);
+    check("Pincel Mistura cria degradê azul->ciano->verde->amarelo (62=" + color.r(mid1) + "," + color.g(mid1) + "," + color.b(mid1) + " 70=" + color.r(mid2) + "," + color.g(mid2) + "," + color.b(mid2) + ")",
+        color.b(mid1) < 210 && color.g(mid2) > color.r(mid2) && color.g(mid2) > color.b(mid2) && color.r(endy) > 220 && color.g(endy) > 200);
+
+    // codificador GIF89a animado (Timelapse export Android/PC)
+    forge g1 = sys.alloc(64 * 48 * 4);
+    forge g2 = sys.alloc(64 * 48 * 4);
+    sys.fill32(g1, 64 * 48, color.argb(255, 51, 153, 255));
+    sys.fill32(g2, 64 * 48, color.argb(255, 255, 204, 0));
+    gifw.begin(64, 48);
+    gifw.add_frame(g1, 6);
+    gifw.add_frame(g2, 12);
+    forge gok = gifw.finish("t_anim.gif");
+    sys.free(g1);
+    sys.free(g2);
+    forge gdec = image.load("t_anim.gif");
+    forge gp0 = 0;
+    if (gdec != 0) { gp0 = sys.rd32(gdec, 24 * 64 + 32); sys.free(gdec); }
+    check("GIF89a animado grava e decodifica cor correta (" + color.r(gp0) + "," + color.g(gp0) + "," + color.b(gp0) + ")",
+        gok && image.width == 64 && image.height == 48 && color.r(gp0) == 51 && color.g(gp0) == 153 && color.b(gp0) == 255);
+
+    // codec QOI sem perda (quadros reais de Timelapse .sdtl)
+    forge qsrc = sys.alloc(64 * 48 * 4);
+    sys.fill32(qsrc, 64 * 48, color.argb(255, 250, 214, 38));
+    sys.wr32(qsrc, 10 * 64 + 12, color.argb(255, 42, 118, 240));
+    imgfmt.encode_qoi(qsrc, 64, 48);
+    forge qok = imgfmt.ob != 0 && imgfmt.ob_len > 22;
+    forge qdec = 0;
+    if (qok) { qdec = imgfmt.decode_qoi(imgfmt.ob, imgfmt.ob_len); }
+    forge qp0 = 0; forge qp1 = 0;
+    if (qdec != 0) {
+        qp0 = sys.rd32(qdec, 0);
+        qp1 = sys.rd32(qdec, 10 * 64 + 12);
+        mem.free(qdec);
+    }
+    if (imgfmt.ob != 0) { mem.free(imgfmt.ob); imgfmt.ob = 0; }
+    sys.free(qsrc);
+    check("QOI sem perda (Timelapse .sdtl) codifica e decodifica pixels exatos",
+        qok && imgfmt.width == 64 && imgfmt.height == 48 && qp0 == color.argb(255, 250, 214, 38) && qp1 == color.argb(255, 42, 118, 240));
+
+    // selecao Laco Livre (poligono scanline), Cortar/Colar e Mover apenas selecao
+    doc.create(80, 80, color.argb(255, 255, 255, 255));
+    forge red = color.argb(255, 220, 40, 40);
+    forge blue = color.argb(255, 40, 90, 230);
+    shapes.rect(10.0, 10.0, 30.0, 30.0, red, 1.0, true);
+    shapes.rect(50.0, 50.0, 70.0, 70.0, blue, 1.0, true);
+    forge lxs: Array<crystal> = [10.0, 32.0, 21.0];
+    forge lys: Array<crystal> = [30.0, 30.0, 10.0];
+    doc.select_lasso(lxs, lys);
+    check("Laço Livre seleciona interior do triângulo e exclui exterior",
+        doc.sel != 0 && sys.rd8(doc.sel, 24 * 80 + 21) != 0 && sys.rd8(doc.sel, 5 * 80 + 5) == 0);
+    doc.select_rect(10, 10, 30, 30);
+    forge fl_ok = doc.float_begin();
+    doc.float_move(15, 0);
+    doc.float_commit();
+    check("Mover seleção flutuante desloca só os pixels selecionados",
+        fl_ok && color.a(sys.rd32(doc.cur(), 20 * 80 + 15)) == 0 && sys.rd32(doc.cur(), 20 * 80 + 35) == red && sys.rd32(doc.cur(), 60 * 80 + 60) == blue);
+    forge cut_ok = doc.cut_selection();
+    forge paste_ok = doc.paste_clipboard();
+    check("Cortar e colar seleção cria camada 'Colado' com pixels preservados",
+        cut_ok && paste_ok && doc.count() == 3 && sys.eq(doc.L_name[doc.active], "Colado") && sys.rd32(doc.cur(), 20 * 80 + 35) == red);
+
+    // anti-aliasing subpixel do pincel (mesmo com dureza alta 0.95 deve gerar bordas suaves intermediarias)
+    doc.create(64, 64, 0);
+    presets.apply(0);
+    brush.size = 16.0;
+    brush.hardness = 0.95;
+    brush.eraser = false;
+    brush.col = color.argb(255, 20, 20, 20);
+    brush.stamp(32.0, 32.0, 1.0);
+    forge aa_mid = 0;
+    forge ay = 0;
+    while (ay < 64) {
+        forge ax = 0;
+        while (ax < 64) {
+            forge a_px = color.a(sys.rd32(doc.cur(), ay * 64 + ax));
+            if (a_px > 5 && a_px < 250) { aa_mid++; }
+            ax++;
+        }
+        ay++;
+    }
+    check("Anti-aliasing subpixel do pincel suaviza bordas (aa_mid=" + aa_mid + ")", aa_mid >= 24);
 
     if (falhas > 0) {
         echo("" + falhas + " falha(s)");

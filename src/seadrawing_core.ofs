@@ -17,6 +17,7 @@ attach {F:core/fill.ofs}
 attach {F:core/filters.ofs}
 attach {F:core/text.ofs}
 attach {F:../lib/pngw.ofs}
+attach {F:../lib/gifw.ofs}
 attach {F:../lib/jpeg.ofs}
 attach {F:../lib/image.ofs}
 attach {F:../lib/rgba.ofs}
