@@ -4,3 +4,10 @@
 FALTA.md
 /build.sh
 /run.sh
+
+# Android signing material
+*.keystore
+*.jks
+*.p12
+*.pass
+*.idsig

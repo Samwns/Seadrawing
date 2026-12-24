@@ -6,31 +6,39 @@ on:
       - 'v*'
   workflow_dispatch:
     inputs:
+      verify_only:
+        description: 'Compilar e validar assinatura sem publicar'
+        type: boolean
+        default: true
       tag:
         description: 'Release tag (ex.: v0.3.4; vazio usa VERSION)'
         required: false
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Build & Publish Seadrawing (Linux + Windows x64 + Android APK)
+  build:
+    name: Build Seadrawing (Linux + Windows x64 + Android APK)
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Seadrawing
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Resolve release tag
         id: ver
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
-          elif [ -n "${{ github.event.inputs.tag }}" ]; then
-            TAG="${{ github.event.inputs.tag }}"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
           else
             TAG="v$(tr -d '[:space:]' < VERSION)"
           fi
@@ -90,7 +98,6 @@ jobs:
           chmod +x dist/seadrawing-linux-x86_64
 
       - name: Build Windows x64 (.exe)
-        continue-on-error: true
         run: |
           ofs build --target windows seadrawing.oal -o dist/seadrawing-windows-x64.exe
           mkdir -p win-pkg/Seadrawing
@@ -99,8 +106,6 @@ jobs:
           (cd win-pkg && zip -qr ../dist/seadrawing-windows-x64.zip Seadrawing)
 
       - name: Setup Android SDK/NDK & Build Android ARM64 APK
-        continue-on-error: true
-        id: android
         run: |
           export ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export ANDROID_HOME="$ANDROID_SDK"
@@ -108,12 +113,42 @@ jobs:
             if [ -z "$(ls -d "$ANDROID_SDK"/ndk/* 2>/dev/null | head -1)" ]; then
               yes | "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;26.3.11579264" "platforms;android-34" "build-tools;34.0.0" || true
             fi
-            ofs build --target android seadrawing.oal -o dist/seadrawing-android-arm64.apk
-            echo "apk_ok=true" >> "$GITHUB_OUTPUT"
+            ofs build --target android seadrawing.oal -o dist/intermediate-debug.apk
+
           else
-            echo "Android SDK not available on runner; skipping APK."
+            echo "Android SDK not found" >&2
+            exit 1
           fi
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intermediate-build-do-not-install
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: intermediate-build-do-not-install
+          path: dist
+      - name: Sign and verify Android APK
+        env:
+          SEADRAWING_ANDROID_KEYSTORE_B64: ${{ secrets.SEADRAWING_ANDROID_KEYSTORE_B64 }}
+          SEADRAWING_ANDROID_STORE_PASSWORD: ${{ secrets.SEADRAWING_ANDROID_STORE_PASSWORD }}
+        run: |
+          apk=dist/seadrawing-android-arm64.apk
+          tools/sign-android.sh dist/intermediate-debug.apk "$apk"
+          unlink dist/intermediate-debug.apk
+          chmod +x dist/seadrawing-linux-x86_64
       - name: Generate checksums
         run: |
           cd dist
@@ -121,10 +156,11 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
+        if: github.event_name == 'push' || !inputs.verify_only
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.ver.outputs.tag }}
-          name: Seadrawing ${{ steps.ver.outputs.tag }}
+          tag_name: ${{ needs.build.outputs.tag }}
+          name: Seadrawing ${{ needs.build.outputs.tag }}
           generate_release_notes: true
           files: |
             dist/seadrawing-linux-x86_64
