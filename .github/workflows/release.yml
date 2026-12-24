@@ -61,6 +61,9 @@ jobs:
           if [ ! -f /usr/share/ofs/stdlib/wl_gnu_mman.h ]; then
             printf '#define _GNU_SOURCE 1\n#include <sys/mman.h>\n' | sudo tee /usr/share/ofs/stdlib/wl_gnu_mman.h >/dev/null
           fi
+          # Clona o fonte do OFS para fornecer oalc (OFS_SOURCE) nos builds OAL (Windows x64 e Android APK)
+          git clone --depth 1 https://github.com/Samwns/Obsidian-Fault-Script.git /tmp/ofs-repo
+          echo "OFS_SOURCE=/tmp/ofs-repo/ofs" >> "$GITHUB_ENV"
           ofs version
 
       - name: Run core automated tests
