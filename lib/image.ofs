@@ -29,7 +29,7 @@ namespace image {
     forge format: obsidian = "";
     forge jpeg_quality: stone = 92;
 
-    forge READ_EXT: obsidian = "*.png *.jpg *.jpeg *.webp *.gif *.bmp *.tga *.qoi *.ppm *.pgm *.pbm *.pnm *.ico *.cur *.tif *.tiff *.psd";
+    forge READ_EXT: obsidian = "*.png *.jpg *.jpeg *.webp *.gif *.bmp *.tga *.qoi *.ppm *.pgm *.pbm *.pnm *.ico *.cur *.tif *.tiff *.psd *.clip";
     forge WRITE_EXT: obsidian = "*.png *.jpg *.jpeg *.webp *.bmp *.tga *.qoi *.ppm *.psd";
 
     vein ext(path: obsidian) -> obsidian {
@@ -49,6 +49,58 @@ namespace image {
         height = h;
         format = fmt;
         return px;
+    }
+
+    // Decodifica arquivos .clip (CSFCHUNK): localiza o maior PNG embutido (CanvasPreview / CHNKExta)
+    vein _decode_clip(b: stone, n: stone) -> stone {
+        forge best_off = -1;
+        forge best_len = 0;
+        forge i = 0;
+        while (i + 32 < n) {
+            if (mem.rd8(b, i) == 137 && mem.rd8(b, i + 1) == 80 && mem.rd8(b, i + 2) == 78 && mem.rd8(b, i + 3) == 71 &&
+                mem.rd8(b, i + 4) == 13 && mem.rd8(b, i + 5) == 10 && mem.rd8(b, i + 6) == 26 && mem.rd8(b, i + 7) == 10) {
+                forge p = i + 8;
+                forge ok = false;
+                while (p + 12 <= n) {
+                    forge clen = (mem.rd8(b, p) << 24) | (mem.rd8(b, p + 1) << 16) | (mem.rd8(b, p + 2) << 8) | mem.rd8(b, p + 3);
+                    forge t0 = mem.rd8(b, p + 4);
+                    forge t1 = mem.rd8(b, p + 5);
+                    forge t2 = mem.rd8(b, p + 6);
+                    forge t3 = mem.rd8(b, p + 7);
+                    if (clen < 0 || p + 12 + clen > n) { break; }
+                    p = p + 12 + clen;
+                    if (t0 == 73 && t1 == 69 && t2 == 78 && t3 == 68) {
+                        ok = true;
+                        break;
+                    }
+                }
+                if (ok) {
+                    forge plen = p - i;
+                    if (plen > best_len) {
+                        best_off = i;
+                        best_len = plen;
+                    }
+                    i = p;
+                    continue;
+                }
+            }
+            i++;
+        }
+        if (best_off < 0 || best_len <= 0) {
+            last_error = "CLIP: nenhuma previa PNG encontrada";
+            return 0;
+        }
+        forge id = png.decode(b + best_off, best_len);
+        if (id < 0) { last_error = "CLIP/PNG: " + png.last_error; return 0; }
+        forge w = png.width(id);
+        forge h = png.height(id);
+        forge src: stone = png.img_px[id];
+        forge out = mem.alloc(w * h * 4);
+        forge k = 0;
+        while (k < w * h) { mem.wr32(out, k, mem.rd64(src, k)); k++; }
+        mem.free(src);
+        png.img_px[id] = 0;
+        return _done(out, w, h, "CLIP");
     }
 
     vein decode(b: stone, n: stone, path: obsidian) -> stone {
@@ -95,6 +147,9 @@ namespace image {
             forge wp = webp.decode(b, n);
             if (wp == 0) { last_error = "WebP: " + webp.last_error; return 0; }
             return _done(wp, webp.width, webp.height, "WebP");
+        }
+        else if ((n >= 8 && b0 == 67 && b1 == 83 && b2 == 70 && b3 == 67 && mem.rd8(b, 4) == 72 && mem.rd8(b, 5) == 85 && mem.rd8(b, 6) == 78 && mem.rd8(b, 7) == 75) || ofs_str_eq(ext(path), "clip")) {
+            return _decode_clip(b, n);
         }
         else { last_error = "formato de imagem desconhecido"; return 0; }
         if (r == 0) { last_error = fmt + ": " + imgfmt.last_error; return 0; }

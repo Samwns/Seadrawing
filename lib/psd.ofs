@@ -1,4 +1,4 @@
-// lib/psd — Photoshop PSD com camadas, em OFS puro (RGB, 8 bits).
+// lib/psd — formato PSD com camadas, em OFS - 3.0 (RGB, 8 bits).
 //
 // Leitura:
 //   if (psd.load("arte.psd")) {
@@ -335,7 +335,7 @@ namespace psd {
         return v;
     }
 
-    // composta: cor misturada com branco (padrao do Photoshop)
+    // composta: cor misturada com branco (padrao do formato PSD)
     vein _plane_matte(px: stone, sh: stone) -> void {
         forge i = 0;
         while (i < _w * _h) {

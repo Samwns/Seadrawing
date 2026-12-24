@@ -3,8 +3,8 @@
 </p>
 
 <h1 align="center">Seadrawing</h1>
-<p align="center"><b>Studio Digitale Nativo per Arte, Ritocco e Disegno</b><br>
-Studio multipiattaforma di pittura e disegno digitale (Linux + Windows Desktop + Smartphone e Tablet Android) scritto in <a href="https://github.com/Samwns/Obsidian-Fault-Script">Obsidian Fault Script</a> (OFS 3.0)</p>
+<p align="center"><b>Studio Digitale per Arte, Ritocco e Disegno</b><br>
+Studio multipiattaforma di pittura e disegno digitale (Linux + Windows Desktop + Smartphone e Tablet Android) scritto in <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/">Obsidian Fault Script</a> (OFS - 3.0)</p>
 
 <p align="center">
   <a href="README.md">English</a> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <b>Italiano</b> · <a href="README.ja.md">日本語</a>
@@ -20,9 +20,11 @@ Studio multipiattaforma di pittura e disegno digitale (Linux + Windows Desktop +
 </p>
 
 <p align="center">
+  <a href="https://samwns.github.io/Seadrawing/"><b>Sito Ufficiale</b></a> ·
   <a href="https://github.com/Samwns/Seadrawing/releases/latest"><b>Scarica Ultima Release</b></a> ·
   <a href="https://github.com/Samwns/Seadrawing/releases"><b>Tutte le Release</b></a> ·
-  <a href="https://github.com/Samwns/Seadrawing/actions/workflows/release.yml"><b>Auto-Release CI</b></a>
+  <a href="CHANGELOG.md"><b>Changelog</b></a> ·
+  <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/"><b>OFS - 3.0</b></a>
 </p>
 
 ---
@@ -40,19 +42,17 @@ I binari precompilati per **Linux**, **Windows** e **Android** sono disponibili 
 
 ---
 
-## Sostieni lo Sviluppo Indipendente
+## Screenshot (PC & Android)
 
-Se qualche strumento, compilatore o progetto mio ti è stato utile, puoi sostenere lo sviluppo indipendente:
-
-[![LivePix](https://img.shields.io/badge/APOIAR_VIA-LIVEPIX-000000?style=for-the-badge&labelColor=e8e8e8)](https://livepix.gg/samnws)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-samwns-000000?style=for-the-badge&logo=kofi&logoColor=e8e8e8)](https://ko-fi.com/samwns)
-[![patreon](https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8)](https://www.patreon.com/cw/Samwns)
+| PC — Studio Ibrido | PC — Filtri Live | Android — Studio | Android — Pennelli |
+| :---: | :---: | :---: | :---: |
+| ![PC](docs/assets/screens/pc_v34_sel2.png) | ![Filtri](docs/assets/screens/pc_v40_fx.png) | <img src="docs/assets/screens/mob_v40_studio.png" width="160" alt="Android"> | <img src="docs/assets/screens/mob_pinceis.png" width="160" alt="Pennelli Android"> |
 
 ---
 
 ## Compilazione ed Esecuzione
 
-Richiede **OFS 3.0+** (`ofs` + `ofscc`).
+Richiede [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (`ofs` + `ofscc`) — visita il [**Sito Ufficiale OFS**](https://samwns.github.io/Obsidian-Fault-Script/docs/).
 
 ```sh
 ofs run main.ofs                                                  # avvia Studio Desktop Linux
@@ -62,14 +62,30 @@ ofs build --target android seadrawing.oal -o seadrawing.apk       # compila APK 
 ofs run tests/core_test.ofs                                       # esegui i test del core
 ```
 
-## Roadmap (v0.4.0 — Completa)
+## Traguardi
+
+<p align="center">
+  <img src="assets/roadmap_octopus.svg" alt="Seadrawing Traguardi">
+</p>
 
 - [x] Livelli completi con 14 metodi di fusione, blocco alfa e composizione multithread (`plume`)
-- [x] Motore pennelli Kubelka-Munk con anti-aliasing subpixel e supersampling
-- [x] Interfaccia ibrida Linux (Wayland/X11), Windows (Win32), Tablet e Smartphone Android
+- [x] Motore pennelli Kubelka-Munk, **pennelli personalizzati (`.sbrush` / `.gbr` / `.png`)** e anteprima al tocco + pressione prolungata su Android (`v0.4.1`)
+- [x] Interfaccia ibrida, Splash Screen (PC/Android), schede Novità & Traguardi/Supporto e Cartella Progetti configurabile
 - [x] Cursore OS nascosto sulla tela + navigazione Pro (`Z` zoom, tasto centrale/`Spazio` pan, `Ctrl+Z`)
 - [x] Pressione, inclinazione e gomma stilo hardware su **Windows** (`WM_POINTER`), **Linux** (`XInput2` + `evdev`) e **Android** (`AMotionEvent`)
 - [x] Selezioni complete + appunti immagine di sistema (`wl-copy`/`xclip`/Win32 `CF_DIB`)
 - [x] Anteprima filtri live (Prima | Dopo), inpainting content-aware Smart Patch e Lanczos3
-- [x] Codec nativo WebP Lossless (VP8L), font variabili CFF2 ed Emoji a colori (`COLR v0/v1`, `CPAL`, `CBDT`)
+- [x] Codec nativi WebP Lossless (VP8L), `.psd`, `.clip`, `.gif`, `.png`, font variabili CFF2 ed Emoji a colori
 - [x] Timelapse reale (MP4 30 FPS / GIF89a), Auto-Release (Linux, Windows, Android), Aggiornamenti e 6 lingue
+- [ ] **v0.5 — Animazione 2D:** Timeline fotogramma per fotogramma, Onion Skin ed export animato MP4/GIF
+- [ ] **v0.6 — Livelli Vettoriali & Plugin:** Tratti vettoriali ed estensioni personalizzate
+
+---
+
+## Sostieni lo Sviluppo Indipendente
+
+Se qualche strumento, compilatore o progetto mio ti è stato utile, puoi sostenere lo sviluppo indipendente:
+
+[![LivePix](https://img.shields.io/badge/APOIAR_VIA-LIVEPIX-000000?style=for-the-badge&labelColor=e8e8e8)](https://livepix.gg/samnws)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-samwns-000000?style=for-the-badge&logo=kofi&logoColor=e8e8e8)](https://ko-fi.com/samwns)
+[![patreon](https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8)](https://www.patreon.com/cw/Samwns)

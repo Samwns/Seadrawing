@@ -171,7 +171,7 @@ namespace gui {
     forge C_line: stone = 3816266;
     forge C_work: stone = 1316378;
 
-    forge THEME_NAMES: Array<obsidian> = ["Seadrawing Dark", "Photoshop Dark", "Midnight Cyberpunk", "OLED Pure Black", "Nordic Frost", "Solarized Dark", "Light Studio"];
+    forge THEME_NAMES: Array<obsidian> = ["Seadrawing Dark", "Obsidian Studio", "Midnight Cyberpunk", "OLED Pure Black", "Nordic Frost", "Solarized Dark", "Light Studio"];
     forge THEME_DESC: Array<obsidian> = ["Cinza azulado escuro com detalhes em azul clássico", "Cinza neutro profundo profissional",
         "Índigo escuro com acentos em ciano neon", "Preto absoluto com alto contraste e âmbar vibrante",
         "Tons árticos calmos inspirados na paleta Nord", "Esquema ciano/azul profundo para longas sessões",

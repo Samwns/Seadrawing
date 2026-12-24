@@ -1,0 +1,21 @@
+// Seadrawing — asset_io (Desktop: Linux & Windows)
+// Carrega imagens PNG embutidas na pasta assets/ para Splash Screen e UI.
+
+attach {F:../../lib/image.ofs}
+
+namespace asset_io {
+    forge w: stone = 0;
+    forge h: stone = 0;
+
+    vein load_png(name: obsidian) -> stone {
+        w = 0;
+        h = 0;
+        forge buf = image.load("assets/" + name);
+        if (buf == 0) { buf = image.load(name); }
+        if (buf != 0) {
+            w = image.width;
+            h = image.height;
+        }
+        return buf;
+    }
+}

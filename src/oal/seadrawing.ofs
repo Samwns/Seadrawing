@@ -6,6 +6,7 @@
 
 attach {F:../seadrawing_oal_core.ofs}
 attach {F:../core/stylus_hw.ofs}
+attach {F:../core/asset_io.ofs}
 attach {F:../../lib/clipboard.ofs}
 
 namespace sd {
@@ -21,6 +22,7 @@ namespace sd {
     forge S_CAMADAS: stone = 8;
     forge S_FILTROS: stone = 9;
     forge S_TEXTO: stone = 10;
+    forge S_SPLASH: stone = 11;
 
     // ── ferramentas (mesmos 24 IDs do desktop src/ui/app.ofs) ────────────
     forge T_TRANSFORM: stone = 0;
@@ -57,7 +59,7 @@ namespace sd {
         "Zoom (Segurar Z)", "Referência", "Laço Livre"
     ];
 
-    forge APP_VERSION: obsidian = "0.4.0";
+    forge APP_VERSION: obsidian = "0.4.1";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -68,6 +70,9 @@ namespace sd {
 
     // ── estado geral ─────────────────────────────────────────────────────
     forge ready: bool = false;
+    forge prefs_dir: obsidian = "";
+    forge proj_dir: obsidian = "";
+    forge proj_dir_edit: obsidian = "";
     forge data_dir: obsidian = "";
     forge export_dir: obsidian = "";
     forge doc_open: bool = false;
@@ -117,6 +122,8 @@ namespace sd {
     forge _vp_pany: crystal = 99999.0;
     forge _vp_rot: crystal = 99999.0;
     forge _vp_valid: bool = false;
+    forge _nav_fast_ms: stone = 0;
+    forge _nav_settled: bool = true;
 
     // Idioma da interface (0=PT-BR, 1=EN, 2=ES, 3=FR, 4=DE, 5=IT)
     forge lang: stone = 0;
@@ -147,7 +154,7 @@ namespace sd {
     forge LAS_X: Array<crystal> = [];
     forge LAS_Y: Array<crystal> = [];
 
-    // Sessao de Atualizacoes / Auto-Update (GitHub Releases)
+    // Sessao de Atualizacoes / Auto-Update (GitHub Releases) + Changelogs + Splash
     forge upd_status: obsidian = "";
     forge upd_latest: obsidian = "";
     forge upd_notes: obsidian = "";
@@ -155,8 +162,30 @@ namespace sd {
     forge upd_bin_url: obsidian = "";
     forge upd_avail: bool = false;
     forge upd_checked: bool = false;
+    forge SITE_URL: obsidian = "https://samwns.github.io/Seadrawing/";
+    forge RELEASES_URL: obsidian = "https://github.com/Samwns/Seadrawing/releases";
+    forge cfg_tab: stone = 0;          // 0=Configuracoes, 1=Changelogs, 2=Marcos & Apoie
+    forge cl_ver: stone = 0;           // 0=v0.4.1, 1=v0.4.0, 2=v0.3.4, 3=v0.3.0, 4=v0.2.0, 5=v0.1.0
+    forge custom_brush_name: obsidian = "Meu Pincel";
+    forge preview_preset_idx: stone = -1;
+    forge _custom_brushes_loaded: bool = false;
 
-    // Timelapse Real quadro-a-quadro (.sdtl — fluxo QOI sem perda estilo Procreate/CSP)
+    // Splash Screen de abertura (PC & Android)
+    forge splash_t0: stone = 0;
+    forge splash_pct: crystal = 0.0;
+    forge splash_done: bool = false;
+    forge splash_freeze: bool = false;
+    forge _spl_art_px: stone = 0;
+    forge _spl_art_w: stone = 0;
+    forge _spl_art_h: stone = 0;
+    forge _spl_art_dark: stone = -1;
+    forge _spl_art_port: stone = -1;
+    forge _mascot_px: stone = 0;
+    forge _mascot_w: stone = 0;
+    forge _mascot_h: stone = 0;
+    forge _mascot_tried: bool = false;
+
+    // Timelapse Real quadro-a-quadro (.sdtl — fluxo QOI sem perda)
     forge TL_ptr: Array<stone> = [];
     forge TL_len: Array<stone> = [];
     forge _tl_fw: stone = 0;
@@ -389,7 +418,7 @@ namespace sd {
     forge pinch_doc_x: crystal = 0.0;
     forge pinch_doc_y: crystal = 0.0;
 
-    // sliders laterais no canvas (estilo HiPaint / ibisPaint)
+    // sliders laterais no canvas
     forge side_drag: stone = 0;       // 0 nenhum, 1 tamanho, 2 opacidade
     forge side_fid: stone = -1;
 
@@ -423,35 +452,52 @@ namespace sd {
         return sys.exists(probe);
     }
 
-    vein _setup_dirs() -> void {
+    vein _default_proj_dir() -> obsidian {
         if (oal.mobile_ui) {
             if (_dir_writable("/storage/emulated/0/Seadrawing")) {
-                data_dir = "/storage/emulated/0/Seadrawing";
-            } else if (_dir_writable("/storage/emulated/0/Android/data/com.samwns.seadrawing/files")) {
-                data_dir = "/storage/emulated/0/Android/data/com.samwns.seadrawing/files";
-            } else if (_dir_writable("/data/data/com.samwns.seadrawing/files")) {
-                data_dir = "/data/data/com.samwns.seadrawing/files";
-            } else {
-                data_dir = "/data/user/0/com.samwns.seadrawing/files";
-                _mkdir_p(data_dir);
+                return "/storage/emulated/0/Seadrawing";
             }
-            if (_dir_writable("/storage/emulated/0/Pictures/Seadrawing")) {
-                export_dir = "/storage/emulated/0/Pictures/Seadrawing";
-            } else {
-                export_dir = data_dir + "/exports";
-                _mkdir_p(export_dir);
+            if (_dir_writable("/storage/emulated/0/Android/data/com.samwns.seadrawing/files")) {
+                return "/storage/emulated/0/Android/data/com.samwns.seadrawing/files";
             }
-        } else {
-            forge home = sys.env("HOME");
-            if (sys.len(home) == 0) { home = "/tmp"; }
-            data_dir = home + "/.local/share/seadrawing";
-            export_dir = home + "/seadrawing_export";
-            _mkdir_p(data_dir);
-            _mkdir_p(export_dir);
+            if (_dir_writable("/data/data/com.samwns.seadrawing/files")) {
+                return "/data/data/com.samwns.seadrawing/files";
+            }
+            return "/data/user/0/com.samwns.seadrawing/files";
         }
+        forge home = sys.env("HOME");
+        if (sys.len(home) == 0) { home = sys.env("USERPROFILE"); }
+        if (sys.len(home) == 0) { home = "/tmp"; }
+        if (sys.exists(home + "/Imagens")) { return home + "/Imagens/Seadrawing"; }
+        if (sys.exists(home + "/Pictures")) { return home + "/Pictures/Seadrawing"; }
+        return home + "/Imagens/Seadrawing";
+    }
+
+    vein _apply_data_dirs(dir: obsidian) -> void {
+        data_dir = dir;
+        proj_dir = dir;
+        proj_dir_edit = dir;
+        _mkdir_p(data_dir);
         _mkdir_p(data_dir + "/projects");
         _mkdir_p(data_dir + "/thumbs");
         _mkdir_p(data_dir + "/replays");
+        _mkdir_p(data_dir + "/brushes");
+        export_dir = data_dir + "/exports";
+        _mkdir_p(export_dir);
+    }
+
+    vein _setup_dirs() -> void {
+        if (oal.mobile_ui) {
+            prefs_dir = _default_proj_dir();
+            _mkdir_p(prefs_dir);
+        } else {
+            forge home = sys.env("HOME");
+            if (sys.len(home) == 0) { home = sys.env("USERPROFILE"); }
+            if (sys.len(home) == 0) { home = "/tmp"; }
+            prefs_dir = home + "/.local/share/seadrawing";
+            _mkdir_p(prefs_dir);
+        }
+        _apply_data_dirs(_default_proj_dir());
     }
 
     // ── tema escuro (preto abissal) & tema claro (papel estudio) ─────────
@@ -473,9 +519,30 @@ namespace sd {
     vein _c_danger() -> stone { if (dark_mode) { return 16742778; } return 14034507; }  // #FF797A / #D6264B
     vein _c_track() -> stone { if (dark_mode) { return 2831944; } return 14015718; }    // #2B3648 / #D5DCE6
 
+    vein _prefs_line_val(txt: obsidian, prefix: obsidian) -> obsidian {
+        forge n = sys.len(txt);
+        forge pn = sys.len(prefix);
+        forge i = 0;
+        while (i + pn <= n) {
+            forge at_bol = (i == 0) || (sys.ch(txt, i - 1) == 10);
+            if (at_bol && sys.eq(sys.sub(txt, i, pn), prefix)) {
+                forge j = i + pn;
+                while (j < n && sys.ch(txt, j) != 10 && sys.ch(txt, j) != 13) { j++; }
+                return sys.sub(txt, i + pn, j - (i + pn));
+            }
+            i++;
+        }
+        return "";
+    }
+
     vein _prefs_load() -> void {
-        forge txt = sys.read_text(data_dir + "/prefs.txt");
+        forge txt = sys.read_text(prefs_dir + "/prefs.txt");
+        if (sys.len(txt) == 0) { txt = sys.read_text(data_dir + "/prefs.txt"); }
         if (sys.len(txt) == 0) { return; }
+        forge saved_dir = _prefs_line_val(txt, "proj_dir=");
+        if (sys.len(saved_dir) > 0 && _dir_writable(saved_dir)) {
+            _apply_data_dirs(saved_dir);
+        }
         if (ofs_str_contains(txt, "dark=0")) { dark_mode = false; }
         if (ofs_str_contains(txt, "dark=1")) { dark_mode = true; }
         if (ofs_str_contains(txt, "tip=0")) { tip_open = false; tip_t = 0.0; }
@@ -528,7 +595,56 @@ namespace sd {
         if (palm_reject) { s = s + "palm=1\n"; } else { s = s + "palm=0\n"; }
         s = s + "lang=" + sys.itos(lang) + "\n";
         s = s + "stab=" + sys.itos(stabilizer) + "\n";
-        sys.write_text(data_dir + "/prefs.txt", s);
+        s = s + "proj_dir=" + proj_dir + "\n";
+        sys.write_text(prefs_dir + "/prefs.txt", s);
+    }
+
+    // ── Pasta de Projetos (configuravel no Celular e PC) ─────────────────
+    vein lbl_proj_dir_title() -> obsidian {
+        return tr("Pasta de Projetos", "Projects Folder", "Carpeta de Proyectos", "Dossier des Projets", "Projektordner", "Cartella Progetti");
+    }
+    vein proj_dir_hint() -> obsidian {
+        if (oal.mobile_ui) {
+            return tr("Atual: ", "Current: ", "Actual: ", "Actuel : ", "Aktuell: ", "Attuale: ") + proj_dir + tr(" (padrão na raiz do celular)", " (default at phone storage root)", " (por defecto en la raíz del teléfono)", " (par défaut à la racine)", " (Standard im Gerätespeicher)", " (predefinito nella root)");
+        }
+        return tr("Atual: ", "Current: ", "Actual: ", "Actuel : ", "Aktuell: ", "Attuale: ") + proj_dir + tr(" (padrão em Imagens/Seadrawing)", " (default in Pictures/Seadrawing)", " (por defecto en Imágenes/Seadrawing)", " (par défaut dans Images/Seadrawing)", " (Standard in Bilder/Seadrawing)", " (predefinito in Immagini/Seadrawing)");
+    }
+    vein lbl_apply_dir() -> obsidian { return tr("Aplicar Pasta", "Apply Folder", "Aplicar", "Appliquer", "Übernehmen", "Applica"); }
+    vein lbl_pick_dir() -> obsidian { return tr("Escolher Pasta...", "Choose Folder...", "Elegir Carpeta...", "Choisir...", "Ordner wählen...", "Scegli..."); }
+    vein lbl_default_dir() -> obsidian { return tr("Padrão", "Default", "Predeterminada", "Défaut", "Standard", "Predefinita"); }
+
+    vein set_proj_dir_edit(v: obsidian) -> void { proj_dir_edit = v; }
+
+    vein apply_proj_dir() -> void {
+        forge p = proj_dir_edit;
+        if (sys.len(p) == 0) {
+            oal.toast(tr("Informe um caminho válido", "Enter a valid folder path", "Ingresa una ruta válida", "Entrez un chemin valide", "Gültigen Pfad eingeben", "Inserisci un percorso valido"));
+            return;
+        }
+        if (!_dir_writable(p)) {
+            oal.toast(tr("Sem permissão de escrita em: ", "Cannot write to: ", "Sin permiso en: ", "Impossible d'écrire : ", "Kein Schreibzugriff: ", "Permesso negato: ") + p);
+            return;
+        }
+        _apply_data_dirs(p);
+        _prefs_save();
+        // Carrega pinceis personalizados salvos na pasta de projetos
+        _load_custom_brushes();
+        _gallery_load();
+        oal.refresh();
+        oal.toast(tr("Pasta de projetos definida: ", "Projects folder set: ", "Carpeta definida: ", "Dossier défini : ", "Ordner gesetzt: ", "Cartella impostata: ") + proj_dir);
+    }
+
+    vein browse_proj_dir() -> void {
+        forge p = oal.pick_folder(lbl_proj_dir_title());
+        if (sys.len(p) > 0) {
+            proj_dir_edit = p;
+            apply_proj_dir();
+        }
+    }
+
+    vein reset_proj_dir() -> void {
+        proj_dir_edit = _default_proj_dir();
+        apply_proj_dir();
     }
 
     // ── Tablet, Caneta e Auto-Updates ────────────────────────────────────
@@ -703,6 +819,819 @@ namespace sd {
         } else {
             oal.toast("github.com/" + REPO_SLUG + "/releases");
         }
+    }
+
+    // ── aba Changelogs & acoes externas (Site / Releases / Splash) ───────
+    vein cfg_tab_is(i: stone) -> bool { return cfg_tab == i; }
+    vein set_cfg_tab(i: stone) -> void { cfg_tab = i; oal.refresh(); }
+    vein cl_ver_is(i: stone) -> bool { return cl_ver == i; }
+    vein set_cl_ver(i: stone) -> void { cl_ver = sys.clampi(i, 0, 5); oal.redraw(); oal.refresh(); }
+    vein open_changelogs() -> void { cfg_tab = 1; oal.go(S_CONFIG); }
+    vein open_settings() -> void { cfg_tab = 0; oal.go(S_CONFIG); }
+    vein open_milestones() -> void { cfg_tab = 2; oal.go(S_CONFIG); }
+
+    vein lbl_milestones_support() -> obsidian {
+        return tr("Marcos & Apoie", "Milestones & Support", "Hitos y Apoyo", "Jalons & Soutien", "Meilensteine & Support", "Traguardi e Sostegno");
+    }
+    vein lbl_milestones_title() -> obsidian {
+        if (oal.mobile_ui) { return tr("Marcos · v", "Milestones · v", "Hitos · v", "Jalons · v", "Meilensteine · v", "Traguardi · v") + APP_VERSION; }
+        return tr("Marcos · Seadrawing v", "Milestones · Seadrawing v", "Hitos · Seadrawing v", "Jalons · Seadrawing v", "Meilensteine · Seadrawing v", "Traguardi · Seadrawing v") + APP_VERSION;
+    }
+    vein lbl_support_title() -> obsidian {
+        if (oal.mobile_ui) { return tr("Apoie o Projeto", "Support the Project", "Apoya el Proyecto", "Soutenir le Projet", "Projekt unterstützen", "Sostieni il Progetto"); }
+        return tr("Apoie o Desenvolvimento Independente", "Support Independent Development", "Apoya el Desarrollo Independiente", "Soutenir le Développement Indépendant", "Unabhängige Entwicklung unterstützen", "Sostieni lo Sviluppo Indipendente");
+    }
+    vein lbl_support_desc() -> obsidian {
+        return tr("Se o Seadrawing ou a linguagem OFS foram úteis para você, apoie o projeto pelos links abaixo:", "If Seadrawing or OFS has been useful to you, support independent development using the links below:", "Si Seadrawing o OFS te han sido útiles, apoya el desarrollo independiente abajo:", "Si Seadrawing ou OFS vous est utile, soutenez le projet via les liens ci-dessous :", "Wenn dir Seadrawing oder OFS hilft, unterstütze die unabhängige Entwicklung:", "Se Seadrawing o OFS ti sono utili, sostieni il progetto dai link qui sotto:");
+    }
+    vein open_livepix() -> void { _open_url("https://livepix.gg/samnws"); }
+    vein open_kofi() -> void { _open_url("https://ko-fi.com/samwns"); }
+    vein open_patreon() -> void { _open_url("https://www.patreon.com/cw/Samwns"); }
+
+    // Jornada de Marcos animada com o Polvo Seadrawing (PC, Windows & Android!)
+    vein _draw_roadmap_card(cv: Canvas, x: stone, y: stone, w: stone, h: stone) -> void {
+        forge bg = 724504;     // #0b0e18
+        forge bd = 3028566;    // #2e3656
+        forge acc = 11109887;  // #a985ff
+        forge gold = 16102739; // #f5b553
+        forge grn = 4054148;   // #3ddc84
+        forge ink = 15988220;  // #f3f5fc
+        forge mut = 9806014;   // #95a0be
+        forge trk = 2106941;   // #20263d
+        if (!dark_mode) {
+            bg = 16777215;
+            bd = 13620966;
+            ink = 1316646;
+            mut = 5923438;
+            trk = 14804720;
+        }
+        raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, oal.dp(16) as crystal, bg);
+        raster.stroke_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, oal.dp(16) as crystal, 1.3, bd);
+
+        forge pad = oal.dp(18);
+        forge compact = w < oal.dp(500);
+        ttf.draw(cv, oal.font_bold(), oal.dp(14), x + pad, y + oal.dp(24), tr("Seadrawing · Jornada de Marcos", "Seadrawing · Milestone Journey", "Seadrawing · Hitos", "Seadrawing · Jalons", "Seadrawing · Meilensteine", "Seadrawing · Traguardi"), ink);
+        ttf.draw(cv, oal.font(), oal.dp(10), x + pad, y + oal.dp(40), "OFS - 3.0 · " + tr("Próximo: v0.5 Animação 2D", "Next: v0.5 2D Animation", "Próximo: v0.5 Animación 2D", "Suivant : v0.5 Animation 2D", "Nächstes: v0.5 2D-Animation", "Prossimo: v0.5 Animazione 2D"), mut);
+
+        forge v_pill = "v" + APP_VERSION + " (5/7)";
+        forge vpw = ttf.width(oal.font_bold(), oal.dp(10), v_pill) + oal.dp(16);
+        if (w >= oal.dp(340)) {
+            raster.fill_round_rect(cv, (x + w - pad - vpw) as crystal, (y + oal.dp(12)) as crystal, vpw as crystal, oal.dp(22) as crystal, oal.dp(11) as crystal, acc);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), x + w - pad - vpw, vpw, y + oal.dp(26), v_pill, 1185055);
+        }
+
+        // Trilha horizontal de progresso + 7 marcos (v0.1 .. v0.6)
+        forge tx0 = x + pad + oal.dp(16);
+        forge tx1 = x + w - pad - oal.dp(16);
+        forge tw = sys.maxi(tx1 - tx0, oal.dp(120));
+        forge bar_y = y + oal.dp(112);
+        forge bar_h = oal.dp(10);
+        forge n = 7;
+        forge cur_i = 4; // v0.4.1
+        forge cur_x = tx0 + (tw * cur_i) / (n - 1);
+
+        raster.fill_round_rect(cv, tx0 as crystal, (bar_y - bar_h / 2) as crystal, tw as crystal, bar_h as crystal, (bar_h / 2) as crystal, trk);
+        // Segmento preenchido com gradiente suave (violeta -> ciano -> dourado)
+        forge pw = sys.maxi(cur_x - tx0, oal.dp(12));
+        forge segs = 24;
+        forge si = 0;
+        while (si < segs) {
+            forge sx0 = tx0 + (pw * si) / segs;
+            forge sx1 = tx0 + (pw * (si + 1)) / segs;
+            forge t = (si * 1.0) / (segs * 1.0);
+            forge rr = sys.roundi(96.0 + t * 145.0);
+            forge gg = sys.roundi(76.0 + t * 110.0);
+            forge bb = sys.roundi(255.0 - t * 150.0);
+            canvas.fill_rect(cv, sx0, bar_y - bar_h / 2 + 1, sys.maxi(sx1 - sx0 + 1, 1), bar_h - 2, (rr << 16) | (gg << 8) | bb);
+            si++;
+        }
+
+        // Pontos futuros tracejados (cur_x -> tx1)
+        forge dx = cur_x + oal.dp(14);
+        while (dx < tx1 - oal.dp(6)) {
+            canvas.fill_rect(cv, dx, bar_y - 1, oal.dp(6), 2, mut);
+            dx = dx + oal.dp(12);
+        }
+
+        // Marcos abaixo da barra
+        forge M_v: Array<obsidian> = ["v0.1", "v0.2", "v0.3", "v0.4", "v0.4.1", "v0.5", "v0.6"];
+        forge M_t: Array<obsidian> = ["OFS", "Mix", "TL", "Stylus", "Pincéis", "Anim 2D", "Vetores"];
+        if (!compact) {
+            M_t = ["Núcleo OFS", "Kubelka", "Timelapse", "Caneta HW", "Pincéis", "Animação 2D", "Vetores"];
+        }
+        forge t_anim = ((sys.now_ms() % 3200) * 6.2831853) / 3200.0;
+        forge bob = sys.roundi(sin(t_anim) * (oal.dp(3) * 1.0));
+        forge pulse = oal.dp(9) + sys.roundi((sin(t_anim * 2.0) * 0.5 + 0.5) * oal.dp(6));
+
+        forge mi = 0;
+        while (mi < n) {
+            forge mx = tx0 + (tw * mi) / (n - 1);
+            if (mi < cur_i) {
+                raster.fill_circle(cv, mx as crystal, bar_y as crystal, oal.dp(7) as crystal, acc);
+                raster.fill_circle(cv, mx as crystal, bar_y as crystal, oal.dp(4) as crystal, grn);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(9), mx - oal.dp(28), oal.dp(56), bar_y + oal.dp(26), M_v[mi], acc);
+                ttf.draw_centered(cv, oal.font(), oal.dp(9), mx - oal.dp(36), oal.dp(72), bar_y + oal.dp(40), M_t[mi], ink);
+            } else if (mi == cur_i) {
+                raster.fill_circle(cv, mx as crystal, bar_y as crystal, pulse as crystal, _argb(60, gold));
+                raster.fill_circle(cv, mx as crystal, bar_y as crystal, oal.dp(8) as crystal, gold);
+                raster.fill_circle(cv, mx as crystal, bar_y as crystal, oal.dp(3) as crystal, bg);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), mx - oal.dp(34), oal.dp(68), bar_y + oal.dp(27), M_v[mi] + " ★", gold);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(9), mx - oal.dp(38), oal.dp(76), bar_y + oal.dp(41), M_t[mi], ink);
+            } else {
+                raster.fill_circle(cv, mx as crystal, bar_y as crystal, oal.dp(7) as crystal, trk);
+                raster.fill_circle(cv, mx as crystal, bar_y as crystal, oal.dp(3) as crystal, mut);
+                ttf.draw_centered(cv, oal.font(), oal.dp(9), mx - oal.dp(28), oal.dp(56), bar_y + oal.dp(26), M_v[mi], mut);
+                ttf.draw_centered(cv, oal.font(), oal.dp(9), mx - oal.dp(36), oal.dp(72), bar_y + oal.dp(40), M_t[mi], mut);
+            }
+            mi++;
+        }
+
+        // Polvo Seadrawing animado flutuando acima do marco atual (v0.4.1)!
+        forge ox = cur_x;
+        forge oy = bar_y - oal.dp(34) + bob;
+        raster.fill_circle(cv, ox as crystal, oy as crystal, oal.dp(24) as crystal, _argb(46, acc));
+        // Tentaculos
+        raster.fill_circle(cv, (ox - oal.dp(13)) as crystal, (oy + oal.dp(10)) as crystal, oal.dp(5) as crystal, 6181998);
+        raster.fill_circle(cv, (ox - oal.dp(6)) as crystal, (oy + oal.dp(13)) as crystal, oal.dp(4) as crystal, 13211391);
+        raster.fill_circle(cv, (ox + oal.dp(6)) as crystal, (oy + oal.dp(13)) as crystal, oal.dp(4) as crystal, 13211391);
+        raster.fill_circle(cv, (ox + oal.dp(13)) as crystal, (oy + oal.dp(10)) as crystal, oal.dp(5) as crystal, 6181998);
+        // Pincel apontando para v0.5
+        raster.stroke_line(cv, (ox + oal.dp(14)) as crystal, (oy + oal.dp(4)) as crystal, (ox + oal.dp(26)) as crystal, (oy - oal.dp(4)) as crystal, 2.5, gold);
+        raster.fill_circle(cv, (ox + oal.dp(27)) as crystal, (oy - oal.dp(5)) as crystal, oal.dp(3) as crystal, acc);
+        // Cabeca e rosto lavanda + olhos dourados
+        raster.fill_circle(cv, ox as crystal, (oy - oal.dp(1)) as crystal, oal.dp(14) as crystal, 6181998);
+        raster.fill_circle(cv, ox as crystal, (oy + oal.dp(2)) as crystal, oal.dp(9) as crystal, 14274286);
+        raster.fill_circle(cv, (ox - oal.dp(4)) as crystal, (oy + oal.dp(2)) as crystal, oal.dp(3) as crystal, 16775132);
+        raster.fill_circle(cv, (ox + oal.dp(4)) as crystal, (oy + oal.dp(2)) as crystal, oal.dp(3) as crystal, 16775132);
+        raster.fill_circle(cv, (ox - oal.dp(4)) as crystal, (oy + oal.dp(2)) as crystal, oal.dp(2) as crystal, gold);
+        raster.fill_circle(cv, (ox + oal.dp(4)) as crystal, (oy + oal.dp(2)) as crystal, oal.dp(2) as crystal, gold);
+
+        // Legenda inferior
+        ttf.draw(cv, oal.font(), oal.dp(10), x + pad, y + h - oal.dp(14), ttf.ellipsize(oal.font(), oal.dp(10), tr("● Concluído   ★ Atual: v0.4.1 (Pincéis Custom)   ○ Próximo: v0.5 Animação 2D", "● Done   ★ Current: v0.4.1 (Custom Brushes)   ○ Next: v0.5 2D Animation", "● Hecho   ★ Actual: v0.4.1 (Pinceles Custom)   ○ Siguiente: v0.5 Animación 2D", "● Fait   ★ Actuel : v0.4.1 (Pinceaux Custom)   ○ Suivant : v0.5 Animation 2D", "● Fertig   ★ Aktuell: v0.4.1 (Eigene Pinsel)   ○ Nächstes: v0.5 2D-Animation", "● Fatto   ★ Attuale: v0.4.1 (Pennelli Custom)   ○ Prossimo: v0.5 Animazione 2D"), w - pad * 2), mut);
+    }
+
+    vein paint_roadmap_card(x: stone, y: stone, w: stone, h: stone) -> void {
+        _draw_roadmap_card(oal.cv(), x, y, w, h);
+    }
+
+    vein lbl_changelogs() -> obsidian {
+        return tr("Changelogs", "Changelogs", "Cambios", "Nouveautés", "Änderungen", "Novità");
+    }
+    vein lbl_cl_header() -> obsidian {
+        if (oal.mobile_ui) { return tr("Changelogs · v", "Changelogs · v", "Cambios · v", "Nouveautés · v", "Änderungen · v", "Novità · v") + APP_VERSION; }
+        return tr("Changelogs · Seadrawing v", "Changelogs · Seadrawing v", "Changelogs · Seadrawing v", "Changelogs · Seadrawing v", "Changelogs · Seadrawing v", "Changelogs · Seadrawing v") + APP_VERSION;
+    }
+    vein lbl_open_site() -> obsidian {
+        return tr("Site Oficial", "Official Website", "Sitio Oficial", "Site Officiel", "Webseite", "Sito Ufficiale");
+    }
+    vein lbl_open_releases() -> obsidian {
+        return tr("GitHub Releases", "GitHub Releases", "GitHub Releases", "GitHub Releases", "GitHub Releases", "GitHub Releases");
+    }
+    vein lbl_replay_splash() -> obsidian {
+        return tr("Ver Splash Screen", "Preview Splash", "Ver Splash", "Voir le Splash", "Splash ansehen", "Vedi Splash");
+    }
+
+    vein _open_url(url: obsidian) -> void {
+        if (!oal.mobile_ui) {
+            if (sys.eq(stylus.backend, "Win32 Pointer")) {
+                system("cmd /c start \"\" \"" + url + "\" >/dev/null 2>&1");
+            } else {
+                system("xdg-open '" + url + "' >/dev/null 2>&1 &");
+            }
+            oal.toast(tr("Abrindo no navegador: ", "Opening in browser: ", "Abriendo: ", "Ouverture : ", "Öffne: ", "Apertura: ") + url);
+        } else {
+            oal.toast(url);
+        }
+    }
+
+    vein open_website() -> void { _open_url(SITE_URL); }
+    vein open_releases() -> void { _open_url(RELEASES_URL); }
+
+    vein replay_splash() -> void {
+        splash_done = false;
+        splash_freeze = false;
+        splash_pct = 0.0;
+        splash_t0 = sys.now_ms();
+        oal.go(S_SPLASH);
+        oal.set_animating(true);
+    }
+
+    vein skip_splash() -> void {
+        if (oal.screen != S_SPLASH) { return; }
+        splash_done = true;
+        splash_freeze = false;
+        oal.reset_to(S_INICIO);
+        oal.set_animating(true);
+    }
+
+    vein _draw_wrap_text(cv: Canvas, font: stone, sz: stone, x: stone, y: stone, max_w: stone, line_h: stone, text: obsidian, col: stone) -> stone {
+        forge n = sys.len(text);
+        if (n == 0 || max_w <= 20) { return y; }
+        forge start = 0;
+        forge cy = y;
+        while (start < n) {
+            while (start < n && sys.ch(text, start) == 32) { start++; }
+            if (start >= n) { break; }
+            forge rem = sys.sub(text, start, n - start);
+            if (ttf.width(font, sz, rem) <= max_w) {
+                ttf.draw(cv, font, sz, x, cy, rem, col);
+                cy = cy + line_h;
+                break;
+            }
+            forge cut = start;
+            forge last_sp = -1;
+            forge i = start;
+            while (i < n) {
+                if (sys.ch(text, i) == 32) { last_sp = i; }
+                forge sub = sys.sub(text, start, i - start + 1);
+                if (ttf.width(font, sz, sub) > max_w) { break; }
+                cut = i + 1;
+                i++;
+            }
+            if (last_sp > start && cut < n) { cut = last_sp; }
+            if (cut <= start) { cut = start + 1; }
+            ttf.draw(cv, font, sz, x, cy, sys.sub(text, start, cut - start), col);
+            cy = cy + line_h;
+            start = cut;
+        }
+        return cy;
+    }
+
+    vein _draw_changelog_body(cv: Canvas, x: stone, y: stone, w: stone, h: stone, ver: stone) -> void {
+        forge card_bg = _c_card();
+        forge bg_hi = _c_card_hi();
+        forge bd = _c_bar_bd();
+        forge ink = _c_ink();
+        forge mut = _c_muted();
+        forge acc = _c_accent();
+        forge acc_bg = _c_accent_bg();
+        forge acc_fg = _c_accent_fg();
+
+        raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, oal.dp(14) as crystal, card_bg);
+        raster.stroke_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, oal.dp(14) as crystal, 1.2, bd);
+
+        forge tag = "v0.4.1";
+        forge dt = "2026-12-24";
+        forge headline = tr("Pincéis Personalizáveis (.sbrush), Prévia Android & Marcos no App", "Custom Brushes (.sbrush), Android Preview & In-App Milestones", "Pinceles Personalizables (.sbrush), Vista Previa Android e Hitos", "Pinceaux Personnalisés (.sbrush), Aperçu Android & Jalons", "Eigene Pinsel (.sbrush), Android-Vorschau & Meilensteine", "Pennelli Personalizzati (.sbrush), Anteprima Android e Traguardi");
+        forge kinds: Array<stone> = [];
+        forge items: Array<obsidian> = [];
+
+        if (ver == 0) {
+            kinds = [0, 0, 0, 0, 0, 1];
+            items = [
+                tr("Pincéis personalizáveis agora na v0.4.1: salve, exporte (.sbrush) e importe (.sbrush / .gbr / .png) direto na tela de Pincéis.", "Custom brushes live in v0.4.1: save, export (.sbrush) and import (.sbrush / .gbr / .png) directly inside Brushes.", "Pinceles personalizables en v0.4.1: guarda, exporta (.sbrush) e importa (.sbrush / .gbr / .png).", "Pinceaux personnalisés en v0.4.1 : enregistrez, exportez (.sbrush) et importez (.sbrush / .gbr / .png).", "Eigene Pinsel in v0.4.1: Speichern, Export (.sbrush) & Import (.sbrush / .gbr / .png).", "Pennelli personalizzati in v0.4.1: salva, esporta (.sbrush) e importa (.sbrush / .gbr / .png)."),
+                tr("No Android, tocar em um pincel exibe a prévia ao vivo antes de aplicar; segure (ou toque em Confirmar) para ativar.", "On Android, tapping a brush previews its live stroke first; hold (or tap Confirm) to apply.", "En Android, tocar un pincel muestra vista previa en vivo; mantén presionado para aplicar.", "Sur Android, toucher un pinceau affiche l'aperçu ; maintenez pour appliquer.", "Auf Android zeigt Tippen eine Live-Vorschau; gedrückt halten zum Übernehmen.", "Su Android, toccare un pennello mostra l'anteprima; tieni premuto per applicare."),
+                tr("Aba Marcos & Apoie dentro do app (PC, Windows e Android) com Jornada animada do Polvo + links LivePix, Ko-fi e Patreon.", "In-app Milestones & Support tab (PC, Windows & Android) with animated Octopus Journey + LivePix, Ko-fi & Patreon.", "Pestaña Hitos y Apoyo dentro de la app con jornada animada del pulpo + LivePix, Ko-fi y Patreon.", "Onglet Jalons & Soutien intégré avec la pieuvre animée + LivePix, Ko-fi et Patreon.", "Meilensteine & Support-Tab in der App mit animiertem Oktopus + LivePix, Ko-fi & Patreon.", "Scheda Traguardi e Sostegno nell'app con polpo animato + LivePix, Ko-fi e Patreon."),
+                tr("Pasta de Projetos configurável nas Configurações (padrão na raiz /Seadrawing no celular e Imagens/Seadrawing no PC).", "Configurable Projects Folder in Settings (default /Seadrawing at phone root and Pictures/Seadrawing on PC).", "Carpeta de Proyectos configurable (raíz /Seadrawing en móvil e Imágenes/Seadrawing en PC).", "Dossier de projets configurable (racine /Seadrawing sur mobile et Images/Seadrawing sur PC).", "Konfigurierbarer Projektordner (/Seadrawing am Handy und Bilder/Seadrawing am PC).", "Cartella Progetti configurabile (/Seadrawing su mobile e Immagini/Seadrawing su PC)."),
+                tr("Abertura nativa de arquivos .clip, .psd, .gif, .png, .webp, .jpg, .bmp, .tga, .qoi, .tiff e .ora.", "Native opening of .clip, .psd, .gif, .png, .webp, .jpg, .bmp, .tga, .qoi, .tiff and .ora files.", "Apertura nativa de archivos .clip, .psd, .gif, .png, .webp, .jpg, .ora y más.", "Ouverture native de .clip, .psd, .gif, .png, .webp, .jpg, .ora et plus.", "Natives Öffnen von .clip, .psd, .gif, .png, .webp, .jpg, .ora und mehr.", "Apertura nativa di .clip, .psd, .gif, .png, .webp, .jpg, .ora e altro."),
+                tr("Otimização de fluidez no viewport durante pan, zoom e pinceladas + zero uso de CPU ociosa na tela inicial.", "Viewport fluidity optimization during pan, zoom and strokes + zero idle CPU on Home screen.", "Optimización de fluidez al mover/hacer zoom y 0% CPU en reposo en Inicio.", "Fluidité optimisée au zoom/pan et 0% CPU au repos sur l'accueil.", "Flüssigeres Zoomen/Verschieben und 0% Leerlauf-CPU am Startbildschirm.", "Fluidità migliorata durante pan/zoom e 0% CPU a riposo nella Home.")
+            ];
+        } else if (ver == 1) {
+            tag = "v0.4.0";
+            dt = "2026-12-24";
+            headline = tr("Caneta Real (Win/Linux/Android), WebP, MT & Prévia ao Vivo", "HW Stylus (Win/Linux/Android), WebP, MT & Live Preview", "Lápiz Real, WebP, MT y Vista Previa en Vivo", "Stylet Réel, WebP, MT & Aperçu en Direct", "Echter Stift, WebP, MT & Live-Vorschau", "Stilo Reale, WebP, MT e Anteprima Live");
+            kinds = [0, 0, 0, 0, 1, 0, 0];
+            items = [
+                tr("Pressão, inclinação (tilt) e borracha traseira reais da caneta no Windows (WM_POINTER), Linux (XInput2 + evdev) e Android (NDK AMotionEvent).", "Real hardware stylus pressure, tilt & back-eraser on Windows (WM_POINTER), Linux (XInput2 + evdev) & Android (NDK AMotionEvent).", "Presión, inclinación y goma reales en Windows (WM_POINTER), Linux (XInput2/evdev) y Android (NDK).", "Pression, inclinaison et gomme stylet réelles sous Windows, Linux et Android.", "Echter Stiftdruck, Neigung & Radierer unter Windows, Linux und Android.", "Pressione, inclinazione e gomma stilo reali su Windows, Linux e Android."),
+                tr("Codec nativo WebP Lossless (VP8L puro em OFS) com alfa + exportação WebP e reamostragem Lanczos3.", "Native pure-OFS WebP Lossless (VP8L) codec with alpha + WebP export and Lanczos3 resampling.", "Codec nativo WebP Lossless (VP8L) con alfa + exportación WebP y reescalado Lanczos3.", "Codec natif WebP Lossless (VP8L) avec alpha + export WebP et rééchantillonnage Lanczos3.", "Nativer WebP-Lossless-Codec (VP8L) mit Alpha + Lanczos3-Skalierung.", "Codec nativo WebP Lossless (VP8L) con alfa + esportazione WebP e Lanczos3."),
+                tr("Prévia em tempo real nos filtros (Antes | Depois arrastável) e Smart Patch com inpainting content-aware.", "Real-time split-screen Before/After filter previews and content-aware Smart Patch inpainting.", "Vista previa en vivo (Antes | Después) en filtros y Smart Patch con inpainting inteligente.", "Aperçu en direct Avant/Après des filtres et Smart Patch content-aware.", "Echtzeit-Filtervorschau (Vorher | Nachher) und inhaltsbasiertes Smart-Patch-Inpainting.", "Anteprima filtri live (Prima | Dopo) e Smart Patch content-aware."),
+                tr("Fontes variáveis CFF2 (fvar/ItemVariationStore) e Emojis Coloridos (COLR v0/v1, CPAL, CBDT/CBLC).", "Variable CFF2 fonts (fvar/ItemVariationStore) and full Color Emoji (COLR v0/v1, CPAL, CBDT/CBLC).", "Fuentes variables CFF2 y Emojis a color (COLR v0/v1, CPAL, CBDT/CBLC).", "Polices variables CFF2 et Emojis couleur (COLR v0/v1, CPAL, CBDT/CBLC).", "Variable CFF2-Schriften und Farb-Emojis (COLR v0/v1, CPAL, CBDT/CBLC).", "Font variabili CFF2 ed Emoji a colori (COLR v0/v1, CPAL, CBDT/CBLC)."),
+                tr("Composição multithread de camadas via plume (4 faixas paralelas · 3× mais rápida em 1080p).", "Multi-threaded 4-band plume layer compositing (3× faster at 1080p).", "Composición multihilo de capas con plume (3× más rápida en 1080p).", "Composition multithread des calques via plume (3× plus rapide en 1080p).", "Multithread-Ebenenkomposition via plume (3× schneller in 1080p).", "Composizione livelli multithread tramite plume (3× più veloce in 1080p)."),
+                tr("Área de transferência do sistema (wl-copy/xclip no Linux e Win32 CF_DIB no Windows).", "System image clipboard (wl-copy/xclip on Linux & Win32 CF_DIB on Windows).", "Portapapeles de imagen del sistema (wl-copy/xclip en Linux y Win32 CF_DIB).", "Presse-papiers image système (wl-copy/xclip sous Linux et Win32 CF_DIB).", "System-Bildzwischenablage (wl-copy/xclip unter Linux & Win32 CF_DIB).", "Appunti immagine di sistema (wl-copy/xclip su Linux e Win32 CF_DIB)."),
+                tr("Tela de Abertura (Splash Screen) PC/Android e aba de Changelogs integrada.", "Studio Splash Screen for PC & Android plus built-in Changelogs tab.", "Splash Screen para PC/Android y pestaña de Changelogs integrada.", "Écran Splash PC/Android et onglet Nouveautés intégré.", "Splash-Screen für PC/Android und integrierter Changelog-Tab.", "Splash Screen PC/Android e scheda Novità integrata.")
+            ];
+        } else if (ver == 2) {
+            tag = "v0.3.4";
+            dt = "2026-12-24";
+            headline = tr("Seleções, Windows x64, Auto-Releases & Anti-Serrilhado", "Selections, Windows x64, Auto-Releases & Anti-Aliasing", "Selecciones, Windows x64, Auto-Releases y Antialiasing", "Sélections, Windows x64, Auto-Releases & Anticrénelage", "Auswahlen, Windows x64, Auto-Releases & Anti-Aliasing", "Selezioni, Windows x64, Auto-Release e Anti-Aliasing");
+            kinds = [0, 0, 0, 1, 2];
+            items = [
+                tr("Suporte nativo a Windows x64 (.exe + .zip) testado no Wine e Auto-Release via GitHub Actions.", "Native Windows x64 (.exe + .zip) tested in Wine + GitHub Actions Auto-Release.", "Soporte nativo Windows x64 (.exe + .zip) y Auto-Release en GitHub Actions.", "Support natif Windows x64 (.exe + .zip) et Auto-Release GitHub Actions.", "Natives Windows x64 (.exe + .zip) + GitHub Actions Auto-Release.", "Supporto nativo Windows x64 (.exe + .zip) e Auto-Release GitHub Actions."),
+                tr("Sistema completo de seleções: Retângulo, Elipse, Laço Livre, Varinha, Formigas Marchantes e mover/cortar/colar.", "Full selection suite: Rect, Ellipse, Freehand Lasso, Magic Wand, Marching Ants & move/cut/paste.", "Selecciones completas: Rectángulo, Elipse, Lazo Libre, Varita y Hormigas Marchantes.", "Sélections complètes : Rectangle, Ellipse, Lasso Libre, Baguette et fourmis en marche.", "Auswahlsystem: Rechteck, Ellipse, Freihand-Lasso, Zauberstab & Ameisenlinien.", "Selezioni complete: Rettangolo, Ellisse, Lazo Libero, Bacchetta e formiche."),
+                tr("Navegação Pro Desktop: segurar Z (Scrubby Zoom), Botão do Meio/Espaço (Pan), Roda (Zoom) e Ctrl+Z/Shift+Z.", "Pro Desktop navigation: Hold Z Zoom, Middle-Click/Space Pan, Wheel Zoom & Ctrl+Z/Shift+Z.", "Navegación Pro: mantener Z para zoom, clic central/Espacio para pan y Ctrl+Z.", "Navigation Pro : maintenir Z (zoom), clic milieu/Espace (pan) et Ctrl+Z.", "Pro-Navigation: Z halten (Zoom), Mittelklick/Leertaste (Pan) und Ctrl+Z.", "Navigazione Pro: tieni Z (Zoom), tasto centrale/Spazio (Pan) e Ctrl+Z."),
+                tr("Anti-aliasing subpixel nos pincéis, supersampling ao afastar zoom e ocultação real do cursor do SO.", "Sub-pixel brush anti-aliasing, zoom-out supersampling and native OS cursor hiding on canvas.", "Antialiasing subpíxel en pinceles y ocultación real del cursor del sistema.", "Anticrénelage sous-pixel des pinceaux et masquage natif du curseur OS.", "Subpixel-Anti-Aliasing für Pinsel und natives Ausblenden des OS-Cursors.", "Anti-aliasing subpixel dei pennelli e cursore OS nascosto sulla tela."),
+                tr("Corrigido fantasma nas bordas durante transições de tela e barra superior unificada frameless.", "Fixed border ghosting during transitions and unified frameless desktop topbar.", "Corregido efecto fantasma en transiciones y barra superior unificada.", "Correction des bordures fantômes en transition et barre supérieure unifiée.", "Geisterränder bei Übergängen behoben und einheitliche Desktop-Titelleiste.", "Corretti artefatti nelle transizioni e barra superiore frameless unificata.")
+            ];
+        } else if (ver == 3) {
+            tag = "v0.3.0";
+            dt = "2026-12-23";
+            headline = tr("Timelapse Real HD, Interface Híbrida & 6 Idiomas", "Real HD Timelapse, Hybrid Desktop UI & 6 Languages", "Timelapse Real HD, Interfaz Híbrida y 6 Idiomas", "Timelapse Réel HD, UI Hybride & 6 Langues", "Echter HD-Zeitraffer, Hybrid-UI & 6 Sprachen", "Timelapse Reale HD, UI Ibrida e 6 Lingue");
+            kinds = [0, 0, 0, 1];
+            items = [
+                tr("Timelapse Real quadro-a-quadro em fluxo QOI sem perda (.sdtl até 960px) com exportação MP4 30 FPS e GIF89a.", "Frame-by-frame lossless QOI Timelapse (.sdtl up to 960px) with 30 FPS MP4 & GIF89a export.", "Timelapse real cuadro a cuadro (.sdtl QOI) con exportación MP4 30 FPS y GIF89a.", "Timelapse réel image par image (.sdtl QOI) avec export MP4 30 FPS et GIF89a.", "Echter Bild-für-Bild-Zeitraffer (.sdtl QOI) mit 30 FPS MP4 & GIF89a Export.", "Timelapse reale fotogramma per fotogramma (.sdtl QOI) con export MP4 e GIF89a."),
+                tr("Estúdio Desktop Híbrido profissional e Modo Tablet Paisagem responsivo.", "Pro Hybrid Desktop Studio and responsive Tablet Landscape mode.", "Estudio Desktop híbrido y modo Tablet horizontal responsivo.", "Studio Desktop hybride et mode Tablette paysage adaptatif.", "Hybrides Desktop-Studio und responsiver Tablet-Querformat-Modus.", "Studio Desktop ibrido e modalità Tablet orizzontale reattiva."),
+                tr("Suporte nativo a 6 idiomas (PT-BR, EN, ES, FR, DE, IT) e verificador de Atualizações integrado.", "Native 6-language UI (PT-BR, EN, ES, FR, DE, IT) and built-in Updates checker.", "Soporte para 6 idiomas y comprobador de actualizaciones integrado.", "Support de 6 langues et vérificateur de mises à jour intégré.", "6 Sprachen nativ unterstützt und integrierter Update-Prüfer.", "6 lingue native e controllo aggiornamenti integrato."),
+                tr("Otimização massiva do viewport com cache de 60 FPS e barra de galeria com prévias reais.", "Massive viewport optimization with 60 FPS caching and real gallery previews.", "Gran optimización de rendimiento a 60 FPS y galería con vistas previas reales.", "Optimisation majeure à 60 FPS et galerie avec aperçus réels.", "Große 60-FPS-Viewport-Optimierung und Galerie mit echten Vorschauen.", "Ottimizzazione a 60 FPS e galleria con anteprime reali.")
+            ];
+        } else if (ver == 4) {
+            tag = "v0.2.0";
+            dt = "2026-12-22";
+            headline = tr("Motor Kubelka-Munk, Rotação 360° & Modo Limpo", "Kubelka-Munk Pigment Engine, 360° Rotation & Clean Mode", "Motor Kubelka-Munk, Rotación 360° y Modo Limpio", "Moteur Kubelka-Munk, Rotation 360° & Mode Épuré", "Kubelka-Munk-Engine, 360°-Drehung & Clean-Modus", "Motore Kubelka-Munk, Rotazione 360° e Modalità Pulita");
+            kinds = [0, 0, 1, 1];
+            items = [
+                tr("Mistura física de pigmentos Kubelka-Munk (azul + amarelo gera verde vibrante) + 11 presets artísticos.", "Kubelka-Munk physical pigment mixing (blue + yellow mixes vibrant green) + 11 artist presets.", "Mezcla física de pigmentos Kubelka-Munk + 11 pinceles artísticos.", "Mélange physique de pigments Kubelka-Munk + 11 pinceaux artistiques.", "Physikalische Kubelka-Munk-Pigmentmischung + 11 Künstlerpinsel.", "Miscelazione fisica Kubelka-Munk + 11 pennelli artistici."),
+                tr("Rotação interna livre da folha em 360° (gesto de 2 dedos / atalhos Q e R) e Modo Limpo vs Completo.", "360° internal canvas rotation (2-finger gesture / Q & R keys) and Clean vs Full UI mode.", "Rotación interna 360° del lienzo y Modo Limpio vs Completo.", "Rotation interne libre 360° de la toile et Mode Épuré vs Complet.", "Freie 360°-Leinwanddrehung und Clean- vs Vollmodus.", "Rotazione tela interna 360° e modalità Pulita vs Completa."),
+                tr("Barra lateral configurável (Direita / Esquerda / Embaixo), inversão de botões e explicação rápida (?).", "Configurable dock (Right / Left / Bottom), button inversion and quick tool hints (?).", "Barra configurable (Derecha / Izquierda / Abajo) y guía rápida de herramientas.", "Barre configurable (Droite / Gauche / Bas) et infobulles d'outils.", "Konfigurierbare Werkzeugleiste (Rechts / Links / Unten) und Kurzhilfe.", "Barra configurabile (Destra / Sinistra / Basso) e guida rapida."),
+                tr("Temas Escuro e Claro, ícones SVG dedicados para borrachas e galeria com modo Play.", "Dark & Light themes, dedicated eraser SVG icons and gallery Play mode.", "Temas Oscuro y Claro, íconos SVG nuevos y galería con modo Play.", "Thèmes Sombre/Clair, icônes SVG dédiées et galerie avec mode Play.", "Dunkel-/Hell-Theme, neue SVG-Icons und Galerie mit Play-Modus.", "Temi Scuro/Chiaro, icone SVG dedicate e galleria con modalità Play.")
+            ];
+        } else {
+            tag = "v0.1.0";
+            dt = "2026-12-21";
+            headline = tr("Fundação OFS 3.0 · Camadas, Formas & Formatos Nativos", "OFS 3.0 Foundation · Layers, Shapes & Native Codecs", "Base OFS 3.0 · Capas, Formas y Formatos Nativos", "Fondation OFS 3.0 · Calques, Formes & Codecs Natifs", "OFS 3.0 Basis · Ebenen, Formen & Native Codecs", "Base OFS 3.0 · Livelli, Forme e Codec Nativi");
+            kinds = [0, 0, 0];
+            items = [
+                tr("Núcleo 100% escrito em Obsidian Fault Script 3.0 com pilha de camadas (14 modos de mesclagem) e histórico Undo/Redo.", "100% pure Obsidian Fault Script 3.0 core with 14-blend-mode layer stack and Undo/Redo history.", "Núcleo 100% en OFS 3.0 con capas (14 modos de fusión) e historial.", "Noyau 100% OFS 3.0 avec pile de calques (14 modes) et historique.", "100% reines OFS 3.0 mit Ebenen-Stack (14 Modi) und Verlauf.", "Nucleo 100% OFS 3.0 con pila livelli (14 modalità) e cronologia."),
+                tr("25 ferramentas criativas: pincel, formas, simetria multibrush, caligrafia, balde, gradiente e texto vetorial.", "25 creative tools: brush, shapes, multibrush symmetry, calligraphy, fill, gradient and vector text.", "25 herramientas creativas: pincel, formas, simetría, caligrafía, relleno y texto.", "25 outils créatifs : pinceau, formes, symétrie, calligraphie, remplissage et texte.", "25 Werkzeuge: Pinsel, Formen, Symmetrie, Kalligrafie, Füllung & Text.", "25 strumenti creativi: pennello, forme, simmetria, calligrafia, riempimento e testo."),
+                tr("Codecs nativos sem dependências externas: .sdraw, .ora, .psd com camadas, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF.", "Zero-dependency native codecs: .sdraw, .ora, layered .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF.", "Codecs nativos sin dependencias: .sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF.", "Codecs natifs sans dépendance : .sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF.", "Abhängigkeitsfreie Codecs: .sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF.", "Codec nativi senza dipendenze: .sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF.")
+            ];
+        }
+
+        forge pad = oal.dp(16);
+        forge ix = x + pad;
+        forge iw = w - pad * 2;
+        forge iy = y + pad;
+
+        // Cabecalho da versao: [v0.4.0] [Atual]  2026-12-24   [Linux] [Windows] [Android]
+        forge tw = ttf.width(oal.font_bold(), oal.dp(13), tag) + oal.dp(18);
+        forge th = oal.dp(24);
+        raster.fill_round_rect(cv, ix as crystal, iy as crystal, tw as crystal, th as crystal, oal.dp(12) as crystal, acc);
+        ttf.draw_centered(cv, oal.font_bold(), oal.dp(13), ix, tw, iy + oal.dp(17), tag, acc_fg);
+
+        forge nx = ix + tw + oal.dp(8);
+        if (ver == 0) {
+            forge cur_lbl = tr("Atual", "Latest", "Actual", "Actuelle", "Aktuell", "Attuale");
+            forge cw0 = ttf.width(oal.font_bold(), oal.dp(10), cur_lbl) + oal.dp(14);
+            raster.fill_round_rect(cv, nx as crystal, (iy + oal.dp(2)) as crystal, cw0 as crystal, oal.dp(20) as crystal, oal.dp(10) as crystal, 1327920);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), nx, cw0, iy + oal.dp(15), cur_lbl, 4054148);
+            nx = nx + cw0 + oal.dp(8);
+        }
+        ttf.draw(cv, oal.font(), oal.dp(11), nx, iy + oal.dp(16), dt, mut);
+
+        // Chips de plataforma no canto direito (se houver largura)
+        if (w >= oal.dp(460)) {
+            forge plats: Array<obsidian> = ["Linux", "Windows", "Android"];
+            forge px_r = x + w - pad;
+            forge pi = 2;
+            while (pi >= 0) {
+                forge pw0 = ttf.width(oal.font_bold(), oal.dp(10), plats[pi]) + oal.dp(14);
+                px_r = px_r - pw0;
+                raster.fill_round_rect(cv, px_r as crystal, (iy + oal.dp(2)) as crystal, pw0 as crystal, oal.dp(20) as crystal, oal.dp(10) as crystal, bg_hi);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), px_r, pw0, iy + oal.dp(15), plats[pi], mut);
+                px_r = px_r - oal.dp(6);
+                pi--;
+            }
+        }
+
+        iy = iy + th + oal.dp(12);
+        ttf.draw(cv, oal.font_bold(), oal.dp(14), ix, iy + oal.dp(12), ttf.ellipsize(oal.font_bold(), oal.dp(14), headline, iw), ink);
+        iy = iy + oal.dp(24);
+        canvas.fill_rect(cv, ix, iy, iw, 1, bd);
+        iy = iy + oal.dp(12);
+
+        // Lista de itens com badges coloridos (NOVO / MELHORIA / CORRECAO)
+        forge k_idx = 0;
+        forge n_it = ofs_array_len(items);
+        forge fsz = oal.dp(12);
+        forge lh = oal.dp(17);
+        forge badge_w = oal.dp(64);
+        while (k_idx < n_it) {
+            if (iy + lh > y + h - oal.dp(10)) { break; }
+            forge kd = kinds[k_idx];
+            forge klbl = tr("NOVO", "NEW", "NUEVO", "NOUVEAU", "NEU", "NUOVO");
+            forge kbg = acc_bg;
+            forge kfg = acc;
+            if (kd == 1) {
+                klbl = tr("MELHORIA", "IMPROVED", "MEJORA", "AMÉLIORÉ", "BESSER", "MIGLIORE");
+                kbg = 1327920;
+                kfg = 4054148;
+            } else if (kd == 2) {
+                klbl = tr("FIX", "FIX", "FIX", "FIX", "FIX", "FIX");
+                kbg = 3022874;
+                kfg = 16102739;
+            }
+            raster.fill_round_rect(cv, ix as crystal, (iy - oal.dp(2)) as crystal, badge_w as crystal, oal.dp(18) as crystal, oal.dp(6) as crystal, kbg);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(9), ix, badge_w, iy + oal.dp(10), klbl, kfg);
+
+            forge tx_x = ix + badge_w + oal.dp(10);
+            forge tx_w = iw - badge_w - oal.dp(10);
+            forge next_y = _draw_wrap_text(cv, oal.font(), fsz, tx_x, iy + oal.dp(11), tx_w, lh, items[k_idx], ink);
+            if (next_y < iy + oal.dp(22)) { next_y = iy + oal.dp(22); }
+            iy = next_y + oal.dp(6);
+            k_idx++;
+        }
+    }
+
+    vein paint_changelog_card(x: stone, y: stone, w: stone, h: stone) -> void {
+        _draw_changelog_body(oal.cv(), x, y, w, h, cl_ver);
+    }
+
+    // ── Splash Screen de abertura (PC & Android) ─────────────────────────
+    vein _splash_load_mascot() -> void {
+        if (_mascot_tried) { return; }
+        _mascot_tried = true;
+        _mascot_px = asset_io.load_png("icon_crop.png");
+        _mascot_w = asset_io.w;
+        _mascot_h = asset_io.h;
+        if (_mascot_px == 0) {
+            _mascot_px = asset_io.load_png("icon_512.png");
+            _mascot_w = asset_io.w;
+            _mascot_h = asset_io.h;
+        }
+    }
+
+    vein _splash_ensure_art(aw: stone, ah: stone, portrait: bool) -> void {
+        forge dk = 0; if (dark_mode) { dk = 1; }
+        forge pt = 0; if (portrait) { pt = 1; }
+        if (_spl_art_px != 0 && _spl_art_w == aw && _spl_art_h == ah && _spl_art_dark == dk && _spl_art_port == pt) { return; }
+        _splash_load_mascot();
+        if (_spl_art_px != 0) { sys.free(_spl_art_px); _spl_art_px = 0; }
+        if (aw <= 8 || ah <= 8) { return; }
+        _spl_art_w = aw;
+        _spl_art_h = ah;
+        _spl_art_dark = dk;
+        _spl_art_port = pt;
+        _spl_art_px = sys.zalloc(aw * ah * 4);
+
+        // Fundo artistico aurora marinha/violeta vibrante + halos luminosos + ondas de tinta
+        forge orb1_x = aw * 0.24;
+        forge orb1_y = ah * 0.24;
+        forge orb2_x = aw * 0.78;
+        forge orb2_y = ah * 0.28;
+        forge halo_x = aw * 0.50;
+        forge halo_y = ah * 0.56;
+        forge bg_fade = _c_ws();
+        forge bf_r = (bg_fade >> 16) & 255;
+        forge bf_g = (bg_fade >> 8) & 255;
+        forge bf_b = bg_fade & 255;
+
+        forge py = 0;
+        while (py < ah) {
+            forge v = (py * 1.0) / (ah * 1.0);
+            forge px = 0;
+            while (px < aw) {
+                forge u = (px * 1.0) / (aw * 1.0);
+                // Gradiente multi-parada: azul-oceano profundo -> violeta cosmico -> magenta/ouro no horizonte
+                forge r = 18.0 + u * 34.0 + v * 72.0;
+                forge g = 46.0 + (1.0 - v) * 68.0 - u * 16.0;
+                forge b = 118.0 + (1.0 - v) * 92.0 + u * 26.0;
+                if (v > 0.52) {
+                    forge hv = (v - 0.52) / 0.48;
+                    r = r + hv * (118.0 * (1.0 - u * 0.35));
+                    g = g + hv * (44.0 + u * 38.0);
+                    b = b - hv * 36.0;
+                }
+                // Halo central atras da mascote (brilho lavanda/dourado)
+                forge dcx = (px - halo_x) / (aw * 0.42);
+                forge dcy = (py - halo_y) / (ah * 0.42);
+                forge dc2 = dcx * dcx + dcy * dcy;
+                if (dc2 < 1.2) {
+                    forge gw = (1.0 - dc2 / 1.2);
+                    gw = gw * gw;
+                    r = r + gw * 115.0;
+                    g = g + gw * 72.0;
+                    b = b + gw * 140.0;
+                }
+                // Dois orbes luminosos no ceu da aurora marinha
+                forge d1x = (px - orb1_x) / (aw * 0.14);
+                forge d1y = (py - orb1_y) / (aw * 0.14);
+                forge d1 = d1x * d1x + d1y * d1y;
+                if (d1 < 1.5) {
+                    forge g1 = 1.0 - d1 / 1.5;
+                    g1 = g1 * g1;
+                    r = r + g1 * 120.0;
+                    g = g + g1 * 185.0;
+                    b = b + g1 * 215.0;
+                }
+                forge d2x = (px - orb2_x) / (aw * 0.16);
+                forge d2y = (py - orb2_y) / (aw * 0.16);
+                forge d2 = d2x * d2x + d2y * d2y;
+                if (d2 < 1.5) {
+                    forge g2 = 1.0 - d2 / 1.5;
+                    g2 = g2 * g2;
+                    r = r + g2 * 185.0;
+                    g = g + g2 * 135.0;
+                    b = b + g2 * 90.0;
+                }
+                // Faixa fluida estilizada de pincelada no fundo
+                forge wave_y = 0.68 - 0.16 * u + 0.08 * (u * u);
+                forge dw = v - wave_y;
+                if (dw < 0.0) { dw = -dw; }
+                if (dw < 0.075) {
+                    forge wt = 1.0 - dw / 0.075;
+                    wt = wt * wt * 0.55;
+                    r = r + wt * (90.0 + u * 110.0);
+                    g = g + wt * (150.0 - u * 40.0);
+                    b = b + wt * (190.0 - u * 50.0);
+                }
+
+                forge ir = sys.clampi(sys.roundi(r), 0, 255);
+                forge ig = sys.clampi(sys.roundi(g), 0, 255);
+                forge ib = sys.clampi(sys.roundi(b), 0, 255);
+                sys.wr32(_spl_art_px, py * aw + px, color.argb(255, ir, ig, ib));
+                px++;
+            }
+            py++;
+        }
+
+        // Compoe a arte oficial da personagem Seadrawing (bilinear suave com alfa!)
+        if (_mascot_px != 0 && _mascot_w > 0 && _mascot_h > 0) {
+            forge mw = _mascot_w;
+            forge mh = _mascot_h;
+            forge target_w = (aw * 96) / 100;
+            forge target_h = (target_w * mh) / mw;
+            if (target_h > (ah * 86) / 100) {
+                target_h = (ah * 86) / 100;
+                target_w = (target_h * mw) / mh;
+            }
+            forge ox = (aw - target_w) / 2;
+            forge oy = ah - target_h;
+            if (portrait) { oy = ah - target_h - (ah * 6) / 100; }
+
+            forge dy = 0;
+            while (dy < target_h) {
+                forge dst_y = oy + dy;
+                if (dst_y >= 0 && dst_y < ah) {
+                    forge fy = ((dy + 0.5) * mh) / (target_h * 1.0) - 0.5;
+                    forge sy0 = sys.clampi(sys.floori(fy), 0, mh - 1);
+                    forge sy1 = sys.mini(sy0 + 1, mh - 1);
+                    forge wy = sys.clampf(fy - sy0, 0.0, 1.0);
+                    forge dx = 0;
+                    while (dx < target_w) {
+                        forge dst_x = ox + dx;
+                        if (dst_x >= 0 && dst_x < aw) {
+                            forge fx = ((dx + 0.5) * mw) / (target_w * 1.0) - 0.5;
+                            forge sx0 = sys.clampi(sys.floori(fx), 0, mw - 1);
+                            forge sx1 = sys.mini(sx0 + 1, mw - 1);
+                            forge wx = sys.clampf(fx - sx0, 0.0, 1.0);
+                            forge p00 = sys.rd32(_mascot_px, sy0 * mw + sx0);
+                            forge p10 = sys.rd32(_mascot_px, sy0 * mw + sx1);
+                            forge p01 = sys.rd32(_mascot_px, sy1 * mw + sx0);
+                            forge p11 = sys.rd32(_mascot_px, sy1 * mw + sx1);
+                            forge w00 = (1.0 - wx) * (1.0 - wy);
+                            forge w10 = wx * (1.0 - wy);
+                            forge w01 = (1.0 - wx) * wy;
+                            forge w11 = wx * wy;
+                            forge sa = sys.clampi(sys.roundi(color.a(p00) * w00 + color.a(p10) * w10 + color.a(p01) * w01 + color.a(p11) * w11), 0, 255);
+                            if (sa > 0) {
+                                forge sr = sys.clampi(sys.roundi(color.r(p00) * w00 + color.r(p10) * w10 + color.r(p01) * w01 + color.r(p11) * w11), 0, 255);
+                                forge sg = sys.clampi(sys.roundi(color.g(p00) * w00 + color.g(p10) * w10 + color.g(p01) * w01 + color.g(p11) * w11), 0, 255);
+                                forge sb = sys.clampi(sys.roundi(color.b(p00) * w00 + color.b(p10) * w10 + color.b(p01) * w01 + color.b(p11) * w11), 0, 255);
+                                forge dst_p = sys.rd32(_spl_art_px, dst_y * aw + dst_x);
+                                forge out_p = color.over(dst_p, color.argb(sa, sr, sg, sb));
+                                sys.wr32(_spl_art_px, dst_y * aw + dst_x, out_p);
+                            }
+                        }
+                        dx++;
+                    }
+                }
+                dy++;
+            }
+        }
+
+        // Em modo retrato (celular), suaviza a borda inferior para fundir perfeitamente no fundo
+        if (portrait) {
+            forge fade_h = ah / 4;
+            forge fy0 = ah - fade_h;
+            forge y2 = fy0;
+            while (y2 < ah) {
+                forge t = ((y2 - fy0) * 1.0) / (fade_h * 1.0);
+                t = t * t;
+                forge x2 = 0;
+                while (x2 < aw) {
+                    forge dp = sys.rd32(_spl_art_px, y2 * aw + x2);
+                    forge nr = sys.roundi(color.r(dp) * (1.0 - t) + bf_r * t);
+                    forge ng = sys.roundi(color.g(dp) * (1.0 - t) + bf_g * t);
+                    forge nb = sys.roundi(color.b(dp) * (1.0 - t) + bf_b * t);
+                    sys.wr32(_spl_art_px, y2 * aw + x2, color.argb(255, nr, ng, nb));
+                    x2++;
+                }
+                y2++;
+            }
+        }
+    }
+
+    vein _splash_stage_text(pct: crystal) -> obsidian {
+        if (pct < 0.22) {
+            return tr("Inicializando motor físico Kubelka-Munk...", "Initializing Kubelka-Munk pigment engine...", "Iniciando motor físico Kubelka-Munk...", "Initialisation du moteur Kubelka-Munk...", "Starte Kubelka-Munk Pigment-Engine...", "Avvio motore fisico Kubelka-Munk...");
+        }
+        if (pct < 0.44) {
+            return tr("Carregando 11 pincéis artísticos & grão de papel...", "Loading 11 artist brushes & paper grain...", "Cargando 11 pinceles y grano de papel...", "Chargement des 11 pinceaux & grain...", "Lade 11 Künstlerpinsel & Papierkorn...", "Caricamento 11 pennelli e grana carta...");
+        }
+        if (pct < 0.66) {
+            return tr("Detectando mesa digitalizadora (" + stylus.backend + ")...", "Detecting stylus hardware (" + stylus.backend + ")...", "Detectando tableta (" + stylus.backend + ")...", "Détection du stylet (" + stylus.backend + ")...", "Erkenne Stift-Hardware (" + stylus.backend + ")...", "Rilevamento stilo (" + stylus.backend + ")...");
+        }
+        if (pct < 0.86) {
+            return tr("Preparando composição plume MT, WebP & fontes CFF2...", "Preparing plume MT compositor, WebP & CFF2...", "Preparando plume MT, WebP y fuentes CFF2...", "Préparation plume MT, WebP & polices CFF2...", "Bereite plume MT, WebP & CFF2 vor...", "Preparazione plume MT, WebP e font CFF2...");
+        }
+        return tr("Estúdio pronto · Abrindo Seadrawing...", "Studio ready · Launching Seadrawing...", "Estudio listo · Abriendo Seadrawing...", "Studio prêt · Ouverture de Seadrawing...", "Studio bereit · Starte Seadrawing...", "Studio pronto · Apertura Seadrawing...");
+    }
+
+    vein _splash_blit_rounded(cv: Canvas, dx0: stone, dy0: stone, aw: stone, ah: stone, rad: stone, round_left: bool, round_right: bool) -> void {
+        if (_spl_art_px == 0 || aw <= 0 || ah <= 0) { return; }
+        forge swap_rb = canvas.rgba_order();
+        forge rr = rad * rad;
+        forge py = 0;
+        while (py < ah) {
+            forge cy = dy0 + py;
+            if (cy >= 0 && cy < cv.height) {
+                forge srow = py * aw;
+                fracture {
+                    forge drow: *u32 = canvas.px_ptr(cv.buffer, cy * cv.width);
+                    forge px = 0;
+                    while (px < aw) {
+                        forge cx = dx0 + px;
+                        if (cx >= 0 && cx < cv.width) {
+                            forge inside = true;
+                            if (rad > 0) {
+                                if (round_left && px < rad && py < rad) {
+                                    forge lx = rad - px; forge ly = rad - py;
+                                    if (lx * lx + ly * ly > rr) { inside = false; }
+                                } else if (round_left && px < rad && py >= ah - rad) {
+                                    forge lx = rad - px; forge ly = py - (ah - 1 - rad);
+                                    if (lx * lx + ly * ly > rr) { inside = false; }
+                                } else if (round_right && px >= aw - rad && py < rad) {
+                                    forge lx = px - (aw - 1 - rad); forge ly = rad - py;
+                                    if (lx * lx + ly * ly > rr) { inside = false; }
+                                } else if (round_right && px >= aw - rad && py >= ah - rad) {
+                                    forge lx = px - (aw - 1 - rad); forge ly = py - (ah - 1 - rad);
+                                    if (lx * lx + ly * ly > rr) { inside = false; }
+                                }
+                            }
+                            if (inside) {
+                                forge dp: *u32 = fault_step(drow, cx);
+                                *dp = (_pack_px(sys.rd32(_spl_art_px, srow + px), swap_rb)) as u32;
+                            }
+                        }
+                        px++;
+                    }
+                }
+            }
+            py++;
+        }
+    }
+
+    vein paint_splash(rx: stone, ry: stone, rw: stone, rh: stone) -> void {
+        forge cv = oal.cv();
+        forge acc = _c_accent();
+        forge acc_fg = _c_accent_fg();
+        forge acc_bg = _c_accent_bg();
+        forge ink = _c_ink();
+        forge mut = _c_muted();
+        forge portrait = (rw < rh) || (rw < oal.dp(680));
+
+        if (!portrait) {
+            // ── Desktop / Tablet Paisagem: Splash Card dividido de estudio ──
+            // Fundo atmosferico azul-noite / violeta suave
+            forge swap_rb = canvas.rgba_order();
+            forge by = 0;
+            while (by < rh) {
+                forge vy = (by * 1.0) / (rh * 1.0);
+                forge br0 = sys.roundi(10.0 + vy * 12.0);
+                forge bg0 = sys.roundi(18.0 + (1.0 - vy) * 26.0);
+                forge bb0 = sys.roundi(34.0 + (1.0 - vy) * 42.0);
+                if (!dark_mode) {
+                    br0 = sys.roundi(20.0 + vy * 18.0);
+                    bg0 = sys.roundi(46.0 + (1.0 - vy) * 58.0);
+                    bb0 = sys.roundi(82.0 + (1.0 - vy) * 86.0);
+                }
+                forge row_c = color.argb(255, br0, bg0, bb0);
+                forge packed = (_pack_px(row_c, swap_rb)) as u32;
+                fracture {
+                    forge drow: *u32 = canvas.px_ptr(cv.buffer, (ry + by) * cv.width);
+                    forge bx = 0;
+                    while (bx < rw) {
+                        forge dp: *u32 = fault_step(drow, rx + bx);
+                        *dp = packed;
+                        bx++;
+                    }
+                }
+                by++;
+            }
+
+            forge cw = sys.mini(rw - oal.dp(96), oal.dp(780));
+            forge ch = sys.mini(rh - oal.dp(96), oal.dp(450));
+            forge cx = rx + (rw - cw) / 2;
+            forge cy = ry + (rh - ch) / 2;
+            forge rad = oal.dp(18);
+            forge lw = (cw * 43) / 100;
+            forge aw = cw - lw;
+
+            // Sombra suave atras do card flutuante
+            raster.fill_round_rect(cv, (cx - oal.dp(4)) as crystal, (cy + oal.dp(10)) as crystal, (cw + oal.dp(8)) as crystal, (ch + oal.dp(6)) as crystal, (rad + oal.dp(4)) as crystal, 526608);
+
+            // Painel esquerdo limpo (branco no claro, obsidiana no escuro)
+            forge panel_bg = 1316646;
+            forge panel_ink = 15922427;
+            forge panel_mut = 9475498;
+            forge panel_div = 2633022;
+            if (!dark_mode) {
+                panel_bg = 16777215;
+                panel_ink = 1316646;
+                panel_mut = 5923438;
+                panel_div = 14804720;
+            }
+            raster.fill_round_rect(cv, cx as crystal, cy as crystal, cw as crystal, ch as crystal, rad as crystal, panel_bg);
+
+            // Painel direito: arte oficial Seadrawing sobre aurora marinha/violeta
+            _splash_ensure_art(aw, ch, false);
+            _splash_blit_rounded(cv, cx + lw, cy, aw, ch, rad, false, true);
+
+            // Etiqueta discreta no canto inferior direito da arte
+            forge badge_t = "OFS - 3.0";
+            forge btw = ttf.width(oal.font_bold(), oal.dp(10), badge_t) + oal.dp(16);
+            forge btx = cx + cw - btw - oal.dp(14);
+            forge bty = cy + ch - oal.dp(34);
+            raster.fill_round_rect(cv, btx as crystal, bty as crystal, btw as crystal, oal.dp(22) as crystal, oal.dp(11) as crystal, 1119518);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), btx, btw, bty + oal.dp(15), badge_t, 15922427);
+
+            // Borda fina ao redor do card inteiro
+            raster.stroke_round_rect(cv, cx as crystal, cy as crystal, cw as crystal, ch as crystal, rad as crystal, 1.4, _c_bar_bd());
+
+            // Conteudo tipografico da coluna esquerda
+            forge pad = oal.dp(28);
+            forge lx = cx + pad;
+            forge ly = cy + pad;
+            forge inner_w = lw - pad * 2;
+
+            // Emblema "Sd" + Seadrawing + pill v0.4.0
+            forge ico = oal.dp(38);
+            raster.fill_round_rect(cv, lx as crystal, ly as crystal, ico as crystal, ico as crystal, oal.dp(10) as crystal, acc);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(17), lx, ico, ly + oal.dp(25), "Sd", acc_fg);
+
+            ttf.draw(cv, oal.font_bold(), oal.dp(22), lx + ico + oal.dp(12), ly + oal.dp(20), "Seadrawing", panel_ink);
+            forge vtag = "v" + APP_VERSION;
+            forge vw = ttf.width(oal.font_bold(), oal.dp(10), vtag) + oal.dp(12);
+            ttf.draw(cv, oal.font(), oal.dp(11), lx + ico + oal.dp(12), ly + oal.dp(36), "Digital Studio", panel_mut);
+            raster.fill_round_rect(cv, (lx + ico + oal.dp(92)) as crystal, (ly + oal.dp(24)) as crystal, vw as crystal, oal.dp(17) as crystal, oal.dp(8) as crystal, acc_bg);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), lx + ico + oal.dp(92), vw, ly + oal.dp(36), vtag, acc);
+
+            // Bloco de creditos & tecnologias (alinhado com o meio da coluna esquerda)
+            forge cy_mid = ly + ico + oal.dp(30);
+            ttf.draw(cv, oal.font_bold(), oal.dp(11), lx, cy_mid, "Artwork · Seadrawing Mascot", panel_ink);
+            ttf.draw(cv, oal.font(), oal.dp(10), lx, cy_mid + oal.dp(18), "© 2026 Samwns · Obsidian Fault Script 3.0", panel_mut);
+            ttf.draw(cv, oal.font(), oal.dp(10), lx, cy_mid + oal.dp(34), tr("Estúdio nativo sem Electron · Linux, Windows & Android", "Native studio without Electron · Linux, Windows & Android", "Estudio nativo · Linux, Windows y Android", "Studio natif · Linux, Windows & Android", "Natives Studio · Linux, Windows & Android", "Studio nativo · Linux, Windows e Android"), panel_mut);
+
+            canvas.fill_rect(cv, lx, cy_mid + oal.dp(50), inner_w, 1, panel_div);
+
+            forge tech_y = cy_mid + oal.dp(68);
+            ttf.draw(cv, oal.font_bold(), oal.dp(10), lx, tech_y, tr("Módulos Integrados", "Built-in Engine Modules", "Módulos Integrados", "Modules Intégrés", "Integrierte Module", "Moduli Integrati"), acc);
+            ttf.draw(cv, oal.font(), oal.dp(10), lx, tech_y + oal.dp(18), "• Kubelka-Munk Pigment & AA Subpixel", panel_mut);
+            ttf.draw(cv, oal.font(), oal.dp(10), lx, tech_y + oal.dp(34), "• plume 4-Thread MT · Lanczos3 · Inpaint", panel_mut);
+            ttf.draw(cv, oal.font(), oal.dp(10), lx, tech_y + oal.dp(50), "• Win32 Ink · XInput2/evdev · Android NDK", panel_mut);
+            ttf.draw(cv, oal.font(), oal.dp(10), lx, tech_y + oal.dp(66), "• WebP VP8L · PSD · ORA · QOI · CFF2 · Emoji", panel_mut);
+
+            // Barra de progresso + etapa ao vivo no rodape da coluna esquerda
+            forge bot_y = cy + ch - oal.dp(68);
+            forge st_txt = ttf.ellipsize(oal.font(), oal.dp(11), _splash_stage_text(splash_pct), inner_w - oal.dp(36));
+            ttf.draw(cv, oal.font(), oal.dp(11), lx, bot_y, st_txt, panel_ink);
+            forge pct_s = sys.itos(sys.clampi(sys.roundi(splash_pct * 100.0), 0, 100)) + "%";
+            forge pw_s = ttf.width(oal.font_bold(), oal.dp(11), pct_s);
+            ttf.draw(cv, oal.font_bold(), oal.dp(11), lx + inner_w - pw_s, bot_y, pct_s, acc);
+
+            forge bar_y = bot_y + oal.dp(10);
+            forge bar_h = oal.dp(7);
+            raster.fill_round_rect(cv, lx as crystal, bar_y as crystal, inner_w as crystal, bar_h as crystal, (bar_h / 2) as crystal, panel_div);
+            forge fill_w = sys.clampi(sys.roundi(inner_w * splash_pct), oal.dp(10), inner_w);
+            raster.fill_round_rect(cv, lx as crystal, bar_y as crystal, fill_w as crystal, bar_h as crystal, (bar_h / 2) as crystal, acc);
+            raster.fill_circle(cv, (lx + fill_w - bar_h / 2) as crystal, (bar_y + bar_h / 2) as crystal, (bar_h / 2 + 1) as crystal, 16102739);
+
+            ttf.draw(cv, oal.font(), oal.dp(10), lx, bar_y + oal.dp(24), tr("Clique ou pressione Esc para entrar", "Click or press Esc to continue", "Haz clic o pulsa Esc para entrar", "Cliquez ou appuyez sur Échap", "Klicken oder Esc zum Überspringen", "Tocca o premi Esc per entrare"), panel_mut);
+        } else {
+            // ── Android Celular / Retrato: Splash full-bleed vertical ──
+            canvas.fill_rect(cv, rx, ry, rw, rh, _c_ws());
+            forge art_h = (rh * 56) / 100;
+            _splash_ensure_art(rw, art_h, true);
+            _splash_blit_rounded(cv, rx, ry, rw, art_h, 0, false, false);
+
+            // Area inferior centrada: Emblema + Nome + Progresso
+            forge by0 = ry + art_h + oal.dp(14);
+            forge ico = oal.dp(46);
+            forge ic_x = rx + (rw - ico) / 2;
+            raster.fill_round_rect(cv, ic_x as crystal, by0 as crystal, ico as crystal, ico as crystal, oal.dp(12) as crystal, acc);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(20), ic_x, ico, by0 + oal.dp(30), "Sd", acc_fg);
+
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(26), rx, rw, by0 + ico + oal.dp(34), "Seadrawing", ink);
+            ttf.draw_centered(cv, oal.font(), oal.dp(12), rx, rw, by0 + ico + oal.dp(54), "Digital Studio · v" + APP_VERSION + " · OFS - 3.0", mut);
+            ttf.draw_centered(cv, oal.font(), oal.dp(11), rx, rw, by0 + ico + oal.dp(74), "Kubelka-Munk · Stylus NDK · WebP · CFF2", acc);
+
+            forge bpad = oal.dp(34);
+            forge bw = rw - bpad * 2;
+            forge bx = rx + bpad;
+            forge bar_y = ry + rh - oal.dp(88);
+            ttf.draw_centered(cv, oal.font(), oal.dp(11), bx, bw, bar_y - oal.dp(10), ttf.ellipsize(oal.font(), oal.dp(11), _splash_stage_text(splash_pct), bw), ink);
+
+            forge bar_h = oal.dp(8);
+            raster.fill_round_rect(cv, bx as crystal, bar_y as crystal, bw as crystal, bar_h as crystal, (bar_h / 2) as crystal, _c_card_hi());
+            forge fill_w = sys.clampi(sys.roundi(bw * splash_pct), oal.dp(12), bw);
+            raster.fill_round_rect(cv, bx as crystal, bar_y as crystal, fill_w as crystal, bar_h as crystal, (bar_h / 2) as crystal, acc);
+            raster.fill_circle(cv, (bx + fill_w - bar_h / 2) as crystal, (bar_y + bar_h / 2) as crystal, (bar_h / 2 + 1) as crystal, 16102739);
+
+            ttf.draw_centered(cv, oal.font(), oal.dp(11), rx, rw, bar_y + oal.dp(32), tr("Toque em qualquer lugar para entrar", "Tap anywhere to continue", "Toca para continuar", "Touchez pour continuer", "Tippen zum Überspringen", "Tocca per entrare"), mut);
+        }
+    }
+
+    vein touch_splash(kind: stone, finger: stone, tx: stone, ty: stone) -> void {
+        if (kind == 2) { skip_splash(); }
     }
 
     // ── internacionalizacao (6 idiomas nativos: PT-BR, EN, ES, FR, DE, IT) ──
@@ -890,7 +1819,7 @@ namespace sd {
         if (!mixer_active() && presets.active != mk) { prev_brush_preset = presets.active; }
         tool = T_BRUSH;
         opacity = presets.apply(mk);
-        oal.toast("Mistura (SAI): mistura cores sem borrar tudo");
+        oal.toast("Pincel Mistura: mistura cores sem borrar tudo");
         if (oal.screen == S_FERRAMENTAS) { oal.back(); }
         oal.redraw();
     }
@@ -1387,13 +2316,30 @@ namespace sd {
             presets.load_defaults();
             opacity = presets.apply(0);
         }
+        // Carrega pinceis personalizados salvos na pasta de projetos
+        _load_custom_brushes();
         _gallery_load();
         forge auto = ofs_getenv("SEADRAWING_AUTO");
         if (auto != null && sys.len(auto) > 0) {
             if (sys.eq(auto, "lang_en")) { lang = 1; }
             else if (sys.eq(auto, "lang_es")) { lang = 2; }
             else if (sys.eq(auto, "lang_fr")) { lang = 3; }
-            else if (sys.eq(auto, "config")) { oal.go(S_CONFIG); }
+            else if (sys.eq(auto, "config")) { cfg_tab = 0; oal.go(S_CONFIG); }
+            else if (sys.eq(auto, "changelogs")) { cfg_tab = 1; oal.go(S_CONFIG); }
+            else if (sys.eq(auto, "marcos")) { cfg_tab = 2; oal.go(S_CONFIG); }
+            else if (sys.eq(auto, "home_changelogs")) { desk_home_nav = 2; }
+            else if (sys.eq(auto, "home_marcos")) { desk_home_nav = 3; }
+            else if (sys.eq(auto, "pinceis")) { preview_preset_idx = 7; oal.go(S_PINCEIS); }
+            else if (sys.eq(auto, "splash") || sys.eq(auto, "splash_light")) {
+                if (sys.eq(auto, "splash_light")) { dark_mode = false; _apply_theme(); }
+                splash_freeze = true;
+                splash_done = false;
+                splash_pct = 0.68;
+                splash_t0 = sys.now_ms();
+                oal.screen = S_SPLASH;
+                oal.scroll = 0;
+                oal._tr_on = false;
+            }
             else if (sys.eq(auto, "demo_tl")) {
                 _dev_create_tl_demo();
                 _start_replay_mode();
@@ -1484,6 +2430,16 @@ namespace sd {
                 open_obra(0);
                 export_timelapse();
             }
+        } else {
+            // Abertura normal: inicia na Splash Screen animada (PC & Android)
+            splash_t0 = sys.now_ms();
+            splash_pct = 0.0;
+            splash_done = false;
+            splash_freeze = false;
+            oal.screen = S_SPLASH;
+            oal.scroll = 0;
+            oal._tr_on = false;
+            oal.set_animating(true);
         }
         oal.refresh();
     }
@@ -1604,7 +2560,7 @@ namespace sd {
         }
     }
 
-    // ── cache de miniaturas PNG para a Tela Inicial Desktop (estilo Photoshop) ──
+    // ── cache de miniaturas PNG para a Tela Inicial Desktop ──────────────
     vein _thumb_invalidate(path: obsidian) -> void {
         forge i = 0;
         while (i < ofs_array_len(_th_path)) {
@@ -1677,7 +2633,7 @@ namespace sd {
         }
     }
 
-    // ── Tela Inicial Desktop (PC APENAS: inspirada no Photoshop + identidade Seadrawing!) ──
+    // ── Tela Inicial Desktop (Welcome Hub Seadrawing) ────────────────────
     forge _dh_w: stone = 1200;
     forge _dh_h: stone = 800;
 
@@ -1688,7 +2644,6 @@ namespace sd {
     vein paint_desk_home(rx: stone, ry: stone, rw: stone, rh: stone) -> void {
         _dh_w = rw;
         _dh_h = rh;
-        oal.set_animating(true);
         forge cv = oal.cv();
         forge bg_main = _c_ws();
         forge bg_side = _c_bar();
@@ -1705,7 +2660,7 @@ namespace sd {
 
         canvas.fill_rect(cv, rx, ry, rw, rh, bg_main);
 
-        // 1. Barra superior frameless integrada (estilo Photoshop Desktop + Seadrawing)
+        // 1. Barra superior frameless integrada Seadrawing
         forge tbh = oal.dp(40);
         canvas.fill_rect(cv, rx, ry, rw, tbh, bg_side);
         canvas.fill_rect(cv, rx, ry + tbh - 1, rw, 1, bd);
@@ -1718,18 +2673,18 @@ namespace sd {
         ttf.draw_centered(cv, oal.font_bold(), oal.dp(12), bx0, bsz, by0 + oal.dp(16), "Sd", acc_fg);
         ttf.draw(cv, oal.font_bold(), oal.dp(14), bx0 + bsz + oal.dp(10), ry + oal.dp(25), "Seadrawing", ink);
 
-        // Menus horizontais compactos no topo (estilo Photoshop)
-        forge m_lbls: Array<obsidian> = [lbl_home(), lbl_new_canvas(), tr("Galeria", "Gallery", "Galería", "Galerie", "Galerie", "Galleria"), tr("Abrir", "Open", "Abrir", "Ouvrir", "Öffnen", "Apri"), lbl_settings()];
+        // Menus horizontais compactos no topo
+        forge m_lbls: Array<obsidian> = [lbl_home(), lbl_new_canvas(), tr("Galeria", "Gallery", "Galería", "Galerie", "Galerie", "Galleria"), tr("Abrir", "Open", "Abrir", "Ouvrir", "Öffnen", "Apri"), lbl_changelogs(), lbl_settings()];
         forge mx0 = rx + oal.dp(156);
         forge mi = 0;
-        while (mi < 5) {
+        while (mi < 6) {
             forge mw = ttf.width(oal.font(), oal.dp(12), m_lbls[mi]) + oal.dp(18);
             forge hov = _dh_in(mx, my, mx0 - rx, oal.dp(6), mw, tbh - oal.dp(12));
             if (hov) {
                 raster.fill_round_rect(cv, mx0 as crystal, (ry + oal.dp(7)) as crystal, mw as crystal, (tbh - oal.dp(14)) as crystal, oal.dp(7) as crystal, bg_hi);
             }
             forge mc = mut;
-            if (mi == 0 || hov) { mc = ink; }
+            if ((mi == 0 && desk_home_nav == 0) || (mi == 2 && desk_home_nav == 1) || (mi == 4 && desk_home_nav == 2) || hov) { mc = ink; }
             ttf.draw_centered(cv, oal.font(), oal.dp(12), mx0, mw, ry + oal.dp(24), m_lbls[mi], mc);
             mx0 = mx0 + mw + oal.dp(4);
             mi++;
@@ -1773,19 +2728,19 @@ namespace sd {
         if (x_hov) { x_col = 16777215; }
         _draw_ic(cv, "close", wx_x, wy0, wbw, wbh, oal.dp(14), x_col);
 
-        // 2. Barra lateral esquerda (estilo Photoshop Welcome Hub!)
+        // 2. Barra lateral esquerda (Welcome Hub)
         forge sw = oal.dp(220);
         canvas.fill_rect(cv, rx, ry + tbh, sw, rh - tbh, bg_side);
         canvas.fill_rect(cv, rx + sw - 1, ry + tbh, 1, rh - tbh, bd);
 
         forge ny = ry + tbh + oal.dp(18);
         forge nh = oal.dp(36);
-        forge n_lbls: Array<obsidian> = [lbl_home(), lbl_gallery() + " (" + sys.itos(obras_count()) + ")", lbl_settings()];
-        forge n_svgs: Array<stone> = [2, 4, 1];
+        forge n_lbls: Array<obsidian> = [lbl_home(), lbl_gallery() + " (" + sys.itos(obras_count()) + ")", lbl_changelogs() + " · v" + APP_VERSION, lbl_milestones_support(), lbl_settings()];
+        forge n_svgs: Array<stone> = [2, 4, 0, 0, 1];
         forge ni = 0;
-        while (ni < 3) {
+        while (ni < 5) {
             forge iy = ny + ni * (nh + oal.dp(4));
-            forge active_n = (ni == 0 && desk_home_nav == 0) || (ni == 1 && desk_home_nav == 1);
+            forge active_n = (ni == 0 && desk_home_nav == 0) || (ni == 1 && desk_home_nav == 1) || (ni == 2 && desk_home_nav == 2) || (ni == 3 && desk_home_nav == 3);
             forge hov_n = _dh_in(mx, my, oal.dp(12), iy - ry, sw - oal.dp(24), nh);
             if (active_n) {
                 raster.fill_round_rect(cv, (rx + oal.dp(12)) as crystal, iy as crystal, (sw - oal.dp(24)) as crystal, nh as crystal, oal.dp(10) as crystal, acc_bg);
@@ -1795,13 +2750,19 @@ namespace sd {
             }
             forge nc = mut;
             if (active_n) { nc = acc; } else if (hov_n) { nc = ink; }
-            _draw_svg(cv, n_svgs[ni], rx + oal.dp(20), iy, oal.dp(22), nh, oal.dp(16), nc);
+            if (ni == 2) {
+                _draw_ic(cv, "star", rx + oal.dp(20), iy, oal.dp(22), nh, oal.dp(16), nc);
+            } else if (ni == 3) {
+                _draw_ic(cv, "check", rx + oal.dp(20), iy, oal.dp(22), nh, oal.dp(16), nc);
+            } else {
+                _draw_svg(cv, n_svgs[ni], rx + oal.dp(20), iy, oal.dp(22), nh, oal.dp(16), nc);
+            }
             ttf.draw(cv, oal.font_bold(), oal.dp(13), rx + oal.dp(48), iy + oal.dp(23), ttf.ellipsize(oal.font_bold(), oal.dp(13), n_lbls[ni], sw - oal.dp(62)), nc);
             ni++;
         }
 
         // Secao "SEU ESTUDIO" + botoes pilula iconicos (Criar Novo / Abrir Arquivo / Continuar)
-        forge sy_sec = ny + 3 * (nh + oal.dp(4)) + oal.dp(18);
+        forge sy_sec = ny + 5 * (nh + oal.dp(4)) + oal.dp(18);
         canvas.fill_rect(cv, rx + oal.dp(16), sy_sec - oal.dp(10), sw - oal.dp(32), 1, bd);
         ttf.draw(cv, oal.font_bold(), oal.dp(10), rx + oal.dp(20), sy_sec + oal.dp(6), tr("SEU ESTÚDIO", "YOUR STUDIO", "TU ESTUDIO", "VOTRE STUDIO", "DEIN STUDIO", "IL TUO STUDIO"), mut);
 
@@ -1817,7 +2778,7 @@ namespace sd {
         _draw_svg(cv, 3, pb_x + oal.dp(14), pb1_y, oal.dp(20), pb_h, oal.dp(16), acc_fg);
         ttf.draw(cv, oal.font_bold(), oal.dp(13), pb_x + oal.dp(42), pb1_y + oal.dp(25), tr("Criar Novo", "Create New", "Crear Nuevo", "Créer", "Neu erstellen", "Crea Nuovo"), acc_fg);
 
-        // Botao Pilula 2: "Abrir Arquivo" (borda limpa estilo Photoshop!)
+        // Botao Pilula 2: "Abrir Arquivo"
         forge h_ab = _dh_in(mx, my, pb_x - rx, pb2_y - ry, pb_w, pb_h);
         forge ab_bg = bg_side;
         if (h_ab) { ab_bg = bg_hi; }
@@ -1840,10 +2801,111 @@ namespace sd {
         // Rodape sutil da sidebar
         ttf.draw(cv, oal.font(), oal.dp(11), rx + oal.dp(20), ry + rh - oal.dp(18), "Seadrawing v" + APP_VERSION + " · " + lang_name(lang), mut);
 
-        // 3. Area principal a direita (Hero dividido + Grade de Recentes estilo Photoshop!)
+        // 3. Area principal a direita (Hero dividido + Grade de Recentes)
         forge cx = rx + sw + oal.dp(28);
         forge cw = rw - sw - oal.dp(56);
         forge cy = ry + tbh + oal.dp(22);
+
+        // Aba Changelogs integrada direto no Welcome Hub Desktop!
+        if (desk_home_nav == 2) {
+            ttf.draw(cv, oal.font_bold(), oal.dp(18), cx, cy + oal.dp(16), lbl_cl_header(), ink);
+            ttf.draw(cv, oal.font(), oal.dp(12), cx, cy + oal.dp(36), tr("Acompanhe todas as novidades, melhorias e correções de cada versão do Seadrawing.", "Track every feature, improvement and fix across Seadrawing releases.", "Consulta novedades y mejoras de cada versión de Seadrawing.", "Suivez les nouveautés et améliorations de chaque version.", "Verfolge alle Neuerungen und Verbesserungen jeder Version.", "Segui tutte le novità e i miglioramenti di ogni versione."), mut);
+
+            // Seletor de versoes (pilulas clicaveis) + botoes externos a direita
+            forge py_tab = cy + oal.dp(54);
+            forge ph_tab = oal.dp(32);
+            forge vers: Array<obsidian> = ["v0.4.1", "v0.4.0", "v0.3.4", "v0.3.0", "v0.2.0", "v0.1.0"];
+            forge px_tab = cx;
+            forge vi = 0;
+            while (vi < 6) {
+                forge vw_t = oal.dp(68);
+                forge sel_v = (cl_ver == vi);
+                forge hov_v = _dh_in(mx, my, px_tab - rx, py_tab - ry, vw_t, ph_tab);
+                forge vbg = bg_card;
+                forge vfg = mut;
+                if (sel_v) { vbg = acc; vfg = acc_fg; }
+                else if (hov_v) { vbg = bg_hi; vfg = ink; }
+                raster.fill_round_rect(cv, px_tab as crystal, py_tab as crystal, vw_t as crystal, ph_tab as crystal, oal.dp(16) as crystal, vbg);
+                if (!sel_v) { raster.stroke_round_rect(cv, px_tab as crystal, py_tab as crystal, vw_t as crystal, ph_tab as crystal, oal.dp(16) as crystal, 1.0, bd); }
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), px_tab, vw_t, py_tab + oal.dp(21), vers[vi], vfg);
+                px_tab = px_tab + vw_t + oal.dp(6);
+                vi++;
+            }
+
+            // Botoes a direita: [Site Oficial] [GitHub Releases] [Splash]
+            forge b_spl_w = oal.dp(116);
+            forge b_rel_w = oal.dp(132);
+            forge b_sit_w = oal.dp(118);
+            forge b_spl_x = cx + cw - b_spl_w;
+            forge b_rel_x = b_spl_x - b_rel_w - oal.dp(8);
+            forge b_sit_x = b_rel_x - b_sit_w - oal.dp(8);
+            if (b_sit_x > px_tab + oal.dp(8)) {
+                raster.fill_round_rect(cv, b_sit_x as crystal, py_tab as crystal, b_sit_w as crystal, ph_tab as crystal, oal.dp(16) as crystal, acc_bg);
+                raster.stroke_round_rect(cv, b_sit_x as crystal, py_tab as crystal, b_sit_w as crystal, ph_tab as crystal, oal.dp(16) as crystal, 1.1, acc);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), b_sit_x, b_sit_w, py_tab + oal.dp(20), lbl_open_site(), acc);
+
+                raster.fill_round_rect(cv, b_rel_x as crystal, py_tab as crystal, b_rel_w as crystal, ph_tab as crystal, oal.dp(16) as crystal, bg_card);
+                raster.stroke_round_rect(cv, b_rel_x as crystal, py_tab as crystal, b_rel_w as crystal, ph_tab as crystal, oal.dp(16) as crystal, 1.1, bd);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), b_rel_x, b_rel_w, py_tab + oal.dp(20), lbl_open_releases(), ink);
+
+                raster.fill_round_rect(cv, b_spl_x as crystal, py_tab as crystal, b_spl_w as crystal, ph_tab as crystal, oal.dp(16) as crystal, bg_card);
+                raster.stroke_round_rect(cv, b_spl_x as crystal, py_tab as crystal, b_spl_w as crystal, ph_tab as crystal, oal.dp(16) as crystal, 1.1, bd);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), b_spl_x, b_spl_w, py_tab + oal.dp(20), "▶ Splash", ink);
+            }
+
+            forge card_y = py_tab + ph_tab + oal.dp(16);
+            forge card_h = (ry + rh) - card_y - oal.dp(22);
+            if (card_h > oal.dp(160)) {
+                _draw_changelog_body(cv, cx, card_y, cw, card_h, cl_ver);
+            }
+            return;
+        }
+
+        // Aba Marcos & Apoie integrada no Welcome Hub Desktop!
+        if (desk_home_nav == 3) {
+            ttf.draw(cv, oal.font_bold(), oal.dp(18), cx, cy + oal.dp(16), lbl_milestones_title(), ink);
+            ttf.draw(cv, oal.font(), oal.dp(12), cx, cy + oal.dp(36), tr("Acompanhe a jornada de evolução do Seadrawing e apoie o desenvolvimento independente.", "Follow Seadrawing's milestone journey and support independent development.", "Sigue los hitos de Seadrawing y apoya el desarrollo independiente.", "Suivez les jalons de Seadrawing et soutenez le développement indépendant.", "Verfolge die Meilensteine von Seadrawing und unterstütze die Entwicklung.", "Segui i traguardi di Seadrawing e sostieni lo sviluppo indipendente."), mut);
+
+            forge rm_y = cy + oal.dp(52);
+            forge rm_h = oal.dp(224);
+            _draw_roadmap_card(cv, cx, rm_y, cw, rm_h);
+
+            // Card Apoie abaixo da Jornada de Marcos (com icones e links clicaveis!)
+            forge sp_y = rm_y + rm_h + oal.dp(18);
+            forge sp_h = oal.dp(208);
+            raster.fill_round_rect(cv, cx as crystal, sp_y as crystal, cw as crystal, sp_h as crystal, oal.dp(16) as crystal, bg_card);
+            raster.stroke_round_rect(cv, cx as crystal, sp_y as crystal, cw as crystal, sp_h as crystal, oal.dp(16) as crystal, 1.2, bd);
+
+            ttf.draw(cv, oal.font_bold(), oal.dp(16), cx + oal.dp(22), sp_y + oal.dp(30), lbl_support_title(), ink);
+            ttf.draw(cv, oal.font(), oal.dp(12), cx + oal.dp(22), sp_y + oal.dp(52), ttf.ellipsize(oal.font(), oal.dp(12), lbl_support_desc(), cw - oal.dp(44)), mut);
+
+            forge s_gap = oal.dp(14);
+            forge s_w = (cw - oal.dp(44) - s_gap * 2) / 3;
+            forge s_h = oal.dp(102);
+            forge s_y = sp_y + oal.dp(74);
+            forge s_names: Array<obsidian> = ["LivePix", "Ko-fi", "Patreon"];
+            forge s_urls: Array<obsidian> = ["livepix.gg/samnws", "ko-fi.com/samwns", "patreon.com/cw/Samwns"];
+            forge s_desc: Array<obsidian> = [tr("Apoio rápido via Pix", "Quick support via Pix", "Apoyo rápido Pix", "Soutien Pix", "Pix Unterstützung", "Supporto Pix"), tr("Pague um café ao dev", "Buy the dev a coffee", "Invita un café", "Offrir un café", "Spendiere einen Kaffee", "Offri un caffè"), tr("Apoio mensal contínuo", "Monthly membership", "Apoyo mensual", "Soutien mensuel", "Monatliche Unterstützung", "Supporto mensile")];
+            forge s_cols: Array<stone> = [acc, 16102739, 4054148];
+            forge si = 0;
+            while (si < 3) {
+                forge sx = cx + oal.dp(22) + si * (s_w + s_gap);
+                forge hov_s = _dh_in(mx, my, sx - rx, s_y - ry, s_w, s_h);
+                forge sbg = bg_hi;
+                if (hov_s) { sbg = acc_bg; }
+                forge sbd = bd;
+                if (hov_s || si == 0) { sbd = s_cols[si]; }
+                raster.fill_round_rect(cv, sx as crystal, s_y as crystal, s_w as crystal, s_h as crystal, oal.dp(14) as crystal, sbg);
+                raster.stroke_round_rect(cv, sx as crystal, s_y as crystal, s_w as crystal, s_h as crystal, oal.dp(14) as crystal, 1.3, sbd);
+                raster.fill_circle(cv, (sx + oal.dp(26)) as crystal, (s_y + oal.dp(28)) as crystal, oal.dp(13) as crystal, s_cols[si]);
+                _draw_ic(cv, "star", sx + oal.dp(13), s_y + oal.dp(15), oal.dp(26), oal.dp(26), oal.dp(14), 1185055);
+                ttf.draw(cv, oal.font_bold(), oal.dp(14), sx + oal.dp(48), s_y + oal.dp(33), s_names[si], ink);
+                ttf.draw(cv, oal.font(), oal.dp(11), sx + oal.dp(16), s_y + oal.dp(62), s_desc[si], mut);
+                ttf.draw(cv, oal.font_bold(), oal.dp(11), sx + oal.dp(16), s_y + oal.dp(84), s_urls[si] + " ↗", s_cols[si]);
+                si++;
+            }
+            return;
+        }
 
         // Hero Card dividido (apenas na aba Inicio)
         forge grid_top = cy;
@@ -1966,7 +3028,7 @@ namespace sd {
             grid_top = hy + hh + oal.dp(26);
         }
 
-        // Secao Recentes (Grade de Miniaturas estilo Photoshop!)
+        // Secao Recentes (Grade de Miniaturas)
         forge sec_lbl = tr("Recentes", "Recent", "Recientes", "Récents", "Zuletzt", "Recenti");
         if (desk_home_nav == 1) { sec_lbl = lbl_gallery() + " · " + sys.itos(obras_count()); }
         ttf.draw(cv, oal.font_bold(), oal.dp(15), cx, grid_top + oal.dp(14), sec_lbl, ink);
@@ -2000,7 +3062,7 @@ namespace sd {
             raster.fill_round_rect(cv, kx as crystal, ky as crystal, card_w as crystal, card_h as crystal, oal.dp(12) as crystal, bg_card);
             raster.stroke_round_rect(cv, kx as crystal, ky as crystal, card_w as crystal, card_h as crystal, oal.dp(12) as crystal, 1.4, cbd);
 
-            // Caixa escura de previa proporcional (estilo Photoshop)
+            // Caixa escura de previa proporcional
             forge prev_h = oal.dp(138);
             forge px0 = kx + oal.dp(8);
             forge py0 = ky + oal.dp(8);
@@ -2046,7 +3108,7 @@ namespace sd {
         forge rw = _dh_w;
         forge rh = _dh_h;
         forge tbh = oal.dp(40);
-        forge m_lbls_top: Array<obsidian> = [lbl_home(), lbl_new_canvas(), tr("Galeria", "Gallery", "Galería", "Galerie", "Galerie", "Galleria"), tr("Abrir", "Open", "Abrir", "Ouvrir", "Öffnen", "Apri"), lbl_settings()];
+        forge m_lbls_top: Array<obsidian> = [lbl_home(), lbl_new_canvas(), tr("Galeria", "Gallery", "Galería", "Galerie", "Galerie", "Galleria"), tr("Abrir", "Open", "Abrir", "Ouvrir", "Öffnen", "Apri"), lbl_changelogs(), lbl_settings()];
         // No clique (kind == 0): apenas arrasta janela frameless se tocar espaco vazio da barra superior
         if (kind == 0) {
             if (ty < tbh && oal.window_frameless()) {
@@ -2054,7 +3116,7 @@ namespace sd {
                 forge wx_thm0 = rw - oal.dp(10) - wbw0 * 5 - oal.dp(22);
                 forge mx_end = oal.dp(156);
                 forge mi0 = 0;
-                while (mi0 < 5) {
+                while (mi0 < 6) {
                     mx_end = mx_end + ttf.width(oal.font(), oal.dp(12), m_lbls_top[mi0]) + oal.dp(22);
                     mi0++;
                 }
@@ -2078,19 +3140,20 @@ namespace sd {
             if (tx >= wx_x) { oal.quit(); return; }
             if (tx >= wx_m) { oal.window_maximize(); return; }
             if (tx >= wx_n) { oal.window_minimize(); return; }
-            if (tx >= wx_cfg) { oal.go(S_CONFIG); return; }
+            if (tx >= wx_cfg) { cfg_tab = 0; oal.go(S_CONFIG); return; }
             if (tx >= wx_thm) { toggle_theme(); return; }
 
             forge mx0 = oal.dp(156);
             forge mi = 0;
-            while (mi < 5) {
+            while (mi < 6) {
                 forge mw = ttf.width(oal.font(), oal.dp(12), m_lbls_top[mi]) + oal.dp(18);
                 if (tx >= mx0 && tx < mx0 + mw) {
                     if (mi == 0) { desk_home_nav = 0; oal.redraw(); }
                     else if (mi == 1) { oal.go(S_NOVO); }
                     else if (mi == 2) { desk_home_nav = 1; oal.redraw(); }
                     else if (mi == 3) { open_file_dialog(); }
-                    else { oal.go(S_CONFIG); }
+                    else if (mi == 4) { desk_home_nav = 2; oal.redraw(); }
+                    else { cfg_tab = 0; oal.go(S_CONFIG); }
                     return;
                 }
                 mx0 = mx0 + mw + oal.dp(4);
@@ -2105,17 +3168,19 @@ namespace sd {
             forge ny = tbh + oal.dp(18);
             forge nh = oal.dp(36);
             forge ni = 0;
-            while (ni < 3) {
+            while (ni < 5) {
                 forge iy = ny + ni * (nh + oal.dp(4));
                 if (ty >= iy && ty <= iy + nh) {
                     if (ni == 0) { desk_home_nav = 0; oal.redraw(); }
                     else if (ni == 1) { desk_home_nav = 1; oal.redraw(); }
-                    else { oal.go(S_CONFIG); }
+                    else if (ni == 2) { desk_home_nav = 2; oal.redraw(); }
+                    else if (ni == 3) { desk_home_nav = 3; oal.redraw(); }
+                    else { cfg_tab = 0; oal.go(S_CONFIG); }
                     return;
                 }
                 ni++;
             }
-            forge sy_sec = ny + 3 * (nh + oal.dp(4)) + oal.dp(18);
+            forge sy_sec = ny + 5 * (nh + oal.dp(4)) + oal.dp(18);
             forge pb_h = oal.dp(40);
             forge pb1_y = sy_sec + oal.dp(20);
             forge pb2_y = pb1_y + pb_h + oal.dp(10);
@@ -2131,6 +3196,59 @@ namespace sd {
         forge cw = rw - sw - oal.dp(56);
         forge cy = tbh + oal.dp(22);
         forge grid_top = cy;
+
+        if (desk_home_nav == 2) {
+            forge py_tab = cy + oal.dp(54);
+            forge ph_tab = oal.dp(32);
+            if (ty >= py_tab - oal.dp(4) && ty <= py_tab + ph_tab + oal.dp(4)) {
+                forge px_tab = cx;
+                forge vi = 0;
+                while (vi < 6) {
+                    forge vw_t = oal.dp(68);
+                    if (tx >= px_tab && tx <= px_tab + vw_t) {
+                        cl_ver = vi;
+                        oal.redraw();
+                        return;
+                    }
+                    px_tab = px_tab + vw_t + oal.dp(6);
+                    vi++;
+                }
+                forge b_spl_w = oal.dp(116);
+                forge b_rel_w = oal.dp(132);
+                forge b_sit_w = oal.dp(118);
+                forge b_spl_x = cx + cw - b_spl_w;
+                forge b_rel_x = b_spl_x - b_rel_w - oal.dp(8);
+                forge b_sit_x = b_rel_x - b_sit_w - oal.dp(8);
+                if (tx >= b_spl_x && tx <= b_spl_x + b_spl_w) { replay_splash(); return; }
+                if (tx >= b_rel_x && tx <= b_rel_x + b_rel_w) { open_releases(); return; }
+                if (tx >= b_sit_x && tx <= b_sit_x + b_sit_w) { open_website(); return; }
+            }
+            return;
+        }
+
+        if (desk_home_nav == 3) {
+            forge rm_y = cy + oal.dp(52);
+            forge rm_h = oal.dp(224);
+            forge sp_y = rm_y + rm_h + oal.dp(18);
+            forge s_y = sp_y + oal.dp(74);
+            forge s_h = oal.dp(102);
+            if (ty >= s_y && ty <= s_y + s_h) {
+                forge s_gap = oal.dp(14);
+                forge s_w = (cw - oal.dp(44) - s_gap * 2) / 3;
+                forge si = 0;
+                while (si < 3) {
+                    forge sx = cx + oal.dp(22) + si * (s_w + s_gap);
+                    if (tx >= sx && tx <= sx + s_w) {
+                        if (si == 0) { open_livepix(); }
+                        else if (si == 1) { open_kofi(); }
+                        else { open_patreon(); }
+                        return;
+                    }
+                    si++;
+                }
+            }
+            return;
+        }
 
         if (desk_home_nav == 0) {
             forge hy = cy + oal.dp(26);
@@ -2222,6 +3340,10 @@ namespace sd {
     }
 
     vein on_back() -> void {
+        if (oal.screen == S_SPLASH) {
+            skip_splash();
+            return;
+        }
         if (pop != 0) {
             close_pop();
             return;
@@ -2614,11 +3736,11 @@ namespace sd {
     }
 
     vein open_file_dialog() -> void {
-        forge p = oal.open_file("Abrir no Seadrawing", "*.sdraw *.ora *.shard *.psd *.png *.jpg *.jpeg *.bmp *.gif");
+        forge p = oal.open_file("Abrir no Seadrawing", "*.sdraw *.ora *.psd *.clip *.png *.jpg *.jpeg *.webp *.gif *.bmp *.tga *.qoi *.tif *.tiff *.ppm *.ico");
         if (sys.len(p) > 0) {
             open_external(p);
         } else if (oal.mobile_ui) {
-            oal.toast("Seus arquivos .sdraw ficam em " + data_dir + "/projects");
+            oal.toast("Pasta de projetos: " + proj_dir);
         }
     }
 
@@ -3093,9 +4215,125 @@ namespace sd {
         oal.refresh();
     }
 
-    // ── pincéis (presets + sliders + prévia ao vivo) ─────────────────────
+    // ── pincéis (presets + sliders + prévia ao vivo + personalizados v0.4.1) ──
     vein brush_tab_is(t: stone) -> bool { return brush_tab == t; }
     vein set_brush_tab(t: stone) -> void { brush_tab = t; oal.refresh(); }
+    vein go_custom_brush_tab() -> void { brush_tab = 2; oal.refresh(); }
+    vein lbl_presets_tab() -> obsidian { return "Presets (" + sys.itos(presets.count()) + ")"; }
+    vein has_brush_preview() -> bool { return preview_preset_idx >= 0 && preview_preset_idx < presets.count(); }
+    vein lbl_confirm_brush() -> obsidian {
+        if (has_brush_preview()) {
+            return tr("Usar: ", "Use: ", "Usar: ", "Utiliser : ", "Nutzen: ", "Usa: ") + presets.P_name[preview_preset_idx];
+        }
+        return tr("Confirmar Pincel", "Confirm Brush", "Confirmar Pincel", "Confirmer", "Bestätigen", "Conferma");
+    }
+    vein preview_brush_desc() -> obsidian {
+        if (has_brush_preview()) {
+            return tr("[PRÉVIA · Segure para aplicar] ", "[PREVIEW · Hold to apply] ", "[VISTA PREVIA · Mantén] ", "[APERÇU · Maintenir] ", "[VORSCHAU · Halten] ", "[ANTEPRIMA · Tieni] ") + presets.desc_of(preview_preset_idx);
+        }
+        if (oal.mobile_ui) {
+            return presets.desc_of(presets.active) + tr(" · Toque para prévia, segure para usar", " · Tap to preview, hold to apply", " · Toca para previa, mantén para usar", " · Touchez pour aperçu, maintenez", " · Tippen = Vorschau, Halten = Aktiv", " · Tocca = anteprima, tieni = applica");
+        }
+        return active_brush_desc();
+    }
+    vein brushes_dir_label() -> obsidian { return tr("Pasta de pincéis: ", "Brushes folder: ", "Carpeta de pinceles: ", "Dossier pinceaux : ", "Pinselordner: ", "Cartella pennelli: ") + data_dir + "/brushes"; }
+    vein set_custom_brush_name(v: obsidian) -> void { custom_brush_name = v; }
+
+    vein _slug_brush(s: obsidian) -> obsidian {
+        forge out = "";
+        forge i = 0;
+        forge n = sys.len(s);
+        while (i < n) {
+            forge c = sys.ch(s, i);
+            if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) { out = out + sys.sub(s, i, 1); }
+            else if (c >= 65 && c <= 90) { out = out + sys.sub(s, i, 1); }
+            else if (c == 32 || c == 45 || c == 95) { out = out + "_"; }
+            i++;
+        }
+        if (sys.len(out) == 0) { return "pincel_" + sys.itos(sys.now_ms()); }
+        return out;
+    }
+
+    vein _load_custom_brushes() -> void {
+        if (_custom_brushes_loaded) { return; }
+        _custom_brushes_loaded = true;
+        forge bdir = data_dir + "/brushes";
+        _mkdir_p(bdir);
+        forge idx_txt = sys.read_text(bdir + "/index.txt");
+        if (sys.len(idx_txt) == 0) { return; }
+        forge n = sys.len(idx_txt);
+        forge i = 0;
+        while (i < n) {
+            forge j = i;
+            while (j < n && sys.ch(idx_txt, j) != 10 && sys.ch(idx_txt, j) != 13) { j++; }
+            if (j > i) {
+                forge fp = sys.sub(idx_txt, i, j - i);
+                if (sys.exists(fp)) { presets.import_json(fp); }
+            }
+            i = j + 1;
+        }
+    }
+
+    vein _register_custom_brush_path(fp: obsidian) -> void {
+        forge idx_p = data_dir + "/brushes/index.txt";
+        forge cur = sys.read_text(idx_p);
+        if (!ofs_str_contains(cur, fp + "\n")) {
+            sys.write_text(idx_p, cur + fp + "\n");
+        }
+    }
+
+    vein export_custom_brush() -> void {
+        forge nm = custom_brush_name;
+        if (sys.len(nm) == 0) { nm = "Pincel " + sys.itos(presets.count() + 1); }
+        forge k = presets.save_current_as(nm, opacity);
+        _mkdir_p(data_dir + "/brushes");
+        forge dst = data_dir + "/brushes/" + _slug_brush(nm) + ".sbrush";
+        if (!oal.mobile_ui) {
+            forge chosen = oal.save_file("Exportar Pincel (.sbrush)", _slug_brush(nm) + ".sbrush", "*.sbrush");
+            if (sys.len(chosen) > 0) { dst = chosen; }
+        }
+        if (presets.export_file(k, dst)) {
+            _register_custom_brush_path(dst);
+            oal.toast(tr("Pincel salvo: ", "Brush saved: ", "Pincel guardado: ", "Pinceau enregistré : ", "Pinsel gespeichert: ", "Pennello salvato: ") + dst);
+            oal.refresh();
+        } else {
+            oal.toast(tr("Erro ao salvar pincel", "Failed to save brush", "Error al guardar pincel", "Erreur d'enregistrement", "Fehler beim Speichern", "Errore salvataggio"));
+        }
+    }
+
+    vein import_custom_brush() -> void {
+        forge p = oal.open_file("Importar Pincel (.sbrush / .gbr / .png)", "*.sbrush *.gbr *.png *.jpg *.jpeg *.webp");
+        if (sys.len(p) == 0) {
+            if (oal.mobile_ui) {
+                reload_custom_brushes();
+                oal.toast(tr("Coloque arquivos .sbrush em ", "Place .sbrush files in ", "Coloca .sbrush en ", "Placez vos .sbrush dans ", "Lege .sbrush ab in ", "Metti .sbrush in ") + data_dir + "/brushes");
+            }
+            return;
+        }
+        forge k = -1;
+        if (sys.ends_with(p, ".sbrush") || sys.ends_with(p, ".json")) {
+            k = presets.import_json(p);
+            if (k >= 0) { _register_custom_brush_path(p); }
+        } else if (sys.ends_with(p, ".gbr")) {
+            k = presets.import_gbr(p);
+        } else {
+            k = presets.import_image_stamp(p);
+        }
+        if (k >= 0) {
+            apply_preset(k);
+            oal.toast(tr("Pincel importado: ", "Brush imported: ", "Pincel importado: ", "Pinceau importé : ", "Pinsel importiert: ", "Pennello importato: ") + presets.P_name[k]);
+            oal.refresh();
+        } else {
+            oal.toast(tr("Não foi possível importar o pincel", "Could not import brush", "No se pudo importar", "Import impossible", "Import fehlgeschlagen", "Importazione fallita"));
+        }
+    }
+
+    vein reload_custom_brushes() -> void {
+        _custom_brushes_loaded = false;
+        _load_custom_brushes();
+        oal.toast(tr("Pincéis atualizados (", "Brushes refreshed (", "Pinceles actualizados (", "Pinceaux actualisés (", "Pinsel aktualisiert (", "Pennelli aggiornati (") + sys.itos(presets.count()) + ")");
+        oal.refresh();
+    }
 
     vein pinceis_count() -> stone { return presets.count(); }
     vein pinceis_nome(i: stone) -> obsidian { return presets.P_name[i]; }
@@ -3103,9 +4341,34 @@ namespace sd {
         return presets.desc_of(i);
     }
     vein pinceis_badge(i: stone) -> obsidian {
+        if (preview_preset_idx == i) { return "PRÉVIA"; }
         if (presets.active == i) { return "ATIVO"; }
         if (presets.P_mix[i] >= 0.30) { return "MISTURA"; }
+        if (sys.eq(presets.P_cat[i], "Personalizados")) { return "CUSTOM"; }
         return "";
+    }
+
+    vein tap_preset(i: stone) -> void {
+        if (oal.mobile_ui) {
+            preview_preset_idx = i;
+            oal.toast(tr("Prévia: ", "Preview: ", "Previa: ", "Aperçu : ", "Vorschau: ", "Anteprima: ") + presets.P_name[i] + tr(" · Segure para usar", " · Hold to apply", " · Mantén para usar", " · Maintenir", " · Halten", " · Tieni"));
+            oal.refresh();
+            return;
+        }
+        confirm_preset(i);
+    }
+
+    vein confirm_preset(i: stone) -> void {
+        preview_preset_idx = -1;
+        apply_preset(i);
+    }
+
+    vein confirm_preview_preset() -> void {
+        if (has_brush_preview()) {
+            forge k = preview_preset_idx;
+            preview_preset_idx = -1;
+            apply_preset(k);
+        }
     }
 
     vein apply_preset(i: stone) -> void {
@@ -3142,45 +4405,70 @@ namespace sd {
 
     vein paint_brush_preview(x: stone, y: stone, w: stone, h: stone) -> void {
         forge cv = oal.cv();
+        forge is_prev = has_brush_preview();
+        forge b_sz = brush.size;
+        forge b_op = opacity;
+        forge b_fl = brush.flow;
+        forge b_tp = brush.taper;
+        forge b_mx = brush.mix;
+        forge b_gr = brush.grain;
+        forge b_hd = brush.hardness;
+        if (is_prev) {
+            b_sz = presets.P_size[preview_preset_idx];
+            b_op = presets.P_op[preview_preset_idx];
+            b_fl = presets.P_flow[preview_preset_idx];
+            b_tp = presets.P_taper[preview_preset_idx];
+            b_mx = presets.P_mix[preview_preset_idx];
+            b_gr = presets.P_grain[preview_preset_idx];
+            b_hd = presets.P_hard[preview_preset_idx];
+        }
         raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, oal.dp(12) as crystal, _c_card_hi());
-        raster.stroke_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, oal.dp(12) as crystal, 1.0, _c_card_bd());
+        forge bd_c = _c_card_bd();
+        if (is_prev) { bd_c = _c_amber(); }
+        raster.stroke_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, oal.dp(12) as crystal, 1.4, bd_c);
         // onda senoidal simulando traco, afilamento, mistura e grao do pincel
         forge pad = oal.dp(24);
         forge pw = w - pad * 2;
         if (pw < 20) { return; }
-        forge r_vis = sys.clampf(brush.size * 0.35, 2.0, (h * 0.28));
+        forge r_vis = sys.clampf(b_sz * 0.35, 2.0, (h * 0.28));
         forge steps = 48;
         forge col_rgb = color.rgb(fg);
         forge mix_rgb = _c_amber();
-        forge alpha_b = sys.clampi(sys.roundi(opacity * brush.flow * 255.0), 32, 255);
+        forge alpha_b = sys.clampi(sys.roundi(b_op * b_fl * 255.0), 32, 255);
         forge k = 0;
         while (k <= steps) {
             forge t = (k as crystal) / (steps as crystal);
             forge px = (x + pad) + t * pw;
             forge py = (y + h / 2.0) + sin(t * 6.2831853) * (h * 0.20);
             forge tp = sin(t * 3.14159265);
-            forge tp_amt = sys.maxf(brush.taper, 0.22);
+            forge tp_amt = sys.maxf(b_tp, 0.22);
             forge rr = sys.maxf(r_vis * ((1.0 - tp_amt * 0.72) + tp_amt * 0.72 * tp), 1.4);
             forge c_use = col_rgb;
-            if (brush.mix > 0.15) {
-                forge mt = sys.clampf(t * brush.mix, 0.0, 1.0);
+            if (b_mx > 0.15) {
+                forge mt = sys.clampf(t * b_mx, 0.0, 1.0);
                 brush.mix_pigment_rgb(color.r(col_rgb) * 1.0, color.g(col_rgb) * 1.0, color.b(col_rgb) * 1.0,
                     color.r(mix_rgb) * 1.0, color.g(mix_rgb) * 1.0, color.b(mix_rgb) * 1.0, mt);
                 c_use = (sys.clampi(sys.roundi(brush._km_r), 0, 255) << 16) | (sys.clampi(sys.roundi(brush._km_g), 0, 255) << 8) | sys.clampi(sys.roundi(brush._km_b), 0, 255);
             }
             forge ab2 = alpha_b;
-            if (brush.grain > 0.15 && (k & 1) == 1) {
-                ab2 = sys.maxi(sys.roundi(alpha_b * (1.0 - brush.grain * 0.45)), 24);
+            if (b_gr > 0.15 && (k & 1) == 1) {
+                ab2 = sys.maxi(sys.roundi(alpha_b * (1.0 - b_gr * 0.45)), 24);
             }
             forge col_a = (ab2 * 16777216) + c_use;
-            if (brush.hardness < 0.7) {
+            if (b_hd < 0.7) {
                 forge halo_a = (ab2 / 3) * 16777216 + c_use;
                 raster.fill_circle(cv, px, py, rr * 1.35, halo_a);
             }
             raster.fill_circle(cv, px, py, rr, col_a);
             k++;
         }
-        forge info = sys.itos(brush_size_i()) + "px · M" + sys.itos(mix_pct()) + "% · D" + sys.itos(hardness_pct()) + "%";
+        if (is_prev) {
+            forge plbl = "PRÉVIA · " + presets.P_name[preview_preset_idx];
+            forge plw = ttf.width(oal.font_bold(), oal.dp(10), plbl) + oal.dp(12);
+            raster.fill_round_rect(cv, (x + oal.dp(8)) as crystal, (y + oal.dp(6)) as crystal, plw as crystal, oal.dp(18) as crystal, oal.dp(6) as crystal, 3022874);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), x + oal.dp(8), plw, y + oal.dp(19), plbl, _c_amber());
+        }
+        forge info = sys.itos(sys.clampi(sys.roundi(b_sz), 1, 250)) + "px · M" + sys.itos(sys.clampi(sys.roundi(b_mx * 100.0), 0, 100)) + "% · D" + sys.itos(sys.clampi(sys.roundi(b_hd * 100.0), 0, 100)) + "%";
         forge fs = oal.dp(11);
         forge tw = ttf.width(oal.font(), fs, info);
         ttf.draw(cv, oal.font(), fs, x + w - tw - oal.dp(10), y + oal.dp(15), info, _c_muted());
@@ -3274,7 +4562,7 @@ namespace sd {
         }
     }
 
-    // ── camadas (topo -> fundo como ibisPaint) ───────────────────────────
+    // ── camadas (topo -> fundo) ──────────────────────────────────────────
     vein _layer_from_row(row: stone) -> stone { return doc.count() - 1 - row; }
 
     vein camadas_count() -> stone { return doc.count(); }
@@ -3860,7 +5148,7 @@ namespace sd {
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // TIMELAPSE REAL QUADRO-A-QUADRO (.sdtl — fluxo QOI sem perda estilo Procreate)
+    // TIMELAPSE REAL QUADRO-A-QUADRO (.sdtl — fluxo QOI sem perda)
     // Captura o canvas REAL (pincel, mistura Kubelka-Munk, desfazer/refazer,
     // camadas, blend modes, opacidade, filtros, texto, formas, corte e espelho).
     // ═══════════════════════════════════════════════════════════════════════════
@@ -4979,8 +6267,29 @@ namespace sd {
         if (!oal.mobile_ui) {
             stylus_hw.set_hide_cursor(want_hide_os_cursor());
         }
+        if (oal.screen == S_SPLASH) {
+            if (splash_freeze) {
+                oal.set_animating(false);
+                return;
+            }
+            forge dt_sp = sys.now_ms() - splash_t0;
+            forge raw_u = sys.clampf((dt_sp * 1.0) / 1850.0, 0.0, 1.0);
+            splash_pct = 1.0 - (1.0 - raw_u) * (1.0 - raw_u);
+            if (dt_sp >= 1960) {
+                skip_splash();
+                return;
+            }
+            oal.set_animating(true);
+            oal.redraw();
+            return;
+        }
         if (oal.screen != S_ESTUDIO) {
             if (oal._tr_on || oal._anim_busy) {
+                oal.set_animating(true);
+                oal.redraw();
+                return;
+            }
+            if ((oal.screen == S_CONFIG && cfg_tab == 2) || (!oal.mobile_ui && oal.screen == S_INICIO && desk_home_nav == 3)) {
                 oal.set_animating(true);
                 oal.redraw();
                 return;
@@ -5017,6 +6326,16 @@ namespace sd {
             forge wr = stylus_hw.right_down();
             if (wr && !_win_r_was) { on_right_down(oal._ptr_x, oal._ptr_y); }
             _win_r_was = wr;
+        }
+
+        if (!_nav_settled && !pinch_on && !mid_pan_on && !z_drag_on && !stroke_active) {
+            if (now - _nav_fast_ms >= 135) {
+                _nav_settled = true;
+                _vp_valid = false;
+                oal.redraw();
+            } else {
+                still = true;
+            }
         }
 
         if (bal_dir != 0) {
@@ -5668,7 +6987,7 @@ namespace sd {
             forge avail_s = right_start_s - left_end_s;
             if (avail_s >= oal.dp(62)) {
                 forge nm_s = TOOL_NAMES[tool];
-                if (mixer_active()) { nm_s = "Mistura (SAI)"; }
+                if (mixer_active()) { nm_s = "Mistura"; }
                 else if (tool == T_BRUSH && presets.active >= 0 && presets.active < presets.count()) { nm_s = presets.P_name[presets.active]; }
                 forge ztxt_s = nm_s + " · " + sys.itos(sys.roundi(zoom * 100.0)) + "%";
                 forge deg_s = sys.roundi(view_rot * 180.0 / sys.PI);
@@ -5842,7 +7161,7 @@ namespace sd {
         forge py = cy - ph / 2;
 
         // Mapeamento dos 7 slots no Modo Limpo:
-        //   0 Ferramentas | 1 Misturar (SAI) | 2 Borracha | 3 Pinceis/Tam | 4 Cor | 5 Camadas | 6 Menu
+        //   0 Ferramentas | 1 Misturar | 2 Borracha | 3 Pinceis/Tam | 4 Cor | 5 Camadas | 6 Menu
         // No Modo Completo:
         //   0 Ferramentas | 1 Troca Pincel/Borr | 2 Pinceis/Tam | 3 Cor | 4 Camadas | 5 Sliders | 6 Menu
         forge kind = log;
@@ -5866,7 +7185,7 @@ namespace sd {
                 raster.fill_circle(cv, (cx + oal.dp(11)) as crystal, (cy + oal.dp(10)) as crystal, oal.dp(3) as crystal, acc);
             }
         } else if (kind == 10) {
-            // 10 (Modo Limpo): Misturar Pigmento 1-toque (Pincel Mistura SAI)
+            // 10 (Modo Limpo): Misturar Pigmento 1-toque (Pincel Mistura)
             if (mixer_active()) {
                 raster.fill_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, oal.dp(12) as crystal, acc_bg);
                 raster.stroke_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, oal.dp(12) as crystal, 1.4, _c_amber());
@@ -6267,7 +7586,7 @@ namespace sd {
             // Modo Limpo: 6 ferramentas essenciais com explicacao clara em 1 linha!
             ttf.draw(cv, oal.font_bold(), oal.dp(14), x + pad + oal.dp(2), y + oal.dp(22), "Ferramentas Essenciais", _c_ink());
             forge ess_ids: Array<stone> = [1, -3, 15, 10, 12, 20];
-            forge ess_names: Array<obsidian> = ["Pincel", "Misturar (SAI)", "Borracha", "Balde de Tinta", "Conta-gotas", "Mover Camada"];
+            forge ess_names: Array<obsidian> = ["Pincel", "Misturar", "Borracha", "Balde de Tinta", "Conta-gotas", "Mover Camada"];
             forge ess_subs: Array<obsidian> = [
                 "Pinta com a cor e o pincel escolhidos",
                 "Mistura cores na folha sem borrar tudo",
@@ -6380,11 +7699,17 @@ namespace sd {
         forge ph = oal.dp(46);
         paint_brush_preview(x + pad, py, w - pad * 2, ph);
 
-        // Explicacao clara do pincel ativo (para que serve)
+        // Explicacao clara do pincel ativo ou em previa (Android: toque = previa, confirmar = usar!)
         forge dy = py + ph + oal.dp(5);
         forge dh = oal.dp(20);
-        forge bdesc = ttf.ellipsize(oal.font(), oal.dp(10), presets.desc_of(presets.active), w - pad * 2 - oal.dp(4));
-        ttf.draw(cv, oal.font(), oal.dp(10), x + pad + oal.dp(2), dy + oal.dp(13), bdesc, _c_muted());
+        forge show_i = presets.active;
+        if (has_brush_preview()) { show_i = preview_preset_idx; }
+        forge bdesc_raw = presets.desc_of(show_i);
+        if (has_brush_preview()) { bdesc_raw = "[Toque de novo para usar] " + bdesc_raw; }
+        forge bdesc = ttf.ellipsize(oal.font(), oal.dp(10), bdesc_raw, w - pad * 2 - oal.dp(4));
+        forge dcol = _c_muted();
+        if (has_brush_preview()) { dcol = _c_amber(); }
+        ttf.draw(cv, oal.font(), oal.dp(10), x + pad + oal.dp(2), dy + oal.dp(13), bdesc, dcol);
 
         forge ty = dy + dh + oal.dp(4);
         forge th = oal.dp(28);
@@ -6801,9 +8126,10 @@ namespace sd {
         if (bg_mode == 2) { chk_a = 4870232; chk_b = 2633796; }
         forge solid_bg = 16777215;
         forge use_chk = true;
-        forge use_aa = aa_view && dw > 320 && !pinch_on && sys.absf(zoom - 1.0) > 0.01;
-        forge use_area = use_aa && zoom < 0.88;
-        forge draft = pinch_on;
+        forge fast_nav = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (tool == T_PAN || tool == T_ZOOM)) || (sys.now_ms() - _nav_fast_ms < 135);
+        forge use_aa = aa_view && dw > 320 && !fast_nav && sys.absf(zoom - 1.0) > 0.01;
+        forge use_area = use_aa && !stroke_active && zoom < 0.88;
+        forge draft = fast_nav;
 
         if (sys.absf(view_rot) < 0.002) {
             forge cw = sys.maxi(sys.roundi(dw * zoom), 1);
@@ -7078,7 +8404,8 @@ namespace sd {
         // - durante pincelada: atualiza SO o retangulo sujo (~30x30px = <0.15ms!) em _vp_buf e copia!
         forge dm_i = 0; if (dark_mode) { dm_i = 1; }
         forge aa_i = 0; if (aa_view) { aa_i = 1; }
-        forge can_cache = !pinch_on && !(replay_active && replay_fallback);
+        forge fast_nav = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (tool == T_PAN || tool == T_ZOOM)) || (sys.now_ms() - _nav_fast_ms < 135);
+        forge can_cache = !fast_nav && !(replay_active && replay_fallback);
         forge geom_ok = can_cache && _vp_valid && _vp_buf != null && _vp_w == rw && _vp_h == rh &&
             _vp_bg == bg_mode && _vp_dark == dm_i && _vp_aa == aa_i &&
             sys.absf(_vp_zoom - zoom) < 0.0001 && sys.absf(_vp_panx - pan_x) < 0.25 &&
@@ -7134,7 +8461,7 @@ namespace sd {
             }
         }
 
-        // contorno animado da selecao ativa (Formigas Marchando — estilo Photoshop/Photopea!)
+        // contorno animado da selecao ativa (Formigas Marchando)
         if (doc.sel != 0 && doc.sel_x1 > doc.sel_x0 && doc.sel_y1 > doc.sel_y0 && !replay_active) {
             _paint_marching_ants(cv, rx, ry);
             if (!stroke_active && bal_vis == 0) {
@@ -7532,13 +8859,18 @@ namespace sd {
         mid_lx = mx;
         mid_ly = my;
         fitted = true;
+        _nav_fast_ms = sys.now_ms();
+        _nav_settled = false;
         _vp_valid = false;
+        oal.set_animating(true);
         oal.redraw();
     }
 
     vein on_mid_up() -> void {
         if (!mid_pan_on) { return; }
         mid_pan_on = false;
+        _nav_fast_ms = 0;
+        _nav_settled = true;
         _vp_valid = false;
         oal.redraw();
     }
@@ -7575,7 +8907,10 @@ namespace sd {
         forge sn = sin(view_rot);
         pan_x = (lx * 1.0) - vp_w / 2.0 - (ddx * cs - ddy * sn);
         pan_y = (ly * 1.0) - vp_h / 2.0 - (ddx * sn + ddy * cs);
+        _nav_fast_ms = sys.now_ms();
+        _nav_settled = false;
         _vp_valid = false;
+        oal.set_animating(true);
         oal.redraw();
         return true;
     }
@@ -7635,7 +8970,7 @@ namespace sd {
             if (tool == T_ERASER) {
                 ring_out = _argb(225, 16075372); // rosa-coral nitido para Borracha
             } else if (mixer_active()) {
-                ring_out = _argb(230, 2544598);  // ciano-esmeralda para Pincel Mistura (SAI)
+                ring_out = _argb(230, 2544598);  // ciano-esmeralda para Pincel Mistura
             }
             raster.stroke_round_rect(cv, (sx - r - 1.0) as crystal, (sy - r - 1.0) as crystal, ((r + 1.0) * 2.0) as crystal, ((r + 1.0) * 2.0) as crystal, r + 1.0, 1.4, ring_out);
             raster.stroke_round_rect(cv, (sx - r) as crystal, (sy - r) as crystal, (r * 2.0) as crystal, (r * 2.0) as crystal, r, 1.2, ring_in);
@@ -7656,7 +8991,7 @@ namespace sd {
                 raster.stroke_line(cv, (ex - 4) as crystal, (ey + 4) as crystal, (ex + 4) as crystal, (ey - 4) as crystal, 2.0, 16075372);
             }
         } else if (tool == T_SAMPLER) {
-            // Conta-gotas: anel vivo mostrando a cor exata sob o cursor (estilo Photoshop/CSP!)
+            // Conta-gotas: anel vivo mostrando a cor exata sob o cursor
             forge dx = _to_doc_xy_x(lx, ly) as stone;
             forge dy = _to_doc_xy_y(lx, ly) as stone;
             forge sc = shapes.sample(dx, dy);
@@ -7699,7 +9034,7 @@ namespace sd {
         }
     }
 
-    // ── Estudio Hibrido Desktop (PC APENAS: Krita + Clip Studio + Photoshop + Seadrawing!) ──
+    // ── Estudio Hibrido Desktop Seadrawing ───────────────────────────────
     forge _dr_p1y: stone = 0; forge _dr_p1h: stone = 0;
     forge _dr_p2y: stone = 0; forge _dr_p2h: stone = 0;
     forge _dr_p3y: stone = 0; forge _dr_p3h: stone = 0;
@@ -7770,7 +9105,7 @@ namespace sd {
         raster.fill_round_rect(cv, (rx + oal.dp(10)) as crystal, (ry + (t1h - bsz) / 2) as crystal, bsz as crystal, bsz as crystal, oal.dp(6) as crystal, acc);
         ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), rx + oal.dp(10), bsz, ry + t1h / 2 + oal.dp(4), "Sd", acc_fg);
 
-        // Botoes de menu rapido (estilo Photoshop / Krita!)
+        // Botoes de menu rapido
         forge home_pfx = "← ";
         if (oal.mobile_ui) { home_pfx = "< "; }
         forge m_lbls: Array<obsidian> = [home_pfx + lbl_home(), tr("Salvar", "Save", "Guardar", "Sauver", "Speichern", "Salva"), tr("Exportar", "Export", "Exportar", "Exporter", "Export", "Esporta"), tr("Filtros", "Filters", "Filtros", "Filtres", "Filter", "Filtri"), "Timelapse", tr("Config", "Settings", "Ajustes", "Options", "Optionen", "Opzioni")];
@@ -7857,7 +9192,7 @@ namespace sd {
             ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), px, pw, ry + oal.dp(22), shown, ink);
         }
 
-        // ── 2. Faixa Superior 2 (36dp): Barra Contextual de Opcoes (Photoshop / CSP!) ──
+        // ── 2. Faixa Superior 2 (36dp): Barra Contextual de Opcoes ──────────
         forge t2y = ry + t1h;
         canvas.fill_rect(cv, rx, t2y, vp_w, t2h, card);
         canvas.fill_rect(cv, rx, t2y + t2h - 1, vp_w, 1, bd);
@@ -7865,7 +9200,7 @@ namespace sd {
         // Ferramenta/Pincel ativo
         forge ox = rx + oal.dp(10);
         forge nm = TOOL_NAMES[tool];
-        if (mixer_active()) { nm = "Mistura (SAI)"; }
+        if (mixer_active()) { nm = "Mistura"; }
         else if (tool == T_BRUSH && presets.active >= 0 && presets.active < presets.count()) { nm = presets.P_name[presets.active]; }
         forge nm_w = oal.dp(148);
         raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(5)) as crystal, nm_w as crystal, (t2h - oal.dp(10)) as crystal, oal.dp(8) as crystal, bar);
@@ -7873,7 +9208,7 @@ namespace sd {
         ttf.draw(cv, oal.font_bold(), oal.dp(11), ox + oal.dp(30), t2y + oal.dp(22), ttf.ellipsize(oal.font_bold(), oal.dp(11), nm, nm_w - oal.dp(36)), ink);
         ox = ox + nm_w + oal.dp(8);
 
-        // Botao 1-toque Misturar (SAI) — identidade mobile Seadrawing no Desktop!
+        // Botao 1-toque Misturar — identidade Seadrawing no Desktop!
         forge mx_w = oal.dp(106);
         forge m_on = mixer_active();
         forge m_bg = bar; forge m_fg = ink; forge m_bd = bd;
@@ -7921,7 +9256,7 @@ namespace sd {
             }
         }
 
-        // ── 3. Barra Vertical Esquerda de Ferramentas (54dp — Photoshop / Krita / CSP!) ──
+        // ── 3. Barra Vertical Esquerda de Ferramentas (54dp) ──────────────
         forge ly = ry + th;
         forge lh = vp_h - th - bh;
         canvas.fill_rect(cv, rx, ly, lw, lh, bar);
@@ -7961,7 +9296,7 @@ namespace sd {
             ti++;
         }
 
-        // Amostras FG / BG sobrepostas no rodape da barra esquerda (classico Photoshop! Clique = X)
+        // Amostras FG / BG sobrepostas no rodape da barra esquerda (Clique = X)
         forge sw_y = ly + lh - oal.dp(50);
         forge sw_sz = oal.dp(24);
         forge bg_x = rx + lw - sw_sz - oal.dp(8);
@@ -7974,7 +9309,7 @@ namespace sd {
         raster.stroke_round_rect(cv, fg_x as crystal, fg_y as crystal, sw_sz as crystal, sw_sz as crystal, oal.dp(6) as crystal, 1.8, 16777215);
         ttf.draw(cv, oal.font_bold(), oal.dp(9), fg_x + sw_sz + oal.dp(4), fg_y + oal.dp(10), "X", mut);
 
-        // ── 4. Paineis Acoplados na Direita (276dp — Krita / CSP / Photoshop!) ──
+        // ── 4. Paineis Acoplados na Direita (276dp) ─────────────────────────
         forge rpx = rx + vp_w - rw_p;
         canvas.fill_rect(cv, rpx, ly, rw_p, lh, bar);
         canvas.fill_rect(cv, rpx, ly, 1, lh, bd);
@@ -8128,7 +9463,7 @@ namespace sd {
             _desk_paint_mini_slider(cv, px + oal.dp(8), sy2 + sh2 * 4, pw - oal.dp(16), sh2, brush.grain, _c_amber(), "Grão Papel", sys.itos(grain_pct()) + "%");
         }
 
-        // --- Painel 3 (Base — Maior painel, estilo Krita/CSP/Photoshop): Camadas ---
+        // --- Painel 3 (Base — Maior painel): Camadas ---
         forge p3y = ry + _dr_p3y;
         forge p3h = _dr_p3h;
         raster.fill_round_rect(cv, px as crystal, p3y as crystal, pw as crystal, p3h as crystal, oal.dp(12) as crystal, card);
@@ -8202,7 +9537,7 @@ namespace sd {
 
         _desk_paint_mini_slider(cv, px + oal.dp(6), lop_y, pw - oal.dp(12), lop_h, (layer_op_pct() * 1.0) / 100.0, acc, "Opacidade", sys.itos(layer_op_pct()) + "%");
 
-        // ── 5. Barra de Status Inferior (26dp — Photoshop / Krita!) ──
+        // ── 5. Barra de Status Inferior (26dp) ──────────────────────────────
         forge sby = ry + vp_h - bh;
         canvas.fill_rect(cv, rx, sby, vp_w, bh, bar);
         canvas.fill_rect(cv, rx, sby, vp_w, 1, bd);
@@ -9096,14 +10431,25 @@ namespace sd {
             }
             forge body_y = ty2 + th + oal.dp(7);
             forge body_h = _bh - (body_y - _by) - oal.dp(8);
+            if (ty >= py && ty <= py + ph && has_brush_preview()) {
+                confirm_preview_preset();
+                _close_bal();
+                return true;
+            }
             if (ty >= body_y) {
                 if (bal_brush_tab == 0) {
                     forge n = sys.mini(presets.count(), 11);
                     forge rh = sys.maxi(body_h / n, oal.dp(24));
                     forge idx = (ty - body_y) / rh;
                     if (idx >= 0 && idx < n) {
-                        apply_preset(idx);
-                        _close_bal();
+                        if (oal.mobile_ui && preview_preset_idx != idx) {
+                            preview_preset_idx = idx;
+                            oal.redraw();
+                        } else {
+                            preview_preset_idx = -1;
+                            apply_preset(idx);
+                            _close_bal();
+                        }
                     }
                 } else {
                     forge sh = body_h / 6;

@@ -1,0 +1,24 @@
+// Seadrawing — asset_io_android (Android APK)
+// Le imagens PNG empacotadas em assets/ dentro do APK via NDK AAssetManager
+// e decodifica diretamente da memoria via image.decode().
+
+attach {F:android.ofs}
+attach {F:../../lib/image.ofs}
+
+namespace asset_io {
+    forge w: stone = 0;
+    forge h: stone = 0;
+
+    vein load_png(name: obsidian) -> stone {
+        w = 0;
+        h = 0;
+        forge raw = android.asset_read(name);
+        if (raw == null || android.asset_len <= 0) { return 0; }
+        forge buf = image.decode(raw as stone, android.asset_len, name);
+        if (buf != 0) {
+            w = image.width;
+            h = image.height;
+        }
+        return buf;
+    }
+}

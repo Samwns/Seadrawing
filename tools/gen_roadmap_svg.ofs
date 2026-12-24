@@ -1,0 +1,177 @@
+// Seadrawing — tools/gen_roadmap_svg.ofs (100% OFS 3.0 puro!)
+// Gera assets/roadmap_octopus.svg e docs/assets/roadmap_octopus.svg automaticamente
+// a partir do arquivo VERSION (suporta subversoes como 0.4.1, 0.4.2, 0.5.0...).
+
+attach {F:../src/core/sys.ofs}
+
+vein trim_ver(s: obsidian) -> obsidian {
+    forge a = 0;
+    forge b = sys.len(s);
+    while (a < b && (sys.ch(s, a) <= 32 || sys.ch(s, a) == 118)) { a++; }
+    while (b > a && sys.ch(s, b - 1) <= 32) { b--; }
+    if (b <= a) { return "0.4.1"; }
+    return sys.sub(s, a, b - a);
+}
+
+vein ver_score(s: obsidian) -> stone {
+    forge n = sys.len(s);
+    forge i = 0;
+    forge part = 0;
+    forge cur = 0;
+    forge p0 = 0; forge p1 = 0; forge p2 = 0;
+    while (i <= n) {
+        forge c = 46;
+        if (i < n) { c = sys.ch(s, i); }
+        if (c >= 48 && c <= 57) {
+            cur = cur * 10 + (c - 48);
+        } else if (c == 46 || i == n) {
+            if (part == 0) { p0 = cur; }
+            else if (part == 1) { p1 = cur; }
+            else if (part == 2) { p2 = cur; }
+            cur = 0;
+            part++;
+        }
+        i++;
+    }
+    return p0 * 10000 + p1 * 100 + p2;
+}
+
+core main() -> void {
+    forge ver = trim_ver(sys.read_text("VERSION"));
+    forge cur_sc = ver_score(ver);
+
+    forge M_ver: Array<obsidian> = ["0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.4.1", "0.5.0", "0.6.0"];
+    forge M_lbl: Array<obsidian> = ["v0.1", "v0.2", "v0.3", "v0.4.0", "v0.4.1", "v0.5", "v0.6"];
+    forge M_tit: Array<obsidian> = ["Núcleo OFS", "Kubelka-Munk", "Timelapse HD", "Caneta HW", "Pincéis Custom", "Animação 2D", "Vetores"];
+    forge M_sub: Array<obsidian> = ["&amp; Camadas", "&amp; Rotação 360°", "&amp; Seleções", "WebP &amp; MT", ".sbrush / .gbr", "Timeline &amp; Onion", "&amp; Plugins"];
+
+    forge n = 7;
+    forge cur_idx = 0;
+    forge i = 0;
+    while (i < n) {
+        if (ver_score(M_ver[i]) <= cur_sc) { cur_idx = i; }
+        i++;
+    }
+
+    forge W = 940;
+    forge H = 224;
+    forge x0 = 74;
+    forge x1 = 866;
+    forge cur_x = x0 + ((x1 - x0) * cur_idx) / (n - 1);
+    forge prog_w = sys.maxi(24, cur_x - 54);
+
+    forge next_txt = "Todos os marcos concluídos!";
+    if (cur_idx + 1 < n) {
+        next_txt = "Próximo: " + M_lbl[cur_idx + 1] + " " + M_tit[cur_idx + 1] + " (" + M_sub[cur_idx + 1] + ")";
+    }
+
+    forge nodes = "";
+    i = 0;
+    while (i < n) {
+        forge cx = x0 + ((x1 - x0) * i) / (n - 1);
+        forge cxs = sys.itos(cx);
+        if (i < cur_idx) {
+            forge sc = "#52dfa0";
+            if (i == 0) { sc = "#7c5cff"; }
+            else if (i == 1) { sc = "#9575ff"; }
+            else if (i == 2) { sc = "#72c4ff"; }
+            nodes = nodes + "\n  <circle cx=\"" + cxs + "\" cy=\"110\" r=\"9\" fill=\"#14182b\" stroke=\"" + sc + "\" stroke-width=\"3\"/>";
+            nodes = nodes + "\n  <path d=\"M" + sys.itos(cx - 4) + " 110 l3 3 l5 -6\" fill=\"none\" stroke=\"#3ddc84\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>";
+            nodes = nodes + "\n  <text x=\"" + cxs + "\" y=\"144\" text-anchor=\"middle\" class=\"ver-done\">" + M_lbl[i] + "</text>";
+            nodes = nodes + "\n  <text x=\"" + cxs + "\" y=\"160\" text-anchor=\"middle\" class=\"lbl-done\">" + M_tit[i] + "</text>";
+            nodes = nodes + "\n  <text x=\"" + cxs + "\" y=\"175\" text-anchor=\"middle\" class=\"sub\">" + M_sub[i] + "</text>";
+        } else if (i == cur_idx) {
+            nodes = nodes + "\n  <circle cx=\"" + cxs + "\" cy=\"110\" r=\"10\" fill=\"none\" stroke=\"#f5b553\" stroke-width=\"2\" class=\"ring-pulse\"/>";
+            nodes = nodes + "\n  <circle cx=\"" + cxs + "\" cy=\"110\" r=\"10.5\" fill=\"#f5b553\" stroke=\"#14182b\" stroke-width=\"3\"/>";
+            nodes = nodes + "\n  <circle cx=\"" + cxs + "\" cy=\"110\" r=\"4\" fill=\"#14182b\"/>";
+            nodes = nodes + "\n  <text x=\"" + cxs + "\" y=\"145\" text-anchor=\"middle\" class=\"ver-now\">" + M_lbl[i] + " ★</text>";
+            nodes = nodes + "\n  <text x=\"" + cxs + "\" y=\"161\" text-anchor=\"middle\" class=\"lbl-done\">" + M_tit[i] + "</text>";
+            nodes = nodes + "\n  <text x=\"" + cxs + "\" y=\"176\" text-anchor=\"middle\" class=\"sub\">" + M_sub[i] + "</text>";
+        } else {
+            forge dc = "#68749b";
+            if (i == cur_idx + 1) { dc = "#a985ff"; }
+            nodes = nodes + "\n  <circle cx=\"" + cxs + "\" cy=\"110\" r=\"9\" fill=\"#14182b\" stroke=\"#4d587d\" stroke-width=\"2.5\"/>";
+            nodes = nodes + "\n  <circle cx=\"" + cxs + "\" cy=\"110\" r=\"3\" fill=\"" + dc + "\" opacity=\"0.85\"/>";
+            nodes = nodes + "\n  <text x=\"" + cxs + "\" y=\"144\" text-anchor=\"middle\" class=\"ver-next\">" + M_lbl[i] + "</text>";
+            nodes = nodes + "\n  <text x=\"" + cxs + "\" y=\"160\" text-anchor=\"middle\" class=\"lbl-next\">" + M_tit[i] + "</text>";
+            nodes = nodes + "\n  <text x=\"" + cxs + "\" y=\"175\" text-anchor=\"middle\" class=\"sub\">" + M_sub[i] + "</text>";
+        }
+        i++;
+    }
+
+    forge svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + sys.itos(W) + " " + sys.itos(H) + "\" width=\"" + sys.itos(W) + "\" height=\"" + sys.itos(H) + "\" role=\"img\" aria-label=\"Seadrawing Marcos — v" + ver + "\">\n";
+    svg = svg + "  <defs>\n";
+    svg = svg + "    <linearGradient id=\"bgGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#0b0e18\"/><stop offset=\"55%\" stop-color=\"#14182b\"/><stop offset=\"100%\" stop-color=\"#1b1433\"/></linearGradient>\n";
+    svg = svg + "    <linearGradient id=\"barGrad\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0%\" stop-color=\"#5d4bff\"/><stop offset=\"48%\" stop-color=\"#a985ff\"/><stop offset=\"84%\" stop-color=\"#5cd6ff\"/><stop offset=\"100%\" stop-color=\"#f5b553\"/></linearGradient>\n";
+    svg = svg + "    <linearGradient id=\"shimmer\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0%\" stop-color=\"#ffffff\" stop-opacity=\"0\"/><stop offset=\"50%\" stop-color=\"#ffffff\" stop-opacity=\"0.55\"/><stop offset=\"100%\" stop-color=\"#ffffff\" stop-opacity=\"0\"/></linearGradient>\n";
+    svg = svg + "    <radialGradient id=\"octoGlow\" cx=\"50%\" cy=\"50%\" r=\"50%\"><stop offset=\"0%\" stop-color=\"#a985ff\" stop-opacity=\"0.55\"/><stop offset=\"65%\" stop-color=\"#6b44d6\" stop-opacity=\"0.16\"/><stop offset=\"100%\" stop-color=\"#a985ff\" stop-opacity=\"0\"/></radialGradient>\n";
+    svg = svg + "    <clipPath id=\"progClip\"><rect x=\"54\" y=\"104\" width=\"" + sys.itos(prog_w) + "\" height=\"12\" rx=\"6\"/></clipPath>\n";
+    svg = svg + "    <style>\n";
+    svg = svg + "      .title { font: 800 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; fill: #f3f5fc; }\n";
+    svg = svg + "      .sub { font: 600 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; fill: #95a0be; }\n";
+    svg = svg + "      .ver-done { font: 800 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; fill: #c6b0ff; }\n";
+    svg = svg + "      .ver-now { font: 800 12.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; fill: #f5b553; }\n";
+    svg = svg + "      .ver-next { font: 700 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; fill: #7e8aa8; }\n";
+    svg = svg + "      .lbl-done { font: 600 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; fill: #dce2f4; }\n";
+    svg = svg + "      .lbl-next { font: 600 10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; fill: #7c87a3; }\n";
+    svg = svg + "      .badge-txt { font: 800 9.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; fill: #12151f; }\n";
+    svg = svg + "      @keyframes swim { 0%, 100% { transform: translate(0px, 0px) rotate(-1.8deg); } 50% { transform: translate(0px, -6px) rotate(1.8deg); } }\n";
+    svg = svg + "      @keyframes tentacleL { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-10deg); } }\n";
+    svg = svg + "      @keyframes tentacleR { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(10deg); } }\n";
+    svg = svg + "      @keyframes pulseRing { 0% { r: 10; opacity: 0.85; } 100% { r: 24; opacity: 0; } }\n";
+    svg = svg + "      @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }\n";
+    svg = svg + "      @keyframes bubbleUp { 0% { transform: translateY(10px); opacity: 0; } 25% { opacity: 0.7; } 100% { transform: translateY(-28px); opacity: 0; } }\n";
+    svg = svg + "      @keyframes shimmerSlide { 0% { transform: translateX(-160px); } 100% { transform: translateX(" + sys.itos(prog_w + 60) + "px); } }\n";
+    svg = svg + "      @keyframes dashFlow { 0% { stroke-dashoffset: 24; } 100% { stroke-dashoffset: 0; } }\n";
+    svg = svg + "      .octo-body { animation: swim 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }\n";
+    svg = svg + "      .tent-l { animation: tentacleL 2.1s ease-in-out infinite; transform-box: fill-box; transform-origin: right top; }\n";
+    svg = svg + "      .tent-r { animation: tentacleR 2.3s ease-in-out infinite; transform-box: fill-box; transform-origin: left top; }\n";
+    svg = svg + "      .eye-blink { animation: blink 4.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }\n";
+    svg = svg + "      .ring-pulse { animation: pulseRing 2.2s ease-out infinite; }\n";
+    svg = svg + "      .b1 { animation: bubbleUp 3.2s ease-in infinite; }\n";
+    svg = svg + "      .b2 { animation: bubbleUp 3.8s ease-in 1.1s infinite; }\n";
+    svg = svg + "      .b3 { animation: bubbleUp 2.9s ease-in 2.0s infinite; }\n";
+    svg = svg + "      .shimmer-bar { animation: shimmerSlide 3.4s linear infinite; }\n";
+    svg = svg + "      .future-dash { animation: dashFlow 1.6s linear infinite; }\n";
+    svg = svg + "    </style>\n";
+    svg = svg + "  </defs>\n";
+    svg = svg + "  <rect x=\"2\" y=\"2\" width=\"936\" height=\"220\" rx=\"18\" fill=\"url(#bgGrad)\" stroke=\"#2e3656\" stroke-width=\"1.5\"/>\n";
+    svg = svg + "  <circle cx=\"110\" cy=\"40\" r=\"1.8\" fill=\"#a985ff\" opacity=\"0.45\"/>\n";
+    svg = svg + "  <circle cx=\"290\" cy=\"28\" r=\"1.4\" fill=\"#5cd6ff\" opacity=\"0.45\"/>\n";
+    svg = svg + "  <circle cx=\"445\" cy=\"46\" r=\"1.6\" fill=\"#f5b553\" opacity=\"0.4\"/>\n";
+    svg = svg + "  <circle cx=\"745\" cy=\"36\" r=\"1.8\" fill=\"#a985ff\" opacity=\"0.45\"/>\n";
+    svg = svg + "  <circle cx=\"868\" cy=\"52\" r=\"1.5\" fill=\"#5cd6ff\" opacity=\"0.4\"/>\n";
+    svg = svg + "  <text x=\"32\" y=\"34\" class=\"title\">Seadrawing · Jornada de Marcos</text>\n";
+    svg = svg + "  <text x=\"32\" y=\"52\" class=\"sub\">OFS - 3.0 · " + next_txt + "</text>\n";
+    svg = svg + "  <rect x=\"768\" y=\"20\" width=\"142\" height=\"24\" rx=\"12\" fill=\"#a985ff\"/>\n";
+    svg = svg + "  <text x=\"839\" y=\"35.5\" text-anchor=\"middle\" class=\"badge-txt\">ATUAL · v" + ver + " (" + sys.itos(cur_idx + 1) + "/" + sys.itos(n) + ")</text>\n";
+    svg = svg + "  <rect x=\"54\" y=\"104\" width=\"832\" height=\"12\" rx=\"6\" fill=\"#20263d\"/>\n";
+    svg = svg + "  <line x1=\"" + sys.itos(cur_x) + "\" y1=\"110\" x2=\"882\" y2=\"110\" stroke=\"#626f99\" stroke-width=\"3\" stroke-dasharray=\"7 7\" stroke-linecap=\"round\" class=\"future-dash\"/>\n";
+    svg = svg + "  <rect x=\"54\" y=\"104\" width=\"" + sys.itos(prog_w) + "\" height=\"12\" rx=\"6\" fill=\"url(#barGrad)\"/>\n";
+    svg = svg + "  <g clip-path=\"url(#progClip)\"><rect x=\"54\" y=\"102\" width=\"130\" height=\"16\" fill=\"url(#shimmer)\" class=\"shimmer-bar\"/></g>" + nodes + "\n";
+    svg = svg + "  <circle cx=\"" + sys.itos(cur_x - 38) + "\" cy=\"76\" r=\"3\" fill=\"none\" stroke=\"#8ad8ff\" stroke-width=\"1.4\" class=\"b1\"/>\n";
+    svg = svg + "  <circle cx=\"" + sys.itos(cur_x + 40) + "\" cy=\"72\" r=\"2.3\" fill=\"none\" stroke=\"#c8a8ff\" stroke-width=\"1.3\" class=\"b2\"/>\n";
+    svg = svg + "  <circle cx=\"" + sys.itos(cur_x + 24) + "\" cy=\"56\" r=\"2\" fill=\"none\" stroke=\"#f5b553\" stroke-width=\"1.2\" class=\"b3\"/>\n";
+    svg = svg + "  <g transform=\"translate(" + sys.itos(cur_x) + ", 74)\">\n";
+    svg = svg + "    <circle cx=\"0\" cy=\"-4\" r=\"36\" fill=\"url(#octoGlow)\"/>\n";
+    svg = svg + "    <g class=\"octo-body\">\n";
+    svg = svg + "      <path d=\"M-12 6 C-24 10, -28 20, -20 22 C-14 23, -10 15, -6 12\" fill=\"#5b506e\" stroke=\"#2c243b\" stroke-width=\"1.6\" class=\"tent-l\"/>\n";
+    svg = svg + "      <path d=\"M-7 9 C-14 18, -14 25, -8 24 C-4 23, -3 16, -2 12\" fill=\"#c996ff\" stroke=\"#2c243b\" stroke-width=\"1.3\" class=\"tent-l\"/>\n";
+    svg = svg + "      <path d=\"M12 6 C24 10, 29 19, 21 22 C15 24, 10 15, 6 12\" fill=\"#5b506e\" stroke=\"#2c243b\" stroke-width=\"1.6\" class=\"tent-r\"/>\n";
+    svg = svg + "      <path d=\"M7 9 C14 18, 15 25, 9 24 C4 23, 3 16, 2 12\" fill=\"#c996ff\" stroke=\"#2c243b\" stroke-width=\"1.3\" class=\"tent-r\"/>\n";
+    svg = svg + "      <g transform=\"translate(20, 4) rotate(-28)\" class=\"tent-r\"><rect x=\"0\" y=\"-2\" width=\"18\" height=\"4\" rx=\"2\" fill=\"#e6b05c\" stroke=\"#2c243b\" stroke-width=\"1\"/><path d=\"M18 -3 C23 -3, 26 0, 24 2 C22 4, 18 3, 18 2 Z\" fill=\"#a985ff\"/></g>\n";
+    svg = svg + "      <path d=\"M-21 4 C-23 -14, -12 -24, 0 -24 C12 -24, 23 -14, 21 4 C20 12, 12 15, 0 15 C-12 15, -20 12, -21 4 Z\" fill=\"#5e5470\" stroke=\"#2c243b\" stroke-width=\"1.8\"/>\n";
+    svg = svg + "      <ellipse cx=\"0\" cy=\"2\" rx=\"14\" ry=\"11\" fill=\"#d9ceee\"/>\n";
+    svg = svg + "      <path d=\"M-14 -4 C-6 -12, 6 -12, 14 -3 C8 -4, 3 -7, -2 -5 C-7 -3, -10 -1, -14 -4 Z\" fill=\"#5e5470\"/>\n";
+    svg = svg + "      <g class=\"eye-blink\"><ellipse cx=\"-5.5\" cy=\"2\" rx=\"3.4\" ry=\"3.7\" fill=\"#fff7dc\" stroke=\"#2c243b\" stroke-width=\"1\"/><circle cx=\"-5.2\" cy=\"2.2\" r=\"2.2\" fill=\"#f3b62f\"/><circle cx=\"-4.3\" cy=\"1.1\" r=\"0.8\" fill=\"#ffffff\"/><ellipse cx=\"5.5\" cy=\"2\" rx=\"3.4\" ry=\"3.7\" fill=\"#fff7dc\" stroke=\"#2c243b\" stroke-width=\"1\"/><circle cx=\"5.8\" cy=\"2.2\" r=\"2.2\" fill=\"#f3b62f\"/><circle cx=\"6.7\" cy=\"1.1\" r=\"0.8\" fill=\"#ffffff\"/></g>\n";
+    svg = svg + "      <circle cx=\"-9.5\" cy=\"5.5\" r=\"2\" fill=\"#c795f5\" opacity=\"0.55\"/><circle cx=\"9.5\" cy=\"5.5\" r=\"2\" fill=\"#c795f5\" opacity=\"0.55\"/>\n";
+    svg = svg + "      <path d=\"M-2.5 7 Q0 9 2.5 7\" fill=\"none\" stroke=\"#45375c\" stroke-width=\"1.2\" stroke-linecap=\"round\"/>\n";
+    svg = svg + "    </g>\n";
+    svg = svg + "  </g>\n";
+    svg = svg + "  <text x=\"32\" y=\"206\" class=\"sub\">● Concluído     ★ Atual: v" + ver + "     ○ " + next_txt + "</text>\n";
+    svg = svg + "</svg>\n";
+
+    sys.write_text("assets/roadmap_octopus.svg", svg);
+    sys.write_text("docs/assets/roadmap_octopus.svg", svg);
+    echo("roadmap_octopus.svg atualizado em OFS 3.0 puro para v" + ver);
+}

@@ -29,6 +29,6 @@ for f in a.png a.jpg a.gif a24.bmp a32.bmp a8.bmp a.tga arle.tga a.qoi a.ppm a.p
   magick "${f}[0]" -depth 8 "RGBA:${f}.rgba"
 done
 # referencia do PSD: a leitura do proprio ImageMagick (composta misturada com
-# branco, como no Photoshop; o ImageMagick grava sem misturar, por isso a cor
+# branco, como no padrao PSD; o ImageMagick grava sem misturar, por isso a cor
 # dos pixels semitransparentes muda na ida e volta dele)
 magick "a.psd[0]" -depth 8 RGBA:a.psd.rgba

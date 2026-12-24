@@ -295,7 +295,7 @@ namespace app {
             _sep();
             _it("Novo…", "", 2);
             _it("Abrir…", "Ctrl+O", 3);
-            _it("Importar PSD (Photoshop)…", "", 4);
+            _it("Importar PSD / CLIP…", "", 4);
             _sep();
             _it("Importar Pincel…", "", 5);
             _it("Exportar Pincel Ativo…", "", 6);
@@ -405,7 +405,7 @@ namespace app {
         }
         else if (a == 3) { cmd_open(); }
         else if (a == 4) {
-            forge p = dialogs.pick_open("Importar PSD", "Photoshop Document (*.psd)", "*.psd");
+            forge p = dialogs.pick_open("Importar PSD / CLIP", "Arquivos PSD / CLIP (*.psd *.clip)", "*.psd *.clip");
             if (open_path(p)) { set_status("PSD importado"); }
         }
         else if (a == 5) { dialogs.import_brush(); }

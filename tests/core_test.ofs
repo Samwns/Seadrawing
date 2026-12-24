@@ -168,7 +168,7 @@ core main() {
     brush.mix_pigment_rgb(25.0, 95.0, 235.0, 250.0, 225.0, 30.0, 0.5);
     check("mistura Kubelka-Munk azul+amarelo gera verde", brush._km_g > brush._km_r + 25.0 && brush._km_g > brush._km_b + 25.0);
 
-    // pincel Mistura (SAI) mistura duas cores adjacentes na camada sem borrar para preto
+    // Pincel Mistura combina duas cores adjacentes na camada sem borrar para preto
     doc.create(120, 80, 0);
     presets.apply(0);
     brush.size = 28.0;
@@ -367,6 +367,44 @@ core main() {
         sys.free(b_lt); sys.free(b_bd);
         check("Variable CFF2 (Cantarell-VF wght 200 vs 800) varia espessura (" + ink_lt + " < " + ink_bd + ")",
             ok_lt && ok_bd && ink_lt > 5000 && ink_bd > ink_lt + 5000);
+    }
+
+    // Decodificacao nativa .clip (CSFCHUNK com PNG embutido)
+    {
+        forge cb = sys.zalloc(16 * 16 * 4);
+        forge ci = 0;
+        while (ci < 16 * 16) { sys.wr32(cb, ci, color.argb(255, 170, 120, 255)); ci++; }
+        image.save("t_clip_src.png", cb, 16, 16);
+        sys.free(cb);
+        forge pbytes = mem.read_file("t_clip_src.png");
+        forge plen = mem.last_len;
+        forge csz = 16 + plen + 16;
+        forge cfile = mem.zalloc(csz);
+        // Assinatura CSFCHUNK
+        mem.wr8(cfile, 0, 67); mem.wr8(cfile, 1, 83); mem.wr8(cfile, 2, 70); mem.wr8(cfile, 3, 67);
+        mem.wr8(cfile, 4, 72); mem.wr8(cfile, 5, 85); mem.wr8(cfile, 6, 78); mem.wr8(cfile, 7, 75);
+        mem.copy(cfile + 16, pbytes, plen);
+        mem.free(pbytes);
+        mem.write_file("t_test.clip", cfile, csz);
+        mem.free(cfile);
+        forge cdec = image.load("t_test.clip");
+        forge cp0 = 0;
+        if (cdec != 0) { cp0 = sys.rd32(cdec, 8 * 16 + 8); sys.free(cdec); }
+        check("Arquivo .clip (CSFCHUNK) decodifica PNG embutido (16x16)",
+            cdec != 0 && image.width == 16 && image.height == 16 && color.r(cp0) == 170 && color.g(cp0) == 120 && color.b(cp0) == 255);
+    }
+
+    // Pinceis personalizaveis v0.4.1: save_current_as + exportar/importar .sbrush
+    {
+        brush.size = 33.0;
+        brush.hardness = 0.62;
+        brush.mix = 0.45;
+        brush.grain = 0.25;
+        forge k_new = presets.save_current_as("Pincel Custom Teste", 0.85);
+        forge exp_ok = presets.export_file(k_new, "t_custom_v41.sbrush");
+        forge k_imp = presets.import_json("t_custom_v41.sbrush");
+        check("Pincel personalizavel salva, exporta e importa (.sbrush)",
+            exp_ok && k_imp >= 0 && sys.eq(presets.P_name[k_imp], "Pincel Custom Teste") && presets.P_size[k_imp] > 32.0 && presets.P_mix[k_imp] > 0.40);
     }
 
     if (falhas > 0) {

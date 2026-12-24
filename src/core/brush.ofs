@@ -211,7 +211,7 @@ namespace brush {
                 _wet_init = true;
             } else {
                 // cerdas absorvem parte da cor da tela (normalizado pelo espacamento
-                // para arrastar pigmento suavemente por ~1 diametro do pincel, estilo SAI!)
+                // para arrastar pigmento suavemente por ~1 diametro do pincel!)
                 forge sp_norm = sys.clampf(spacing, 0.04, 0.35);
                 if (_smp_a > 0.04) {
                     forge pickup = sys.clampf(mix * sp_norm * 2.2, 0.04, 0.45);
@@ -545,7 +545,7 @@ namespace brush {
 namespace presets {
     forge TIP_NAMES: Array<obsidian> = ["Redondo Duro", "Redondo Suave", "Lápis", "Tinta Nanquim", "Aerógrafo",
         "Caligrafia 45°", "Marcador Chato", "Aquarela Viva", "Giz / Pastel", "Ponta Customizada",
-        "Mistura (SAI)", "Óleo / Guache"];
+        "Mistura Orgânica", "Óleo / Guache"];
     forge TIP_KEYS: Array<obsidian> = ["Round", "Soft", "Pencil", "InkPen", "Airbrush", "Calligraphy", "Flat", "Watercolor", "Chalk", "Custom", "Mixer", "Oil"];
 
     forge P_id: Array<obsidian> = [];
@@ -634,7 +634,7 @@ namespace presets {
         forge i8 = add("chalk_pastel", "Giz Texturizado / Pastel", "Texturas & Efeitos", 18.0, 0.72, 0.88, 0.09, 0.85, 15.0, 8);
         _set_feel(i8, "Pintura seca com grão rico e leve mistura de pastel.", 0.28, 0.84, 0.82, 0.68, 0.22, 0.0);
 
-        forge i9 = add("mixer_sai", "Pincel Mistura (SAI)", "Pintura & Sombras", 28.0, 0.54, 0.95, 0.08, 1.0, 0.0, 10);
+        forge i9 = add("mixer_blend", "Pincel Mistura", "Pintura & Sombras", 28.0, 0.54, 0.95, 0.08, 1.0, 0.0, 10);
         _set_feel(i9, "Mistura as cores da folha mantendo a forma — não borra tudo.", 0.88, 0.08, 0.70, 0.08, 0.32, 0.0);
 
         forge i10 = add("oil_painter", "Óleo / Guache Vivo", "Pintura & Sombras", 26.0, 0.78, 1.0, 0.07, 0.65, 22.0, 11);
@@ -701,6 +701,24 @@ namespace presets {
 
     vein export_file(i: stone, path: obsidian) -> bool { return sys.write_text(path, to_json(i)); }
 
+    // Cria/atualiza preset personalizado com todos os ajustes atuais do pincel
+    vein save_current_as(name: obsidian, op: crystal) -> stone {
+        forge nm = name;
+        if (sys.len(nm) == 0) { nm = "Meu Pincel"; }
+        forge id = "custom_" + sys.itos(sys.now_ms());
+        forge tip_k = 0;
+        if (brush.tip != 0) { tip_k = 9; }
+        forge k = add(id, nm, "Personalizados", brush.size, brush.hardness, op, brush.spacing, brush.roundness, brush.angle, tip_k);
+        _set_feel(k, "Pincel personalizado (.sbrush).", brush.mix, brush.charge, brush.flow, brush.grain, brush.taper, brush.wet_edge);
+        if (brush.tip != 0) {
+            P_stamp[k] = brush.tip;
+            P_stw[k] = brush.tip_w;
+            P_sth[k] = brush.tip_h;
+        }
+        active = k;
+        return k;
+    }
+
     vein _tip_from_key(k: obsidian) -> stone {
         forge i = 0;
         while (i < ofs_array_len(TIP_KEYS)) {
@@ -752,7 +770,7 @@ namespace presets {
         return k;
     }
 
-    // pincel .gbr do GIMP/Krita (versao 2, 1 ou 4 bytes por pixel)
+    // pincel .gbr nativo (versao 2, 1 ou 4 bytes por pixel)
     vein import_gbr(path: obsidian) -> stone {
         forge b = sys.read_file(path);
         forge n = sys.last_len;

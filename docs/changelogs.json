@@ -1,0 +1,194 @@
+[
+  {
+    "version": "v0.4.1",
+    "date": "2026-12-24",
+    "latest": true,
+    "platforms": ["Linux", "Windows", "Android"],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.1",
+    "title": {
+      "pt": "Pincéis Personalizáveis (.sbrush), Prévia Android & Marcos no App",
+      "en": "Custom Brushes (.sbrush), Android Preview & In-App Milestones",
+      "es": "Pinceles Personalizables (.sbrush), Vista Previa Android e Hitos"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Pincéis personalizáveis (.sbrush / .gbr / .png): salve seus ajustes atuais como preset, exporte e compartilhe arquivos .sbrush e importe pontas diretamente no app.",
+        "en": "Custom brushes (.sbrush / .gbr / .png): save current brush settings as presets, export/share .sbrush files and import tips directly in-app.",
+        "es": "Pinceles personalizables (.sbrush / .gbr / .png): guarda, exporta e importa pinceles y puntas directamente en la app."
+      },
+      {
+        "kind": "new",
+        "pt": "No Android, tocar em um pincel exibe a prévia ao vivo antes de aplicar; segure (ou toque em Usar) para confirmar.",
+        "en": "On Android, tapping a brush shows a live stroke preview first; hold (or tap Use) to apply.",
+        "es": "En Android, tocar un pincel muestra vista previa en vivo; mantén presionado para aplicar."
+      },
+      {
+        "kind": "new",
+        "pt": "Aba Marcos & Apoie dentro do app (PC, Windows e Android) com Jornada animada do Polvo + ícones e links LivePix, Ko-fi e Patreon.",
+        "en": "In-app Milestones & Support tab (PC, Windows & Android) featuring the animated Octopus Journey + LivePix, Ko-fi & Patreon.",
+        "es": "Pestaña Hitos y Apoyo dentro de la app con el pulpo animado + LivePix, Ko-fi y Patreon."
+      },
+      {
+        "kind": "new",
+        "pt": "Pasta de Projetos configurável nas Configurações (padrão /Seadrawing na raiz do celular e Imagens/Seadrawing no PC) + abertura nativa de arquivos .clip, .psd, .gif, .png, .webp e .ora.",
+        "en": "Configurable Projects Folder in Settings (default /Seadrawing at phone root and Pictures/Seadrawing on PC) + native opening of .clip, .psd, .gif, .png, .webp and .ora.",
+        "es": "Carpeta de Proyectos configurable y apertura nativa de .clip, .psd, .gif, .png, .webp y .ora."
+      },
+      {
+        "kind": "improved",
+        "pt": "Otimização de fluidez no viewport durante pan, zoom e pinceladas + zero CPU ociosa na tela inicial.",
+        "en": "Viewport fluidity optimization during pan, zoom and strokes + zero idle CPU on Home screen.",
+        "es": "Optimización de fluidez al mover/hacer zoom y 0% CPU en reposo en Inicio."
+      }
+    ]
+  },
+  {
+    "version": "v0.4.0",
+    "date": "2026-12-24",
+    "latest": false,
+    "platforms": ["Linux", "Windows", "Android"],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.0",
+    "title": {
+      "pt": "Caneta Real (Win/Linux/Android), WebP, MT & Prévia ao Vivo",
+      "en": "HW Stylus (Win/Linux/Android), WebP, MT & Live Preview",
+      "es": "Lápiz Real, WebP, MT y Vista Previa en Vivo"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Pressão, inclinação (tilt) e borracha traseira reais da caneta no Windows (WM_POINTER / Windows Ink), Linux (XInput2 + evdev) e Android (NDK AMotionEvent), com curva de sensibilidade e rejeição de palma.",
+        "en": "Real hardware stylus pressure, tilt shading & back-eraser on Windows (WM_POINTER), Linux (XInput2 + evdev) & Android (NDK AMotionEvent).",
+        "es": "Presión, inclinación y goma reales de lápiz en Windows (WM_POINTER), Linux (XInput2 + evdev) y Android (NDK)."
+      },
+      {
+        "kind": "new",
+        "pt": "Codec nativo WebP Lossless (VP8L em OFS - 3.0) com alfa, exportação WebP e reamostragem Separable Lanczos3.",
+        "en": "Native WebP Lossless (VP8L in OFS - 3.0) codec with alpha, WebP export and Separable Lanczos3 resampling.",
+        "es": "Codec nativo WebP Lossless (VP8L) con alfa, exportación WebP y reescalado Lanczos3."
+      },
+      {
+        "kind": "new",
+        "pt": "Prévia em tempo real nos filtros (Antes | Depois arrastável), Smart Patch content-aware, fontes variáveis CFF2, Emojis Coloridos e clipboard de imagem do sistema.",
+        "en": "Live Before | After filter previews, content-aware Smart Patch, variable CFF2 fonts, Color Emoji and system image clipboard.",
+        "es": "Vista previa en vivo de filtros, Smart Patch content-aware, fuentes CFF2, Emojis a color y portapapeles del sistema."
+      },
+      {
+        "kind": "improved",
+        "pt": "Composição multithread via plume em 4 faixas paralelas: full-canvas 1080p em 3 ms (3× mais rápido).",
+        "en": "Multi-threaded 4-band plume layer compositing: 1080p full-canvas in 3 ms (3× faster).",
+        "es": "Composición multihilo con plume: 1080p en 3 ms (3× más rápido)."
+      }
+    ]
+  },
+  {
+    "version": "v0.3.4",
+    "date": "2026-12-24",
+    "latest": false,
+    "platforms": ["Linux", "Windows", "Android"],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.3.4",
+    "title": {
+      "pt": "Seleções, Windows x64, Auto-Releases & Anti-Serrilhado",
+      "en": "Selections, Windows x64, Auto-Releases & Anti-Aliasing",
+      "es": "Selecciones, Windows x64, Auto-Releases y Antialiasing"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Build nativo Windows x64 (.exe + .zip) e Auto-Release no GitHub Actions.",
+        "en": "Native Windows x64 (.exe + .zip) build and GitHub Actions Auto-Release.",
+        "es": "Build nativo Windows x64 (.exe + .zip) y Auto-Release en GitHub Actions."
+      },
+      {
+        "kind": "new",
+        "pt": "Sistema completo de seleções (Retângulo, Elipse, Laço Livre, Varinha, Formigas Marchantes) e navegação Pro (segurar Z, Botão do Meio/Espaço, Ctrl+Z).",
+        "en": "Full selection suite (Rect, Ellipse, Freehand Lasso, Magic Wand, Marching Ants) and Pro navigation (Hold Z, Middle-Click/Space, Ctrl+Z).",
+        "es": "Sistema completo de selecciones con Hormigas Marchantes y navegación Pro."
+      },
+      {
+        "kind": "improved",
+        "pt": "Anti-aliasing subpixel nos pincéis, supersampling ao afastar zoom e ocultação nativa do cursor do SO sobre a folha.",
+        "en": "Sub-pixel brush anti-aliasing, zoom-out supersampling and native OS cursor hiding over the canvas.",
+        "es": "Antialiasing subpíxel en pinceles y ocultación nativa del cursor del SO."
+      },
+      {
+        "kind": "fix",
+        "pt": "Corrigido efeito fantasma nas bordas em transições e unificada a barra superior frameless.",
+        "en": "Fixed border ghosting during transitions and unified the frameless desktop topbar.",
+        "es": "Corregido efecto fantasma en transiciones y barra superior unificada."
+      }
+    ]
+  },
+  {
+    "version": "v0.3.0",
+    "date": "2026-12-23",
+    "latest": false,
+    "platforms": ["Linux", "Android"],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases",
+    "title": {
+      "pt": "Timelapse Real HD, Interface Híbrida & 6 Idiomas",
+      "en": "Real HD Timelapse, Hybrid UI & 6 Languages",
+      "es": "Timelapse Real HD, Interfaz Híbrida y 6 Idiomas"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Timelapse Real quadro-a-quadro (.sdtl QOI até 960px) com exportação MP4 30 FPS e GIF89a.",
+        "en": "Real frame-by-frame Timelapse (.sdtl QOI up to 960px) with 30 FPS MP4 & GIF89a export.",
+        "es": "Timelapse real cuadro a cuadro (.sdtl QOI) con exportación MP4 30 FPS y GIF89a."
+      },
+      {
+        "kind": "new",
+        "pt": "Estúdio Desktop Híbrido, Modo Tablet Paisagem responsivo e 6 idiomas nativos no app.",
+        "en": "Hybrid Desktop Studio, responsive Landscape Tablet mode and 6 native in-app languages.",
+        "es": "Estudio Desktop Híbrido, modo Tablet horizontal responsivo y 6 idiomas nativos."
+      }
+    ]
+  },
+  {
+    "version": "v0.2.0",
+    "date": "2026-12-22",
+    "latest": false,
+    "platforms": ["Linux", "Android"],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases",
+    "title": {
+      "pt": "Motor Kubelka-Munk, Rotação 360° & Modo Limpo",
+      "en": "Kubelka-Munk Engine, 360° Rotation & Clean Mode",
+      "es": "Motor Kubelka-Munk, Rotación 360° y Modo Limpio"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Mistura física de pigmentos Kubelka-Munk e 11 presets artísticos (incluindo Pincel Mistura).",
+        "en": "Kubelka-Munk physical pigment mixing and 11 artist presets (including Mixer Brush).",
+        "es": "Mezcla física Kubelka-Munk y 11 pinceles artísticos."
+      },
+      {
+        "kind": "new",
+        "pt": "Rotação interna da folha em 360°, controles laterais configuráveis, temas Escuro/Claro e galeria com modo Play.",
+        "en": "360° internal canvas rotation, configurable dock, Dark/Light themes and gallery Play mode.",
+        "es": "Rotación interna 360°, controles configurables, temas Oscuro/Claro y galería con modo Play."
+      }
+    ]
+  },
+  {
+    "version": "v0.1.0",
+    "date": "2026-12-21",
+    "latest": false,
+    "platforms": ["Linux", "Android"],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases",
+    "title": {
+      "pt": "Fundação OFS - 3.0 · Camadas, Formas & Codecs Nativos",
+      "en": "OFS - 3.0 Foundation · Layers, Shapes & Native Codecs",
+      "es": "Base OFS - 3.0 · Capas, Formas y Codecs Nativos"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Estúdio 100% em OFS - 3.0 com 14 modos de mesclagem, 25 ferramentas criativas e codecs nativos (.sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).",
+        "en": "100% pure OFS - 3.0 studio with 14 blend modes, 25 tools and native codecs (.sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).",
+        "es": "Estudio 100% en OFS - 3.0 con 14 modos de fusión, 25 herramientas y codecs nativos."
+      }
+    ]
+  }
+]

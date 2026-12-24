@@ -134,12 +134,23 @@ namespace sd_desk {
     }
 
     abyss vein run(title: obsidian) -> void {
+        forge mob_sim = ofs_str_eq(oal_desk_env("SEADRAWING_MOBILE"), "1");
+        forge init_w = 1200;
+        forge init_h = 800;
+        if (mob_sim) {
+            init_w = 420;
+            init_h = 840;
+            oal.mobile_ui = true;
+            ofswin.set_frameless(false);
+            oal.win_frameless = false;
+        } else {
+            ofswin.set_frameless(true);
+            oal.win_frameless = true;
+        }
         oal.desk_title(title);
-        ofswin.set_frameless(true);
-        oal.win_frameless = true;
-        oal.desk_set(1200, 800, 720, 520, true);
+        oal.desk_set(init_w, init_h, 380, 520, true);
         ofswin.set_app_id("com.samwns.seadrawing");
-        if (!ofswin.open(title, 1200, 800)) {
+        if (!ofswin.open(title, init_w, init_h)) {
             echo("seadrawing: nao abriu a janela (Wayland e X11 indisponiveis)");
             return;
         }
@@ -147,7 +158,7 @@ namespace sd_desk {
         if (kd < 50) { kd = 100; }
         if (kd != 100) {
             ofswin.close();
-            ofswin.open(title, (1200 * kd) / 100, (800 * kd) / 100);
+            ofswin.open(title, (init_w * kd) / 100, (init_h * kd) / 100);
         }
         forge ic_path = oal_desk_first(
             "assets/icon_512.png",
