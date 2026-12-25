@@ -884,14 +884,25 @@ footer {
   object-fit: contain;
   background: radial-gradient(ellipse at 50% 75%, var(--accent-bg), var(--bg-elev));
 }
-.gallery-card-body { display: block; padding: 20px; }
+.gallery-card-body { display: block; position: relative; padding: 20px 48px 20px 20px; }
+.gallery-card-body::after {
+  content: "";
+  position: absolute;
+  right: 24px;
+  top: calc(50% - 6px);
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  transform: rotate(45deg);
+  transition: transform 180ms ease;
+}
+.sea-art[open] .gallery-card-body::after { transform: rotate(225deg); }
 .gallery-card-title { display: block; font-size: 2rem; font-weight: 750; letter-spacing: -0.025em; }
-.gallery-card-credit { display: block; margin: 4px 0 18px; color: var(--muted); }
+.gallery-card-credit { display: block; margin-top: 4px; color: var(--muted); }
 .sea-art summary { display: block; cursor: pointer; }
 .sea-art summary::-webkit-details-marker { display: none; }
 .sea-art summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-.sea-art:not([open]) .gallery-hide,
-.sea-art[open] .gallery-show { display: none; }
 .gallery-links { padding: 0 20px 20px; }
 .sea-art[open] .gallery-links { animation: gallery-reveal 210ms ease-out; }
 @keyframes gallery-reveal {
@@ -899,7 +910,7 @@ footer {
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sea-art { transition: none; }
+  .sea-art, .gallery-card-body::after { transition: none; }
   .sea-art:hover { transform: none; }
   .sea-art[open] .gallery-links { animation: none; }
 }
