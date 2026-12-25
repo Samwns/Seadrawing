@@ -1562,6 +1562,10 @@ namespace sd {
         }
         return false;
     }
+    vein notification_settings() -> void {
+        if (!asset_io.update_action("updateSettings")) { open_releases(); }
+    }
+
     vein check_updates() -> void {
         if (update_job!=0) { return; }
         if (sys.eq(stylus.backend,"Win32 Pointer")) { open_releases(); return; }
@@ -1569,15 +1573,7 @@ namespace sd {
         upd_avail = false;
         upd_bin_url = "";
         if (oal.mobile_ui) {
-            upd_url = "https://github.com/" + REPO_SLUG + "/releases/latest";
-            upd_status = tr("Versão v" + APP_VERSION + " instalada. Baixe novos APKs em github.com/" + REPO_SLUG + "/releases",
-                "Version v" + APP_VERSION + " installed. Get latest APKs at github.com/" + REPO_SLUG + "/releases",
-                "Versión v" + APP_VERSION + " instalada. Descarga nuevos APK en github.com/" + REPO_SLUG + "/releases",
-                "Version v" + APP_VERSION + " installée. APK sur github.com/" + REPO_SLUG + "/releases",
-                "Version v" + APP_VERSION + " installiert. APKs auf github.com/" + REPO_SLUG + "/releases",
-                "Versione v" + APP_VERSION + " installata. Scarica APK su github.com/" + REPO_SLUG + "/releases");
-            oal.toast(tr("Versão atual: v", "Current version: v", "Versión actual: v", "Version : v", "Version: v", "Versione: v") + APP_VERSION);
-            oal.refresh();
+            if (!asset_io.update_action("checkNow")) { open_releases(); }
             return;
         }
         forge tmp = prefs_dir+"/update_check.json";

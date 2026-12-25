@@ -101,8 +101,8 @@ Requer [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (`o
 ofs run main.ofs                                                       # roda o estúdio Linux Desktop direto
 ofs build main.ofs -o seadrawing                                       # compila binário nativo Linux Desktop
 ofs build --target windows seadrawing.oal -o seadrawing.exe            # compila executável Windows x64 (.exe)
-ofs build --target android seadrawing.oal -o seadrawing.apk            # compila APK Android ARM64
-ofs build --target android seadrawing.oal -o seadrawing.apk --install  # compila, instala via adb e abre
+./tools/build-android.sh debug            # compila APK Android ARM64
+./tools/build-android.sh debug install  # compila, instala via adb e abre
 ofs run tests/core_test.ofs                                            # executa os testes de núcleo
 ofs run tools/gen_roadmap_svg.ofs                                      # atualiza o SVG dos marcos pela VERSION
 ```

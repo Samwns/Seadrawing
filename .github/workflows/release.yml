@@ -113,7 +113,12 @@ jobs:
             if [ -z "$(ls -d "$ANDROID_SDK"/ndk/* 2>/dev/null | head -1)" ]; then
               yes | "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;26.3.11579264" "platforms;android-34" "build-tools;34.0.0" || true
             fi
-            ofs build --target android seadrawing.oal -o dist/intermediate-debug.apk
+            mkdir -p build/versions
+            javac -d build/versions src/android/ReleaseVersion.java tests/ReleaseVersionTest.java
+            java -cp build/versions com.samwns.seadrawing.ReleaseVersionTest
+            export OFS_ANDROID_BUILD="$PWD/build/android"
+            ofs build --target android seadrawing.oal -o build/android/base.apk
+            tools/package-android.sh dist/intermediate-debug.apk
 
           else
             echo "Android SDK not found" >&2

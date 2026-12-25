@@ -80,7 +80,7 @@
 ofs run main.ofs                                                  # Linux デスクトップ版を直接実行
 ofs build main.ofs -o seadrawing                                  # Linux デスクトップ実行ファイルをビルド
 ofs build --target windows seadrawing.oal -o seadrawing.exe       # Windows x64 (.exe) をビルド
-ofs build --target android seadrawing.oal -o seadrawing.apk       # Android ARM64 APK をビルド
+./tools/build-android.sh debug       # Android ARM64 APK をビルド
 ofs run tests/core_test.ofs                                       # コア単体テストを実行
 ```
 

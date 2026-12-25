@@ -5,6 +5,7 @@ attach {F:fs.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
+    vein update_action(method: obsidian) -> bool { return false; }
     forge w: stone = 0;
     forge h: stone = 0;
 

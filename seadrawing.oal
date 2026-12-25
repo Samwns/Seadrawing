@@ -16,6 +16,7 @@ app "Seadrawing" "com.samwns.seadrawing"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
+  permission android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.RECEIVE_BOOT_COMPLETED
   permission android.permission.MANAGE_EXTERNAL_STORAGE storage
 
 desktop "Seadrawing"
@@ -1201,6 +1202,8 @@ screen config_page pad=0 gap=0
         frame.painel
           title sd.lbl_updates_title()
           text sd.upd_status_text()
+          if sd.android_ui()
+            button "Notificações de atualização" -> sd.notification_settings
           button.primario "Verificar Atualizações" icon="reload" -> sd.check_updates
           button sd.lbl_changelogs() icon="star" -> sd.set_cfg_tab(1)
           if sd.has_update()

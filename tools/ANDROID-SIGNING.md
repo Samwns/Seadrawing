@@ -5,7 +5,7 @@ O pacote oficial é `com.samwns.seadrawing`. A partir da republicação da v0.4.
 
 ## Compilar localmente
 
-Para compilar com a chave oficial, execute `./tools/build-android.sh`. Acrescente `install` para instalar pelo ADB. O arquivo final é `build/android/seadrawing-android-arm64.apk`. Compilar diretamente com `ofs build --target android` gera um APK de desenvolvimento com outra assinatura.
+Para compilar com a chave oficial, execute `./tools/build-android.sh`. Acrescente `install` para instalar pelo ADB. O arquivo final é `build/android/seadrawing-android-arm64.apk`. Para desenvolvimento, use `./tools/build-android.sh debug`. Essa opção inclui as notificações, mas usa outra assinatura. O comando OFS sozinho gera apenas a base nativa do aplicativo.
 
 A chave PKCS#12 de alias `seadrawing` fica em `~/.local/share/seadrawing-signing/release.p12` e a senha em `~/.config/seadrawing-signing/store.pass`. Restrinja os diretórios ao proprietário (700) e os arquivos a 600. Guarde cópias em locais privados separados e mantenha uma cópia fora do computador. Para restaurar, recoloque os dois arquivos nos mesmos caminhos e valide com `apksigner verify --print-certs` no APK gerado.
 

@@ -80,7 +80,7 @@ Richiede [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (
 ofs run main.ofs                                                  # avvia Studio Desktop Linux
 ofs build main.ofs -o seadrawing                                  # compila binario Linux Desktop
 ofs build --target windows seadrawing.oal -o seadrawing.exe       # compila eseguibile Windows x64 (.exe)
-ofs build --target android seadrawing.oal -o seadrawing.apk       # compila APK Android ARM64
+./tools/build-android.sh debug       # compila APK Android ARM64
 ofs run tests/core_test.ofs                                       # esegui i test del core
 ```
 

@@ -80,7 +80,7 @@ Requiere [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (
 ofs run main.ofs                                                  # ejecutar en Linux Desktop
 ofs build main.ofs -o seadrawing                                  # compilar binario Linux Desktop
 ofs build --target windows seadrawing.oal -o seadrawing.exe       # compilar ejecutable Windows x64 (.exe)
-ofs build --target android seadrawing.oal -o seadrawing.apk       # compilar APK Android ARM64
+./tools/build-android.sh debug       # compilar APK Android ARM64
 ofs run tests/core_test.ofs                                       # ejecutar pruebas del núcleo
 ```
 
