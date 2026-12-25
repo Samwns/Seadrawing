@@ -1,60 +1,47 @@
+<p align="center">
+  <img src="assets/icon_512.png" width="112" height="112" alt="Seadrawing">
+  <br>
+  <sub>Icon by <a href="https://www.facebook.com/profile.php?id=61596680639616&amp;locale=pt_BR">Nakimushi</a></sub>
+</p>
+
 <h1 align="center">Seadrawing</h1>
 <p align="center">Quick sketches, digital illustration and layered photo retouching with a mouse, pen or touch.</p>
+
 <p align="center"><strong>Download Alpha · v0.4.2.3</strong></p>
 <p align="center">
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download Alpha · Linux x64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download Alpha · Windows x64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk"><img src="https://img.shields.io/badge/Android_ARM64-16724a?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Alpha · Android ARM64"></a>
 </p>
+
 <p align="center">
-  <a href="https://samwns.github.io/Seadrawing/assets/sketch.gif"><img src="docs/assets/sketch-4x.gif" width="720" alt="Seadrawing · Linux"><br>Sketch on Linux · 4× · Watch in real time</a>
+  <img src="https://raw.githubusercontent.com/Samwns/Seadrawing/main/docs/assets/sketch-4x.gif" width="600" alt="Linux sketch at 4×">
+</p>
+<p align="center">
+  <sub>Linux sketch at 4× · <a href="https://samwns.github.io/Seadrawing/assets/sketch.gif">Watch in real time</a></sub>
+</p>
+
+<p align="center">
+  <a href="https://samwns.github.io/Seadrawing/"><b>Website</b></a> ·
+  <a href="https://samwns.github.io/Seadrawing/changelogs.html">Changelog</a> ·
+  <a href="https://samwns.github.io/Seadrawing/marcos.html">Roadmap</a> ·
+  <a href="#support">Support</a>
 </p>
 
 <p align="center">
   <b>English</b> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.it.md">Italiano</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-<p align="center">
-  <a href="https://samwns.github.io/Seadrawing/"><img src="https://img.shields.io/badge/Official_Website-samwns.github.io%2FSeadrawing-7c5cff?style=flat&logo=googlechrome&logoColor=white" alt="Official Website"></a>
-  <a href="https://github.com/Samwns/Seadrawing/actions/workflows/release.yml"><img src="https://github.com/Samwns/Seadrawing/actions/workflows/release.yml/badge.svg" alt="Auto Release"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases"><img src="https://img.shields.io/github/downloads/Samwns/Seadrawing/total?color=22c55e&cacheSeconds=300" alt="Downloads"></a>
-</p>
+## What’s new in v0.4.2.3
 
-<p align="center">
-  <a href="https://samwns.github.io/Seadrawing/"><b>Official Website</b></a> ·
-  <a href="https://samwns.github.io/Seadrawing/marcos.html"><b>Milestones</b></a> ·
-  <a href="https://samwns.github.io/Seadrawing/changelogs.html"><b>Changelogs</b></a> ·
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><b>Download Latest</b></a> ·
-  <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/"><b>OFS - 3.0</b></a>
-</p>
-
-<p align="center">
-  <a href="https://samwns.github.io/Seadrawing/marcos.html">
-    <img src="assets/roadmap_octopus.svg" alt="Seadrawing Milestones">
-  </a>
-  <br>
-  <a href="https://samwns.github.io/Seadrawing/marcos.html"><sub>View full milestones &amp; roadmap details →</sub></a>
-</p>
-
-<p align="center">
-  <a href="https://livepix.gg/samnws"><img src="https://img.shields.io/badge/APOIAR_VIA-LIVEPIX-000000?style=for-the-badge&labelColor=e8e8e8" alt="LivePix"></a>
-  <a href="https://ko-fi.com/samwns"><img src="https://img.shields.io/badge/Ko--fi-samwns-000000?style=for-the-badge&logo=kofi&logoColor=e8e8e8" alt="Ko-fi"></a>
-  <a href="https://www.patreon.com/cw/Samwns"><img src="https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8" alt="Patreon"></a>
-</p>
-
-<p align="center">
-  <img src="assets/icon_512.png" width="56" alt="Seadrawing">
-</p>
-<p align="center">
-  Icon Art: <a href="https://www.facebook.com/profile.php?id=61596680639616&amp;locale=pt_BR"><b>Nakimushi</b></a>
-</p>
+- Scroll over the ball with a mouse or tablet mapped to scrolling. Click to confirm or press Esc to cancel.
+- Scroll elsewhere to zoom. With a pen, hold, slide and release to select.
 
 
----
+<details>
+<summary><b>Installation and other downloads</b></summary>
 
-## Downloads
-
-Pre-built binaries for **Linux**, **Windows**, and **Android** are published on [**GitHub Releases**](https://github.com/Samwns/Seadrawing/releases) ([**Latest Release**](https://github.com/Samwns/Seadrawing/releases/latest)):
+Extract the archive on Linux or Windows. On Android, install the APK over the previous version signed with the same key.
 
 | Platform | Direct Download (Latest) |
 |---|---|
@@ -63,14 +50,10 @@ Pre-built binaries for **Linux**, **Windows**, and **Android** are published on 
 | **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
 | **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
 
----
+</details>
 
-## What’s new in v0.4.2.3
-
-- Scroll over the ball with a mouse or tablet mapped to scrolling. Click to confirm or press Esc to cancel.
-- Scroll elsewhere to zoom. With a pen, hold, slide and release to select.
-
-[Changelog](https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2.3)
+<details>
+<summary><b>Previous releases</b></summary>
 
 ## What’s new in v0.4.2.2
 
@@ -94,6 +77,8 @@ Pre-built binaries for **Linux**, **Windows**, and **Android** are published on 
 - **[Desktop settings](docs/assets/screens/pc_preferences.png)** — Use the sidebar to find **Pen and pressure** and adjust stabilization. On Android, open **Canvas and performance**.
 
 [Full changelog](https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2)
+
+</details>
 
 ## Screenshots (PC & Android)
 
@@ -152,8 +137,11 @@ ofs run tools/gen_roadmap_svg.ofs                                      # update 
 
 </details>
 
+
 <details>
-<summary><b>Milestones Checklist</b></summary>
+<summary><b>Roadmap</b></summary>
+
+[![Seadrawing Roadmap](assets/roadmap_octopus.svg)](https://samwns.github.io/Seadrawing/marcos.html)
 
 - [x] Full layer stack (14 blend modes, alpha lock, 4-thread `plume` compositing)
 - [x] Kubelka-Munk physical pigment-mixing brush engine & sub-pixel anti-aliasing
@@ -189,3 +177,13 @@ tests/                   # Core, format (incl. WebP & .clip), lib, benchmark & U
 ```
 
 </details>
+
+<a id="support"></a>
+
+## Support Seadrawing
+
+<p align="center">
+  <a href="https://livepix.gg/samnws"><img src="https://img.shields.io/badge/APOIAR_VIA-LIVEPIX-000000?style=for-the-badge&labelColor=e8e8e8" alt="LivePix"></a>
+  <a href="https://ko-fi.com/samwns"><img src="https://img.shields.io/badge/Ko--fi-samwns-000000?style=for-the-badge&logo=kofi&logoColor=e8e8e8" alt="Ko-fi"></a>
+  <a href="https://www.patreon.com/cw/Samwns"><img src="https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8" alt="Patreon"></a>
+</p>
