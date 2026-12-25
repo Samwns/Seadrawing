@@ -42,8 +42,19 @@ public final class UpdateJob extends JobService {
         catch (android.content.pm.PackageManager.NameNotFoundException e) { return ""; }
     }
 
+    // Android 14+ checks network job permissions when schedule() is called.
+    // The optional update service must never prevent opening the studio.
     static void schedule(Context ctx) {
+        try {
+            scheduleIfEnabled(ctx);
+        } catch (SecurityException | IllegalStateException | IllegalArgumentException e) {
+            android.util.Log.w("Seadrawing", "Agendamento de atualizações indisponível", e);
+        }
+    }
+
+    private static void scheduleIfEnabled(Context ctx) {
         JobScheduler jobs = ctx.getSystemService(JobScheduler.class);
+        if (jobs == null) return;
         if (!enabled(ctx)) {
             jobs.cancel(DAILY);
             jobs.cancel(FIRST);
@@ -128,8 +139,13 @@ public final class UpdateJob extends JobService {
             UI.post(() -> {
                 if (running.get(id) != params) return;
                 running.remove(id);
-                result(this, tag, false);
-                jobFinished(params, false);
+                try {
+                    result(this, tag, false);
+                } catch (SecurityException e) {
+                    android.util.Log.w("Seadrawing", "Aviso de atualização indisponível", e);
+                } finally {
+                    jobFinished(params, false);
+                }
             });
         });
         return true;

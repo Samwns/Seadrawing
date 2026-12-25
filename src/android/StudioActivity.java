@@ -10,6 +10,14 @@ import android.widget.Toast;
 public final class StudioActivity extends NativeActivity {
     @Override protected void onResume() {
         super.onResume();
+        try {
+            setupNotifications();
+        } catch (SecurityException | IllegalStateException e) {
+            android.util.Log.w("Seadrawing", "Notificações indisponíveis", e);
+        }
+    }
+
+    private void setupNotifications() {
         UpdateJob.createChannel(this);
         SharedPreferences prefs = UpdateJob.prefs(this);
         if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false)

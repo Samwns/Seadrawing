@@ -16,7 +16,7 @@ app "Seadrawing" "com.samwns.seadrawing"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
-  permission android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.RECEIVE_BOOT_COMPLETED
+  permission android.permission.INTERNET android.permission.ACCESS_NETWORK_STATE android.permission.POST_NOTIFICATIONS android.permission.RECEIVE_BOOT_COMPLETED
   permission android.permission.MANAGE_EXTERNAL_STORAGE storage
 
 desktop "Seadrawing"

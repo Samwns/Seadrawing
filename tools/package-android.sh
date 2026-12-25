@@ -23,3 +23,13 @@ grep -q 'android:name=".StudioActivity"' "$work/AndroidManifest.xml"
 (cd "$out" && zip -qr "$work/app.apk" assets)
 (cd "$out/apk" && zip -q -0 -r "$work/app.apk" lib)
 "$bt/zipalign" -f -P 16 4 "$work/app.apk" "$dest"
+
+# Validate the APK itself. Network-constrained jobs require ACCESS_NETWORK_STATE
+# on Android 14+ and persisted jobs require RECEIVE_BOOT_COMPLETED.
+permissions=$("$bt/aapt2" dump permissions "$dest")
+for required in INTERNET ACCESS_NETWORK_STATE POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED; do
+    grep -Fq "name='android.permission.$required'" <<<"$permissions" || {
+        echo "APK sem android.permission.$required" >&2
+        exit 1
+    }
+done
