@@ -6,7 +6,7 @@
   <title data-i18n="gallery_title">Galeria · Seadrawing</title>
   <meta name="description" content="Galeria do Seadrawing com Sea, arte de Nakimushi Art.">
   <link rel="icon" type="image/png" href="assets/icon_512.png">
-  <link rel="stylesheet" href="styles.css?v=gallery">
+  <link rel="stylesheet" href="styles.css?v=gallery-drawer">
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -46,18 +46,34 @@
     <section class="section" id="gallery">
       <div class="container">
         <h1 data-i18n="gallery">Galeria</h1>
-        <article class="sea-art">
-          <img src="assets/icon_crop.png" alt="Sea · Nakimushi Art">
-          <div>
-            <h2>Sea</h2>
-            <p>by Nakimushi Art</p>
+        <div class="gallery-grid">
+          <article class="sea-art">
+            <img src="assets/icon_crop.png" alt="Sea · Nakimushi Art">
+            <div class="gallery-card-body">
+              <h2>Sea</h2>
+              <p>Nakimushi Art</p>
+              <button class="btn btn-primary" type="button" data-gallery-open="sea-details"
+                aria-haspopup="dialog" data-i18n="gallery_details">Ver detalhes</button>
+            </div>
+          </article>
+        </div>
+
+        <dialog class="gallery-drawer" id="sea-details" aria-labelledby="sea-title">
+          <div class="gallery-drawer-body">
+            <form method="dialog" class="gallery-drawer-close">
+              <button class="icon-btn" autofocus type="submit"
+                data-i18n="gallery_close">Fechar</button>
+            </form>
+            <img src="assets/icon_crop.png" alt="Sea · Nakimushi Art">
+            <h2 id="sea-title">Sea</h2>
+            <p>Nakimushi Art</p>
             <div class="dl-actions">
               <a class="btn btn-sm" href="https://www.instagram.com/nakimushiarts/">Instagram</a>
               <a class="btn btn-sm" href="https://x.com/NakimushiArtt">X</a>
               <a class="btn btn-sm" href="https://vgen.co/Nakimushiartt">VGen</a>
             </div>
           </div>
-        </article>
+        </dialog>
       </div>
     </section>
   </main>
@@ -74,6 +90,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=gallery"></script>
+  <script src="app.js?v=gallery-drawer"></script>
 </body>
 </html>

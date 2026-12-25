@@ -512,7 +512,8 @@ const I18N = {
     road_sub: "Pixel Art disponível. A v0.5 prevê animação 2D nos dois modos.",
     road_done: "Concluído",
     road_now: "Atual",
-    gallery: "Galeria", gallery_title: "Galeria · Seadrawing", report: "Reportar problema", total: "Downloads acumulados",
+    gallery: "Galeria", gallery_title: "Galeria · Seadrawing",
+    gallery_details: "Ver detalhes", gallery_close: "Fechar", report: "Reportar problema", total: "Downloads acumulados",
     road_planned: "Planejado",
     road_t0: "Camadas e ferramentas",
     road_d0: "Pinte em camadas, combine cores com 14 modos de mesclagem e use a trava alfa para preservar a transparência.",
@@ -584,7 +585,8 @@ const I18N = {
     road_sub: "Pixel Art is available. 2D animation is planned for both modes in v0.5.",
     road_done: "Completed",
     road_now: "Current",
-    gallery: "Gallery", gallery_title: "Gallery · Seadrawing", report: "Report a bug", total: "Total downloads",
+    gallery: "Gallery", gallery_title: "Gallery · Seadrawing",
+    gallery_details: "View details", gallery_close: "Close", report: "Report a bug", total: "Total downloads",
     road_planned: "Planned",
     road_t0: "Layers and tools",
     road_d0: "Paint in layers, combine colors with 14 blend modes and lock alpha to preserve transparency.",
@@ -656,7 +658,8 @@ const I18N = {
     road_sub: "Pixel Art disponible. Animación 2D prevista en ambos modos para la v0.5.",
     road_done: "Completado",
     road_now: "Actual",
-    gallery: "Galería", gallery_title: "Galería · Seadrawing", report: "Informar de un error", total: "Descargas totales",
+    gallery: "Galería", gallery_title: "Galería · Seadrawing",
+    gallery_details: "Ver detalles", gallery_close: "Cerrar", report: "Informar de un error", total: "Descargas totales",
     road_planned: "Previsto",
     road_t0: "Capas y herramientas",
     road_d0: "Pinta en capas, combina colores con 14 modos de fusión y bloquea el alfa para conservar la transparencia.",
@@ -1035,3 +1038,18 @@ async function showDownloads(el) {
 }
 const downloadsTotal = document.getElementById("downloads-total");
 if (downloadsTotal) showDownloads(downloadsTotal);
+
+document.querySelectorAll("[data-gallery-open]").forEach((button) => {
+  const drawer = document.getElementById(button.dataset.galleryOpen);
+  button.addEventListener("click", () => drawer.showModal());
+
+  let pressedBackdrop = false;
+  drawer.addEventListener("pointerdown", (event) => {
+    pressedBackdrop = event.target === drawer;
+  });
+  drawer.addEventListener("click", (event) => {
+    if (pressedBackdrop && event.target === drawer) drawer.close();
+    pressedBackdrop = false;
+  });
+  drawer.addEventListener("close", () => button.focus());
+});
