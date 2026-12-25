@@ -509,6 +509,7 @@ const I18N = {
     compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
+    road_alt: "Roadmap do Seadrawing",
     road_sub: "Pixel Art disponível. A v0.5 prevê animação 2D nos dois modos.",
     road_done: "Concluído",
     road_now: "Atual",
@@ -582,6 +583,7 @@ const I18N = {
     compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
+    road_alt: "Seadrawing roadmap",
     road_sub: "Pixel Art is available. 2D animation is planned for both modes in v0.5.",
     road_done: "Completed",
     road_now: "Current",
@@ -655,6 +657,7 @@ const I18N = {
     compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
+    road_alt: "Hoja de ruta de Seadrawing",
     road_sub: "Pixel Art disponible. Animación 2D prevista en ambos modos para la v0.5.",
     road_done: "Completado",
     road_now: "Actual",
@@ -745,6 +748,15 @@ function applyI18n() {
   });
   const langBtn = document.getElementById("lang-toggle");
   if (langBtn) langBtn.textContent = state.lang.toUpperCase();
+  const roadmap = document.querySelector("[data-roadmap-image]");
+  if (roadmap) {
+    const suffix = state.lang === "pt" ? "" : "-" + state.lang;
+    const path = "assets/roadmap_octopus" + suffix + ".svg";
+    if (roadmap.getAttribute("src") !== path) roadmap.setAttribute("src", path);
+    roadmap.alt = t("road_alt");
+    const source = document.querySelector("[data-roadmap-source]");
+    if (source) source.href = path;
+  }
   renderPreviews();
   renderChangelogs();
   highlightOS();
