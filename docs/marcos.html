@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Marcos — Seadrawing</title>
-  <meta name="description" content="Jornada de marcos e roadmap do Seadrawing em OFS - 3.0: v0.1 até v0.4.2 concluídos, próximo v0.5 Animação 2D e v0.6 Vetores.">
+  <title>Roadmap — Seadrawing</title>
+  <meta name="description" content="Roadmap do Seadrawing em OFS - 3.0: v0.1 até v0.4.2 concluídos, próximo v0.5 Animação 2D e v0.6 Vetores.">
   <link rel="icon" type="image/png" href="assets/icon_512.png">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -22,8 +22,7 @@
         <a href="index.html#previews" data-i18n="nav_previews">Capturas</a>
         <a href="index.html#features" data-i18n="nav_features">Recursos</a>
         <a href="index.html#downloads" data-i18n="nav_downloads">Downloads</a>
-        <a href="marcos.html" class="active" data-i18n="nav_roadmap">Marcos</a>
-        <a href="changelogs.html" data-i18n="nav_changelogs">Changelogs</a>
+        <a id="history-link" class="active" href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
       </nav>
       <div class="nav-actions">
         <button id="lang-toggle" class="lang-btn" type="button" title="Idioma / Language">PT</button>
@@ -36,8 +35,7 @@
       <a href="index.html" data-i18n="nav_home">Início</a>
       <a href="index.html#previews" data-i18n="nav_previews">Capturas</a>
       <a href="index.html#downloads" data-i18n="nav_downloads">Downloads</a>
-      <a href="marcos.html" data-i18n="nav_roadmap">Marcos</a>
-      <a href="changelogs.html" data-i18n="nav_changelogs">Changelogs</a>
+      <a class="active" href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
       <a class="btn btn-primary mobile-dl-cta" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar v0.4.2</a>
     </nav>
   </header>
@@ -45,16 +43,19 @@
   <main>
     <section class="section">
       <div class="container">
+        <nav class="tab-bar" aria-labelledby="history-link">
+          <a class="tab-pill active" aria-current="page" href="marcos.html" data-i18n="nav_roadmap">Roadmap</a>
+          <a class="tab-pill" href="changelogs.html" data-i18n="nav_changelogs">Changelogs</a>
+        </nav>
         <div class="section-head">
           <div>
-            <h1 style="margin:0;font-size:clamp(1.9rem,3.6vw,2.7rem);letter-spacing:-0.03em" data-i18n="road_title">Marcos</h1>
-            <p class="section-sub" data-i18n="road_sub">Acompanhe a jornada de versões — o próximo grande marco é <strong>v0.5 Animação 2D</strong> (Timeline, Quadros-chave e Onion Skin).</p>
+            <h1 style="margin:0;font-size:clamp(1.9rem,3.6vw,2.7rem);letter-spacing:-0.03em" data-i18n="road_title">Roadmap</h1>
+            <p class="section-sub" data-i18n="road_sub">Próxima versão planejada: <strong>v0.5 Animação 2D</strong> (Timeline, Quadros-chave e Onion Skin).</p>
           </div>
-          <a class="btn btn-sm" href="changelogs.html" data-i18n="cta_changelogs">Ver Changelogs →</a>
         </div>
 
         <div class="preview-frame roadmap-frame" style="margin-bottom:26px">
-          <img src="assets/roadmap_octopus.svg" alt="Marcos do Seadrawing">
+          <img src="assets/roadmap_octopus.svg" alt="Roadmap do Seadrawing">
         </div>
 
         <div class="bento">

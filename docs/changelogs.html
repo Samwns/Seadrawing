@@ -22,8 +22,7 @@
         <a href="index.html#previews" data-i18n="nav_previews">Capturas</a>
         <a href="index.html#features" data-i18n="nav_features">Recursos</a>
         <a href="index.html#downloads" data-i18n="nav_downloads">Downloads</a>
-        <a href="marcos.html" data-i18n="nav_roadmap">Marcos</a>
-        <a href="changelogs.html" class="active" data-i18n="nav_changelogs">Changelogs</a>
+        <a id="history-link" class="active" href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
       </nav>
       <div class="nav-actions">
         <button id="lang-toggle" class="lang-btn" type="button" title="Idioma / Language">PT</button>
@@ -36,8 +35,7 @@
       <a href="index.html" data-i18n="nav_home">Início</a>
       <a href="index.html#previews" data-i18n="nav_previews">Capturas</a>
       <a href="index.html#downloads" data-i18n="nav_downloads">Downloads</a>
-      <a href="marcos.html" data-i18n="nav_roadmap">Marcos</a>
-      <a href="changelogs.html" data-i18n="nav_changelogs">Changelogs</a>
+      <a class="active" href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
       <a class="btn btn-primary mobile-dl-cta" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar v0.4.2</a>
     </nav>
   </header>
@@ -45,6 +43,10 @@
   <main>
     <section class="section" id="changelogs">
       <div class="container">
+        <nav class="tab-bar" aria-labelledby="history-link">
+          <a class="tab-pill" href="marcos.html" data-i18n="nav_roadmap">Roadmap</a>
+          <a class="tab-pill active" aria-current="page" href="changelogs.html" data-i18n="nav_changelogs">Changelogs</a>
+        </nav>
         <div class="section-head">
           <div>
             <h1 style="margin:0;font-size:clamp(1.9rem,3.6vw,2.7rem);letter-spacing:-0.03em" data-i18n="cl_title">Changelogs</h1>
@@ -82,7 +84,7 @@
       <span><strong>Seadrawing v0.4.2</strong> · Criado por <a href="https://github.com/Samwns" target="_blank" rel="noopener" style="text-decoration:underline">Samwns</a> em <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener" style="text-decoration:underline">OFS - 3.0</a></span>
       <div class="footer-links">
         <a href="index.html">Início</a>
-        <a href="marcos.html">Marcos</a>
+        <a href="marcos.html">Roadmap</a>
         <a href="https://github.com/Samwns/Seadrawing" target="_blank" rel="noopener">GitHub</a>
         <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener">OFS</a>
       </div>
