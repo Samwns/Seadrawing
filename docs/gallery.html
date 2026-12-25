@@ -6,7 +6,7 @@
   <title data-i18n="gallery_title">Galeria · Seadrawing</title>
   <meta name="description" content="Galeria do Seadrawing com Sea, arte de Nakimushi Art.">
   <link rel="icon" type="image/png" href="assets/icon_512.png">
-  <link rel="stylesheet" href="styles.css?v=gallery-drawer">
+  <link rel="stylesheet" href="styles.css?v=gallery-links">
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -47,33 +47,23 @@
       <div class="container">
         <h1 data-i18n="gallery">Galeria</h1>
         <div class="gallery-grid">
-          <article class="sea-art">
-            <img src="assets/icon_crop.png" alt="Sea · Nakimushi Art">
-            <div class="gallery-card-body">
-              <h2>Sea</h2>
-              <p>Nakimushi Art</p>
-              <button class="btn btn-primary" type="button" data-gallery-open="sea-details"
-                aria-haspopup="dialog" data-i18n="gallery_details">Ver detalhes</button>
-            </div>
-          </article>
-        </div>
-
-        <dialog class="gallery-drawer" id="sea-details" aria-labelledby="sea-title">
-          <div class="gallery-drawer-body">
-            <form method="dialog" class="gallery-drawer-close">
-              <button class="icon-btn" autofocus type="submit"
-                data-i18n="gallery_close">Fechar</button>
-            </form>
-            <img src="assets/icon_crop.png" alt="Sea · Nakimushi Art">
-            <h2 id="sea-title">Sea</h2>
-            <p>Nakimushi Art</p>
-            <div class="dl-actions">
+          <details class="sea-art">
+            <summary>
+              <img src="assets/icon_crop.png" alt="Sea · Nakimushi Art">
+              <span class="gallery-card-body">
+                <span class="gallery-card-title">Sea</span>
+                <span class="gallery-card-credit">Nakimushi Art</span>
+                <span class="btn btn-primary gallery-show" data-i18n="gallery_show_links">Ver links</span>
+                <span class="btn gallery-hide" data-i18n="gallery_hide_links">Ocultar links</span>
+              </span>
+            </summary>
+            <div class="gallery-links dl-actions">
               <a class="btn btn-sm" href="https://www.instagram.com/nakimushiarts/">Instagram</a>
               <a class="btn btn-sm" href="https://x.com/NakimushiArtt">X</a>
               <a class="btn btn-sm" href="https://vgen.co/Nakimushiartt">VGen</a>
             </div>
-          </div>
-        </dialog>
+          </details>
+        </div>
       </div>
     </section>
   </main>
@@ -90,6 +80,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=gallery-drawer"></script>
+  <script src="app.js?v=gallery-links"></script>
 </body>
 </html>
