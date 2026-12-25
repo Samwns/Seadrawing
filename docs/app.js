@@ -1,8 +1,38 @@
 const FALLBACK_CHANGELOGS = [
   {
-    "version": "v0.4.2.2",
+    "version": "v0.4.2.3",
     "date": "2026-12-25",
     "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2.3",
+    "title": {
+      "pt": "Atalhos do modo Foco no PC",
+      "en": "Desktop Focus shortcuts",
+      "es": "Atajos del modo enfoque en PC"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Role sobre a bolinha com o mouse ou a mesa configurada para rolagem. Clique para confirmar ou pressione Esc para cancelar.",
+        "en": "Scroll over the ball with a mouse or tablet mapped to scrolling. Click to confirm or press Esc to cancel.",
+        "es": "Desplázate sobre la esfera con el ratón o la tableta. Haz clic para confirmar o pulsa Esc para cancelar."
+      },
+      {
+        "kind": "improved",
+        "pt": "Fora da bolinha, a roda mantém o zoom. Com a caneta, segure, deslize e solte para escolher.",
+        "en": "Scroll elsewhere to zoom. With a pen, hold, slide and release to select.",
+        "es": "Fuera de la esfera, la rueda conserva el zoom. Con el lápiz, mantén, desliza y suelta para elegir."
+      }
+    ]
+  },
+  {
+    "version": "v0.4.2.2",
+    "date": "2026-12-25",
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -275,7 +305,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoie",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2.2 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.2.3 · Linux · Windows · Android APK",
     hero_title_1: "Estúdio de ",
     hero_title_2: "desenho e pintura",
     hero_desc: "Para quem faz esboços rápidos, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.",
@@ -327,7 +357,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Support",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2.2 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.2.3 · Linux · Windows · Android APK",
     hero_title_1: "A studio for ",
     hero_title_2: "sketching and painting",
     hero_desc: "For quick sketches, digital illustration and layered photo retouching. Draw with a mouse, pen or touch.",
@@ -379,7 +409,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoyar",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2.2 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.2.3 · Linux · Windows · Android APK",
     hero_title_1: "Estudio de ",
     hero_title_2: "dibujo y pintura",
     hero_desc: "Para bocetos rápidos, ilustración digital y retoque por capas. Dibuja con ratón, lápiz o pantalla táctil.",

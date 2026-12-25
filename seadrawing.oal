@@ -12,8 +12,8 @@
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.4.2.2"
-  code "40202"
+  version "0.4.2.3"
+  code "40203"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
@@ -339,7 +339,7 @@ screen estudio
   key "R" -> sd.rotate_view_cw
   key "Tab" -> sd.toggle_hud
   key "F1" -> sd.open_studio_tutorial
-  key "Escape" -> sd.skip_studio_tutorial
+  key "Escape" -> sd.escape_studio
   key "F2" -> sd.toggle_theme
 
   canvas full draw=sd.paint touch=sd.touch
@@ -934,7 +934,7 @@ screen config_page pad=0 gap=0
         frame.painel
           title sd.lbl_cl_header()
           tabs
-            tab "v0.4.2.2" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+            tab "v0.4.2.3" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
           tabs
             tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
             tab "v0.4.1" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
@@ -1135,6 +1135,8 @@ screen config_page pad=0 gap=0
 
           text "Segure e gire. Solte para escolher ou volte ao centro para cancelar. Arraste pela borda da bolinha para movê-la."
           text "Toque para alternar a borracha ou toque duas vezes para abrir as cores. Arraste pelo centro na vertical para tamanho e na horizontal para opacidade."
+          if !sd.android_ui()
+            text "Role sobre a bolinha para escolher um atalho. Clique para confirmar ou use Esc para cancelar. Com a caneta, segure, deslize e solte."
           toggle "Encaixar nas bordas" value=sd.focus_snap -> sd.set_snap(item)
           toggle "Segundo círculo" value=sd.focus_ring -> sd.set_outer(item)
           if sd.android_ui()
@@ -1277,7 +1279,7 @@ screen config_page pad=0 gap=0
             button "Baixar / Atualizar" icon="download" -> sd.apply_update
 
         frame.painel
-          title "Seadrawing v0.4.2.2"
+          title "Seadrawing v0.4.2.3"
           button "Arte do ícone · Nakimushi" -> sd.open_artist
           button sd.lbl_restore_def() icon="reload" -> sd.reset_settings
           button sd.lbl_replay_splash() icon="play" -> sd.replay_splash

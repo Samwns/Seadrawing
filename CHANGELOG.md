@@ -4,6 +4,11 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.2.3] — 2026-12-25 · Atalhos do modo Foco no PC
+
+- Role sobre a bolinha com o mouse ou a mesa configurada para rolagem. Clique para confirmar ou pressione Esc para cancelar.
+- Fora da bolinha, a roda mantém o zoom. Com a caneta, segure, deslize e solte para escolher.
+
 ## [v0.4.2.2] — 2026-12-25 · Avisos de atualização no PC
 
 - O Seadrawing procura novas versões ao abrir e a cada seis horas de uso. O aviso automático aparece uma vez por versão.

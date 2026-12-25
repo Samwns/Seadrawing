@@ -67,7 +67,7 @@ namespace sd {
         "Zoom (Segurar Z)", "Referência", "Laço Livre"
     ];
 
-    forge APP_VERSION: obsidian = "0.4.2.2";
+    forge APP_VERSION: obsidian = "0.4.2.3";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -197,9 +197,7 @@ namespace sd {
     // Sessao de Atualizacoes / Auto-Update (GitHub Releases) + Changelogs + Splash
     forge upd_status: obsidian = "";
     forge upd_latest: obsidian = "";
-    forge upd_notes: obsidian = "";
     forge upd_url: obsidian = "https://github.com/Samwns/Seadrawing/releases";
-    forge upd_bin_url: obsidian = "";
     forge upd_avail: bool = false;
     forge upd_checked: bool = false;
     forge SITE_URL: obsidian = "https://samwns.github.io/Seadrawing/";
@@ -1555,20 +1553,21 @@ namespace sd {
         automatic_updates = v!=0;
         sys.write_text(prefs_dir+"/update-enabled.txt",sys.itos(v));
         if (automatic_updates) { update_next=0; _begin_check(false); }
+        else if (!update_running) { oal.set_idle_frame_interval(0); }
         oal.refresh();
     }
-    forge update_job = 0;
+    forge update_running = false;
     forge update_path = "";
     forge update_ready = "";
     forge update_deadline = 0;
     forge update_poll = 0;
-    vein _queue_update(job: stone,command: obsidian,path: obsidian,timeout: stone) -> void {
+    vein _queue_update(command: obsidian,path: obsidian,timeout: stone) -> void {
         forge now = sys.now_ms();
         update_path = path;
         update_ready = prefs_dir+"/update-"+sys.itos(now)+".done";
         update_deadline = now+timeout;
         update_poll = now+120;
-        update_job = job;
+        update_running = true;
         if (desktop_updates.windows) {
             if (!desktop_updates.start(command,path)) { update_deadline=now; }
         } else {
@@ -1576,13 +1575,12 @@ namespace sd {
             if (system("( "+command+" && echo ok > "+mark+" || echo error > "+mark+" ) >/dev/null 2>&1 &")!=0) { update_deadline = now; }
         }
         upd_status = "Consultando o GitHub...";
-        if (job==2) { upd_status = "Baixando atualização..."; }
         oal.set_idle_frame_interval(180);
         oal.refresh();
     }
     vein _poll_update() -> void {
         if (oal.mobile_ui) { return; }
-        if (update_job==0) {
+        if (!update_running) {
             if (automatic_updates && sys.now_ms()>=update_next) { _begin_check(false); }
             return;
         }
@@ -1600,12 +1598,10 @@ namespace sd {
             ok=sys.eq(done,"ok");
             if (sys.len(done)>0) { system("rm -f "+sys.shell_quote(update_ready)); }
         }
-        forge job = update_job;
-        update_job = 0; oal.set_idle_frame_interval(0);
-        if (job==1) { _finish_update_check(ok,update_path); return; }
-        upd_status = "Não foi possível baixar a atualização.";
-        if (ok) { upd_status = "Atualização baixada em "+update_path; }
-        oal.refresh();
+        update_running=false;
+        oal.set_idle_frame_interval(0);
+        if (automatic_updates) { oal.set_idle_frame_interval(60000); }
+        _finish_update_check(ok,update_path);
     }
     vein notification_settings() -> void {
         if (!asset_io.update_action("updateSettings")) { open_releases(); }
@@ -1613,12 +1609,11 @@ namespace sd {
 
     vein check_updates() -> void { _begin_check(true); }
     vein _begin_check(manual: bool) -> void {
-        if (update_job!=0) { return; }
+        if (update_running) { return; }
         automatic_job=!manual;
         update_next=sys.now_ms()+21600000;
         upd_checked = true;
         upd_avail = false;
-        upd_bin_url = "";
         if (oal.mobile_ui) {
             if (!asset_io.update_action("checkNow")) { open_releases(); }
             return;
@@ -1626,7 +1621,7 @@ namespace sd {
         forge tmp = prefs_dir+"/update_check.json";
         forge cmd = "-q -fsSL -m 10 --max-filesize 1048576 https://api.github.com/repos/"+REPO_SLUG+"/releases/latest";
         if (!desktop_updates.windows) { cmd="curl "+cmd+" -o "+sys.shell_quote(tmp); }
-        _queue_update(1,cmd,tmp,12000);
+        _queue_update(cmd,tmp,12000);
     }
     vein _finish_update_check(ok: bool,tmp: obsidian) -> void {
         forge tag="";
@@ -1640,7 +1635,6 @@ namespace sd {
         }
         upd_latest=tag;
         upd_url=RELEASES_URL+"/tag/"+tag;
-        upd_notes="";
         if (action>0) {
             upd_avail=true;
             if (action==2 && (!automatic_job || automatic_updates)) {
@@ -1665,15 +1659,8 @@ namespace sd {
     vein has_update() -> bool { return upd_avail; }
 
     vein apply_update() -> void {
-        if (update_job!=0) { return; }
+        if (update_running) { return; }
         if (!oal.mobile_ui && upd_avail) { _open_url(upd_url); return; }
-        if (!oal.mobile_ui && sys.len(upd_bin_url)>0) {
-            forge dst = data_dir+"/seadrawing-latest";
-            forge part = sys.shell_quote(dst+".part");
-            forge cmd = "curl -fsSL -m 30 "+sys.shell_quote(upd_bin_url)+" -o "+part+" && chmod +x "+part+" && mv "+part+" "+sys.shell_quote(dst);
-            _queue_update(2,cmd,dst,32000);
-            return;
-        }
         open_releases();
     }
 
@@ -1872,7 +1859,7 @@ namespace sd {
             j++;
         }
     }
-    forge stages: Array<obsidian> = ["v0.1   ·   Motor OFS","v0.2   ·   Mistura","v0.3   ·   Timelapse","v0.4   ·   Caneta","v0.4.2.2   ·   Atual","v0.5   ·   Animação 2D","v0.6   ·   Vetores"];
+    forge stages: Array<obsidian> = ["v0.1   ·   Motor OFS","v0.2   ·   Mistura","v0.3   ·   Timelapse","v0.4   ·   Caneta","v0.4.2.3   ·   Atual","v0.5   ·   Animação 2D","v0.6   ·   Vetores"];
     forge stages_desc: Array<obsidian> = ["Primeiros traços e camadas","Mistura de cores no pincel","Gravação e reprodução","Pressão e inclinação","Temas, foco e exportação","Próximo passo da jornada","Planejado para o futuro"];
     vein paint_stages(x: stone,y: stone,w: stone,h: stone) -> void {
         forge cv = oal.cv();
@@ -1934,6 +1921,9 @@ namespace sd {
     forge ring_r = 0;
     forge ring_main = -1;
     forge ring_sub = -1;
+    forge ring_wheel = false;
+    forge ring_wheel_x = 0;
+    forge ring_wheel_y = 0;
 
     vein _focus_load(txt: obsidian) -> void {
         focus_snap = ofs_str_contains(txt,"snap=1");
@@ -1974,7 +1964,7 @@ namespace sd {
     }
     vein toggle_focus() -> void { if (focus_mode) { set_focus(0); } else { set_focus(1); } }
     vein set_focus(v: stone) -> void {
-        focus_mode = v != 0; focus_owner = -1; focus_tap = 0;
+        focus_mode = v != 0; focus_owner = -1; focus_tap = 0; focus_drag = 0; ring_wheel = false;
         hud_visible = true; _close_bal(); _vp_valid = false; _prefs_save(); oal.refresh();
     }
     vein set_snap(v: stone) -> void { focus_snap = v != 0; _snap_ball(); _prefs_save(); oal.refresh(); }
@@ -2027,7 +2017,7 @@ namespace sd {
         forge margin = ring_r*2+oal.dp(22);
         ring_x = sys.clampi(_ball_x(),margin,vp_w-margin);
         ring_y = sys.clampi(_ball_y(),margin,vp_h-margin);
-        focus_drag = 4; ring_main = -1; ring_sub = -1;
+        focus_drag = 4; ring_wheel = false; ring_main = -1; ring_sub = -1;
         oal.redraw();
     }
     vein _ring_update(x: stone,y: stone) -> void {
@@ -2069,9 +2059,46 @@ namespace sd {
         if (focus_owner >= 0 && focus_drag == 0 && now-focus_down >= focus_delay) { _ring_begin(); }
         return focus_tap > 0 || (focus_owner >= 0 && focus_drag == 0);
     }
+    vein _near_ball(x: stone,y: stone) -> bool {
+        forge dx = x-_ball_x(); forge dy = y-_ball_y(); forge r = _ball_r()+oal.dp(5);
+        return dx*dx+dy*dy <= r*r;
+    }
+    vein _end_wheel(accept: bool) -> void {
+        ring_wheel = false; focus_drag = 0; focus_owner = -1;
+        if (accept) { _ring_commit(); }
+        oal.redraw();
+    }
+    // Roda do mouse ou rolagem enviada pelo driver da mesa.
+    vein _focus_scroll(x: stone,y: stone,dir: stone) -> bool {
+        if (!focus_mode || android_ui() || !hud_visible || tut_studio_on || bal_open!=0 || bal_vis!=0 || pop!=0 || dir==0) { return false; }
+        if (focus_drag!=4) {
+            if (focus_drag!=0 || (focus_owner<0 && !_near_ball(x,y))) { return false; }
+            focus_tap = 0;
+            _ring_begin();
+        }
+        forge step = 1;
+        if (dir<0) { step = -1; }
+        forge n = _outer_count();
+        if (ring_sub>=0 && n>0) { ring_sub = (ring_sub+n+step)%n; }
+        else if (ring_main<0) {
+            ring_main = 0;
+            if (step<0) { ring_main = 7; }
+        } else { ring_main = (ring_main+8+step)%8; }
+        ring_wheel = true; ring_wheel_x = x; ring_wheel_y = y;
+        oal.redraw(); return true;
+    }
     vein _focus_hit(x: stone,y: stone,f: stone) -> bool {
+        if (ring_wheel && focus_drag==4) {
+            forge ax = x-ring_x; forge ay = y-ring_y;
+            forge reach = ring_r+oal.dp(22);
+            if (_outer_count()>0) { reach = reach+ring_r; }
+            if (!_near_ball(x,y) && ax*ax+ay*ay > reach*reach) { _end_wheel(false); return true; }
+            if (!_near_ball(x,y) && ax*ax+ay*ay > ring_r*ring_r/4) { _ring_update(x,y); }
+            focus_owner = f; focus_sx = x; focus_sy = y; ring_wheel_x = x; ring_wheel_y = y;
+            return true;
+        }
         forge dx = x-_ball_x(); forge dy = y-_ball_y(); forge r = _ball_r();
-        if (dx*dx+dy*dy > (r+oal.dp(5))*(r+oal.dp(5))) { return false; }
+        if (!_near_ball(x,y)) { return false; }
         focus_edge = (dx*dx+dy*dy)*100 >= r*r*42;
         focus_sx = x; focus_sy = y;
         focus_owner = f; focus_down = sys.now_ms(); focus_drag = 0;
@@ -2079,6 +2106,11 @@ namespace sd {
         oal.set_animating(true); return true;
     }
     vein _focus_move(k: stone,x: stone,y: stone) -> void {
+        if (ring_wheel && focus_drag==4) {
+            if (k>=2) { _end_wheel(k==2 && x>=0 && y>=0); return; }
+            if (sys.absi(x-ring_wheel_x)+sys.absi(y-ring_wheel_y)<=oal.dp(8)) { return; }
+            ring_wheel = false;
+        }
         forge dx = x-focus_sx; forge dy = y-focus_sy;
         forge now = sys.now_ms();
         if (focus_drag == 0 && now-focus_down >= focus_delay) { _ring_begin(); }
@@ -2455,6 +2487,12 @@ namespace sd {
         tut_studio_step = 0;
         tut_studio_on = true;
         oal.redraw();
+    }
+
+    vein escape_studio() -> void {
+        if (ring_wheel) { _end_wheel(false); return; }
+        if (bal_open!=0) { _close_bal(); return; }
+        skip_studio_tutorial();
     }
 
     vein skip_studio_tutorial() -> void {
@@ -2902,14 +2940,14 @@ namespace sd {
         forge kinds: Array<stone> = [];
         forge items: Array<obsidian> = [];
         if (ver == 0) {
-            tag="v0.4.2.2";
+            tag="v0.4.2.3";
             dt="2026-12-25";
-            headline=tr("Atualizações no PC","Desktop updates","Actualizaciones de PC","Mises à jour PC","PC-Updates","Aggiornamenti PC");
+            headline=tr("Modo foco no PC","Desktop Focus mode","Modo enfoque","Mode focus","Fokusmodus","Modalità focus");
             kinds=[0,1,1];
             items=[
                 tr("Avisos de versão no Linux e Windows.","Linux and Windows update alerts.","Avisos en Linux y Windows.","Alertes sur Linux et Windows.","Hinweise unter Linux und Windows.","Avvisi su Linux e Windows."),
                 tr("Controle os avisos em Sobre e atualizações.","Manage alerts in About and updates.","Configura los avisos en Acerca de.","Options dans À propos.","Einstellungen unter Info.","Opzioni in Informazioni."),
-                tr("Os avisos automáticos não repetem a versão.","One automatic alert per version.","Un aviso por versión.","Une alerte par version.","Ein Hinweis pro Version.","Un avviso per versione.")
+                tr("Role na bolinha para escolher atalhos.","Scroll on the ball to select shortcuts.","Desplázate para elegir atajos.","Défilez pour choisir.","Scrollen für Kurzbefehle.","Scorri per scegliere.")
             ];
         } else if (ver == 1) {
             kinds = [2,1,0,0,0,1,0,1];
@@ -4685,7 +4723,7 @@ namespace sd {
             // Seletor de versoes (pilulas clicaveis) + botoes externos a direita
             forge py_tab = cy + oal.dp(54);
             forge ph_tab = oal.dp(32);
-            forge vers: Array<obsidian> = ["v0.4.2.2", "v0.4.2", "v0.4.1", "v0.4.0", "v0.3.4", "v0.3.0", "v0.2.0"];
+            forge vers: Array<obsidian> = ["v0.4.2.3", "v0.4.2", "v0.4.1", "v0.4.0", "v0.3.4", "v0.3.0", "v0.2.0"];
             forge px_tab = cx;
             forge vi = 0;
             while (vi < 7) {
@@ -5239,6 +5277,7 @@ namespace sd {
                 _close_bal();
                 return;
             }
+            if (ring_wheel) { _end_wheel(false); return; }
             if (focus_mode) { set_focus(0); return; }
             open_pop(4);
             return;
@@ -11125,6 +11164,7 @@ namespace sd {
 
     vein on_mid_down(mx: stone, my: stone) -> void {
         if (oal.screen != S_ESTUDIO || !has_doc()) { return; }
+        if (ring_wheel && focus_owner<0) { _end_wheel(true); return; }
         mid_pan_on = true;
         mid_lx = mx;
         mid_ly = my;
@@ -11155,6 +11195,7 @@ namespace sd {
     }
 
     vein on_right_down(mx: stone, my: stone) -> void {
+        if (ring_wheel) { _end_wheel(false); return; }
         if (oal.screen != S_ESTUDIO || !has_doc() || replay_active) { return; }
         forge lx = mx - vp_x;
         forge ly = my - vp_y;
@@ -11169,7 +11210,9 @@ namespace sd {
     }
 
     vein on_wheel_zoom(mx: stone, my: stone, dir: stone) -> bool {
-        if (oal.screen != S_ESTUDIO || !has_doc() || replay_active || blend_open || focus_owner >= 0 || stroke_active) { return false; }
+        if (oal.screen != S_ESTUDIO || !has_doc() || replay_active || blend_open || stroke_active) { return false; }
+        if (_focus_scroll(mx-vp_x,my-vp_y,dir)) { return true; }
+        if (focus_owner>=0) { return false; }
         forge lx = mx - vp_x;
         forge ly = my - vp_y;
         if (!_cursor_in_canvas(lx, ly)) { return false; }
