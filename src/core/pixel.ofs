@@ -1,0 +1,173 @@
+// Lápis de pixels. Cada ponto representa uma célula inteira da camada ativa.
+namespace pixel {
+    forge x = 0;
+    forge y = 0;
+    forge prev_x = 0;
+    forge prev_y = 0;
+    forge previous_color = 0;
+    forge has_previous = false;
+    forge side = 1;
+    forge ink = 0;
+    forge erase = false;
+    forge correct = false;
+
+    // Uma aplicação de tinta por célula em cada traço translúcido.
+    forge covered: stone = 0;
+    forge covered_bytes: stone = 0;
+    forge track_alpha = false;
+    forge corner_new = false;
+    vein _reset_coverage() -> void {
+        track_alpha=color.a(ink)<255;
+        if (!track_alpha) { return; }
+        forge n=(doc.npix()+7)/8;
+        if (n>covered_bytes) {
+            sys.free(covered);
+            covered=sys.alloc(n);
+            covered_bytes=n;
+        }
+        sys.zero(covered,n);
+    }
+    vein _first_hit(k: stone) -> bool {
+        if (!track_alpha) { return true; }
+        forge bits=sys.rd8(covered,k/8);
+        forge bit=1 << (k%8);
+        if ((bits & bit)!=0) { return false; }
+        sys.wr8(covered,k/8,bits | bit);
+        return true;
+    }
+
+    // Matriz Bayer 2x2 ancorada na folha, inclusive em traços sobrepostos.
+    forge density=0;
+    forge secondary=0;
+    vein pattern(level: stone, background: stone) -> void {
+        density=sys.clampi(level,0,3);
+        secondary=background;
+    }
+
+    vein patterned(col: stone, px: stone, py: stone) -> stone {
+        return bayer(col,px,py,density,secondary);
+    }
+
+    vein bayer(col: stone,px: stone,py: stone,level: stone,other: stone) -> stone {
+        if (level==0) { return col; }
+        forge rank=((px^py)&1)*2+(py&1);
+        if (rank<level) { return color.with_alpha(other,color.a(col)); }
+        return col;
+    }
+
+    // Bordas inclusivas. A elipse usa o centro de cada célula e uma
+    // segunda elipse interna para definir a espessura do contorno.
+    vein shape(ax: stone,ay: stone,bx: stone,by: stone,col: stone,size: stone,oval: bool,solid: bool) -> void {
+        forge left=sys.mini(ax,bx); forge right=sys.maxi(ax,bx);
+        forge top=sys.mini(ay,by); forge bottom=sys.maxi(ay,by);
+        forge x0=sys.maxi(left,0); forge x1=sys.mini(right+1,doc.width);
+        forge y0=sys.maxi(top,0); forge y1=sys.mini(bottom+1,doc.height);
+        if (x0>=x1 || y0>=y1) { return; }
+        forge wide=right-left+1; forge high=bottom-top+1;
+        forge ins_w=wide-2*size; forge ins_h=high-2*size;
+        forge locked=doc.L_lock[doc.active]!=0;
+        forge buf=doc.cur();
+        forge j=y0;
+        while (j<y1) {
+            forge dy=2*j-top-bottom;
+            forge i=x0;
+            while (i<x1) {
+                forge dx=2*i-left-right;
+                forge outside=false;
+                forge inner=sys.absi(dx)<ins_w && sys.absi(dy)<ins_h;
+                if (oval) {
+                    outside=dx*1.0*dx/(wide*wide)+dy*1.0*dy/(high*high)>1.0;
+                    if (inner) { inner=dx*1.0*dx/(ins_w*ins_w)+dy*1.0*dy/(ins_h*ins_h)<=1.0; }
+                }
+                if (!outside && (solid || !inner)) { shapes.blend_at(buf,i,j,patterned(col,i,j),locked); }
+                i++;
+            }
+            j++;
+        }
+        doc.touch(x0,y0,x1,y1);
+    }
+
+    vein _stamp(cx: stone, cy: stone) -> void {
+        forge buf = doc.cur();
+        forge x0 = cx - side / 2;
+        forge y0 = cy - side / 2;
+        forge x1 = sys.mini(x0 + side, doc.width);
+        forge y1 = sys.mini(y0 + side, doc.height);
+        forge locked = doc.L_lock[doc.active] != 0;
+        forge j = sys.maxi(y0,0);
+        while (j < y1) {
+            forge i = sys.maxi(x0,0);
+            while (i < x1) {
+                forge k = j * doc.width + i;
+                forge fresh=_first_hit(k);
+                if (side == 1) { previous_color = sys.rd32(buf,k); corner_new=fresh; }
+                if (erase) {
+                    if (fresh && !locked && (doc.sel == 0 || sys.rd8(doc.sel,k) != 0)) {
+                        forge old=sys.rd32(buf,k);
+                        forge alpha=(color.a(old)*(255-color.a(ink))+127)/255;
+                        sys.wr32(buf,k,color.with_alpha(old,alpha));
+                    }
+                } else if (fresh) { shapes.blend_at(buf,i,j,patterned(ink,i,j),locked); }
+                i++;
+            }
+            j++;
+        }
+        doc.touch(x0,y0,x1,y1);
+    }
+
+    vein begin_at(px: stone, py: stone, size: stone, col: stone, erasing: bool, perfect: bool) -> void {
+        has_previous = false;
+        x = px; y = py;
+        side = sys.clampi(size,1,250);
+        ink = col; erase = erasing; correct = perfect && side == 1;
+        _reset_coverage();
+        _stamp(x,y);
+    }
+
+    vein _step(nx: stone, ny: stone) -> void {
+        // Restaura a cor original no canto redundante, inclusive ao apagar.
+        if (correct && has_previous && sys.absi(nx-prev_x)==1 && sys.absi(ny-prev_y)==1 &&
+            (nx==x || ny==y) && (prev_x==x || prev_y==y) &&
+            x>=0 && y>=0 && x<doc.width && y<doc.height) {
+            forge k=y*doc.width+x;
+            sys.wr32(doc.cur(),k,previous_color);
+            if (track_alpha && corner_new) {
+                sys.wr8(covered,k/8,sys.rd8(covered,k/8) ^ (1 << (k%8)));
+            }
+            doc.touch(x,y,x+1,y+1);
+        } else { prev_x=x; prev_y=y; has_previous=true; }
+        x=nx; y=ny;
+        _stamp(x,y);
+    }
+
+    // Bresenham inclui o destino sem carimbar a origem duas vezes.
+    vein to_cell(tx: stone, ty: stone) -> void {
+        forge dx = sys.absi(tx-x);
+        forge dy = 0-sys.absi(ty-y);
+        forge sx = 1; if (tx<x) { sx = -1; }
+        forge sy = 1; if (ty<y) { sy = -1; }
+        forge err = dx+dy;
+        while (x!=tx || y!=ty) {
+            forge nx=x; forge ny=y;
+            forge twice=2*err;
+            if (twice>=dy) { err=err+dy; nx=nx+sx; }
+            if (twice<=dx) { err=err+dx; ny=ny+sy; }
+            _step(nx,ny);
+        }
+    }
+
+    vein scale(src: stone,w: stone,h: stone,nw: stone,nh: stone) -> stone {
+        forge dst = sys.zalloc(nw*nh*4);
+        forge j=0;
+        while (j<nh) {
+            forge offset = (j*h/nh)*w;
+            forge i=0;
+            while (i<nw) {
+                sys.wr32(dst,j*nw+i,sys.rd32(src,offset+i*w/nw));
+                i++;
+            }
+            j++;
+        }
+        return dst;
+    }
+}

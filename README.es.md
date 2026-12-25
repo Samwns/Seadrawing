@@ -53,6 +53,10 @@ Estudio multiplataforma de pintura y dibujo digital (Linux + Windows Desktop + M
 | **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
 | **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
 
+## v0.4.3.5 · Pixel Art
+
+[AppImage](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+
 ## Novedades de la v0.4.2
 
 - **Modo enfoque** — Pulsa **F3** en PC o abre el menú del estudio. Mantén pulsado el botón flotante y desliza entre dos anillos de atajos. Comparte temas claros y oscuros en archivos `.stheme`.
@@ -74,6 +78,8 @@ Estudio multiplataforma de pintura y dibujo digital (Linux + Windows Desktop + M
 <details>
 <summary><b>Compilar y Ejecutar (OFS - 3.0)</b></summary>
 
+Linux x86_64 · glibc ≥ 2.38 · OFS 3.0 (dev) + `tablet.ofs` + `ofswin.tablet_in()`
+
 Requiere [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (`ofs` + `ofscc`) — visita el [**Sitio Oficial de OFS**](https://samwns.github.io/Obsidian-Fault-Script/docs/).
 
 ```sh
@@ -94,7 +100,9 @@ ofs run tests/core_test.ofs                                       # ejecutar pru
 - [x] Codecs nativos WebP (VP8L), `.psd`, `.clip`, `.gif`, `.png`, Lanczos3, Smart Patch, CFF2 y Emojis a color
 - [x] Sitio Oficial y Changelogs online ([https://samwns.github.io/Seadrawing/](https://samwns.github.io/Seadrawing/))
 - [x] **v0.4.1 / v0.4.2** — Pinceles `.sbrush`, Tutorial interactivo (con Saltar), Pantalla Exportar y Gestor de Carpetas Android (`/storage/emulated/0/Seadrawing`) · Modo enfoque · `.stheme`
-- [ ] **v0.5 — Animación 2D:** Línea de tiempo, Onion Skin y exportación animada MP4/GIF
+- [x] **v0.4.2.1 – v0.4.2.3** — Colores del sistema, avisos de actualización y atajos de enfoque en PC
+- [x] **v0.4.3.5 — Pixel Art** — Lápiz de 1 px, paletas, tramado y escalado sin mezclar colores
+- [ ] **v0.5 — Animación 2D (Ilustración y Pixel Art)** — Línea de tiempo, papel cebolla y exportación en GIF y MP4
 - [ ] **v0.6 — Capas Vectoriales y Plugins:** Trazos vectoriales y extensiones personalizadas
 
 </details>

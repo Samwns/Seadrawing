@@ -5,9 +5,9 @@
 </p>
 
 <h1 align="center">Seadrawing</h1>
-<p align="center">Para esboços rápidos, ilustração digital e retoque em camadas com mouse, caneta ou toque.</p>
+<p align="center">Para esboços rápidos, pixel art, ilustração digital e retoque em camadas com mouse, caneta ou toque.</p>
 
-<p align="center"><strong>Baixar Alpha · v0.4.2.3</strong></p>
+<p align="center"><strong>Baixar Alpha · v0.4.3.5</strong></p>
 <p align="center">
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Baixar Alpha · Linux x64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Baixar Alpha · Windows x64"></a>
@@ -32,11 +32,16 @@
   <a href="README.md">English</a> · <b>Português (BR)</b> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.it.md">Italiano</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-## Novidades da v0.4.2.3
+[![Seadrawing Roadmap](assets/roadmap_octopus.svg)](https://samwns.github.io/Seadrawing/marcos.html)
 
-- Role sobre a bolinha com o mouse ou a mesa configurada para rolagem. Clique para confirmar ou pressione Esc para cancelar.
-- Fora da bolinha, a roda mantém o zoom. Com a caneta, segure, deslize e solte para escolher.
+## Novidades da v0.4.3.5
 
+- Pixel Art em Nova Tela com lápis de 1 px, borracha, Pixel Perfect, paletas, padrões, formas, grade, repetição e escala sem interpolação. O projeto .sdraw guarda o modo e a paleta.
+- Deslize entre Ilustração e Pixel Art no Android. No PC, crie a tela em uma janela separada e desenhe na principal.
+- Timelapse registra etapas do traço. Arraste a barra para rever um trecho e escolha MP4 H.264 ou GIF com progresso e cancelamento no PC e Android.
+- Calibração de pressão exclusiva do app com limites, curva e inclinação. Integração de mesas no Linux via OFS, Wayland, evdev e XInput2. Uma pausa com a caneta mantém a última pressão do traço.
+
+[AppImage](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
 
 <details>
 <summary><b>Instalação e outros downloads</b></summary>
@@ -107,6 +112,10 @@ No Linux e no Windows, extraia o pacote antes de abrir o aplicativo. No Android,
 <details>
 <summary><b>Compilar e Executar (OFS - 3.0)</b></summary>
 
+Linux x86_64 · glibc ≥ 2.38 · OFS 3.0 (dev) + `tablet.ofs` + `ofswin.tablet_in()`
+
+A compilação Linux usa a biblioteca de desenvolvimento da OFS com suporte a mesas. Se o compilador ainda não tiver esses módulos, use um pacote pronto.
+
 Requer [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (`ofs` + `ofscc`) — baixe o compilador e veja a documentação no [**Site Oficial da OFS**](https://samwns.github.io/Obsidian-Fault-Script/docs/).
 
 ```sh
@@ -141,8 +150,6 @@ ofs run tools/gen_roadmap_svg.ofs                                      # atualiz
 <details>
 <summary><b>Roadmap</b></summary>
 
-[![Seadrawing Roadmap](assets/roadmap_octopus.svg)](https://samwns.github.io/Seadrawing/marcos.html)
-
 - [x] Sistema de camadas (14 modos de mesclagem, trava alfa, composição multithread `plume`)
 - [x] Motor Kubelka-Munk com anti-aliasing subpixel e 11 presets artísticos
 - [x] Interface Híbrida Adaptativa (Linux Wayland/X11, Windows x64, Tablets e Celulares Android)
@@ -153,7 +160,9 @@ ofs run tools/gen_roadmap_svg.ofs                                      # atualiz
 - [x] Site Oficial & Changelogs online ([https://samwns.github.io/Seadrawing/](https://samwns.github.io/Seadrawing/))
 - [x] **v0.4.1** — Pincéis Personalizáveis (`.sbrush` / `.gbr` / `.png`), prévia ao toque + segurar no Android e aba Marcos no app
 - [x] **v0.4.2** — Tutorial Interativo (Início e Desenho, com Pular), Tela Dedicada de Exportação e Gerenciador de Pastas no Android (`/storage/emulated/0/Seadrawing`) · Modo foco · `.stheme`
-- [ ] **v0.5 — Animação 2D:** Timeline quadro-a-quadro, Onion Skin, prévia de FPS e exportação MP4/GIF
+- [x] **v0.4.2.1 – v0.4.2.3** — Cores do sistema, avisos de atualização e atalhos do modo foco no PC
+- [x] **v0.4.3.5 — Pixel Art** — Lápis de 1 px, paletas, padrões e ampliação sem misturar cores
+- [ ] **v0.5 — Animação 2D (Ilustração e Pixel Art)** — Linha do tempo, prévia dos quadros vizinhos e exportação em GIF e MP4
 - [ ] **v0.6 — Camadas Vetoriais & Extensões:** Traços vetoriais não destrutivos e plugins
 
 </details>

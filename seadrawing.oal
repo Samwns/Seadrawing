@@ -12,8 +12,8 @@
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.4.2.3"
-  code "40203"
+  version "0.4.3.5"
+  code "40305"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
@@ -221,7 +221,7 @@ screen inicio
       item title=sd.lbl_continue_draw() icon="assets/brush.svg" -> sd.pop_obra_open
       item title=sd.lbl_play_tl() icon="play" -> sd.pop_obra_play
       item title=sd.lbl_export_tl() icon="download" -> sd.pop_obra_export_timelapse
-      item title=sd.lbl_export_png() icon="image" -> sd.pop_obra_export
+      item title=sd.lbl_export_image() icon="image" -> sd.pop_obra_export
       item.perigo title=sd.lbl_remove_gallery() icon="trash" -> sd.pop_obra_delete
       item title=sd.lbl_cancel() icon="close" -> sd.close_pop
 
@@ -258,42 +258,87 @@ screen galeria pad=0 gap=0
       item title=sd.lbl_continue_draw() icon="assets/brush.svg" -> sd.pop_obra_open
       item title=sd.lbl_play_tl() icon="play" -> sd.pop_obra_play
       item title=sd.lbl_export_tl() icon="download" -> sd.pop_obra_export_timelapse
-      item title=sd.lbl_export_png() icon="image" -> sd.pop_obra_export
+      item title=sd.lbl_export_image() icon="image" -> sd.pop_obra_export
       item.perigo title=sd.lbl_remove_gallery() icon="trash" -> sd.pop_obra_delete
       item title=sd.lbl_cancel() icon="close" -> sd.close_pop
 
 // ── 2: nova tela (categorizada) ──────────────────────────────────────────
 screen novo pad=0 gap=0
+  key "Ctrl+Tab" -> sd.next_studio
   key "F2" -> sd.toggle_theme
 
-  if sd.is_frameless()
-    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
-  else
+  if sd.android_ui()
     bar sd.lbl_new_canvas()
       button.icon "back" -> sd.nav_back
       button.icon "assets/sdraw_theme.svg" -> sd.toggle_theme
 
-  frame.corpo
-    frame.painel
-      title sd.lbl_sheet_fmt()
-      canvas draw=sd.paint_new_presets touch=sd.touch_new_presets height=340
-
-    frame.painel
-      title sd.lbl_custom_sz()
-      if sd.android_ui()
-        button sd.field_caption(0) icon="assets/draw-text.svg" -> sd.open_field(0)
-      else
+  if sd.wide_creator()
+    row gap=12
+      frame.painel width=410
+        canvas draw=sd.paint_new_presets touch=sd.touch_new_presets height=408
+      frame.painel width=442
+        title sd.lbl_custom_sz()
         input value=sd.new_name hint="Nome do desenho" -> sd.set_new_name(item)
-      slider "Largura (px)" value=sd.new_w min=128 max=2048 -> sd.set_new_w(item)
-      slider "Altura (px)" value=sd.new_h min=128 max=2048 -> sd.set_new_h(item)
-      text sd.new_dim_label()
-      button "Inverter Largura / Altura" icon="rotate" -> sd.swap_new_dims
-      text "Fundo inicial"
-      tabs
-        tab "Branco" selected=sd.new_bg_is(0) -> sd.set_new_bg(0)
-        tab "Transparente" selected=sd.new_bg_is(1) -> sd.set_new_bg(1)
-        tab "Escuro" selected=sd.new_bg_is(2) -> sd.set_new_bg(2)
-      button.primario sd.lbl_create_canvas() icon="check" -> sd.create_custom_doc
+        if sd.new_pixel
+          text "Largura e altura em pixels"
+          row
+            input width=sd.sprite_input_width() value=sd.sprite_w hint="Largura" -> sd.type_sprite_w(item)
+            input width=sd.sprite_input_width() value=sd.sprite_h hint="Altura" -> sd.type_sprite_h(item)
+          toggle "Manter proporção" value=sd.sprite_lock -> sd.lock_sprite(item)
+          toggle "Pixel Perfect · lápis de 1 px" value=sd.new_perfect -> sd.set_new_perfect(item)
+        else
+          slider "Largura (px)" value=sd.new_w min=128 max=6144 -> sd.set_new_w(item)
+          slider "Altura (px)" value=sd.new_h min=128 max=6144 -> sd.set_new_h(item)
+          text sd.new_dim_label()
+        button "Inverter Largura / Altura" icon="rotate" -> sd.swap_new_dims
+        text "Fundo inicial"
+        tabs
+          tab "Branco" selected=sd.new_bg_is(0) -> sd.set_new_bg(0)
+          tab "Transparente" selected=sd.new_bg_is(1) -> sd.set_new_bg(1)
+          tab "Escuro" selected=sd.new_bg_is(2) -> sd.set_new_bg(2)
+        row
+          button "Cancelar" -> sd.nav_back
+          if sd.new_pixel
+            button.primario sd.sprite_action() icon="check" -> sd.create_custom_doc
+          else
+            button.primario sd.lbl_create_canvas() icon="check" -> sd.create_custom_doc
+  else
+    frame.corpo
+      frame.painel
+        canvas draw=sd.paint_new_presets touch=sd.touch_new_presets height=380
+        if sd.new_pixel
+          button.primario sd.sprite_action() icon="check" -> sd.create_custom_doc
+
+      frame.painel
+        title sd.lbl_custom_sz()
+        if sd.android_ui()
+          button sd.field_caption(0) icon="assets/draw-text.svg" -> sd.open_field(0)
+        else
+          input value=sd.new_name hint="Nome do desenho" -> sd.set_new_name(item)
+        if sd.new_pixel
+          text "Largura e altura em pixels"
+          row
+            if sd.android_ui()
+              button sd.field_caption(1) -> sd.open_field(1)
+            else
+              input width=sd.sprite_input_width() value=sd.sprite_w hint="Largura" -> sd.type_sprite_w(item)
+            if sd.android_ui()
+              button sd.field_caption(2) -> sd.open_field(2)
+            else
+              input width=sd.sprite_input_width() value=sd.sprite_h hint="Altura" -> sd.type_sprite_h(item)
+          toggle "Manter proporção" value=sd.sprite_lock -> sd.lock_sprite(item)
+          toggle "Pixel Perfect · lápis de 1 px" value=sd.new_perfect -> sd.set_new_perfect(item)
+        else
+          slider "Largura (px)" value=sd.new_w min=128 max=6144 -> sd.set_new_w(item)
+          slider "Altura (px)" value=sd.new_h min=128 max=6144 -> sd.set_new_h(item)
+        text sd.new_dim_label()
+        button "Inverter Largura / Altura" icon="rotate" -> sd.swap_new_dims
+        text "Fundo inicial"
+        tabs
+          tab "Branco" selected=sd.new_bg_is(0) -> sd.set_new_bg(0)
+          tab "Transparente" selected=sd.new_bg_is(1) -> sd.set_new_bg(1)
+          tab "Escuro" selected=sd.new_bg_is(2) -> sd.set_new_bg(2)
+        button.primario sd.lbl_create_canvas() icon="check" -> sd.create_custom_doc
 
 // ── 3: estúdio de pintura (Desktop/Tablet hibrido | Celular lateral 360°) ──
 screen estudio
@@ -366,7 +411,7 @@ screen config pad=0 gap=0
 
   frame.corpo
     if sd.android_ui()
-      button sd.field_caption(1) -> sd.open_field(1)
+      button sd.field_caption(3) -> sd.open_field(3)
     else
       input value=sd.search_cfg hint="Pesquisar configurações" -> sd.cfg_search(item)
     if sd.cfg_empty()
@@ -585,7 +630,7 @@ screen pinceis pad=0 gap=0
         if sd.needs_storage_perm()
           button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
         if sd.android_ui()
-          button sd.field_caption(2) -> sd.open_field(2)
+          button sd.field_caption(4) -> sd.open_field(4)
         else
           input value=sd.custom_brush_name hint="Nome do pincel personalizado" -> sd.set_custom_brush_name(item)
         button.primario "Salvar e exportar (.sbrush)" icon="save" -> sd.export_custom_brush
@@ -718,14 +763,18 @@ screen filtros pad=0 gap=0
 
     if sd.fx_tab_is(1)
       frame.painel
-        title "Transformar Tela Inteira"
+        title "Transformar"
         row
           button "Girar +90°" icon="rotate" -> sd.canvas_rot_cw
           button "Girar -90°" icon="rotate" -> sd.canvas_rot_ccw
           button "Girar 180°" icon="rotate" -> sd.canvas_rot_180
+        text "Espelhar na horizontal ou vertical"
         row
-          button "Espelhar H" icon="landscape" -> sd.canvas_flip_h
-          button "Espelhar V" icon="portrait" -> sd.canvas_flip_v
+          button "Camada H" -> sd.layer_flip(true)
+          button "Camada V" -> sd.layer_flip(false)
+        row
+          button "Tela H" icon="landscape" -> sd.canvas_flip_h
+          button "Tela V" icon="portrait" -> sd.canvas_flip_v
         row
           button "Preencher FG" icon="assets/fill.svg" -> sd.layer_fill_fg
           button "Achatar Camadas" icon="image" -> sd.canvas_flatten
@@ -750,7 +799,7 @@ screen texto pad=0 gap=0
     frame.painel
       title "Conteúdo e Estilo"
       if sd.android_ui()
-        button sd.field_caption(3) -> sd.open_field(3)
+        button sd.field_caption(5) -> sd.open_field(5)
       else
         input value=sd.txt_content hint="Digite o texto aqui" -> sd.set_txt_content(item)
       row
@@ -811,7 +860,7 @@ screen exportar pad=0 gap=0
       if sd.needs_storage_perm()
         button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
       if sd.android_ui()
-        button sd.field_caption(4) -> sd.open_field(4)
+        button sd.field_caption(6) -> sd.open_field(6)
       else
         input value=sd.exp_name hint="Nome do arquivo (sem extensão)" -> sd.set_exp_name(item)
       text sd.export_dir_label()
@@ -834,14 +883,24 @@ screen exportar pad=0 gap=0
           tab "BMP" selected=sd.exp_fmt_is(5) -> sd.set_exp_fmt(5)
           tab "QOI" selected=sd.exp_fmt_is(6) -> sd.set_exp_fmt(6)
           tab "TIFF" selected=sd.exp_fmt_is(7) -> sd.set_exp_fmt(7)
-        slider "Qualidade (%)" value=sd.exp_quality min=10 max=100 -> sd.set_exp_quality(item)
+        if sd.exp_fmt_is(2)
+          slider "Qualidade (%)" value=sd.exp_quality min=10 max=100 -> sd.set_exp_quality(item)
         text sd.exp_scale_label()
-        tabs
-          tab "50%" selected=sd.exp_scale_is(50) -> sd.set_exp_scale(50)
-          tab "100%" selected=sd.exp_scale_is(100) -> sd.set_exp_scale(100)
-          tab "150%" selected=sd.exp_scale_is(150) -> sd.set_exp_scale(150)
-          tab "200%" selected=sd.exp_scale_is(200) -> sd.set_exp_scale(200)
-        toggle "Fundo transparente" value=sd.exp_transp -> sd.set_exp_transp(item)
+        if !sd.exp_fmt_is(3)
+          if sd.pixel_mode()
+            tabs
+              tab "1×" selected=sd.exp_scale_is(100) -> sd.set_exp_scale(100)
+              tab "2×" selected=sd.exp_scale_is(200) -> sd.set_exp_scale(200)
+              tab "4×" selected=sd.exp_scale_is(400) -> sd.set_exp_scale(400)
+              tab "8×" selected=sd.exp_scale_is(800) -> sd.set_exp_scale(800)
+          else
+            tabs
+              tab "50%" selected=sd.exp_scale_is(50) -> sd.set_exp_scale(50)
+              tab "100%" selected=sd.exp_scale_is(100) -> sd.set_exp_scale(100)
+              tab "150%" selected=sd.exp_scale_is(150) -> sd.set_exp_scale(150)
+              tab "200%" selected=sd.exp_scale_is(200) -> sd.set_exp_scale(200)
+          if sd.can_hide_background()
+            toggle "Fundo transparente" value=sd.exp_transp -> sd.set_exp_transp(item)
         button.primario sd.lbl_exp_run_img() icon="download" -> sd.run_export_image
 
     if sd.exp_tab_is(1)
@@ -895,7 +954,7 @@ screen arquivos pad=0 gap=0
         button.primario sd.lbl_fm_use_dir() icon="check" -> sd.fm_confirm_dir
         row
           if sd.android_ui()
-            button sd.field_caption(5) -> sd.open_field(5)
+            button sd.field_caption(7) -> sd.open_field(7)
           else
             input value=sd.fm_new_name hint="Nova pasta..." -> sd.set_fm_new_name(item)
           button "Criar" icon="plus" -> sd.fm_create_dir
@@ -934,7 +993,7 @@ screen config_page pad=0 gap=0
         frame.painel
           title sd.lbl_cl_header()
           tabs
-            tab "v0.4.2.3" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+            tab "v0.4.3.5" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
           tabs
             tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
             tab "v0.4.1" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
@@ -950,13 +1009,14 @@ screen config_page pad=0 gap=0
 
       if sd.cfg_tab_is(2)
         frame.painel
-          title "Jornada do Seadrawing"
-          text "Toque em uma versão para ver os detalhes."
-          canvas draw=sd.paint_stages touch=sd.touch_stages height=434
+          title sd.stage_title()
+          text sd.stage_hint()
+          canvas draw=sd.paint_stages touch=sd.touch_stages height=496
       if sd.cfg_tab_is(3)
         frame.painel
           canvas draw=sd.paint_artist height=138
           title "Obrigado pelo apoio!"
+          button "Reportar problema · GitHub" -> sd.report_bug
           button "Arte do ícone · Nakimushi" -> sd.open_artist
         frame.painel
           title sd.lbl_support_title()
@@ -1015,7 +1075,7 @@ screen config_page pad=0 gap=0
               canvas draw=sd.paint_theme_wheel touch=sd.touch_theme_wheel height=176
               row
                 if sd.android_ui()
-                  button sd.field_caption(6) -> sd.open_field(6)
+                  button sd.field_caption(8) -> sd.open_field(8)
                 else
                   input value=sd.theme_hex hint="#RRGGBB" -> sd.type_hex(item)
                 button "Usar HEX" -> sd.apply_hex
@@ -1055,7 +1115,7 @@ screen config_page pad=0 gap=0
                 select value=sd.theme_index from sd.saved -> sd.load_saved(item)
                 button "Carregar tema" -> sd.load_saved(sd.theme_index)
               if sd.android_ui()
-                button sd.field_caption(7) -> sd.open_field(7)
+                button sd.field_caption(9) -> sd.open_field(9)
               else
                 input value=sd.theme_name hint="Nome do tema" -> sd.set_theme_name(item)
               button "Salvar com este nome" -> sd.theme_save
@@ -1156,6 +1216,11 @@ screen config_page pad=0 gap=0
           select value=sd.favorite_brush() from sd.pinceis -> sd.set_favorite(item)
       if sd.cfg_tab_is(8)
         frame.painel
+          title "Calibração · Seadrawing"
+          slider "Pressão mínima (%)" value=sd.pen_low() min=0 max=45 -> sd.set_low(item)
+          slider "Pressão máxima (%)" value=sd.pen_high() min=50 max=100 -> sd.set_high(item)
+          button "Restaurar pressão" -> sd.pen_reset
+        frame.painel
           if sd.is_desktop()
             title "Caneta e pressão"
             text sd.stylus_status_text()
@@ -1231,7 +1296,7 @@ screen config_page pad=0 gap=0
           if sd.needs_storage_perm()
             button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
           if sd.android_ui()
-            button sd.field_caption(8) -> sd.open_field(8)
+            button sd.field_caption(10) -> sd.open_field(10)
           else
             input value=sd.proj_dir_edit hint="Caminho da pasta de projetos" -> sd.set_proj_dir_edit(item)
           button.primario sd.lbl_pick_dir() icon="folder" -> sd.browse_proj_dir
@@ -1279,7 +1344,8 @@ screen config_page pad=0 gap=0
             button "Baixar / Atualizar" icon="download" -> sd.apply_update
 
         frame.painel
-          title "Seadrawing v0.4.2.3"
+          title "Seadrawing v0.4.3.5"
+          button "Reportar problema · GitHub" -> sd.report_bug
           button "Arte do ícone · Nakimushi" -> sd.open_artist
           button sd.lbl_restore_def() icon="reload" -> sd.reset_settings
           button sd.lbl_replay_splash() icon="play" -> sd.replay_splash
@@ -1294,3 +1360,12 @@ screen editor pad=0 gap=0
       row
         button "Cancelar" -> sd.nav_back
         button.primario "Confirmar" icon="check" -> sd.confirm_field
+
+screen progresso pad=0 gap=0
+  bar "Timelapse"
+    button.icon "back" -> sd.cancel_export
+  frame.corpo
+    frame.painel
+      title "Exportando timelapse…"
+      canvas draw=sd.paint_progress height=12
+      button "Cancelar" -> sd.cancel_export

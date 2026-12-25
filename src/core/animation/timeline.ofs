@@ -1,0 +1,219 @@
+// Timeline raster compartilhada. O documento é a área de edição do quadro
+// atual. As exposições referenciam Cels imutáveis, uma por camada e quadro.
+// O índice -1 representa transparência. Projetos estáticos não alocam Cels.
+namespace timeline {
+    forge fps = 12;
+    forge current = 0;
+    forge tracks = 0;
+    forge w = 0;
+    forge h = 0;
+    forge durations: Array<stone> = [];
+    forge slots: Array<stone> = [];
+    forge cells: Array<stone> = [];
+    forge limit: stone = 96 * 1024 * 1024;
+
+    vein count() -> stone { return ofs_array_len(durations); }
+    vein clear() -> void {
+        forge i=0;
+        while (i<ofs_array_len(cells)) { sys.free(cells[i]); i++; }
+        durations=[]; slots=[]; cells=[];
+        current=0; tracks=0; w=0; h=0; fps=12;
+    }
+
+    vein compatible() -> bool {
+        return count()>0 && doc.width==w && doc.height==h && doc.count()==tracks;
+    }
+
+    // Duração em ciclos do projeto, independente da taxa de atualização da tela.
+    vein frame_at(ms: stone, looped: bool) -> stone {
+        if (count()==0) { return -1; }
+        forge tick=sys.maxi(0,ms)*fps/1000;
+        forge total=0; forge i=0;
+        while (i<count()) { total=total+durations[i]; i++; }
+        if (looped) { tick=tick%total; }
+        i=0;
+        while (i<count()-1 && tick>=durations[i]) { tick=tick-durations[i]; i++; }
+        return i;
+    }
+
+    vein append(source: stone, ticks: stone) -> bool {
+        if (tracks<1 || count()>=512 || source< -1 || source>=count() || ticks<1 || ticks>3600) { return false; }
+        forge i=0;
+        while (i<tracks) {
+            forge ref_id= -1;
+            if (source>=0) { ref_id=slots[source*tracks+i]; }
+            ofs_array_push(slots,ref_id);
+            i++;
+        }
+        ofs_array_push(durations,ticks);
+        return true;
+    }
+
+    vein _same(buf: stone, other: stone) -> bool {
+        forge i=0;
+        while (i<w*h) {
+            forge value=0;
+            if (other!=0) { value=sys.rd32(other,i); }
+            if (sys.rd32(buf,i)!=value) { return false; }
+            i++;
+        }
+        return true;
+    }
+
+    // Valida o orçamento antes de alterar referências. Reutiliza Cels
+    // exclusivas e separa somente as camadas que mudaram em uma cópia.
+    vein commit() -> bool {
+        if (!compatible()) { return false; }
+        forge refs: Array<stone> = [];
+        forge i=0;
+        while (i<ofs_array_len(cells)) { ofs_array_push(refs,0); i++; }
+        i=0;
+        while (i<ofs_array_len(slots)) {
+            forge id=slots[i];
+            if (id>=0) { refs[id]=refs[id]+1; }
+            i++;
+        }
+        forge changes: Array<stone> = [];
+        forge extra=0;
+        i=0;
+        while (i<tracks) {
+            forge old=slots[current*tracks+i];
+            forge ptr=0;
+            if (old>=0) { ptr=cells[old]; }
+            forge change=0;
+            if (!_same(doc.L_px[i],ptr)) {
+                change=1;
+                if (old<0 || refs[old]>1) { change=2; extra++; }
+            }
+            ofs_array_push(changes,change);
+            i++;
+        }
+        if ((ofs_array_len(cells)+extra)*doc.bytes()>limit) { return false; }
+        i=0;
+        while (i<tracks) {
+            forge pos=current*tracks+i;
+            if (changes[i]==1) { sys.copy(cells[slots[pos]],doc.L_px[i],doc.bytes()); }
+            if (changes[i]==2) {
+                slots[pos]=ofs_array_len(cells);
+                ofs_array_push(cells,sys.clone(doc.L_px[i],doc.bytes()));
+            }
+            i++;
+        }
+        return true;
+    }
+
+    vein start(rate: stone) -> bool {
+        if (count()>0 || rate<1 || rate>120 || doc.count()<1 || doc.count()>128) { return false; }
+        w=doc.width; h=doc.height; tracks=doc.count(); fps=rate;
+        if (!append(-1,1) || !commit()) { clear(); return false; }
+        return true;
+    }
+
+    vein select_frame(idx: stone) -> bool {
+        if (idx<0 || idx>=count() || !commit()) { return false; }
+        if (idx==current) { return true; }
+        history.clear();
+        doc.clear_selection();
+        current=idx;
+        forge i=0;
+        while (i<tracks) {
+            forge id=slots[idx*tracks+i];
+            if (id<0) { sys.zero(doc.L_px[i],doc.bytes()); }
+            else { sys.copy(doc.L_px[i],cells[id],doc.bytes()); }
+            i++;
+        }
+        doc.touch_all();
+        return true;
+    }
+
+    vein duplicate(ticks: stone) -> bool {
+        if (!commit()) { return false; }
+        return append(current,ticks);
+    }
+
+    vein _path(id: stone) -> obsidian { return "animation/cel_"+sys.itos(id)+".bgra"; }
+
+    vein save_cells() -> bool {
+        forge i=0;
+        while (i<ofs_array_len(cells)) {
+            if (!zip.add_bytes(_path(i),cells[i],doc.bytes())) { return false; }
+            i++;
+        }
+        return true;
+    }
+
+    // Divide a concatenação para não copiar todo o manifesto a cada índice.
+    vein _numbers(values: Array<stone>,start: stone,end: stone) -> obsidian {
+        if (start>=end) { return ""; }
+        if (end-start==1) { return sys.itos(values[start]); }
+        forge mid=(start+end)/2;
+        return _numbers(values,start,mid)+","+_numbers(values,mid,end);
+    }
+
+    vein manifest() -> obsidian {
+        if (count()==0) { return ""; }
+        forge s="  \"animation\": {\"version\":1,\"fps\":"+sys.itos(fps)+",\"current\":"+sys.itos(current)+",\"cells\":"+sys.itos(ofs_array_len(cells))+",\"ticks\":[";
+        return s+_numbers(durations,0,count())+"],\"slots\":["+_numbers(slots,0,ofs_array_len(slots))+"]},\n";
+    }
+
+    // Lê e valida antes de substituir o documento aberto.
+    forge pending: Array<stone> = [];
+    vein discard_pending() -> void {
+        forge i=0;
+        while (i<ofs_array_len(pending)) { sys.free(pending[i]); i++; }
+        pending=[];
+    }
+
+    vein prepare(node: stone, fw: stone, fh: stone, layers: stone) -> bool {
+        discard_pending();
+        if (node<0) { return true; }
+        forge rate=json.get_num(node,"fps",0.0) as stone;
+        forge n=json.get_num(node,"cells",-1.0) as stone;
+        forge active=json.get_num(node,"current",-1.0) as stone;
+        forge times=json.child(node,"ticks");
+        forge ids=json.child(node,"slots");
+        forge frames=json.arr_len(times);
+        if (json.get_num(node,"version",0.0)!=1.0 || rate<1 || rate>120 || frames<1 || frames>512 || active<0 || active>=frames || layers<1 || layers>128 || n<0 || n>frames*layers || json.arr_len(ids)!=frames*layers || fw>16384 || fh>16384 || fw*fh*4*n>limit) { return false; }
+        if (json.N_kind[times]!=json.K_ARR || json.N_kind[ids]!=json.K_ARR) { return false; }
+        forge child=json.N_first[times];
+        while (child>=0) {
+            forge t=json.N_num[child] as stone;
+            if (json.N_kind[child]!=json.K_NUM || t<1 || t>3600 || t!=json.N_num[child]) { return false; }
+            child=json.N_next[child];
+        }
+        child=json.N_first[ids];
+        while (child>=0) {
+            forge id=json.N_num[child] as stone;
+            if (json.N_kind[child]!=json.K_NUM || id< -1 || id>=n || id!=json.N_num[child]) { return false; }
+            child=json.N_next[child];
+        }
+        forge i=0;
+        while (i<n) {
+            forge z=zip.find(_path(i));
+            if (z<0 || zip.size(z)!=fw*fh*4 || !zip.read(z)) { discard_pending(); return false; }
+            ofs_array_push(pending,sys.clone(zip.data_ptr,zip.data_len));
+            zip.free_data(); i++;
+        }
+        return true;
+    }
+
+    vein restore(node: stone) -> void {
+        if (node<0) { return; }
+        w=doc.width; h=doc.height; tracks=doc.count();
+        fps=json.get_num(node,"fps",12.0) as stone;
+        current=json.get_num(node,"current",0.0) as stone;
+        cells=pending; pending=[];
+        forge times=json.child(node,"ticks");
+        forge ids=json.child(node,"slots");
+        forge child=json.N_first[times];
+        while (child>=0) {
+            ofs_array_push(durations,json.N_num[child] as stone);
+            child=json.N_next[child];
+        }
+        child=json.N_first[ids];
+        while (child>=0) {
+            ofs_array_push(slots,json.N_num[child] as stone);
+            child=json.N_next[child];
+        }
+    }
+}

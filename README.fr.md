@@ -53,6 +53,10 @@ Studio multiplateforme (Linux + Windows Desktop + Android APK) écrit en <a href
 | **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
 | **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
 
+## v0.4.3.5 · Pixel Art
+
+[AppImage](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+
 ## Nouveautés de la v0.4.2
 
 - **Mode focus** — Appuyez sur **F3** sur PC ou ouvrez le menu du studio. Maintenez le bouton flottant et glissez entre deux anneaux de raccourcis. Partagez vos thèmes clairs et sombres au format `.stheme`.
@@ -74,6 +78,8 @@ Studio multiplateforme (Linux + Windows Desktop + Android APK) écrit en <a href
 <details>
 <summary><b>Compilation et Exécution (OFS - 3.0)</b></summary>
 
+Linux x86_64 · glibc ≥ 2.38 · OFS 3.0 (dev) + `tablet.ofs` + `ofswin.tablet_in()`
+
 Nécessite [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (`ofs` + `ofscc`) — visitez le [**Site Officiel OFS**](https://samwns.github.io/Obsidian-Fault-Script/docs/).
 
 ```sh
@@ -94,7 +100,9 @@ ofs run tests/core_test.ofs                                       # exécuter le
 - [x] Codecs natifs WebP (VP8L), `.psd`, `.clip`, `.gif`, `.png`, Lanczos3, Smart Patch, CFF2 & Emojis couleur
 - [x] Site Officiel & Changelogs en ligne ([https://samwns.github.io/Seadrawing/](https://samwns.github.io/Seadrawing/))
 - [x] **v0.4.1 / v0.4.2** — Pinceaux `.sbrush`, Tutoriel interactif (avec Passer), Écran Export dédié & Gestionnaire de Dossiers Android · Mode focus · `.stheme`
-- [ ] **v0.5 — Animation 2D :** Timeline image par image, Onion Skin et export animé MP4/GIF
+- [x] **v0.4.2.1 – v0.4.2.3** — Couleurs système, notifications de mise à jour et raccourcis du mode focus sur PC
+- [x] **v0.4.3.5 — Pixel Art** — Crayon de 1 px, palettes, tramage et agrandissement net
+- [ ] **v0.5 — Animation 2D (Illustration et Pixel Art)** — Ligne du temps, pelure d’oignon et export GIF et MP4
 - [ ] **v0.6 — Calques Vectoriels & Plugins :** Tracés vectoriels et extensions personnalisées
 
 </details>

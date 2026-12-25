@@ -1,8 +1,68 @@
 [
   {
-    "version": "v0.4.2.3",
+    "version": "v0.4.3.5",
     "date": "2026-12-25",
     "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.5",
+    "title": {
+      "pt": "Pixel Art, timelapse e mesas",
+      "en": "Pixel Art, timelapse and tablets",
+      "es": "Pixel Art, timelapse y tabletas"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Pixel Art em Nova Tela com lápis de 1 px, borracha, Pixel Perfect, paletas, padrões, formas, grade, repetição e escala sem interpolação. O projeto .sdraw guarda o modo e a paleta.",
+        "en": "Pixel Art in New Canvas with a 1 px pencil, eraser, Pixel Perfect, palettes, dithering, shapes, grid, tiling and nearest-neighbor scaling. The .sdraw project keeps the mode and palette.",
+        "es": "Pixel Art con lápiz de 1 px, goma, Pixel Perfect, paletas, patrones, formas, cuadrícula, mosaico y escalado sin interpolación. El proyecto .sdraw guarda el modo y la paleta."
+      },
+      {
+        "kind": "new",
+        "pt": "Deslize entre Ilustração e Pixel Art no Android. No PC, crie a tela em uma janela separada e desenhe na principal.",
+        "en": "Swipe between Illustration and Pixel Art on Android. Create the canvas in a desktop dialog and draw in the main window.",
+        "es": "Desliza entre Ilustración y Pixel Art en Android. En PC crea el lienzo en una ventana secundaria y dibuja en la principal."
+      },
+      {
+        "kind": "fix",
+        "pt": "Timelapse registra etapas do traço. Arraste a barra para rever um trecho e escolha MP4 H.264 ou GIF com progresso e cancelamento no PC e Android.",
+        "en": "Timelapse captures strokes in progress. Scrub the timeline and export H.264 MP4 or GIF with progress and cancellation on desktop and Android.",
+        "es": "El timelapse captura trazos en curso. Arrastra la barra y exporta MP4 H.264 o GIF con progreso y cancelación en PC y Android."
+      },
+      {
+        "kind": "improved",
+        "pt": "Calibração de pressão exclusiva do app com limites, curva e inclinação. Integração de mesas no Linux via OFS, Wayland, evdev e XInput2. Uma pausa com a caneta mantém a última pressão do traço.",
+        "en": "App-local pressure range, curve and tilt settings. Linux tablet input via OFS, Wayland, evdev and XInput2. Pen pauses preserve the stroke pressure.",
+        "es": "Rango, curva de presión e inclinación locales. Tabletas en Linux con OFS, Wayland, evdev y XInput2. Las pausas conservan la presión del trazo."
+      },
+      {
+        "kind": "improved",
+        "pt": "Histórico do pincel copia apenas a camada ativa. Ilustrações de até 6144 px por lado, com limite de 20,25 MP no Android. Espelhamento horizontal e vertical da camada ou da tela inteira.",
+        "en": "Brush undo copies only the active layer. Illustration sides up to 6144 px, capped at 20.25 MP on Android. Flip the active layer or the entire canvas horizontally or vertically.",
+        "es": "El historial del pincel copia solo la capa activa. Hasta 6144 px por lado y 20,25 MP en Android. Reflejo horizontal y vertical de capa o lienzo."
+      },
+      {
+        "kind": "fix",
+        "pt": "Balde preenche sob bordas semitransparentes na camada transparente e ignora RGB residual. Ajustes em seleção, reabertura de projetos, galeria, exportação e preservação dos pincéis.",
+        "en": "Fill reaches under translucent edges on transparent layers and ignores residual RGB. Fixes for selections, reopening projects, gallery, exports and brush settings.",
+        "es": "Relleno bajo bordes semitransparentes en capas transparentes. Ajustes de selección, apertura de proyectos, galería, exportación y pinceles."
+      },
+      {
+        "kind": "new",
+        "pt": "Pasta themes para arquivos .stheme, AppImage e pacote Debian/Ubuntu. Formulário para revisar e enviar problemas pelo GitHub. Galeria da Sea por Nakimushi Art, roadmap e contador de downloads no site.",
+        "en": "A themes folder for .stheme files, AppImage and Debian/Ubuntu packages. Review and submit bug reports via GitHub. Website gallery featuring Sea by Nakimushi Art, roadmap and download counter.",
+        "es": "Carpeta themes para archivos .stheme, AppImage y paquete Debian/Ubuntu. Informes por GitHub, galería de Sea por Nakimushi Art, hoja de ruta y contador de descargas."
+      }
+    ]
+  },
+  {
+    "version": "v0.4.2.3",
+    "date": "2026-12-25",
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -105,7 +165,11 @@
     "version": "v0.4.2",
     "date": "2026-12-24",
     "latest": false,
-    "platforms": ["Linux", "Windows", "Android"],
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2",
     "title": {
       "pt": "Modo foco, temas, zoom e exportação",
@@ -197,7 +261,11 @@
     "version": "v0.4.1",
     "date": "2026-12-24",
     "latest": false,
-    "platforms": ["Linux", "Windows", "Android"],
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.1",
     "title": {
       "pt": "Pincéis Personalizáveis (.sbrush), Prévia Android & Marcos no App",
@@ -241,7 +309,11 @@
     "version": "v0.4.0",
     "date": "2026-12-24",
     "latest": false,
-    "platforms": ["Linux", "Windows", "Android"],
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.0",
     "title": {
       "pt": "Caneta Real (Win/Linux/Android), WebP, MT & Prévia ao Vivo",
@@ -279,7 +351,11 @@
     "version": "v0.3.4",
     "date": "2026-12-24",
     "latest": false,
-    "platforms": ["Linux", "Windows", "Android"],
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.3.4",
     "title": {
       "pt": "Seleções, Windows x64, Auto-Releases & Anti-Serrilhado",
@@ -317,7 +393,10 @@
     "version": "v0.3.0",
     "date": "2026-12-23",
     "latest": false,
-    "platforms": ["Linux", "Android"],
+    "platforms": [
+      "Linux",
+      "Android"
+    ],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases",
     "title": {
       "pt": "Timelapse Real HD, Interface Híbrida & 6 Idiomas",
@@ -343,7 +422,10 @@
     "version": "v0.2.0",
     "date": "2026-12-22",
     "latest": false,
-    "platforms": ["Linux", "Android"],
+    "platforms": [
+      "Linux",
+      "Android"
+    ],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases",
     "title": {
       "pt": "Motor Kubelka-Munk, Rotação 360° & Modo Limpo",
@@ -369,7 +451,10 @@
     "version": "v0.1.0",
     "date": "2026-12-21",
     "latest": false,
-    "platforms": ["Linux", "Android"],
+    "platforms": [
+      "Linux",
+      "Android"
+    ],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases",
     "title": {
       "pt": "Fundação OFS - 3.0 · Camadas, Formas & Codecs Nativos",

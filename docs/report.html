@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Reportar problema · Seadrawing</title>
+  <link rel="icon" href="assets/icon_512.png">
+  <link rel="stylesheet" href="styles.css?v=0435">
+</head>
+<body>
+  <main class="container report">
+    <a class="brand" href="index.html"><img src="assets/icon_512.png" width="36" height="36" alt=""> Seadrawing</a>
+    <h1>Reportar problema</h1>
+    <p class="section-sub">O relato será público. Remova dados pessoais. Você poderá revisar, anexar imagens e publicar com sua conta no GitHub.</p>
+    <form id="report" class="feat-card">
+      <label>Título<input name="summary" required maxlength="100" placeholder="Ex. A caneta não responde à pressão"></label>
+      <label>Sistema e dispositivo<input name="device" required maxlength="100" placeholder="Ex. Linux, Wayland, Deco 01 V3"></label>
+      <label>Versão do Seadrawing<input name="version" required maxlength="24" value="0.4.3.5"></label>
+      <label>Como reproduzir<textarea name="steps" rows="4" required maxlength="700"></textarea></label>
+      <label>O que aconteceu e o que você esperava?<textarea name="result" rows="4" required maxlength="700"></textarea></label>
+      <button class="btn btn-primary" type="submit">Continuar no GitHub →</button>
+    </form>
+  </main>
+  <script>
+    document.documentElement.dataset.theme = localStorage.getItem("sd_theme") || "dark";
+    const form = document.querySelector("#report");
+    const params = new URLSearchParams(location.search);
+    form.elements.device.value = (params.get("platform") || "").slice(0,100);
+    const version = params.get("version");
+    if (/^\d+(\.\d+){2,3}$/.test(version)) form.elements.version.value = version;
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const {summary, device, version, steps, result} = Object.fromEntries(new FormData(form));
+      const target = new URL("https://github.com/Samwns/Seadrawing/issues/new");
+      target.searchParams.set("title", summary.trim());
+      target.searchParams.set("body", [
+        "### Ambiente", device, "Seadrawing " + version, "### Como reproduzir", steps, "### Resultado observado e esperado", result
+      ].join("\n\n"));
+      location.assign(target);
+    });
+  </script>
+</body>
+</html>

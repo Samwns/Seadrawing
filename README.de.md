@@ -53,6 +53,10 @@ Plattformübergreifendes Mal- und Zeichenstudio (Linux + Windows Desktop + Andro
 | **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
 | **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
 
+## v0.4.3.5 · Pixel Art
+
+[AppImage](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+
 ## Neu in v0.4.2
 
 - **Fokusmodus** — Drücke **F3** am PC oder öffne das Studiomenü. Halte die schwebende Taste gedrückt und wähle einen Befehl aus zwei Ringen. Teile helle und dunkle Designs als `.stheme`-Dateien.
@@ -74,6 +78,8 @@ Plattformübergreifendes Mal- und Zeichenstudio (Linux + Windows Desktop + Andro
 <details>
 <summary><b>Bauen &amp; Ausführen (OFS - 3.0)</b></summary>
 
+Linux x86_64 · glibc ≥ 2.38 · OFS 3.0 (dev) + `tablet.ofs` + `ofswin.tablet_in()`
+
 Erfordert [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (`ofs` + `ofscc`) — besuche die [**Offizielle OFS-Website**](https://samwns.github.io/Obsidian-Fault-Script/docs/).
 
 ```sh
@@ -94,7 +100,9 @@ ofs run tests/core_test.ofs                                       # Kerntests au
 - [x] Native Codecs WebP (VP8L), `.psd`, `.clip`, `.gif`, `.png`, Lanczos3, Smart Patch, CFF2 & Farb-Emojis
 - [x] Offizielle Website & Online-Changelogs ([https://samwns.github.io/Seadrawing/](https://samwns.github.io/Seadrawing/))
 - [x] **v0.4.1 / v0.4.2** — `.sbrush`-Pinsel, Interaktives Tutorial (mit Überspringen), Export-Screen & Android-Ordnermanager · Fokusmodus · `.stheme`
-- [ ] **v0.5 — 2D-Animation:** Zeitleiste, Onion-Skin & MP4/GIF-Animationsexport
+- [x] **v0.4.2.1 – v0.4.2.3** — Systemfarben, Update-Hinweise und Tastenkürzel im Fokusmodus am PC
+- [x] **v0.4.3.5 — Pixel Art** — 1-px-Stift, Paletten, Dithering und scharfe Skalierung
+- [ ] **v0.5 — 2D-Animation (Illustration und Pixel Art)** — Zeitleiste, Zwiebelschalenansicht und GIF- und MP4-Export
 - [ ] **v0.6 — Vektorebenen & Plugins:** Nicht-destruktive Vektorstriche & Erweiterungen
 
 </details>

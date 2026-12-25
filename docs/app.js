@@ -1,8 +1,68 @@
 const FALLBACK_CHANGELOGS = [
   {
-    "version": "v0.4.2.3",
+    "version": "v0.4.3.5",
     "date": "2026-12-25",
     "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.5",
+    "title": {
+      "pt": "Pixel Art, timelapse e mesas",
+      "en": "Pixel Art, timelapse and tablets",
+      "es": "Pixel Art, timelapse y tabletas"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Pixel Art em Nova Tela com lápis de 1 px, borracha, Pixel Perfect, paletas, padrões, formas, grade, repetição e escala sem interpolação. O projeto .sdraw guarda o modo e a paleta.",
+        "en": "Pixel Art in New Canvas with a 1 px pencil, eraser, Pixel Perfect, palettes, dithering, shapes, grid, tiling and nearest-neighbor scaling. The .sdraw project keeps the mode and palette.",
+        "es": "Pixel Art con lápiz de 1 px, goma, Pixel Perfect, paletas, patrones, formas, cuadrícula, mosaico y escalado sin interpolación. El proyecto .sdraw guarda el modo y la paleta."
+      },
+      {
+        "kind": "new",
+        "pt": "Deslize entre Ilustração e Pixel Art no Android. No PC, crie a tela em uma janela separada e desenhe na principal.",
+        "en": "Swipe between Illustration and Pixel Art on Android. Create the canvas in a desktop dialog and draw in the main window.",
+        "es": "Desliza entre Ilustración y Pixel Art en Android. En PC crea el lienzo en una ventana secundaria y dibuja en la principal."
+      },
+      {
+        "kind": "fix",
+        "pt": "Timelapse registra etapas do traço. Arraste a barra para rever um trecho e escolha MP4 H.264 ou GIF com progresso e cancelamento no PC e Android.",
+        "en": "Timelapse captures strokes in progress. Scrub the timeline and export H.264 MP4 or GIF with progress and cancellation on desktop and Android.",
+        "es": "El timelapse captura trazos en curso. Arrastra la barra y exporta MP4 H.264 o GIF con progreso y cancelación en PC y Android."
+      },
+      {
+        "kind": "improved",
+        "pt": "Calibração de pressão exclusiva do app com limites, curva e inclinação. Integração de mesas no Linux via OFS, Wayland, evdev e XInput2. Uma pausa com a caneta mantém a última pressão do traço.",
+        "en": "App-local pressure range, curve and tilt settings. Linux tablet input via OFS, Wayland, evdev and XInput2. Pen pauses preserve the stroke pressure.",
+        "es": "Rango, curva de presión e inclinación locales. Tabletas en Linux con OFS, Wayland, evdev y XInput2. Las pausas conservan la presión del trazo."
+      },
+      {
+        "kind": "improved",
+        "pt": "Histórico do pincel copia apenas a camada ativa. Ilustrações de até 6144 px por lado, com limite de 20,25 MP no Android. Espelhamento horizontal e vertical da camada ou da tela inteira.",
+        "en": "Brush undo copies only the active layer. Illustration sides up to 6144 px, capped at 20.25 MP on Android. Flip the active layer or the entire canvas horizontally or vertically.",
+        "es": "El historial del pincel copia solo la capa activa. Hasta 6144 px por lado y 20,25 MP en Android. Reflejo horizontal y vertical de capa o lienzo."
+      },
+      {
+        "kind": "fix",
+        "pt": "Balde preenche sob bordas semitransparentes na camada transparente e ignora RGB residual. Ajustes em seleção, reabertura de projetos, galeria, exportação e preservação dos pincéis.",
+        "en": "Fill reaches under translucent edges on transparent layers and ignores residual RGB. Fixes for selections, reopening projects, gallery, exports and brush settings.",
+        "es": "Relleno bajo bordes semitransparentes en capas transparentes. Ajustes de selección, apertura de proyectos, galería, exportación y pinceles."
+      },
+      {
+        "kind": "new",
+        "pt": "Pasta themes para arquivos .stheme, AppImage e pacote Debian/Ubuntu. Formulário para revisar e enviar problemas pelo GitHub. Galeria da Sea por Nakimushi Art, roadmap e contador de downloads no site.",
+        "en": "A themes folder for .stheme files, AppImage and Debian/Ubuntu packages. Review and submit bug reports via GitHub. Website gallery featuring Sea by Nakimushi Art, roadmap and download counter.",
+        "es": "Carpeta themes para archivos .stheme, AppImage y paquete Debian/Ubuntu. Informes por GitHub, galería de Sea por Nakimushi Art, hoja de ruta y contador de descargas."
+      }
+    ]
+  },
+  {
+    "version": "v0.4.2.3",
+    "date": "2026-12-25",
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -198,99 +258,216 @@ const FALLBACK_CHANGELOGS = [
     ]
   },
   {
-    version: "v0.4.1",
-    date: "2026-12-24",
-    latest: false,
-    platforms: ["Linux", "Windows", "Android"],
-    releaseUrl: "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.1",
-    title: {
-      pt: "Pincéis Personalizáveis (.sbrush), Prévia Android & Marcos no App",
-      en: "Custom Brushes (.sbrush), Android Preview & In-App Milestones",
-      es: "Pinceles Personalizables (.sbrush), Vista Previa Android e Hitos"
+    "version": "v0.4.1",
+    "date": "2026-12-24",
+    "latest": false,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.1",
+    "title": {
+      "pt": "Pincéis Personalizáveis (.sbrush), Prévia Android & Marcos no App",
+      "en": "Custom Brushes (.sbrush), Android Preview & In-App Milestones",
+      "es": "Pinceles Personalizables (.sbrush), Vista Previa Android e Hitos"
     },
-    items: [
-      { kind: "new", pt: "Pincéis personalizáveis (.sbrush / .gbr / .png): salve seus ajustes atuais como preset, exporte arquivos .sbrush e importe pontas diretamente no app.", en: "Custom brushes (.sbrush / .gbr / .png): save, export and import brushes directly in-app.", es: "Pinceles personalizables (.sbrush / .gbr / .png): guarda, exporta e importa pinceles." },
-      { kind: "new", pt: "No Android, tocar em um pincel exibe a prévia ao vivo antes de aplicar; segure (ou toque em Usar) para confirmar.", en: "On Android, tapping a brush shows a live stroke preview first; hold (or tap Use) to apply.", es: "En Android, tocar un pincel muestra vista previa en vivo; mantén presionado para aplicar." },
-      { kind: "new", pt: "Aba Marcos & Apoie dentro do app (PC, Windows e Android) com Jornada animada do Polvo + ícones e links LivePix, Ko-fi e Patreon.", en: "In-app Milestones & Support tab (PC, Windows & Android) featuring the animated Octopus Journey + LivePix, Ko-fi & Patreon.", es: "Pestaña Hitos y Apoyo dentro de la app con el pulpo animado." },
-      { kind: "improved", pt: "Otimização de fluidez no viewport durante pan, zoom e pinceladas + abertura nativa de .clip, .psd, .gif, .png, .webp e .ora.", en: "Viewport fluidity optimization + native opening of .clip, .psd, .gif, .png, .webp and .ora.", es: "Optimización de fluidez y apertura nativa de .clip, .psd, .gif, .png, .webp y .ora." }
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Pincéis personalizáveis (.sbrush / .gbr / .png): salve seus ajustes atuais como preset, exporte e compartilhe arquivos .sbrush e importe pontas diretamente no app.",
+        "en": "Custom brushes (.sbrush / .gbr / .png): save current brush settings as presets, export/share .sbrush files and import tips directly in-app.",
+        "es": "Pinceles personalizables (.sbrush / .gbr / .png): guarda, exporta e importa pinceles y puntas directamente en la app."
+      },
+      {
+        "kind": "new",
+        "pt": "No Android, tocar em um pincel exibe a prévia ao vivo antes de aplicar; segure (ou toque em Usar) para confirmar.",
+        "en": "On Android, tapping a brush shows a live stroke preview first; hold (or tap Use) to apply.",
+        "es": "En Android, tocar un pincel muestra vista previa en vivo; mantén presionado para aplicar."
+      },
+      {
+        "kind": "new",
+        "pt": "Aba Marcos & Apoie dentro do app (PC, Windows e Android) com Jornada animada do Polvo + ícones e links LivePix, Ko-fi e Patreon.",
+        "en": "In-app Milestones & Support tab (PC, Windows & Android) featuring the animated Octopus Journey + LivePix, Ko-fi & Patreon.",
+        "es": "Pestaña Hitos y Apoyo dentro de la app con el pulpo animado + LivePix, Ko-fi y Patreon."
+      },
+      {
+        "kind": "new",
+        "pt": "Pasta de Projetos configurável nas Configurações + abertura nativa de arquivos .clip, .psd, .gif, .png, .webp e .ora.",
+        "en": "Configurable Projects Folder in Settings + native opening of .clip, .psd, .gif, .png, .webp and .ora.",
+        "es": "Carpeta de Proyectos configurable y apertura nativa de .clip, .psd, .gif, .png, .webp y .ora."
+      },
+      {
+        "kind": "improved",
+        "pt": "Otimização de fluidez no viewport durante pan, zoom e pinceladas + zero CPU ociosa na tela inicial.",
+        "en": "Viewport fluidity optimization during pan, zoom and strokes + zero idle CPU on Home screen.",
+        "es": "Optimización de fluidez al mover/hacer zoom y 0% CPU en reposo en Inicio."
+      }
     ]
   },
   {
-    version: "v0.4.0",
-    date: "2026-12-24",
-    latest: false,
-    platforms: ["Linux", "Windows", "Android"],
-    releaseUrl: "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.0",
-    title: {
-      pt: "Caneta Real (Win/Linux/Android), WebP, MT & Prévia ao Vivo",
-      en: "HW Stylus (Win/Linux/Android), WebP, MT & Live Preview",
-      es: "Lápiz Real, WebP, MT y Vista Previa en Vivo"
+    "version": "v0.4.0",
+    "date": "2026-12-24",
+    "latest": false,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.0",
+    "title": {
+      "pt": "Caneta Real (Win/Linux/Android), WebP, MT & Prévia ao Vivo",
+      "en": "HW Stylus (Win/Linux/Android), WebP, MT & Live Preview",
+      "es": "Lápiz Real, WebP, MT y Vista Previa en Vivo"
     },
-    items: [
-      { kind: "new", pt: "Pressão, inclinação (tilt) e borracha traseira reais da caneta no Windows (WM_POINTER / Windows Ink), Linux (XInput2 + evdev) e Android (NDK AMotionEvent).", en: "Real hardware stylus pressure, tilt shading & back-eraser on Windows (WM_POINTER), Linux (XInput2 + evdev) & Android (NDK AMotionEvent).", es: "Presión, inclinación y goma reales de lápiz en Windows, Linux y Android." },
-      { kind: "new", pt: "Codec nativo WebP Lossless (VP8L em OFS - 3.0) com alfa, reamostragem Lanczos3, prévia de filtros Antes | Depois, Smart Patch, CFF2, Emojis Coloridos e clipboard do sistema.", en: "Native WebP Lossless (VP8L) codec, Lanczos3 resampling, live Before | After filter previews, Smart Patch, CFF2, Color Emoji and system image clipboard.", es: "Codec nativo WebP Lossless (VP8L), Lanczos3, vista previa de filtros, Smart Patch y CFF2." },
-      { kind: "improved", pt: "Composição multithread via plume em 4 faixas paralelas: full-canvas 1080p em 2–3 ms.", en: "Multi-threaded 4-band plume layer compositing: 1080p full-canvas in 2–3 ms.", es: "Composición multihilo con plume: 1080p en 2–3 ms." }
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Pressão, inclinação (tilt) e borracha traseira reais da caneta no Windows (WM_POINTER / Windows Ink), Linux (XInput2 + evdev) e Android (NDK AMotionEvent), com curva de sensibilidade e rejeição de palma.",
+        "en": "Real hardware stylus pressure, tilt shading & back-eraser on Windows (WM_POINTER), Linux (XInput2 + evdev) & Android (NDK AMotionEvent).",
+        "es": "Presión, inclinación y goma reales de lápiz en Windows (WM_POINTER), Linux (XInput2 + evdev) y Android (NDK)."
+      },
+      {
+        "kind": "new",
+        "pt": "Codec nativo WebP Lossless (VP8L em OFS - 3.0) com alfa, exportação WebP e reamostragem Separable Lanczos3.",
+        "en": "Native WebP Lossless (VP8L in OFS - 3.0) codec with alpha, WebP export and Separable Lanczos3 resampling.",
+        "es": "Codec nativo WebP Lossless (VP8L) con alfa, exportación WebP y reescalado Lanczos3."
+      },
+      {
+        "kind": "new",
+        "pt": "Prévia em tempo real nos filtros (Antes | Depois arrastável), Smart Patch content-aware, fontes variáveis CFF2, Emojis Coloridos e clipboard de imagem do sistema.",
+        "en": "Live Before | After filter previews, content-aware Smart Patch, variable CFF2 fonts, Color Emoji and system image clipboard.",
+        "es": "Vista previa en vivo de filtros, Smart Patch content-aware, fuentes CFF2, Emojis a color y portapapeles del sistema."
+      },
+      {
+        "kind": "improved",
+        "pt": "Composição multithread via plume em 4 faixas paralelas: full-canvas 1080p em 3 ms (3× mais rápido).",
+        "en": "Multi-threaded 4-band plume layer compositing: 1080p full-canvas in 3 ms (3× faster).",
+        "es": "Composición multihilo con plume: 1080p en 3 ms (3× más rápido)."
+      }
     ]
   },
   {
-    version: "v0.3.4",
-    date: "2026-12-24",
-    latest: false,
-    platforms: ["Linux", "Windows", "Android"],
-    releaseUrl: "https://github.com/Samwns/Seadrawing/releases/tag/v0.3.4",
-    title: {
-      pt: "Seleções, Windows x64, Auto-Releases & Anti-Serrilhado",
-      en: "Selections, Windows x64, Auto-Releases & Anti-Aliasing",
-      es: "Selecciones, Windows x64, Auto-Releases y Antialiasing"
+    "version": "v0.3.4",
+    "date": "2026-12-24",
+    "latest": false,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.3.4",
+    "title": {
+      "pt": "Seleções, Windows x64, Auto-Releases & Anti-Serrilhado",
+      "en": "Selections, Windows x64, Auto-Releases & Anti-Aliasing",
+      "es": "Selecciones, Windows x64, Auto-Releases y Antialiasing"
     },
-    items: [
-      { kind: "new", pt: "Build nativo Windows x64 (.exe + .zip), Auto-Release no GitHub Actions, seleções completas (Formigas Marchantes) e navegação Pro (segurar Z, Botão do Meio/Espaço, Ctrl+Z).", en: "Native Windows x64 build, GitHub Actions Auto-Release, full selection suite (Marching Ants) and Pro navigation.", es: "Build nativo Windows x64, Auto-Release, selecciones y navegación Pro." },
-      { kind: "improved", pt: "Anti-aliasing subpixel nos pincéis e ocultação nativa do cursor do SO sobre a folha.", en: "Sub-pixel brush anti-aliasing and native OS cursor hiding over the canvas.", es: "Antialiasing subpíxel en pinceles y ocultación nativa del cursor." }
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Build nativo Windows x64 (.exe + .zip) e Auto-Release no GitHub Actions.",
+        "en": "Native Windows x64 (.exe + .zip) build and GitHub Actions Auto-Release.",
+        "es": "Build nativo Windows x64 (.exe + .zip) y Auto-Release en GitHub Actions."
+      },
+      {
+        "kind": "new",
+        "pt": "Sistema completo de seleções (Retângulo, Elipse, Laço Livre, Varinha, Formigas Marchantes) e navegação Pro (segurar Z, Botão do Meio/Espaço, Ctrl+Z).",
+        "en": "Full selection suite (Rect, Ellipse, Freehand Lasso, Magic Wand, Marching Ants) and Pro navigation (Hold Z, Middle-Click/Space, Ctrl+Z).",
+        "es": "Sistema completo de selecciones con Hormigas Marchantes y navegación Pro."
+      },
+      {
+        "kind": "improved",
+        "pt": "Anti-aliasing subpixel nos pincéis, supersampling ao afastar zoom e ocultação nativa do cursor do SO sobre a folha.",
+        "en": "Sub-pixel brush anti-aliasing, zoom-out supersampling and native OS cursor hiding over the canvas.",
+        "es": "Antialiasing subpíxel en pinceles y ocultación nativa del cursor del SO."
+      },
+      {
+        "kind": "fix",
+        "pt": "Corrigido efeito fantasma nas bordas em transições e unificada a barra superior frameless.",
+        "en": "Fixed border ghosting during transitions and unified the frameless desktop topbar.",
+        "es": "Corregido efecto fantasma en transiciones y barra superior unificada."
+      }
     ]
   },
   {
-    version: "v0.3.0",
-    date: "2026-12-23",
-    latest: false,
-    platforms: ["Linux", "Android"],
-    releaseUrl: "https://github.com/Samwns/Seadrawing/releases",
-    title: {
-      pt: "Timelapse Real HD, Interface Híbrida & 6 Idiomas",
-      en: "Real HD Timelapse, Hybrid UI & 6 Languages",
-      es: "Timelapse Real HD, Interfaz Híbrida y 6 Idiomas"
+    "version": "v0.3.0",
+    "date": "2026-12-23",
+    "latest": false,
+    "platforms": [
+      "Linux",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases",
+    "title": {
+      "pt": "Timelapse Real HD, Interface Híbrida & 6 Idiomas",
+      "en": "Real HD Timelapse, Hybrid UI & 6 Languages",
+      "es": "Timelapse Real HD, Interfaz Híbrida y 6 Idiomas"
     },
-    items: [
-      { kind: "new", pt: "Timelapse Real quadro-a-quadro (.sdtl QOI até 960px) com exportação MP4 30 FPS e GIF89a, Modo Tablet Paisagem e 6 idiomas no app.", en: "Real frame-by-frame Timelapse (.sdtl QOI) with MP4 & GIF89a export, Tablet Landscape mode and 6 in-app languages.", es: "Timelapse real cuadro a cuadro con exportación MP4 y GIF89a, modo Tablet y 6 idiomas." }
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Timelapse Real quadro-a-quadro (.sdtl QOI até 960px) com exportação MP4 30 FPS e GIF89a.",
+        "en": "Real frame-by-frame Timelapse (.sdtl QOI up to 960px) with 30 FPS MP4 & GIF89a export.",
+        "es": "Timelapse real cuadro a cuadro (.sdtl QOI) con exportación MP4 30 FPS y GIF89a."
+      },
+      {
+        "kind": "new",
+        "pt": "Estúdio Desktop Híbrido, Modo Tablet Paisagem responsivo e 6 idiomas nativos no app.",
+        "en": "Hybrid Desktop Studio, responsive Landscape Tablet mode and 6 native in-app languages.",
+        "es": "Estudio Desktop Híbrido, modo Tablet horizontal responsivo y 6 idiomas nativos."
+      }
     ]
   },
   {
-    version: "v0.2.0",
-    date: "2026-12-22",
-    latest: false,
-    platforms: ["Linux", "Android"],
-    releaseUrl: "https://github.com/Samwns/Seadrawing/releases",
-    title: {
-      pt: "Motor Kubelka-Munk, Rotação 360° & Modo Limpo",
-      en: "Kubelka-Munk Engine, 360° Rotation & Clean Mode",
-      es: "Motor Kubelka-Munk, Rotación 360° y Modo Limpio"
+    "version": "v0.2.0",
+    "date": "2026-12-22",
+    "latest": false,
+    "platforms": [
+      "Linux",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases",
+    "title": {
+      "pt": "Motor Kubelka-Munk, Rotação 360° & Modo Limpo",
+      "en": "Kubelka-Munk Engine, 360° Rotation & Clean Mode",
+      "es": "Motor Kubelka-Munk, Rotación 360° y Modo Limpio"
     },
-    items: [
-      { kind: "new", pt: "Mistura física de pigmentos Kubelka-Munk, 11 presets artísticos, rotação interna da folha em 360°, controles configuráveis e temas Escuro/Claro.", en: "Kubelka-Munk physical pigment mixing, 11 artist presets, 360° canvas rotation, configurable dock and Dark/Light themes.", es: "Mezcla física Kubelka-Munk, 11 pinceles, rotación 360° y temas Oscuro/Claro." }
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Mistura física de pigmentos Kubelka-Munk e 11 presets artísticos (incluindo Pincel Mistura).",
+        "en": "Kubelka-Munk physical pigment mixing and 11 artist presets (including Mixer Brush).",
+        "es": "Mezcla física Kubelka-Munk y 11 pinceles artísticos."
+      },
+      {
+        "kind": "new",
+        "pt": "Rotação interna da folha em 360°, controles laterais configuráveis, temas Escuro/Claro e galeria com modo Play.",
+        "en": "360° internal canvas rotation, configurable dock, Dark/Light themes and gallery Play mode.",
+        "es": "Rotación interna 360°, controles configurables, temas Oscuro/Claro y galería con modo Play."
+      }
     ]
   },
   {
-    version: "v0.1.0",
-    date: "2026-12-21",
-    latest: false,
-    platforms: ["Linux", "Android"],
-    releaseUrl: "https://github.com/Samwns/Seadrawing/releases",
-    title: {
-      pt: "Fundação OFS - 3.0 · Camadas, Formas & Codecs Nativos",
-      en: "OFS - 3.0 Foundation · Layers, Shapes & Native Codecs",
-      es: "Base OFS - 3.0 · Capas, Formas y Codecs Nativos"
+    "version": "v0.1.0",
+    "date": "2026-12-21",
+    "latest": false,
+    "platforms": [
+      "Linux",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases",
+    "title": {
+      "pt": "Fundação OFS - 3.0 · Camadas, Formas & Codecs Nativos",
+      "en": "OFS - 3.0 Foundation · Layers, Shapes & Native Codecs",
+      "es": "Base OFS - 3.0 · Capas, Formas y Codecs Nativos"
     },
-    items: [
-      { kind: "new", pt: "Estúdio 100% em OFS - 3.0 com 14 modos de mesclagem, 25 ferramentas criativas e codecs nativos (.sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).", en: "100% pure OFS - 3.0 studio with 14 blend modes, 25 tools and native codecs.", es: "Estudio 100% en OFS - 3.0 con 14 modos de fusión, 25 herramientas y codecs nativos." }
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Estúdio 100% em OFS - 3.0 com 14 modos de mesclagem, 25 ferramentas criativas e codecs nativos (.sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).",
+        "en": "100% pure OFS - 3.0 studio with 14 blend modes, 25 tools and native codecs (.sdraw, .ora, .psd, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).",
+        "es": "Estudio 100% en OFS - 3.0 con 14 modos de fusión, 25 herramientas y codecs nativos."
+      }
     ]
   }
 ];
@@ -305,10 +482,10 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoie",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2.3 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.3.5 · Linux · Windows · Android APK",
     hero_title_1: "Estúdio de ",
     hero_title_2: "desenho e pintura",
-    hero_desc: "Para quem faz esboços rápidos, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.",
+    hero_desc: "Para quem faz esboços rápidos, pixel art, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.",
     cta_download: "Baixar Alpha",
     demo_caption: "Desenho no Linux · 4× · Ver em tempo real",
     m_bin: "Binário nativo",
@@ -327,15 +504,35 @@ const I18N = {
     after: "Depois",
     feat_title: "Recursos",
     dl_title: "Downloads",
-    dl_sub: "Binários prontos para Linux, Windows e Android gerados automaticamente com verificação SHA-256.",
-    dl_rec: "Seu Sistema",
-    compile_head: "Compilar da fonte com OFS - 3.0",
+    dl_sub: "Linux, Windows e Android com verificação SHA-256.",
+    dl_rec: "Seu sistema",
+    compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Próxima versão planejada: v0.5 Animação 2D (Timeline, Quadros-chave e Onion Skin).",
+    road_sub: "Pixel Art disponível. A v0.5 prevê animação 2D nos dois modos.",
+    road_done: "Concluído",
+    road_now: "Atual",
+    gallery: "Galeria", report: "Reportar problema", total: "Downloads acumulados",
+    road_planned: "Planejado",
+    road_t0: "Camadas e ferramentas",
+    road_d0: "Pinte em camadas, combine cores com 14 modos de mesclagem e use a trava alfa para preservar a transparência.",
+    road_t1: "Mistura de pigmentos",
+    road_d1: "Misture pigmentos com o modelo Kubelka-Munk e gire a tela livremente para desenhar com mais conforto.",
+    road_t2: "Timelapse e seleções",
+    road_d2: "Reveja o desenho em timelapse. Selecione áreas com o laço ou a varinha mágica. O app também chegou ao Windows.",
+    road_t3: "Caneta e filtros",
+    road_d3: "Use a pressão e a inclinação da caneta, compare filtros antes de aplicar e exporte imagens WebP.",
+    road_t4: "Modo foco no PC",
+    road_d4: "Gire a roda do mouse sobre o botão flutuante para escolher um atalho. No restante da tela, a roda controla o zoom.",
+    road_t5: "Desenho pixel a pixel",
+    road_d5: "Pixel Art em Nova Tela com lápis de 1 px, borracha, Pixel Perfect, paletas, padrões, formas, grade, repetição e escala sem interpolação.",
+    road_t6: "Animação 2D",
+    road_d6: "Ilustração e Pixel Art vão compartilhar a linha do tempo, a prévia dos quadros vizinhos e a exportação de animações em GIF e MP4.",
+    road_t7: "Vetores e extensões",
+    road_d7: "A proposta é permitir a edição de curvas depois de desenhá-las e adicionar ferramentas por meio de extensões.",
     road_more: "Ver roadmap completo →",
     sup_title: "Apoie",
-    sup_sub: "Se alguma ferramenta, compilador ou projeto meu foi útil, dá pra apoiar o desenvolvimento independente:",
+    sup_sub: "Seu apoio ajuda a manter o desenvolvimento independente do Seadrawing.",
     cl_title: "Changelogs",
     cl_sub: "Histórico completo de versões — também disponível dentro do app em Configurações → Changelogs.",
     f_all: "Todas",
@@ -344,7 +541,7 @@ const I18N = {
     f_fix: "Correções",
     k_new: "Novo",
     k_improved: "Melhoria",
-    k_fix: "Fix",
+    k_fix: "Correção",
     latest_pill: "Mais Recente",
     view_release: "Ver Release ↗"
   },
@@ -357,10 +554,10 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Support",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2.3 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.3.5 · Linux · Windows · Android APK",
     hero_title_1: "A studio for ",
     hero_title_2: "sketching and painting",
-    hero_desc: "For quick sketches, digital illustration and layered photo retouching. Draw with a mouse, pen or touch.",
+    hero_desc: "For quick sketches, pixel art, digital illustration and layered photo retouching. Draw with a mouse, pen or touch.",
     cta_download: "Download Alpha",
     demo_caption: "Sketch on Linux · 4× · Watch in real time",
     m_bin: "Native binary",
@@ -379,15 +576,35 @@ const I18N = {
     after: "After",
     feat_title: "Features",
     dl_title: "Downloads",
-    dl_sub: "Pre-built binaries for Linux, Windows and Android compiled automatically with SHA-256 checksums.",
+    dl_sub: "Linux, Windows and Android with SHA-256 checksums.",
     dl_rec: "Your OS",
-    compile_head: "Build from source with OFS - 3.0",
+    compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
-    road_sub: "Next planned release: v0.5 2D Animation (Timeline, Keyframes & Onion Skin).",
+    road_sub: "Pixel Art is available. 2D animation is planned for both modes in v0.5.",
+    road_done: "Completed",
+    road_now: "Current",
+    gallery: "Gallery", report: "Report a bug", total: "Total downloads",
+    road_planned: "Planned",
+    road_t0: "Layers and tools",
+    road_d0: "Paint in layers, combine colors with 14 blend modes and lock alpha to preserve transparency.",
+    road_t1: "Pigment mixing",
+    road_d1: "Mix pigments with the Kubelka-Munk model and rotate the canvas freely for a comfortable drawing angle.",
+    road_t2: "Timelapse and selections",
+    road_d2: "Replay your drawing and select areas with the lasso or magic wand. This release also brought the app to Windows.",
+    road_t3: "Pen and filters",
+    road_d3: "Use pen pressure and tilt, preview filters before applying them and export WebP images.",
+    road_t4: "Desktop focus mode",
+    road_d4: "Scroll over the floating button to choose a shortcut. Scroll over the canvas to zoom.",
+    road_t5: "Pixel by pixel",
+    road_d5: "Pixel Art in New Canvas with a 1 px pencil, eraser, Pixel Perfect, palettes, dithering, shapes, grid, tiling and nearest-neighbor scaling.",
+    road_t6: "2D animation",
+    road_d6: "Illustration and Pixel Art will share a timeline, onion skinning and GIF and MP4 animation export.",
+    road_t7: "Vectors and extensions",
+    road_d7: "Plans include editing curves after drawing them and adding tools through extensions.",
     road_more: "Full roadmap →",
     sup_title: "Support",
-    sup_sub: "If any tool, compiler, or project of mine has been useful to you, you can support independent development:",
+    sup_sub: "Your support helps keep Seadrawing independent.",
     cl_title: "Changelogs",
     cl_sub: "Full release history — also available inside the app under Settings → Changelogs.",
     f_all: "All",
@@ -409,10 +626,10 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoyar",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2.3 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.3.5 · Linux · Windows · Android APK",
     hero_title_1: "Estudio de ",
     hero_title_2: "dibujo y pintura",
-    hero_desc: "Para bocetos rápidos, ilustración digital y retoque por capas. Dibuja con ratón, lápiz o pantalla táctil.",
+    hero_desc: "Para bocetos rápidos, pixel art, ilustración digital y retoque por capas. Dibuja con ratón, lápiz o pantalla táctil.",
     cta_download: "Descargar Alpha",
     demo_caption: "Dibujo en Linux · 4× · Ver en tiempo real",
     m_bin: "Binario nativo",
@@ -431,15 +648,35 @@ const I18N = {
     after: "Después",
     feat_title: "Funciones",
     dl_title: "Descargas",
-    dl_sub: "Binarios listos para Linux, Windows y Android compilados automáticamente con verificación SHA-256.",
-    dl_rec: "Tu Sistema",
-    compile_head: "Compilar desde la fuente con OFS - 3.0",
+    dl_sub: "Linux, Windows y Android con verificación SHA-256.",
+    dl_rec: "Tu sistema",
+    compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Próxima versión prevista: v0.5 Animación 2D (Línea de tiempo y Onion Skin).",
+    road_sub: "Pixel Art disponible. Animación 2D prevista en ambos modos para la v0.5.",
+    road_done: "Completado",
+    road_now: "Actual",
+    gallery: "Galería", report: "Informar de un error", total: "Descargas totales",
+    road_planned: "Previsto",
+    road_t0: "Capas y herramientas",
+    road_d0: "Pinta en capas, combina colores con 14 modos de fusión y bloquea el alfa para conservar la transparencia.",
+    road_t1: "Mezcla de pigmentos",
+    road_d1: "Mezcla pigmentos con el modelo Kubelka-Munk y gira el lienzo para dibujar con comodidad.",
+    road_t2: "Timelapse y selecciones",
+    road_d2: "Reproduce tu dibujo y selecciona zonas con el lazo o la varita mágica. El programa también llegó a Windows.",
+    road_t3: "Lápiz y filtros",
+    road_d3: "Usa la presión y la inclinación del lápiz, previsualiza los filtros y exporta imágenes WebP.",
+    road_t4: "Modo de enfoque en PC",
+    road_d4: "Gira la rueda del ratón sobre el botón flotante para elegir un atajo. Sobre el lienzo, la rueda controla el zoom.",
+    road_t5: "Dibujo píxel a píxel",
+    road_d5: "Pixel Art con lápiz de 1 px, goma, Pixel Perfect, paletas, patrones, formas, cuadrícula, mosaico y escalado sin interpolación.",
+    road_t6: "Animación 2D",
+    road_d6: "Ilustración y Pixel Art compartirán la línea de tiempo, la vista de fotogramas adyacentes y la exportación de animaciones en GIF y MP4.",
+    road_t7: "Vectores y extensiones",
+    road_d7: "Se prevé editar las curvas después de dibujarlas y añadir herramientas mediante extensiones.",
     road_more: "Ver roadmap completo →",
     sup_title: "Apoyar",
-    sup_sub: "Si alguna herramienta, compilador o proyecto mío te ha sido útil, puedes apoyar el desarrollo independiente:",
+    sup_sub: "Tu apoyo ayuda a mantener el desarrollo independiente de Seadrawing.",
     cl_title: "Changelogs",
     cl_sub: "Historial completo de versiones — también disponible dentro de la app en Ajustes → Changelogs.",
     f_all: "Todas",
@@ -448,7 +685,7 @@ const I18N = {
     f_fix: "Correcciones",
     k_new: "Nuevo",
     k_improved: "Mejora",
-    k_fix: "Fix",
+    k_fix: "Corrección",
     latest_pill: "Última",
     view_release: "Ver Release ↗"
   }
@@ -458,8 +695,8 @@ const PREVIEWS = {
   all: [
     { src: "assets/screens/pc_v34_sel2.png", title: { pt: "PC — Estúdio Híbrido + Seleções e Formigas Marchantes", en: "PC — Hybrid Studio + Marching Ants Selection", es: "PC — Estudio Híbrido + Selecciones" }, badge: "Linux / PC", phone: false },
     { src: "assets/screens/pc_v40_fx.png", title: { pt: "PC — Prévia ao Vivo de Filtros (Antes | Depois)", en: "PC — Live Before | After Filter Preview", es: "PC — Filtros en Vivo" }, badge: "Live FX", phone: false },
-    { src: "assets/screens/mob_v40_studio.png", title: { pt: "Android — Estúdio com Pincel Anti-Serrilhado e Dock Lateral", en: "Android — Studio with Anti-Aliased Brush & Side Dock", es: "Android — Estudio con Pincel Suavizado" }, badge: "Android APK", phone: true },
-    { src: "assets/screens/mob_pinceis.png", title: { pt: "Android — Prévia de Pincéis & Personalizados (.sbrush)", en: "Android — Brush Preview & Custom (.sbrush)", es: "Android — Pinceles Personalizables" }, badge: "Android APK", phone: true }
+    { src: "assets/screens/mob_v40_studio.png", title: { pt: "Android — Pincel com suavização e barra lateral", en: "Android — Studio with Anti-Aliased Brush & Side Dock", es: "Android — Estudio con Pincel Suavizado" }, badge: "Android APK", phone: true },
+    { src: "assets/screens/mob_pinceis.png", title: { pt: "Android — Prévia dos pincéis personalizados (.sbrush)", en: "Android — Brush Preview & Custom (.sbrush)", es: "Android — Pinceles Personalizables" }, badge: "Android APK", phone: true }
   ],
   export: [
     { src: "assets/screens/pc_exportar.png", title: { pt: "PC — Tela de Exportação (Formato, Pasta, Qualidade, Escala)", en: "PC — Export Screen (Format, Folder, Quality, Scale)", es: "PC — Pantalla Exportar" }, badge: "Exportar", phone: false },
@@ -467,7 +704,7 @@ const PREVIEWS = {
     { src: "assets/screens/mob_arquivos.png", title: { pt: "Android — Gerenciador de Pastas (/storage/emulated/0)", en: "Android — Folder Manager (/storage/emulated/0)", es: "Android — Gestor de Carpetas" }, badge: "Pastas", phone: true }
   ],
   tutorial: [
-    { src: "assets/screens/pc_tut_studio.png", title: { pt: "PC — Tutorial Interativo na Parte do Desenho (com Pular)", en: "PC — Live Drawing Studio Tutorial (with Skip)", es: "PC — Tutorial en el Estudio" }, badge: "v0.4.2", phone: false },
+    { src: "assets/screens/pc_tut_studio.png", title: { pt: "PC — Tutorial de desenho com opção de pular", en: "PC — Live Drawing Studio Tutorial (with Skip)", es: "PC — Tutorial en el Estudio" }, badge: "v0.4.2", phone: false },
     { src: "assets/screens/mob_tut_studio.png", title: { pt: "Android — Tutorial no Estúdio de Desenho (com Pular)", en: "Android — Drawing Studio Tutorial (with Skip)", es: "Android — Tutorial de Dibujo" }, badge: "Android APK", phone: true }
   ],
   windows: [
@@ -498,6 +735,7 @@ function applyTheme() {
 }
 
 function applyI18n() {
+  document.documentElement.lang = state.lang === "pt" ? "pt-BR" : state.lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const k = el.getAttribute("data-i18n");
     if (I18N[state.lang] && I18N[state.lang][k]) el.textContent = t(k);
@@ -512,8 +750,9 @@ function applyI18n() {
 function detectOS() {
   const ua = navigator.userAgent.toLowerCase();
   if (ua.includes("android")) return "android";
-  if (ua.includes("win")) return "windows";
-  return "linux";
+  if (ua.includes("windows")) return "windows";
+  if (ua.includes("linux") && !ua.includes("cros")) return "linux";
+  return null;
 }
 
 function highlightOS() {
@@ -771,3 +1010,28 @@ document.addEventListener("DOMContentLoaded", () => {
   applyI18n();
   initFilterDemo();
 });
+
+async function showDownloads(el) {
+  try {
+    let count = 0;
+    for (let page = 1; ; page++) {
+      const response = await fetch("https://api.github.com/repos/Samwns/Seadrawing/releases?per_page=100&page=" + page);
+      if (!response.ok) throw new Error("GitHub");
+      const releases = await response.json();
+      for (const release of releases) {
+        for (const asset of release.assets) {
+          if (!/sha256|checksum|\.txt$/i.test(asset.name)) count += asset.download_count;
+        }
+      }
+      if (releases.length < 100) break;
+    }
+    el.textContent = count.toLocaleString(document.documentElement.lang);
+  } catch {
+    const badge = new Image();
+    badge.alt = "GitHub Downloads";
+    badge.src = "https://img.shields.io/github/downloads/Samwns/Seadrawing/total";
+    el.replaceChildren(badge);
+  }
+}
+const downloadsTotal = document.getElementById("downloads-total");
+if (downloadsTotal) showDownloads(downloadsTotal);

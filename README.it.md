@@ -53,6 +53,10 @@ Studio multipiattaforma (Linux + Windows Desktop + Android APK) scritto in <a hr
 | **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
 | **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
 
+## v0.4.3.5 · Pixel Art
+
+[AppImage](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+
 ## Novità della v0.4.2
 
 - **Modalità focus** — Premi **F3** su PC o apri il menu dello studio. Tieni premuto il pulsante mobile e scorri tra i due anelli di scorciatoie. Condividi temi chiari e scuri in formato `.stheme`.
@@ -74,6 +78,8 @@ Studio multipiattaforma (Linux + Windows Desktop + Android APK) scritto in <a hr
 <details>
 <summary><b>Compilazione ed Esecuzione (OFS - 3.0)</b></summary>
 
+Linux x86_64 · glibc ≥ 2.38 · OFS 3.0 (dev) + `tablet.ofs` + `ofswin.tablet_in()`
+
 Richiede [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (`ofs` + `ofscc`) — visita il [**Sito Ufficiale OFS**](https://samwns.github.io/Obsidian-Fault-Script/docs/).
 
 ```sh
@@ -94,7 +100,9 @@ ofs run tests/core_test.ofs                                       # esegui i tes
 - [x] Codec nativi WebP (VP8L), `.psd`, `.clip`, `.gif`, `.png`, Lanczos3, Smart Patch, CFF2 ed Emoji a colori
 - [x] Sito Ufficiale e Changelogs online ([https://samwns.github.io/Seadrawing/](https://samwns.github.io/Seadrawing/))
 - [x] **v0.4.1 / v0.4.2** — Pennelli `.sbrush`, Tutorial interattivo (con Salta), Schermata Esporta e Gestore Cartelle Android · Modalità focus · `.stheme`
-- [ ] **v0.5 — Animazione 2D:** Timeline fotogramma per fotogramma, Onion Skin ed export MP4/GIF
+- [x] **v0.4.2.1 – v0.4.2.3** — Colori di sistema, avvisi di aggiornamento e scorciatoie della modalità focus su PC
+- [x] **v0.4.3.5 — Pixel Art** — Matita da 1 px, palette, retinatura e ingrandimento nitido
+- [ ] **v0.5 — Animazione 2D (Illustrazione e Pixel Art)** — Linea temporale, onion skin ed esportazione GIF e MP4
 - [ ] **v0.6 — Livelli Vettoriali & Plugin:** Tratti vettoriali ed estensioni personalizzate
 
 </details>

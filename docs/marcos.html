@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Roadmap — Seadrawing</title>
-  <meta name="description" content="Roadmap do Seadrawing em OFS - 3.0: v0.1 até v0.4.2.3 concluídos, próximo v0.5 Animação 2D e v0.6 Vetores.">
+  <meta name="description" content="Roadmap do Seadrawing, do primeiro traço ao Pixel Art e aos planos para animação.">
   <link rel="icon" type="image/png" href="assets/icon_512.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=0435">
 </head>
 <body>
   <div class="aurora" aria-hidden="true"></div>
@@ -16,7 +16,7 @@
       <a class="brand" href="index.html">
         <img src="assets/icon_512.png" alt="Seadrawing">
         <span>Seadrawing</span>
-        <span class="brand-ver">v0.4.2.3</span>
+        <span class="brand-ver">v0.4.3.5</span>
       </a>
       <nav class="nav-links" aria-label="Navegação principal">
         <a href="index.html#previews" data-i18n="nav_previews">Capturas</a>
@@ -50,45 +50,55 @@
         <div class="section-head">
           <div>
             <h1 style="margin:0;font-size:clamp(1.9rem,3.6vw,2.7rem);letter-spacing:-0.03em" data-i18n="road_title">Roadmap</h1>
-            <p class="section-sub" data-i18n="road_sub">Próxima versão planejada: <strong>v0.5 Animação 2D</strong> (Timeline, Quadros-chave e Onion Skin).</p>
+            <p class="section-sub" data-i18n="road_sub">Pixel Art disponível. A v0.5 prevê animação 2D nos dois modos.</p>
           </div>
         </div>
 
         <div class="preview-frame roadmap-frame" style="margin-bottom:26px">
-          <img src="assets/roadmap_octopus.svg" alt="Roadmap do Seadrawing">
+          <a href="assets/roadmap_octopus.svg"><img src="assets/roadmap_octopus.svg" alt="Roadmap do Seadrawing"></a>
         </div>
 
-        <div class="bento">
-          <div class="feat-card">
-            <div class="cl-ver-group" style="margin-bottom:10px"><span class="cl-tag">v0.1</span><span class="cl-latest-pill">Concluído</span></div>
-            <h3>Fundação OFS - 3.0 &amp; Camadas</h3>
-            <p>14 modos de mesclagem, trava alfa, 25 ferramentas, undo/redo e codecs nativos (<code>.sdraw</code>, <code>.ora</code>, <code>.psd</code>, PNG, JPEG, GIF, BMP, TGA, QOI, TIFF).</p>
-          </div>
-          <div class="feat-card">
-            <div class="cl-ver-group" style="margin-bottom:10px"><span class="cl-tag">v0.2</span><span class="cl-latest-pill">Concluído</span></div>
-            <h3>Kubelka-Munk &amp; Rotação 360°</h3>
-            <p>Mistura física de pigmentos, 11 presets artísticos, rotação interna livre em 360°, dock lateral/inferior personalizável e temas Escuro/Claro.</p>
-          </div>
-          <div class="feat-card">
-            <div class="cl-ver-group" style="margin-bottom:10px"><span class="cl-tag">v0.3</span><span class="cl-latest-pill">Concluído</span></div>
-            <h3>Timelapse HD, Seleções &amp; Windows</h3>
-            <p>Gravação <code>.sdtl</code> QOI com exportação MP4/GIF89a, seleções completas com Formigas Marchantes, build nativo Windows x64, 6 idiomas e Auto-Releases.</p>
-          </div>
-          <div class="feat-card">
-            <div class="cl-ver-group" style="margin-bottom:10px"><span class="cl-tag">v0.4.0</span><span class="cl-latest-pill">Concluído</span></div>
-            <h3>Caneta Real, WebP, MT &amp; Filtros ao Vivo</h3>
-            <p>Pressão, inclinação e borracha real (Windows Ink / XInput2+evdev / Android NDK), WebP VP8L, Lanczos3, Smart Patch, CFF2, Color Emoji e composição multithread <code>plume</code>.</p>
-          </div>
-          <div class="feat-card" style="border-color:var(--border-hi)">
-            <div class="cl-ver-group" style="margin-bottom:10px"><span class="cl-tag">v0.4.2.3 ★</span><span class="cl-latest-pill">Atual</span></div>
-            <h3>Cores do sistema e temas portáteis</h3>
-            <p>Copie as cores do aparelho para um tema <code>.stheme</code> e leve sua paleta entre Linux, Windows e Android.</p>
-          </div>
-          <div class="feat-card">
-            <div class="cl-ver-group" style="margin-bottom:10px"><span class="plat-chip">Próximo · v0.5</span><span class="plat-chip">v0.6</span></div>
-            <h3>Animação 2D &amp; Camadas Vetoriais</h3>
-            <p><strong>v0.5:</strong> Timeline quadro-a-quadro, Onion Skin, prévia de FPS e exportação animada MP4/GIF.<br><strong>v0.6:</strong> Traços vetoriais não destrutivos e extensões personalizadas.</p>
-          </div>
+        <div class="bento roadmap-grid">
+          <article class="feat-card">
+            <div class="cl-ver-group"><span class="cl-tag">v0.1</span><span class="cl-latest-pill" data-i18n="road_done">Concluído</span></div>
+            <h3 data-i18n="road_t0">Camadas e ferramentas</h3>
+            <p data-i18n="road_d0">Pinte em camadas, combine cores com 14 modos de mesclagem e use a trava alfa para preservar a transparência.</p>
+          </article>
+          <article class="feat-card">
+            <div class="cl-ver-group"><span class="cl-tag">v0.2</span><span class="cl-latest-pill" data-i18n="road_done">Concluído</span></div>
+            <h3 data-i18n="road_t1">Mistura de pigmentos</h3>
+            <p data-i18n="road_d1">Misture pigmentos com o modelo Kubelka-Munk e gire a tela livremente para desenhar com mais conforto.</p>
+          </article>
+          <article class="feat-card">
+            <div class="cl-ver-group"><span class="cl-tag">v0.3</span><span class="cl-latest-pill" data-i18n="road_done">Concluído</span></div>
+            <h3 data-i18n="road_t2">Timelapse e seleções</h3>
+            <p data-i18n="road_d2">Reveja o desenho em timelapse. Selecione áreas com o laço ou a varinha mágica. O app também chegou ao Windows.</p>
+          </article>
+          <article class="feat-card">
+            <div class="cl-ver-group"><span class="cl-tag">v0.4</span><span class="cl-latest-pill" data-i18n="road_done">Concluído</span></div>
+            <h3 data-i18n="road_t3">Caneta e filtros</h3>
+            <p data-i18n="road_d3">Use a pressão e a inclinação da caneta, compare filtros antes de aplicar e exporte imagens WebP.</p>
+          </article>
+          <article class="feat-card">
+            <div class="cl-ver-group"><span class="cl-tag">v0.4.2.3</span><span class="plat-chip" data-i18n="road_done">Concluído</span></div>
+            <h3 data-i18n="road_t4">Modo foco no PC</h3>
+            <p data-i18n="road_d4">Gire a roda do mouse sobre o botão flutuante para escolher um atalho. No restante da tela, a roda controla o zoom.</p>
+          </article>
+          <article class="feat-card">
+            <div class="cl-ver-group"><span class="cl-tag">v0.4.3.5</span><span class="cl-latest-pill" data-i18n="road_now">Atual</span></div>
+            <h3 data-i18n="road_t5">Desenho pixel a pixel</h3>
+            <p data-i18n="road_d5">Pixel Art em Nova Tela com lápis de 1 px, borracha, Pixel Perfect, paletas, padrões, formas, grade, repetição e escala sem interpolação.</p>
+          </article>
+          <article class="feat-card">
+            <div class="cl-ver-group"><span class="cl-tag">v0.5</span><span class="plat-chip" data-i18n="road_planned">Planejado</span></div>
+            <h3 data-i18n="road_t6">Animação 2D</h3>
+            <p data-i18n="road_d6">Ilustração e Pixel Art vão compartilhar a linha do tempo, a prévia dos quadros vizinhos e a exportação de animações em GIF e MP4.</p>
+          </article>
+          <article class="feat-card">
+            <div class="cl-ver-group"><span class="cl-tag">v0.6</span><span class="plat-chip" data-i18n="road_planned">Planejado</span></div>
+            <h3 data-i18n="road_t7">Vetores e extensões</h3>
+            <p data-i18n="road_d7">A proposta é permitir a edição de curvas depois de desenhá-las e adicionar ferramentas por meio de extensões.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -99,7 +109,7 @@
         <div class="support-card">
           <h2 style="margin:0 0 10px" data-i18n="sup_title">Apoie</h2>
           <p class="section-sub" style="margin:0 auto" data-i18n="sup_sub">
-            Se alguma ferramenta, compilador ou projeto meu foi útil, dá pra apoiar o desenvolvimento independente:
+            Seu apoio ajuda a manter o desenvolvimento independente do Seadrawing.
           </p>
           <div class="support-links">
             <a class="btn sup-btn sup-livepix" href="https://livepix.gg/samnws" target="_blank" rel="noopener">
@@ -125,7 +135,7 @@
 
   <footer>
     <div class="container footer-row">
-      <span><strong>Seadrawing v0.4.2.3</strong> · Criado por <a href="https://github.com/Samwns" target="_blank" rel="noopener" style="text-decoration:underline">Samwns</a> em <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener" style="text-decoration:underline">OFS - 3.0</a></span>
+      <span><strong>Seadrawing v0.4.3.5</strong> · Criado por <a href="https://github.com/Samwns" target="_blank" rel="noopener" style="text-decoration:underline">Samwns</a> em <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener" style="text-decoration:underline">OFS - 3.0</a></span>
       <div class="footer-links">
         <a href="index.html">Início</a>
         <a href="changelogs.html">Changelogs</a>
@@ -135,6 +145,6 @@
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=0435"></script>
 </body>
 </html>

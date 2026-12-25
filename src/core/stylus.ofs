@@ -8,6 +8,7 @@
 namespace stylus {
     forge hw_active: bool = false;        // caneta fisica detectada e ativa recentemente
     forge hw_detected: bool = false;      // dispositivo de mesa/caneta encontrado no sistema
+    forge low=0; forge high=100;
     forge pressure: crystal = 1.0;        // pressao bruta [0.0 .. 1.0]
     forge tilt_x: crystal = 0.0;          // inclinacao X [-90 .. +90] graus
     forge tilt_y: crystal = 0.0;          // inclinacao Y [-90 .. +90] graus
@@ -74,12 +75,23 @@ namespace stylus {
     // pressao efetiva: prioriza hardware real; senao dinamica de velocidade ou 1.0
     vein effective_pressure(vel_p: crystal, dyn_on: bool) -> crystal {
         if (is_hw_fresh()) {
-            return apply_curve(pressure);
+            return apply_curve(sys.clampf((pressure*100.0-low)/(high-low),0.0,1.0));
         }
         if (dyn_on) {
             return apply_curve(sys.clampf(vel_p, 0.14, 1.0));
         }
         return 1.0;
+    }
+
+    // Uma pausa durante um traço de caneta não é uma mudança para o mouse.
+    forge stroke_hw=false;
+    forge stroke_p=1.0;
+    vein stroke_pressure(vel: crystal,dyn: bool,first: bool) -> crystal {
+        if (first) { stroke_hw=false; }
+        if (is_hw_fresh()) { stroke_hw=true; }
+        else if (stroke_hw) { return stroke_p; }
+        stroke_p=effective_pressure(vel,dyn);
+        return stroke_p;
     }
 
     // inclinacao (tilt): orienta o angulo do pincel e achata a ponta para sombreamento realista

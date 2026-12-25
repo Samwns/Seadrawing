@@ -357,6 +357,10 @@ section.section-tight {
   padding: 16px;
   box-shadow: var(--shadow);
 }
+@media (min-width: 1080px) {
+  .bento.roadmap-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.roadmap-grid .cl-ver-group { margin-bottom: 10px; }
 .roadmap-frame {
   padding: 12px;
 }
@@ -850,3 +854,24 @@ footer {
   .brand, .nav-actions, .nav-row { gap: 6px; }
   .icon-btn, .lang-btn { padding-inline: 8px; }
 }
+
+.sea-art {
+  display:flex; flex-wrap:wrap; align-items:center; gap:clamp(18px,5vw,64px);
+  padding:clamp(18px,3vw,36px); margin-top:22px; border:1px solid var(--border);
+  border-radius:var(--radius); background:var(--bg-card);
+}
+.sea-art img { width:min(100%,360px); height:auto; border-radius:14px; }
+.sea-art h3 { font-size:2rem; }
+.sea-art p { margin:4px 0 18px; color:var(--muted); }
+.sea-art > div { flex:1 1 250px; }
+.dl-total { margin-top:12px; }
+.dl-total strong { color:var(--accent); font-size:1.35rem; }
+.report { max-width:690px; margin:32px auto; }
+.report h1 { font-size:clamp(26px,5vw,40px); margin:24px 0 8px; }
+.report form,.report label { display:grid; gap:8px; min-width:0; }
+.report form { gap:18px; margin:22px 0; }
+.report input,.report textarea {
+  font:inherit; padding:12px; min-width:0; width:100%; resize:vertical;
+  color:var(--ink); background:var(--bg); border:1px solid var(--border-hi); border-radius:10px;
+}
+.report :focus-visible { outline:2px solid var(--accent); }

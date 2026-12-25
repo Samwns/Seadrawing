@@ -53,6 +53,10 @@
 | **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
 | **チェックサム** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
 
+## v0.4.3.5 · Pixel Art
+
+[AppImage](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+
 ## v0.4.2 の新機能
 
 - **集中モード** — PC では **F3** キー、またはスタジオのメニューから開けます。フローティングボタンを長押しして、二重のリングから機能を選べます。ライト・ダークテーマを `.stheme` ファイルで共有できます。
@@ -74,6 +78,8 @@
 <details>
 <summary><b>ビルドと実行（OFS - 3.0）</b></summary>
 
+Linux x86_64 · glibc ≥ 2.38 · OFS 3.0 (dev) + `tablet.ofs` + `ofswin.tablet_in()`
+
 [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/)（`ofs` + `ofscc`）が必要です — [**OFS 公式サイト**](https://samwns.github.io/Obsidian-Fault-Script/docs/)から入手できます。
 
 ```sh
@@ -94,7 +100,9 @@ ofs run tests/core_test.ofs                                       # コア単体
 - [x] WebP（VP8L）・`.psd`・`.clip`・`.gif`・`.png`・Lanczos3・Smart Patch・CFF2・カラー絵文字
 - [x] 公式サイト＆オンライン変更履歴（[https://samwns.github.io/Seadrawing/](https://samwns.github.io/Seadrawing/)）
 - [x] **v0.4.1 / v0.4.2** — `.sbrush` ブラシ・インタラクティブチュートリアル（スキップ付）・専用エクスポート画面＆Android フォルダ管理 · 集中モード · `.stheme`
-- [ ] **v0.5 — 2D アニメーション:** フレームタイムライン・オニオンスキン・MP4/GIF 出力
+- [x] **v0.4.2.1 – v0.4.2.3** — システムカラー、更新通知、PC の集中モードのショートカット
+- [x] **v0.4.3.5 — Pixel Art** — 1 px の鉛筆、パレット、ディザリング、色を混ぜない拡大
+- [ ] **v0.5 — 2D アニメーション (イラストとピクセルアート)** — タイムライン、オニオンスキン、GIF・MP4 書き出し
 - [ ] **v0.6 — ベクターレイヤー＆プラグイン:** 非破壊ベクター描画・カスタム拡張機能
 
 </details>

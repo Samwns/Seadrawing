@@ -4,6 +4,28 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.5] — 2026-12-25 · Pixel Art, timelapse e mesas
+
+- Pixel Art em Nova Tela com lápis de 1 px, borracha, Pixel Perfect, paletas, padrões, formas, grade, repetição e escala sem interpolação. O projeto .sdraw guarda o modo e a paleta.
+- Deslize entre Ilustração e Pixel Art no Android. No PC, crie a tela em uma janela separada e desenhe na principal.
+- Timelapse registra etapas do traço. Arraste a barra para rever um trecho e escolha MP4 H.264 ou GIF com progresso e cancelamento no PC e Android.
+- Calibração de pressão exclusiva do app com limites, curva e inclinação. Integração de mesas no Linux via OFS, Wayland, evdev e XInput2. Uma pausa com a caneta mantém a última pressão do traço.
+- Histórico do pincel copia apenas a camada ativa. Ilustrações de até 6144 px por lado, com limite de 20,25 MP no Android. Espelhamento horizontal e vertical da camada ou da tela inteira.
+- Balde preenche sob bordas semitransparentes na camada transparente e ignora RGB residual. Ajustes em seleção, reabertura de projetos, galeria, exportação e preservação dos pincéis.
+- Pasta themes para arquivos .stheme, AppImage e pacote Debian/Ubuntu. Formulário para revisar e enviar problemas pelo GitHub. Galeria da Sea por Nakimushi Art, roadmap e contador de downloads no site.
+
+### Instalação e limites da Alpha
+
+- **Linux x86_64 com glibc 2.38 ou superior** — AppImage (marque como executável), .deb para Debian/Ubuntu ou .tar.gz. No Windows x64, extraia o ZIP. No Android ARM64, instale o APK sobre a versão anterior assinada com a mesma chave.
+- A compilação Linux usa a biblioteca OFS de desenvolvimento com `tablet.ofs` e `ofswin.tablet_in()`. Os pacotes prontos já incluem essa integração.
+- O timelapse usa amostras durante o traço e compacta gravações longas. A atualização não recupera etapas ausentes de gravações antigas. MP4 nativo pode gerar arquivos grandes.
+- O limite de tamanho não garante fluidez em todos os aparelhos. A quantidade de camadas e a memória disponível influenciam o desempenho. A Deco 01 V3 ainda precisa de validação física no Linux.
+- A base da animação é compartilhada pelos dois modos. A interface de animação continua prevista para a v0.5.
+
+[Site](https://samwns.github.io/Seadrawing/) · [Reportar problema](https://samwns.github.io/Seadrawing/report.html)
+
+---
+
 ## [v0.4.2.3] — 2026-12-25 · Atalhos do modo Foco no PC
 
 - Role sobre a bolinha com o mouse ou a mesa configurada para rolagem. Clique para confirmar ou pressione Esc para cancelar.

@@ -4,6 +4,13 @@
 // e refeita no retangulo sujo.
 
 namespace doc {
+    forge pixel_palette = 0;
+    forge pixel_dither: stone = 0;
+    forge pixel_fg: stone = -1;
+    forge pixel_bg: stone = -1;
+    forge pixel_restrict = false;
+    forge pixel_art = false;
+    forge pixel_perfect = true;
     forge width: stone = 0;
     forge height: stone = 0;
     forge active: stone = 0;
@@ -107,6 +114,7 @@ namespace doc {
 
     // ── criacao ──────────────────────────────────────────────────────────
     vein _clear_layers() -> void {
+        float_commit();
         forge i = 0;
         while (i < count()) {
             sys.free(L_px[i]);
@@ -154,6 +162,10 @@ namespace doc {
 
     // documento vazio (sem camadas) do tamanho pedido
     vein reset(w: stone, h: stone) -> void {
+        timeline.clear();
+        pixel_palette=0; pixel_restrict=false;
+        pixel_dither=0; pixel_fg=-1; pixel_bg=-1;
+        pixel_art = false; pixel_perfect = true;
         _clear_layers();
         _clear_texts();
         clear_selection();
@@ -239,14 +251,16 @@ namespace doc {
         ofs_array_pop(L_op);
         ofs_array_pop(L_blend);
         ofs_array_pop(L_lock);
+        if (active>idx) { active--; }
         if (active >= count()) { active = count() - 1; }
         touch_all();
     }
 
     vein move_layer_up(idx: stone) -> void {
-        if (idx + 1 < count()) {
+        if (idx >= 0 && idx + 1 < count()) {
             _swap(idx, idx + 1);
             if (active == idx) { active = idx + 1; }
+            else if (active==idx+1) { active=idx; }
             touch_all();
         }
     }
@@ -255,6 +269,7 @@ namespace doc {
         if (idx > 0 && idx < count()) {
             _swap(idx, idx - 1);
             if (active == idx) { active = idx - 1; }
+            else if (active==idx-1) { active=idx; }
             touch_all();
         }
     }
@@ -861,6 +876,7 @@ namespace doc {
         forge nh = sys.clampi(nh0, 1, 16384);
         forge w = width;
         forge h = height;
+        if (pixel_art) { _remap(7,nw,nh,0,0); return; }
         forge sx_scale = sys.maxf((w * 1.0) / (nw * 1.0), 1.0);
         forge sy_scale = sys.maxf((h * 1.0) / (nh * 1.0), 1.0);
         forge rad_x = 3.0 * sx_scale;

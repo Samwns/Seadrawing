@@ -1,6 +1,8 @@
 // Seadrawing — io: PNG (leitura pelo png.ofs; escrita com deflate proprio),
 // BMP, PSD (camadas) e projeto .sdraw/.ora (zip com layers/layer_N.png + manifest.json).
 
+attach {fs}
+
 namespace io {
     forge last_error: obsidian = "";
 
@@ -132,6 +134,17 @@ namespace io {
     // ── projeto .sdraw / .ora (compat. leitura .shard) ──────────────────
     vein _manifest() -> obsidian {
         forge s = "{\n  \"format\": \"SEADRAWING\",\n  \"version\": 1,\n";
+        s=s+timeline.manifest();
+        if (doc.pixel_art) {
+            s=s+"  \"pixel_dither\": "+sys.itos(doc.pixel_dither)+",\n";
+            if (doc.pixel_fg>=0 && doc.pixel_bg>=0) {
+                s=s+"  \"pixel_fg\": "+sys.itos(doc.pixel_fg)+",\n";
+                s=s+"  \"pixel_bg\": "+sys.itos(doc.pixel_bg)+",\n";
+            }
+            s=s+"  \"pixel_restrict\": "+json.bool_s(doc.pixel_restrict)+",\n";
+            s=s+"  \"pixel_palette\": "+sys.itos(doc.pixel_palette)+",\n";
+            s = s + "  \"pixel_art\": true,\n  \"pixel_perfect\": " + json.bool_s(doc.pixel_perfect) + ",\n";
+        }
         s = s + "  \"width\": " + doc.width + ",\n  \"height\": " + doc.height + ",\n";
         s = s + "  \"active_layer\": " + doc.active + ",\n  \"layers\": [";
         forge i = 0;
@@ -170,17 +183,33 @@ namespace io {
 
     vein save_project(path: obsidian) -> bool {
         last_error = "";
-        if (!zip.create(path)) { last_error = zip.last_error; return false; }
+        if (timeline.count()>0 && !timeline.commit()) { last_error="Timeline incompatível ou sem memória"; return false; }
+        // Só substitui a versão anterior depois de fechar e conferir o ZIP.
+        forge tmp=path+".part-"+sys.itos(sys.now_ms());
+        if (sys.exists(tmp) || !zip.create(tmp)) { last_error = "Não foi possível criar o arquivo temporário"; return false; }
+        forge ok=true;
         forge i = 0;
-        while (i < doc.count()) {
+        while (i < doc.count() && ok) {
             encode_png(doc.L_px[i], doc.width, doc.height);
-            zip.add_bytes("layers/layer_" + i + ".png", ob, ob_len);
+            ok=ob!=0 && ob_len>0 && zip.add_bytes("layers/layer_" + i + ".png", ob, ob_len);
             sys.free(ob);
             ob = 0;
             i++;
         }
-        zip.add_text("manifest.json", _manifest());
-        if (!zip.finish()) { last_error = zip.last_error; return false; }
+        if (ok) { ok=timeline.save_cells(); }
+        if (ok) { ok=zip.add_text("manifest.json", _manifest()); }
+        // A posição do escritor termina no diretório central. O registro
+        // final do ZIP sem comentário ocupa mais 22 bytes.
+        if (!zip.finish() || !ok || fs.size(tmp)!=zip._w_pos+22) {
+            last_error="Gravação incompleta do projeto";
+            fs.remove(tmp);
+            return false;
+        }
+        if (!fs.rename(tmp,path)) {
+            last_error="Não foi possível substituir "+path;
+            fs.remove(tmp);
+            return false;
+        }
         return true;
     }
 
@@ -193,11 +222,14 @@ namespace io {
         if (!json.ok) { zip.close(); last_error = "manifest.json invalido"; return false; }
         forge w = json.get_num(0, "width", 0.0) as stone;
         forge h = json.get_num(0, "height", 0.0) as stone;
-        if (w <= 0 || h <= 0) { zip.close(); last_error = "dimensoes invalidas"; return false; }
+        if (w <= 0 || h <= 0 || w>16384 || h>16384) { zip.close(); last_error = "dimensoes invalidas"; return false; }
         // copia o que precisamos do manifesto (json e reusado abaixo)
+        forge pixel_mode = json.get_bool(0,"pixel_art",false);
+        forge perfect = json.get_bool(0,"pixel_perfect",true);
         forge act = json.get_num(0, "active_layer", 0.0) as stone;
         forge layers = json.child(0, "layers");
         forge nl = json.arr_len(layers);
+        if (nl<1 || json.N_kind[layers]!=json.K_ARR) { zip.close(); last_error="Projeto sem camadas"; return false; }
         forge names: Array<obsidian> = [];
         forge files: Array<obsidian> = [];
         forge vis: Array<stone> = [];
@@ -210,7 +242,7 @@ namespace io {
             ofs_array_push(names, json.get_str(L, "name", "Layer"));
             ofs_array_push(files, json.get_str(L, "filename", "layer_" + i + ".png"));
             ofs_array_push(vis, json.get_bool(L, "visible", true) as stone);
-            ofs_array_push(ops, json.get_num(L, "opacity", 1.0));
+            ofs_array_push(ops, sys.clampf(json.get_num(L, "opacity", 1.0),0.0,1.0));
             ofs_array_push(blends, color.blend_from_key(json.get_str(L, "blend_mode", "Normal")));
             ofs_array_push(locks, json.get_bool(L, "alpha_locked", false) as stone);
             i++;
@@ -246,35 +278,52 @@ namespace io {
             ofs_array_push(tnums, json.get_num(T, "rotation", 0.0));
             t++;
         }
+        forge anim=json.child(0,"animation");
+        if (!timeline.prepare(anim,w,h,nl)) { zip.close(); last_error="Animação inválida ou acima do limite"; return false; }
+        // Mantenha o documento aberto até validar todas as camadas.
+        forge decoded: Array<stone> = [];
+        i=0;
+        while (i<nl) {
+            forge zi=zip.find("layers/"+files[i]);
+            forge id=-1;
+            if (zi>=0 && zip.read(zi)) {
+                if (zip.data_len>=33 && be32(zip.data_ptr,16)==w && be32(zip.data_ptr,20)==h) {
+                    id=png.decode(zip.data_ptr,zip.data_len);
+                }
+                zip.free_data();
+            }
+            if (id<0 || png.width(id)!=w || png.height(id)!=h) {
+                if (id>=0) { sys.free(png.img_px[id]); png.img_px[id]=0; }
+                forge j=0;
+                while (j<i) { sys.free(decoded[j]); j++; }
+                timeline.discard_pending();
+                zip.close();
+                last_error="Camada ausente ou inválida: "+files[i];
+                return false;
+            }
+            ofs_array_push(decoded,_png_to_buf(id));
+            i++;
+        }
         doc.reset(w, h);
+        if (pixel_mode) {
+            doc.pixel_dither=sys.clampi(json.get_num(0,"pixel_dither",0.0) as stone,0,3);
+            doc.pixel_fg=sys.clampi(json.get_num(0,"pixel_fg",-1.0) as stone,-1,16777215);
+            doc.pixel_bg=sys.clampi(json.get_num(0,"pixel_bg",-1.0) as stone,-1,16777215);
+        }
+        doc.pixel_restrict=pixel_mode && json.get_bool(0,"pixel_restrict",false);
+        doc.pixel_palette=sys.clampi(json.get_num(0,"pixel_palette",0.0) as stone,0,3);
+        doc.pixel_art = pixel_mode; doc.pixel_perfect = perfect;
         i = 0;
         while (i < nl) {
-            forge buf = doc.new_buffer();
-            forge zi = zip.find("layers/" + files[i]);
-            if (zi >= 0 && zip.read(zi)) {
-                forge id = png.decode(zip.data_ptr, zip.data_len);
-                zip.free_data();
-                if (id >= 0) {
-                    forge pw = png.width(id);
-                    forge ph = png.height(id);
-                    forge pb = _png_to_buf(id);
-                    forge yy = 0;
-                    while (yy < sys.mini(ph, h)) {
-                        sys.copy(buf + yy * w * 4, pb + yy * pw * 4, sys.mini(pw, w) * 4);
-                        yy++;
-                    }
-                    sys.free(pb);
-                }
-            }
-            doc.push_layer(names[i], buf);
+            doc.push_layer(names[i], decoded[i]);
             doc.L_vis[i] = vis[i];
             doc.L_op[i] = ops[i];
             doc.L_blend[i] = blends[i];
             doc.L_lock[i] = locks[i];
             i++;
         }
+        timeline.restore(anim);
         zip.close();
-        if (doc.count() == 0) { doc.push_layer("Layer 1", doc.new_buffer()); }
         doc.active = sys.clampi(act, 0, doc.count() - 1);
         t = 0;
         while (t < ntx) {

@@ -14,14 +14,17 @@ attach {F:../lib/font_ext.ofs}
 attach {F:core/canvas.ofs}
 attach {F:core/mt.ofs}
 attach {F:core/history.ofs}
+attach {F:core/animation/timeline.ofs}
 attach {F:core/stylus.ofs}
 attach {F:core/brush.ofs}
 attach {F:core/shapes.ofs}
+attach {F:core/pixel.ofs}
 attach {F:core/fill.ofs}
 attach {F:core/filters.ofs}
 attach {F:core/text.ofs}
 attach {F:../lib/pngw.ofs}
 attach {F:../lib/gifw.ofs}
+attach {F:../lib/mp4.ofs}
 attach {F:../lib/jpeg.ofs}
 attach {F:../lib/image.ofs}
 attach {F:../lib/rgba.ofs}

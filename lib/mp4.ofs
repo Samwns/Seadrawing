@@ -1,0 +1,181 @@
+// MP4 AVC Baseline, 4:2:0. I_PCM para blocos novos e P_SKIP para blocos
+// idênticos. Grava um quadro por vez sem depender do FFmpeg instalado.
+attach {F:mem.ofs}
+namespace mp4 {
+    forge file: *stone = null;
+    forge buf=0; forge pos=0; forge bits=0; forge acc=0; forge zeros=0;
+    forge w=0; forge h=0; forge mw=0; forge mh=0; forge rate=0;
+    forge previous=0; forge mdat=0;
+    forge sizes: Array<stone>=[];
+    vein byte(v: stone) -> void { mem.wr8(buf,pos,v & 255); pos++; }
+    vein u16(v: stone) -> void { byte(v>>8); byte(v); }
+    vein u32(v: stone) -> void { u16(v>>16); u16(v); }
+    vein zero(n: stone) -> void { forge i=0; while (i<n) { byte(0); i++; } }
+    vein four(s: obsidian) -> void { forge i=0; while (i<4) { byte(ofs_str_char_at(s,i)); i++; } }
+    vein box(s: obsidian) -> stone { forge k=pos; u32(0); four(s); return k; }
+    vein end(k: stone) -> void { forge n=pos; pos=k; u32(n-k); pos=n; }
+    vein flush() -> bool {
+        forge len=pos; pos=0;
+        fracture { return fwrite(buf as *stone,1,len,file)==len; }
+    }
+    vein rb(v: stone) -> void {
+        if (zeros>=2 && v<=3) { byte(3); zeros=0; }
+        byte(v);
+        if (v==0) { zeros++; } else { zeros=0; }
+    }
+    vein bit(v: stone) -> void {
+        acc=acc*2+(v&1); bits++;
+        if (bits==8) { rb(acc); bits=0; acc=0; }
+    }
+    vein fixed(v: stone,n: stone) -> void {
+        forge i=n;
+        while (i>0) { i--; bit(v>>i); }
+    }
+    vein ue(v: stone) -> void {
+        forge a=v+1; forge n=1;
+        while (a>1) { a=a>>1; bit(0); n++; }
+        fixed(v+1,n);
+    }
+    vein align_bits() -> void { while (bits>0) { bit(0); } }
+    vein stop_bits() -> void { bit(1); align_bits(); zeros=0; }
+    vein config() -> void {
+        forge k=box("avcC");
+        byte(1); byte(66); byte(192); byte(51); byte(255); byte(225);
+        forge a=pos; u16(0); byte(103); byte(66); byte(192); byte(51);
+        ue(0); ue(0); ue(2); ue(1); bit(0); ue(mw-1); ue(mh-1); bit(1); bit(1);
+        if (mw*16!=w || mh*16!=h) {
+            bit(1); ue(0); ue((mw*16-w)/2); ue(0); ue((mh*16-h)/2);
+        } else { bit(0); }
+        bit(0); stop_bits();
+        mem.wr8(buf,a+1,pos-a-2);
+        byte(1); a=pos; u16(0); byte(104);
+        ue(0); ue(0); bit(0); bit(0); ue(0); ue(0); ue(0);
+        bit(0); fixed(0,2); ue(0); ue(0); ue(0); bit(1); bit(0); bit(0);
+        stop_bits(); mem.wr8(buf,a+1,pos-a-2); end(k);
+    }
+    vein matrix() -> void {
+        u32(65536); zero(12); u32(65536); zero(12); u32(1073741824);
+    }
+    vein metadata() -> void {
+        forge n=ofs_array_len(sizes);
+        forge movie=box("moov");
+        forge k=box("mvhd"); zero(12); u32(rate); u32(n); u32(65536); u16(256); zero(10); matrix(); zero(24); u32(2); end(k);
+        forge track=box("trak");
+        k=box("tkhd"); u32(7); zero(8); u32(1); u32(0); u32(n); zero(16); matrix(); u32(w<<16); u32(h<<16); end(k);
+        forge media=box("mdia");
+        k=box("mdhd"); zero(12); u32(rate); u32(n); u16(21956); u16(0); end(k);
+        k=box("hdlr"); zero(8); four("vide"); zero(13); end(k);
+        forge info=box("minf");
+        k=box("vmhd"); u32(1); zero(8); end(k);
+        k=box("dinf"); forge d=box("dref"); u32(0); u32(1); u32(12); four("url "); u32(1); end(d); end(k);
+        forge table=box("stbl");
+        k=box("stsd"); u32(0); u32(1);
+        forge av=box("avc1"); zero(6); u16(1); zero(16); u16(w); u16(h); u32(4718592); u32(4718592); u32(0); u16(1); zero(32); u16(24); u16(65535); config(); end(av); end(k);
+        k=box("stts"); u32(0); u32(1); u32(n); u32(1); end(k);
+        k=box("stss"); u32(0); u32((n+59)/60);
+        forge i=0; while (i<n) { u32(i+1); i=i+60; } end(k);
+        k=box("stsc"); u32(0); u32(1); u32(1); u32(n); u32(1); end(k);
+        k=box("stsz"); zero(8); u32(n); i=0;
+        while (i<n) { u32(sizes[i]); i++; } end(k);
+        k=box("stco"); u32(0); u32(1); u32(mdat+8); end(k);
+        end(table); end(info); end(media); end(track); end(movie);
+    }
+    vein close_file() -> bool {
+        mem.free(buf); mem.free(previous); buf=0; previous=0; sizes=[]; pos=0;
+        if (file==null) { return false; }
+        forge ok=fclose(file)==0; file=null; return ok;
+    }
+    vein begin(path: obsidian,width: stone,height: stone,fps: stone) -> bool {
+        if (file!=null || width<2 || height<2 || width>2048 || height>2048 || (width%2)!=0 || (height%2)!=0 || fps<=0) { return false; }
+        file=fopen(path,"wb");
+        if (file==null) { return false; }
+        w=width; h=height; rate=fps; mw=(w+15)/16; mh=(h+15)/16;
+        bits=0; zeros=0; acc=0; pos=0;
+        buf=mem.alloc(65536+mw*mh*640); previous=mem.zalloc(w*h*4);
+        forge k=box("ftyp"); four("isom"); u32(512); four("isom"); four("avc1"); four("mp42"); end(k);
+        mdat=box("mdat");
+        if (!flush()) { close_file(); return false; }
+        return true;
+    }
+    vein px(src: stone,x: stone,y: stone) -> stone {
+        if (x>=w) { x=w-1; } if (y>=h) { y=h-1; }
+        return mem.rd32(src,y*w+x);
+    }
+    vein changed(src: stone,x: stone,y: stone) -> bool {
+        forge j=y;
+        while (j<h && j<y+16) {
+            forge i=x;
+            while (i<w && i<x+16) {
+                forge off=j*w+i;
+                if (mem.rd32(src,off)!=mem.rd32(previous,off)) { return true; }
+                i++;
+            }
+            j++;
+        }
+        return false;
+    }
+    vein block(src: stone,x: stone,y: stone) -> void {
+        forge j=0;
+        while (j<16) {
+            forge i=0;
+            while (i<16) {
+                forge c=px(src,x+i,y+j);
+                rb(16+((66*((c>>16)&255)+129*((c>>8)&255)+25*(c&255)+128)>>8));
+                i++;
+            }
+            j++;
+        }
+        forge plane=0;
+        while (plane<2) {
+            j=0;
+            while (j<16) {
+                forge i=0;
+                while (i<16) {
+                    forge r=0; forge g=0; forge b=0; forge t=0;
+                    while (t<4) {
+                        forge c=px(src,x+i+(t&1),y+j+(t>>1));
+                        r=r+((c>>16)&255); g=g+((c>>8)&255); b=b+(c&255); t++;
+                    }
+                    forge v=112*b-38*r-74*g;
+                    if (plane==1) { v=112*r-94*g-18*b; }
+                    rb((131584+v)>>10); i=i+2;
+                }
+                j=j+2;
+            }
+            plane++;
+        }
+    }
+    vein add(src: stone) -> bool {
+        forge n=ofs_array_len(sizes);
+        if (file==null || src==0 || n>=8192 || ftell(file)>2100000000) { return false; }
+        forge key=(n%60)==0;
+        u32(0);
+        if (key) { byte(101); ue(0); ue(2); ue(0); fixed(0,4); ue((n/60)&1); bit(0); bit(0); }
+        else { byte(65); ue(0); ue(0); ue(0); fixed((n%60)&15,4); bit(0); bit(0); bit(0); }
+        ue(0); ue(1);
+        forge skip=0; forge y=0;
+        while (y<h) {
+            forge x=0;
+            while (x<w) {
+                if (key || changed(src,x,y)) {
+                    if (key) { ue(25); } else { ue(skip); skip=0; ue(30); }
+                    align_bits(); block(src,x,y);
+                } else { skip++; }
+                x=x+16;
+            }
+            y=y+16;
+        }
+        if (skip>0) { ue(skip); }
+        stop_bits(); forge size=pos; pos=0; u32(size-4); pos=size;
+        ofs_array_push(sizes,size); mem.copy(previous,src,w*h*4);
+        return flush();
+    }
+    vein finish() -> bool {
+        if (file==null) { return false; }
+        forge len=ftell(file)-mdat;
+        metadata();
+        forge ok=ofs_array_len(sizes)>0 && flush() && fseek(file,mdat,0 as i32)==0;
+        u32(len); ok=ok && flush();
+        return close_file() && ok;
+    }
+}

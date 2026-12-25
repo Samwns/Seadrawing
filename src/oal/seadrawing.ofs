@@ -4,6 +4,7 @@
 // 3 dedos refazer), controles laterais deslizantes de tamanho/opacidade no canvas,
 // 24 ferramentas, 9 presets de pincel, 14 modos de mesclagem, filtros, texto e galeria .sdraw.
 
+attach {fs}
 attach {F:../seadrawing_oal_core.ofs}
 attach {F:../core/system_palette.ofs}
 attach {F:../core/stylus_hw.ofs}
@@ -67,7 +68,7 @@ namespace sd {
         "Zoom (Segurar Z)", "Referência", "Laço Livre"
     ];
 
-    forge APP_VERSION: obsidian = "0.4.2.3";
+    forge APP_VERSION: obsidian = "0.4.3.5";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -243,6 +244,7 @@ namespace sd {
     // gravacao e reproducao de Timelapse ("Modo Play" da Galeria — fallback legado .sdr)
     forge R_lines: Array<obsidian> = [];
     forge _rec_pts: obsidian = "";
+    forge _rec_chunk: obsidian = "";
     forge _rec_n: stone = 0;
     forge _rec_col: stone = 0;
     forge _rec_sz: crystal = 16.0;
@@ -469,6 +471,7 @@ namespace sd {
     forge G_thumb: Array<obsidian> = [];
     forge G_w: Array<stone> = [];
     forge G_h: Array<stone> = [];
+    forge G_pixel: Array<stone> = [];
     forge G_layers: Array<stone> = [];
 
     // ── utilidades de pasta e paleta ─────────────────────────────────────
@@ -522,6 +525,7 @@ namespace sd {
         _mkdir_p(data_dir + "/thumbs");
         _mkdir_p(data_dir + "/replays");
         _mkdir_p(data_dir + "/brushes");
+        _mkdir_p(data_dir + "/themes");
         if (sys.len(brushes_dir) == 0) { brushes_dir = data_dir + "/brushes"; }
         _mkdir_p(brushes_dir);
         export_dir = data_dir + "/exports";
@@ -577,6 +581,8 @@ namespace sd {
         system_colors=asset_io.palette(dark_mode,studio_theme.defaults);
     }
     forge focus_haptic = false;
+    vein wide_creator() -> bool { return is_desktop() && oal.width >= oal.dp(910); }
+    vein sprite_input_width() -> stone { if (wide_creator()) { return 196; } if (android_ui()) { return 0; } return sys.clampi(oal.width*100/oal.dp(100)/2-60,72,196); }
     vein android_ui() -> bool { return oal.mobile_ui; }
     vein set_haptic(v: stone) -> void { focus_haptic = v != 0; _prefs_save(); oal.refresh(); }
     vein manual_dark() -> bool { return dark_mode && !follow_system && !custom_theme; }
@@ -676,8 +682,8 @@ namespace sd {
         _prefs_save(); oal.back(); oal.toast("Tema aplicado");
     }
     vein theme_export() -> void {
-        forge p = export_dir+"/"+_theme_file();
-        if (!oal.mobile_ui) { p = oal.save_file("Exportar tema",_theme_file()); }
+        forge p = data_dir+"/themes/"+_theme_file();
+        if (!oal.mobile_ui) { p = oal.save_file("Exportar tema",p); }
         else { _mkdir_p(export_dir); }
         if (sys.len(p) == 0) { return; }
         if (!sys.ends_with(p,".stheme")) { p = p+".stheme"; }
@@ -711,6 +717,7 @@ namespace sd {
         _theme_import(prefs_dir+"/themes/"+theme_names[i]+".stheme",5);
     }
     vein pick_theme(mode: stone) -> void {
+        if (mode==5 && oal.mobile_ui) { _fm_open(mode,data_dir+"/themes"); return; }
         if (oal.mobile_ui) { _fm_open(mode, _fm_root_dir()); return; }
         if (mode == 5) { _theme_import(oal.open_file("Importar tema","*.stheme"),5); }
         else { _theme_import(oal.open_file("Imagem de fundo","*.png *.jpg *.jpeg *.webp *.bmp"),6); }
@@ -860,6 +867,11 @@ namespace sd {
         forge txt = sys.read_text(prefs_dir + "/prefs.txt");
         if (sys.len(txt) == 0) { txt = sys.read_text(data_dir + "/prefs.txt"); }
         if (sys.len(txt) == 0) { return; }
+        _new_studio_mode(ofs_str_contains(txt,"newpixel=1"));
+        stylus.low=_pref_num(txt,"penlow",0,0,45);
+        stylus.high=_pref_num(txt,"penhigh",100,50,100);
+        stylus.curve=_pref_num(txt,"pencurve",100,40,220)*0.01;
+        stylus.tilt_enabled=_pref_num(txt,"pentilt",1,0,1)==1;
         target_fps = _pref_num(txt,"fps",0,0,120);
         custom_dock = ofs_str_contains(txt,"customdock=1");
         forge d = 0;
@@ -928,6 +940,7 @@ namespace sd {
         if (editing_theme) { return; }
         forge s = "dark=1\n";
         if (!dark_mode) { s = "dark=0\n"; }
+        if (new_pixel) { s=s+"newpixel=1\n"; }
         if (tip_open) { s = s + "tip=1\n"; } else { s = s + "tip=0\n"; }
         if (quick_eyedrop) { s = s + "eyedrop=1\n"; } else { s = s + "eyedrop=0\n"; }
         s = s + "dock=" + sys.itos(dock_pos) + "\n";
@@ -958,6 +971,8 @@ namespace sd {
         s = s+"fps="+sys.itos(target_fps)+"\n"+_focus_prefs();
         s = s+"grid="+sys.itos(grid_mode)+"\nperf="+sys.itos(perf_mode)+"\nquality="+sys.itos(preview_quality)+"\n";
         s = s+"icons="+sys.itos(icon_pct)+"\nhistory="+sys.itos(history.max_steps)+"\n";
+        forge tilt=0; if (stylus.tilt_enabled) { tilt=1; }
+        s=s+"penlow="+sys.itos(stylus.low)+"\npenhigh="+sys.itos(stylus.high)+"\npencurve="+sys.itos(stylus_curve_pct())+"\npentilt="+sys.itos(tilt)+"\n";
         sys.write_text(prefs_dir + "/prefs.txt", s);
     }
 
@@ -1275,6 +1290,7 @@ namespace sd {
     vein exp_tab_is(t: stone) -> bool { return exp_tab == t; }
     vein set_exp_tab(t: stone) -> void { exp_tab = t; oal.refresh(); }
     vein set_exp_name(v: obsidian) -> void { exp_name = v; }
+    vein can_hide_background() -> bool { return exp_fmt!=2 && exp_fmt!=3 && doc.count()>1 && sys.eq(doc.L_name[0],"Background"); }
     vein exp_fmt_is(f: stone) -> bool { return exp_fmt == f; }
     vein set_exp_fmt(f: stone) -> void { exp_fmt = f; oal.refresh(); }
     vein set_exp_quality(q: stone) -> void { exp_quality = sys.clampi(q, 10, 100); oal.refresh(); }
@@ -1300,9 +1316,14 @@ namespace sd {
     }
 
     vein exp_scale_label() -> obsidian {
-        forge ow = (doc.width * exp_scale) / 100;
-        forge oh = (doc.height * exp_scale) / 100;
-        return tr("Saída: ", "Output: ", "Salida: ", "Sortie : ", "Ausgabe: ", "Output: ") + sys.itos(ow) + " × " + sys.itos(oh) + " px · " + _exp_ext_str() + " · Q" + sys.itos(exp_quality) + "%";
+        forge scale=exp_scale;
+        if (exp_fmt==3) { scale=100; }
+        forge ow=sys.maxi(1,doc.width*scale/100);
+        forge oh=sys.maxi(1,doc.height*scale/100);
+        forge suffix="";
+        if (exp_fmt==2) { suffix=" · Q"+sys.itos(exp_quality)+"%"; }
+        if (doc.pixel_art && scale>100) { suffix=suffix+" · "+sys.itos(scale/100)+"×"; }
+        return tr("Saída: ", "Output: ", "Salida: ", "Sortie : ", "Ausgabe: ", "Output: ") + sys.itos(ow) + " × " + sys.itos(oh) + " px · " + _exp_ext_str() + suffix;
     }
     vein lbl_exp_run_img() -> obsidian {
         return tr("Exportar Imagem (.", "Export Image (.", "Exportar Imagen (.", "Exporter Image (.", "Bild exportieren (.", "Esporta Immagine (.") + _exp_ext_str() + ")";
@@ -1378,11 +1399,15 @@ namespace sd {
         return dst;
     }
 
+    vein _export_base() -> obsidian {
+        if (sys.len(sys.trim(exp_name))==0) { return _safe_slug(proj_name); }
+        return _safe_slug(sys.trim(exp_name));
+    }
+
     vein run_export_image() -> void {
         if (!has_doc()) { return; }
         _mkdir_p(export_dir);
-        forge base = _safe_slug(exp_name);
-        if (sys.len(base) == 0) { base = _safe_slug(proj_name); }
+        forge base = _export_base();
         forge ext = _exp_ext_str();
         forge outp = export_dir + "/" + base + "." + ext;
         if (exp_fmt == 3) {
@@ -1391,7 +1416,8 @@ namespace sd {
             return;
         }
         forge prev_vis = true;
-        if (exp_transp && doc.count() > 1) {
+        forge hide_bg=exp_transp && can_hide_background();
+        if (hide_bg) {
             prev_vis = doc.L_vis[0];
             doc.L_vis[0] = false;
             doc.touch_all();
@@ -1402,9 +1428,14 @@ namespace sd {
         forge buf = rendered;
         forge alloc_buf = false;
         if (exp_scale != 100) {
-            ow = sys.clampi((doc.width * exp_scale) / 100, 16, 8192);
-            oh = sys.clampi((doc.height * exp_scale) / 100, 16, 8192);
-            buf = _scale_rgba_buf(rendered, doc.width, doc.height, ow, oh);
+            if (doc.width*exp_scale>819200 || doc.height*exp_scale>819200) {
+                if (hide_bg) { doc.L_vis[0]=prev_vis; doc.touch_all(); }
+                oal.toast("Escolha uma escala menor. Limite de 8192 px."); return;
+            }
+            ow = sys.clampi((doc.width * exp_scale) / 100, 1, 8192);
+            oh = sys.clampi((doc.height * exp_scale) / 100, 1, 8192);
+            if (doc.pixel_art) { buf=pixel.scale(rendered,doc.width,doc.height,ow,oh); }
+            else { buf = _scale_rgba_buf(rendered, doc.width, doc.height, ow, oh); }
             alloc_buf = true;
         }
         forge ok = false;
@@ -1414,7 +1445,7 @@ namespace sd {
             ok = image.save(outp, buf, ow, oh);
         }
         if (alloc_buf) { sys.free(buf); }
-        if (exp_transp && doc.count() > 1) {
+        if (hide_bg) {
             doc.L_vis[0] = prev_vis;
             doc.touch_all();
         }
@@ -1427,16 +1458,15 @@ namespace sd {
 
     vein run_export_timelapse() -> void {
         if (!has_doc()) { return; }
-        if (sys.len(exp_name) > 0) { proj_name = exp_name; }
-        export_timelapse();
+        _export_timelapse_named(_export_base());
     }
 
     vein run_export_project() -> void {
         if (!has_doc()) { return; }
         _mkdir_p(export_dir);
-        forge base = _safe_slug(exp_name);
-        if (sys.len(base) == 0) { base = _safe_slug(proj_name); }
+        forge base = _export_base();
         forge outp = export_dir + "/" + base + ".sdraw";
+        _save_pixel_colors();
         if (io.save_project(outp)) {
             oal.toast(tr("Projeto salvo: ", "Project saved: ", "Proyecto guardado: ", "Projet enregistré : ", "Projekt gespeichert: ", "Progetto salvato: ") + outp);
         } else {
@@ -1480,20 +1510,26 @@ namespace sd {
         return tr("Tablet & Mesa Digitalizadora", "Tablet & Stylus Support", "Tableta y Lápiz Digital", "Tablette & Stylet", "Tablet & Stift", "Tablet & Penna");
     }
 
+    forge _st_base_hardness: crystal = 1.0;
     forge _st_base_angle: crystal = 0.0;
     forge _st_base_round: crystal = 1.0;
     forge _win_mid_was: bool = false;
     forge _win_r_was: bool = false;
 
+    vein pen_low() -> stone { return stylus.low; }
+    vein pen_high() -> stone { return stylus.high; }
+    vein set_low(v: stone) -> void { stylus.low=v; _prefs_save(); oal.redraw(); }
+    vein set_high(v: stone) -> void { stylus.high=v; _prefs_save(); oal.redraw(); }
+    vein pen_reset() -> void { stylus.low=0; stylus.high=100; stylus.curve=1.0; stylus.tilt_enabled=true; _prefs_save(); oal.refresh(); }
     vein stylus_status_text() -> obsidian { return stylus.status_text(); }
     vein stylus_curve_pct() -> stone { return sys.roundi(stylus.curve * 100.0); }
     vein set_stylus_curve(v: stone) -> void {
         stylus.curve = sys.clampf((v * 1.0) / 100.0, 0.35, 2.5);
-        oal.redraw();
+        _prefs_save(); oal.redraw();
     }
     vein stylus_tilt_on() -> bool { return stylus.tilt_enabled; }
     vein set_stylus_tilt(on: bool) -> void {
-        stylus.tilt_enabled = on;
+        stylus.tilt_enabled = on; _prefs_save();
         oal.refresh();
     }
 
@@ -1667,32 +1703,36 @@ namespace sd {
     // ── aba Changelogs & acoes externas (Site / Releases / Splash) ───────
     vein cfg_tab_is(i: stone) -> bool { return cfg_tab == i; }
     forge S_EDITOR=16;
+    forge S_PROGRESS=17;
     forge field_id=0;
     forge field_scroll=0;
-    forge field_titles: Array<obsidian> = ["Nome do desenho","Pesquisar configurações","Nome do pincel personalizado","Digite o texto aqui","Nome do arquivo (sem extensão)","Nova pasta...","#RRGGBB","Nome do tema","Caminho da pasta de projetos"];
+    forge field_titles: Array<obsidian> = ["Nome do desenho","Largura","Altura","Pesquisar configurações","Nome do pincel personalizado","Digite o texto aqui","Nome do arquivo (sem extensão)","Nova pasta...","#RRGGBB","Nome do tema","Caminho da pasta de projetos"];
     vein editor_title() -> obsidian { return field_titles[field_id]; }
     vein field_value(i: stone) -> obsidian {
         if (i==0) { return new_name; }
-        if (i==1) { return search_cfg; }
-        if (i==2) { return custom_brush_name; }
-        if (i==3) { return txt_content; }
-        if (i==4) { return exp_name; }
-        if (i==5) { return fm_new_name; }
-        if (i==6) { return theme_hex; }
-        if (i==7) { return theme_name; }
-        if (i==8) { return proj_dir_edit; }
+        if (i==1) { return sprite_w; }
+        if (i==2) { return sprite_h; }
+        if (i==3) { return search_cfg; }
+        if (i==4) { return custom_brush_name; }
+        if (i==5) { return txt_content; }
+        if (i==6) { return exp_name; }
+        if (i==7) { return fm_new_name; }
+        if (i==8) { return theme_hex; }
+        if (i==9) { return theme_name; }
+        if (i==10) { return proj_dir_edit; }
         return "";
     }
     vein field_caption(i: stone) -> obsidian {
         forge v=field_value(i);
         if (sys.len(v)==0) { return field_titles[i]; }
+        if (i==1 || i==2) { return field_titles[i]+" · "+v; }
         return v;
     }
     vein open_field(i: stone) -> void { field_id=i; field_scroll=oal.scroll; oal.go(S_EDITOR); }
     vein paint_field(x: stone,y: stone,w: stone,h: stone) -> void {
         forge pad=oal.dp(10);
         raster.fill_round_rect(oal.cv(),x as crystal,y as crystal,w as crystal,h as crystal,pad as crystal,_c_card_hi());
-        if (!asset_io.place_field(x+pad,y+pad,w-2*pad,h-2*pad,field_value(field_id),oal.c_button_fg,_c_card_hi(),false)) {
+        if (!asset_io.place_field(x+pad,y+pad,w-2*pad,h-2*pad,field_value(field_id),oal.c_button_fg,_c_card_hi(),field_id==1 || field_id==2)) {
             ttf.draw(oal.cv(),oal.font_bold(),oal.dp(13),x+pad,y+h/2,"Campo indisponível",_c_ink());
         }
     }
@@ -1702,14 +1742,16 @@ namespace sd {
         oal.back(); oal.scroll=field_scroll;
         if (accept) {
             if (field_id==0) { set_new_name(v); }
-            if (field_id==1) { cfg_search(v); }
-            if (field_id==2) { set_custom_brush_name(v); }
-            if (field_id==3) { set_txt_content(v); }
-            if (field_id==4) { set_exp_name(v); }
-            if (field_id==5) { set_fm_new_name(v); }
-            if (field_id==6) { type_hex(v); }
-            if (field_id==7) { set_theme_name(v); }
-            if (field_id==8) { set_proj_dir_edit(v); }
+            if (field_id==1) { type_sprite_w(v); }
+            if (field_id==2) { type_sprite_h(v); }
+            if (field_id==3) { cfg_search(v); }
+            if (field_id==4) { set_custom_brush_name(v); }
+            if (field_id==5) { set_txt_content(v); }
+            if (field_id==6) { set_exp_name(v); }
+            if (field_id==7) { set_fm_new_name(v); }
+            if (field_id==8) { type_hex(v); }
+            if (field_id==9) { set_theme_name(v); }
+            if (field_id==10) { set_proj_dir_edit(v); }
         }
         oal.refresh();
     }
@@ -1740,7 +1782,7 @@ namespace sd {
     vein cfg_empty() -> bool { return !group_cfg(1,16); }
     forge search_cfg = "";
     forge category_names: Array<obsidian> = ["Configurações","Changelogs","Marcos","Apoia-se","Personalização","Idioma","Interface do estúdio","Modo foco","Caneta e pressão","Gestos e atalhos","Canvas e desempenho","Pincéis","Pastas e arquivos","Exportação","Timelapse","Tutoriais","Sobre e atualizações"];
-    forge search_terms: Array<obsidian> = ["","versões novidades","futuro roadmap","agradecimentos apoiar nakimushi","tema cores cor fundo imagem paleta aparência claro escuro","language","layout posição controles dock ícones","bolinha radial atalhos","tablet sensibilidade","rotação conta-gotas","qualidade zoom pixels grade histórico suavização estabilizador","pinceis biblioteca importar favoritos","armazenamento projetos","exportar imagem","vídeo gif","ajuda guias","versão restaurar"];
+    forge search_terms: Array<obsidian> = ["","versões versoes novidades","futuro roadmap pixel art animacao animação vetores milestones","agradecimentos apoiar nakimushi","tema cores cor fundo imagem paleta aparência claro escuro","language","layout posição controles dock ícones","bolinha radial atalhos","tablet sensibilidade pressao estabilizador","rotação conta-gotas","qualidade zoom pixels grade histórico suavização estabilizador","pinceis biblioteca importar favoritos","armazenamento projetos","exportar imagem","vídeo gif","ajuda guias","versão restaurar"];
     // Limita apenas pedidos de desenho intermediários. Todas as amostras chegam ao pincel.
     forge target_fps = 0;
     forge last_ants = 0;
@@ -1751,6 +1793,7 @@ namespace sd {
     vein _motion_frame() -> void {
         forge fps = target_fps;
         if (fps == 0 && perf_mode == 1) { fps = 30; }
+        if (fps==0 && oal.mobile_ui) { fps=60; }
         if (fps == 0) { oal.redraw(); return; }
         forge now = sys.now_ms();
         if (now >= next_motion) {
@@ -1762,11 +1805,12 @@ namespace sd {
     forge preview_quality = 1;
     forge icon_pct = 100;
     forge animations = true;
-    forge milestone = 4;
+    forge milestone = 5;
     vein config_title() -> obsidian { if (cfg_tab==4) { return theme_sections[theme_page]; } return category_names[cfg_tab]; }
     vein cfg_search(v: obsidian) -> void { search_cfg = v; oal.refresh(); }
     vein visible_cfg(i: stone) -> bool {
-        return sys.len(search_cfg)==0 || ofs_str_contains(sys.lower(category_names[i]+" "+search_terms[i]),sys.lower(search_cfg));
+        forge query=sys.lower(sys.trim(search_cfg));
+        return sys.len(query)==0 || ofs_str_contains(sys.lower(category_names[i]+" "+search_terms[i]),query);
     }
     vein group_cfg(a: stone,b: stone) -> bool {
         forge i = a;
@@ -1821,7 +1865,7 @@ namespace sd {
         forge i = 0;
         while (i <= S_CATEGORY) {
             if (i != S_ESTUDIO && i != S_SPLASH && i != S_TUTORIAL) {
-                if (!animations || oal.mobile_ui) { oal.screen_transition(i,0,0,0); }
+                if (!animations || oal.mobile_ui || i == S_NOVO) { oal.screen_transition(i,0,0,0); }
                 else { oal.screen_transition(i,1,120,1); }
             }
             i++;
@@ -1842,6 +1886,11 @@ namespace sd {
         dock_pos = 0; dock_invert = false; sliders_open = true; simple_ui = true; guide_open = true;
         icon_pct = 100; focus_mode = false; _prefs_save(); oal.refresh();
     }
+    vein report_bug() -> void {
+        forge platform="PC";
+        if (oal.mobile_ui) { platform="Android"; }
+        _open_url("https://samwns.github.io/Seadrawing/report.html?version="+APP_VERSION+"&platform="+platform);
+    }
     vein open_artist() -> void { _open_url("https://www.facebook.com/profile.php?id=61596680639616&locale=pt_BR"); }
     vein paint_artist(x: stone,y: stone,w: stone,h: stone) -> void {
         _splash_load_mascot();
@@ -1859,34 +1908,69 @@ namespace sd {
             j++;
         }
     }
-    forge stages: Array<obsidian> = ["v0.1   ·   Motor OFS","v0.2   ·   Mistura","v0.3   ·   Timelapse","v0.4   ·   Caneta","v0.4.2.3   ·   Atual","v0.5   ·   Animação 2D","v0.6   ·   Vetores"];
-    forge stages_desc: Array<obsidian> = ["Primeiros traços e camadas","Mistura de cores no pincel","Gravação e reprodução","Pressão e inclinação","Temas, foco e exportação","Próximo passo da jornada","Planejado para o futuro"];
+    vein stage_title() -> obsidian {
+        return tr("Marcos do Seadrawing","Seadrawing milestones","Hitos de Seadrawing","Jalons de Seadrawing","Seadrawing-Meilensteine","Traguardi di Seadrawing");
+    }
+    vein stage_hint() -> obsidian {
+        return tr("Selecione uma etapa para ver os detalhes.","Select a milestone for details.","Selecciona una etapa para ver los detalles.","Sélectionnez une étape pour en savoir plus.","Etappe für Details auswählen.","Seleziona una tappa per i dettagli.");
+    }
+    vein stage_focus() -> obsidian { return tr("Foco","Focus","Enfoque","Focus","Fokus","Focus"); }
+    vein stage_animation() -> obsidian { return tr("Animação 2D","2D animation","Animación 2D","Animation 2D","2D-Animation","Animazione 2D"); }
+    vein stage_vectors() -> obsidian { return tr("Vetores","Vectors","Vectores","Vecteurs","Vektoren","Vettori"); }
+    vein stage_pen() -> obsidian { return tr("Caneta","Pen","Lápiz","Stylet","Stift","Penna"); }
+    vein stage_mix() -> obsidian { return tr("Mistura","Mixing","Mezcla","Mélange","Mischen","Miscela"); }
+    vein stage_name(i: stone) -> obsidian {
+        if (i==0) { return "v0.1   ·   OFS"; }
+        if (i==1) { return "v0.2   ·   "+stage_mix(); }
+        if (i==2) { return "v0.3   ·   Timelapse"; }
+        if (i==3) { return "v0.4   ·   "+stage_pen(); }
+        if (i==4) { return "v0.4.2.3   ·   "+stage_focus(); }
+        if (i==5) { return "v"+APP_VERSION+"   ·   "+tr("Atual","Current","Actual","Actuelle","Aktuell","Attuale"); }
+        if (i==6) { return "v0.5   ·   "+stage_animation(); }
+        return "v0.6   ·   "+stage_vectors();
+    }
+    vein stage_detail(i: stone) -> obsidian {
+        if (i==0) { return tr("Traços e camadas","Strokes and layers","Trazos y capas","Traits et calques","Striche und Ebenen","Tratti e livelli"); }
+        if (i==1) { return tr("Mistura de pigmentos","Pigment mixing","Mezcla de pigmentos","Mélange de pigments","Pigmentmischung","Miscela di pigmenti"); }
+        if (i==2) { return tr("Gravação e reprodução","Record and replay","Grabación y reproducción","Enregistrement et lecture","Aufnahme und Wiedergabe","Registrazione e riproduzione"); }
+        if (i==3) { return tr("Pressão e inclinação","Pressure and tilt","Presión e inclinación","Pression et inclinaison","Druck und Neigung","Pressione e inclinazione"); }
+        if (i==4) { return tr("Atalhos do modo foco no PC","Desktop focus shortcuts","Atajos de enfoque en PC","Raccourcis du mode focus","Fokus-Kurzbefehle am PC","Scorciatoie focus su PC"); }
+        if (i==5) { return tr("Lápis de 1 px, paletas e padrões","1 px pencil, palettes and patterns","Lápiz de 1 px, paletas y patrones","Crayon 1 px, palettes et motifs","1-px-Stift, Paletten und Muster","Matita da 1 px, palette e motivi"); }
+        if (i==6) { return tr("Para ilustração e pixel art","For illustration and pixel art","Para ilustración y pixel art","Pour illustration et pixel art","Für Illustration und Pixel Art","Per illustrazione e pixel art"); }
+        return tr("Traços editáveis e extensões","Editable paths and extensions","Trazos editables y extensiones","Tracés modifiables et extensions","Pfade und Erweiterungen","Tracciati modificabili ed estensioni");
+    }
+    forge stage_height=0;
     vein paint_stages(x: stone,y: stone,w: stone,h: stone) -> void {
-        forge cv = oal.cv();
-        forge step = h/7;
-        forge i = 0;
-        while (i < 7) {
-            forge cy = y+i*step+step/2;
-            forge cx = x+oal.dp(21);
-            forge c = _c_muted();
-            if (i < 4) { c = _c_accent(); }
-            if (i == 4) { c = _c_amber(); }
-            if (i < 6) { canvas.fill_rect(cv,cx-1,cy,3,step,c); }
+        forge cv=oal.cv();
+        stage_height=h;
+        forge i=0;
+        forge left=x+oal.dp(50);
+        forge avail=sys.maxi(1,w-oal.dp(52));
+        while (i<8) {
+            forge cy=y+(2*i+1)*h/16;
+            forge cx=x+oal.dp(21);
+            forge c=_c_muted();
+            if (i<5) { c=_c_accent(); }
+            if (i==5) { c=_c_amber(); }
+            if (i<7) { canvas.fill_rect(cv,cx-1,cy,3,(2*i+3)*h/16-(cy-y),c); }
             raster.fill_circle(cv,cx as crystal,cy as crystal,oal.dp(6) as crystal,c);
-            if (i == 4) { paint_artist(x,cy-oal.dp(20),oal.dp(46),oal.dp(40)); }
-            forge by = cy+oal.dp(5);
-            if (milestone == i) {
-                by = by-oal.dp(11);
-                ttf.draw(cv,oal.font(),oal.dp(12),x+oal.dp(50),by+oal.dp(21),stages_desc[i],_c_muted());
+            if (i==5) { paint_artist(x,cy-oal.dp(20),oal.dp(46),oal.dp(40)); }
+            forge by=cy+oal.dp(5);
+            if (milestone==i) {
+                by=by-oal.dp(11);
+                forge detail=stage_detail(i);
+                forge size=oal.dp(12);
+                if (ttf.width(oal.font(),size,detail)>avail) { size=oal.dp(10); }
+                ttf.draw(cv,oal.font(),size,left,by+oal.dp(21),ttf.ellipsize(oal.font(),size,detail,avail),_c_muted());
             }
-            ttf.draw(cv,oal.font_bold(),oal.dp(15),x+oal.dp(50),by,stages[i],_c_ink());
+            ttf.draw(cv,oal.font_bold(),oal.dp(15),left,by,ttf.ellipsize(oal.font_bold(),oal.dp(15),stage_name(i),avail),_c_ink());
             i++;
         }
     }
     vein touch_stages(k: stone,f: stone,x: stone,y: stone) -> void {
-        if (k != 0) { return; }
-        forge i = y/(oal.dp(434)/7);
-        if (milestone == i) { milestone = -1; } else { milestone = i; }
+        if (k!=0 || y<0 || y>=stage_height) { return; }
+        forge i=y*8/stage_height;
+        if (milestone==i) { milestone=-1; } else { milestone=i; }
         oal.redraw();
     }
 
@@ -2151,7 +2235,7 @@ namespace sd {
         forge x = rx+_ball_x(); forge y = ry+_ball_y(); forge r = _ball_r();
         forge alpha = focus_alpha*255/100;
         if (focus_drag != 4) {
-            forge col = color.rgb(fg);
+            forge col = color.rgb(_pixel_ink(fg));
             forge ink = studio_theme.contrast(_c_icon(),col);
             raster.fill_circle(cv,x as crystal,y as crystal,r as crystal,_argb(alpha,_c_card()));
             raster.fill_circle(cv,x as crystal,y as crystal,(r-oal.dp(5)) as crystal,_argb(alpha,col));
@@ -2281,25 +2365,24 @@ namespace sd {
         raster.stroke_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, oal.dp(16) as crystal, 1.3, bd);
 
         forge pad = oal.dp(18);
-        forge compact = w < oal.dp(500);
-        ttf.draw(cv, oal.font_bold(), oal.dp(14), x + pad, y + oal.dp(24), tr("Seadrawing · Jornada de Marcos", "Seadrawing · Milestone Journey", "Seadrawing · Hitos", "Seadrawing · Jalons", "Seadrawing · Meilensteine", "Seadrawing · Traguardi"), ink);
-        ttf.draw(cv, oal.font(), oal.dp(10), x + pad, y + oal.dp(40), "OFS - 3.0 · " + tr("Próximo: v0.5 Animação 2D", "Next: v0.5 2D Animation", "Próximo: v0.5 Animación 2D", "Suivant : v0.5 Animation 2D", "Nächstes: v0.5 2D-Animation", "Prossimo: v0.5 Animazione 2D"), mut);
-
-        forge v_pill = "v" + APP_VERSION + " (5/7)";
+        forge compact = w < oal.dp(690);
+        ttf.draw(cv,oal.font_bold(),oal.dp(14),x+pad,y+oal.dp(24),stage_title(),ink);
+        ttf.draw(cv,oal.font(),oal.dp(11),x+pad,y+oal.dp(42),"Pixel Art   ·   v"+APP_VERSION,mut);
+        forge v_pill="v"+APP_VERSION;
         forge vpw = ttf.width(oal.font_bold(), oal.dp(10), v_pill) + oal.dp(16);
         if (w >= oal.dp(340)) {
             raster.fill_round_rect(cv, (x + w - pad - vpw) as crystal, (y + oal.dp(12)) as crystal, vpw as crystal, oal.dp(22) as crystal, oal.dp(11) as crystal, acc);
-            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), x + w - pad - vpw, vpw, y + oal.dp(26), v_pill, 1185055);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), x + w - pad - vpw, vpw, y + oal.dp(26), v_pill, _c_accent_fg());
         }
 
-        // Trilha horizontal de progresso + 7 marcos (v0.1 .. v0.6)
+        // Trilha horizontal de progresso + 8 marcos (v0.1 .. v0.6)
         forge tx0 = x + pad + oal.dp(16);
         forge tx1 = x + w - pad - oal.dp(16);
         forge tw = sys.maxi(tx1 - tx0, oal.dp(120));
         forge bar_y = y + oal.dp(112);
         forge bar_h = oal.dp(10);
-        forge n = 7;
-        forge cur_i = 4; // v0.4.1
+        forge n = 8;
+        forge cur_i = 5;
         forge cur_x = tx0 + (tw * cur_i) / (n - 1);
 
         raster.fill_round_rect(cv, tx0 as crystal, (bar_y - bar_h / 2) as crystal, tw as crystal, bar_h as crystal, (bar_h / 2) as crystal, trk);
@@ -2326,11 +2409,9 @@ namespace sd {
         }
 
         // Marcos abaixo da barra
-        forge M_v: Array<obsidian> = ["v0.1", "v0.2", "v0.3", "v0.4", "v" + APP_VERSION, "v0.5", "v0.6"];
-        forge M_t: Array<obsidian> = ["OFS", "Mix", "TL", "Stylus", "Pincéis", "Anim 2D", "Vetores"];
-        if (!compact) {
-            M_t = ["Núcleo OFS", "Kubelka", "Timelapse", "Caneta HW", "Pincéis", "Animação 2D", "Vetores"];
-        }
+        forge M_v: Array<obsidian> = ["v0.1","v0.2","v0.3","v0.4","v0.4.2.3","v"+APP_VERSION,"v0.5","v0.6"];
+        forge M_t: Array<obsidian> = ["OFS",stage_mix(),"Timelapse",stage_pen(),stage_focus(),"Pixel Art",stage_animation(),stage_vectors()];
+        if (compact) { M_t[2]="TL"; M_t[6]="2D"; }
         forge t_anim = ((sys.now_ms() % 3200) * 6.2831853) / 3200.0;
         forge bob = sys.roundi(sin(t_anim) * (oal.dp(3) * 1.0));
         forge pulse = oal.dp(9) + sys.roundi((sin(t_anim * 2.0) * 0.5 + 0.5) * oal.dp(6));
@@ -2347,7 +2428,7 @@ namespace sd {
                 raster.fill_circle(cv, mx as crystal, bar_y as crystal, pulse as crystal, _argb(60, gold));
                 raster.fill_circle(cv, mx as crystal, bar_y as crystal, oal.dp(8) as crystal, gold);
                 raster.fill_circle(cv, mx as crystal, bar_y as crystal, oal.dp(3) as crystal, bg);
-                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), mx - oal.dp(34), oal.dp(68), bar_y + oal.dp(27), M_v[mi] + "", gold);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), mx - oal.dp(34), oal.dp(68), bar_y + oal.dp(27), M_v[mi], gold);
                 ttf.draw_centered(cv, oal.font_bold(), oal.dp(9), mx - oal.dp(38), oal.dp(76), bar_y + oal.dp(41), M_t[mi], ink);
             } else {
                 raster.fill_circle(cv, mx as crystal, bar_y as crystal, oal.dp(7) as crystal, trk);
@@ -2358,7 +2439,7 @@ namespace sd {
             mi++;
         }
 
-        // Polvo Seadrawing animado flutuando acima do marco atual (v0.4.1)!
+        // Polvo Seadrawing animado flutuando acima do marco atual.
         forge ox = cur_x;
         forge oy = bar_y - oal.dp(34) + bob;
         raster.fill_circle(cv, ox as crystal, oy as crystal, oal.dp(24) as crystal, _argb(46, acc));
@@ -2367,7 +2448,7 @@ namespace sd {
         raster.fill_circle(cv, (ox - oal.dp(6)) as crystal, (oy + oal.dp(13)) as crystal, oal.dp(4) as crystal, 13211391);
         raster.fill_circle(cv, (ox + oal.dp(6)) as crystal, (oy + oal.dp(13)) as crystal, oal.dp(4) as crystal, 13211391);
         raster.fill_circle(cv, (ox + oal.dp(13)) as crystal, (oy + oal.dp(10)) as crystal, oal.dp(5) as crystal, 6181998);
-        // Pincel apontando para v0.5
+        // Pincel apontando para Pixel Art
         raster.stroke_line(cv, (ox + oal.dp(14)) as crystal, (oy + oal.dp(4)) as crystal, (ox + oal.dp(26)) as crystal, (oy - oal.dp(4)) as crystal, 2.5, gold);
         raster.fill_circle(cv, (ox + oal.dp(27)) as crystal, (oy - oal.dp(5)) as crystal, oal.dp(3) as crystal, acc);
         // Cabeca e rosto lavanda + olhos dourados
@@ -2378,8 +2459,8 @@ namespace sd {
         raster.fill_circle(cv, (ox - oal.dp(4)) as crystal, (oy + oal.dp(2)) as crystal, oal.dp(2) as crystal, gold);
         raster.fill_circle(cv, (ox + oal.dp(4)) as crystal, (oy + oal.dp(2)) as crystal, oal.dp(2) as crystal, gold);
 
-        // Legenda inferior
-        ttf.draw(cv, oal.font(), oal.dp(10), x + pad, y + h - oal.dp(14), ttf.ellipsize(oal.font(), oal.dp(10), tr("Concluído   Atual: v", "Done   Current: v", "Hecho   Actual: v", "Fait   Actuel : v", "Fertig   Aktuell: v", "Fatto   Attuale: v") + APP_VERSION + tr(" (Tutorial & Export)   Próximo: v0.5 Animação 2D", " (Tutorial & Export)   Next: v0.5 2D Animation", " (Tutorial y Export)   Siguiente: v0.5 Animación 2D", " (Tutoriel & Export)   Suivant : v0.5 Animation 2D", " (Tutorial & Export)   Nächstes: v0.5 2D-Animation", " (Tutorial & Esporta)   Prossimo: v0.5 Animazione 2D"), w - pad * 2), mut);
+        forge caption="v0.5 · "+stage_animation()+"   ·   "+stage_detail(6);
+        ttf.draw(cv,oal.font(),oal.dp(11),x+pad,y+h-oal.dp(16),ttf.ellipsize(oal.font(),oal.dp(11),caption,w-pad*2),mut);
     }
 
     vein paint_roadmap_card(x: stone, y: stone, w: stone, h: stone) -> void {
@@ -2783,6 +2864,11 @@ namespace sd {
             } else {
                 desc = tr("Use a barra lateral/inferior para Pincel, Cor, Borracha e Ferramentas. Arraste os sliders para ajustar Tamanho e Opacidade ao vivo.", "Use the dock for Brush, Color, Eraser & Tools. Drag sliders to resize brush & opacity live.", "Usa la barra para Pincel, Color y Borrador. Arrastra los controles para tamaño y opacidad.", "Utilisez la barre pour Pinceau, Couleur et Gomme, et les curseurs pour la taille.", "Nutze die Leiste für Pinsel, Farbe & Radierer sowie die Regler für Größe & Deckkraft.", "Usa la barra per Pennello, Colore e Gomma, e gli slider per dimensione e opacità.");
             }
+            if (doc.pixel_art) {
+                tit="1. Lápis e paleta";
+                desc="PX ativa o lápis de 1 px. Toque no tamanho para trocar a paleta, testar o dithering e ver a repetição dos tiles.";
+                if (is_desktop_ui()) { desc="Use o painel direito para escolher o tamanho, mudar a paleta ou testar os tiles. Pixel Perfect corrige cantos em 1 px."; }
+            }
         } else if (tut_studio_step == 1) {
             tit = tr("2. Zoom, Mover & Girar 360°", "2. Zoom, Pan & 360° Rotation", "2. Zoom, Mover y Girar 360°", "2. Zoom, Pan & Rotation 360°", "2. Zoom, Bewegen & 360°-Drehung", "2. Zoom, Pan e Rotazione 360°");
             if (is_desktop_ui()) {
@@ -2940,14 +3026,15 @@ namespace sd {
         forge kinds: Array<stone> = [];
         forge items: Array<obsidian> = [];
         if (ver == 0) {
-            tag="v0.4.2.3";
+            tag="v"+APP_VERSION;
             dt="2026-12-25";
-            headline=tr("Modo foco no PC","Desktop Focus mode","Modo enfoque","Mode focus","Fokusmodus","Modalità focus");
-            kinds=[0,1,1];
+            headline="Pixel Art · Timelapse";
+            kinds=[0,0,1,1];
             items=[
-                tr("Avisos de versão no Linux e Windows.","Linux and Windows update alerts.","Avisos en Linux y Windows.","Alertes sur Linux et Windows.","Hinweise unter Linux und Windows.","Avvisi su Linux e Windows."),
-                tr("Controle os avisos em Sobre e atualizações.","Manage alerts in About and updates.","Configura los avisos en Acerca de.","Options dans À propos.","Einstellungen unter Info.","Opzioni in Informazioni."),
-                tr("Role na bolinha para escolher atalhos.","Scroll on the ball to select shortcuts.","Desplázate para elegir atajos.","Défilez pour choisir.","Scrollen für Kurzbefehle.","Scorri per scegliere.")
+                tr("Pixel Perfect, paletas e padrões.","Pixel Perfect, palettes and dithering.","Pixel Perfect, paletas y patrones.","Pixel Perfect et palettes.","Pixel Perfect und Paletten.","Pixel Perfect e tavolozze."),
+                tr("Calibração de pressão no app.","In-app pressure calibration.","Calibración de presión.","Réglage de pression.","Druckkalibrierung.","Calibrazione pressione."),
+                tr("Traços em andamento e barra arrastável.","Live strokes and replay seeking.","Trazos y barra de avance.","Tracés et lecture.","Striche und Wiedergabe.","Tratti e riproduzione."),
+                "MP4 / GIF · AppImage · .deb"
             ];
         } else if (ver == 1) {
             kinds = [2,1,0,0,0,1,0,1];
@@ -3547,9 +3634,9 @@ namespace sd {
     vein lbl_settings() -> obsidian { return tr("Configurações", "Settings", "Ajustes", "Paramètres", "Einstellungen", "Impostazioni"); }
     vein lbl_continue() -> obsidian { return tr("Continuar", "Continue", "Continuar", "Continuer", "Fortsetzen", "Continua"); }
     vein lbl_continue_draw() -> obsidian { return tr("Continuar Desenhando", "Continue Drawing", "Seguir Dibujando", "Continuer à Dessiner", "Weiterzeichnen", "Continua a Disegnare"); }
-    vein lbl_play_tl() -> obsidian { return tr("Play Timelapse", "Play Timelapse", "Ver Timelapse", "Lire Timelapse", "Timelapse abspielen", "Riproduci Timelapse"); }
+    vein lbl_play_tl() -> obsidian { return tr("Ver timelapse", "Play Timelapse", "Ver Timelapse", "Lire Timelapse", "Timelapse abspielen", "Riproduci Timelapse"); }
     vein lbl_export_tl() -> obsidian { return tr("Exportar Timelapse (Vídeo / GIF)", "Export Timelapse (Video / GIF)", "Exportar Timelapse (Video / GIF)", "Exporter Timelapse (Vidéo / GIF)", "Timelapse exportieren (Video / GIF)", "Esporta Timelapse (Video / GIF)"); }
-    vein lbl_export_png() -> obsidian { return tr("Exportar PNG", "Export PNG", "Exportar PNG", "Exporter PNG", "PNG exportieren", "Esporta PNG"); }
+    vein lbl_export_image() -> obsidian { return tr("Exportar imagem", "Export image", "Exportar imagen", "Exporter l’image", "Bild exportieren", "Esporta immagine"); }
     vein lbl_remove_gallery() -> obsidian { return tr("Remover da Galeria", "Remove from Gallery", "Quitar de la Galería", "Retirer de la Galerie", "Aus Galerie entfernen", "Rimuovi dalla Galleria"); }
     vein lbl_cancel() -> obsidian { return tr("Cancelar", "Cancel", "Cancelar", "Annuler", "Abbrechen", "Annulla"); }
     vein lbl_shortcuts() -> obsidian { return tr("Atalhos do Estúdio", "Studio Shortcuts", "Accesos del Estudio", "Raccourcis du Studio", "Studio-Schnellzugriff", "Scorciatoie Studio"); }
@@ -3690,10 +3777,11 @@ namespace sd {
     }
 
     vein mixer_active() -> bool {
-        return tool == T_BRUSH && brush.mix >= 0.65 && brush.charge <= 0.30;
+        return !doc.pixel_art && tool == T_BRUSH && brush.mix >= 0.65 && brush.charge <= 0.30;
     }
 
     vein pick_mixer_brush() -> void {
+        if (doc.pixel_art) { _toggle_perfect(); return; }
         forge mk = presets.find("mixer_sai");
         if (mk < 0) { mk = presets.count() - 1; }
         if (!mixer_active() && presets.active != mk) { prev_brush_preset = presets.active; }
@@ -3705,6 +3793,7 @@ namespace sd {
     }
 
     vein toggle_mixer_brush() -> void {
+        if (doc.pixel_art) { _toggle_perfect(); return; }
         if (mixer_active()) {
             tool = T_BRUSH;
             forge back_p = prev_brush_preset;
@@ -3732,14 +3821,14 @@ namespace sd {
     }
 
     vein zoom_in() -> void {
-        zoom = sys.clampf(zoom * 1.25, 0.08, 24.0);
+        zoom = sys.clampf(zoom * 1.25, 0.08, _zoom_limit());
         fitted = true;
         _vp_valid = false;
         oal.redraw();
     }
 
     vein zoom_out() -> void {
-        zoom = sys.clampf(zoom / 1.25, 0.08, 24.0);
+        zoom = sys.clampf(zoom / 1.25, 0.08, _zoom_limit());
         fitted = true;
         _vp_valid = false;
         oal.redraw();
@@ -3751,6 +3840,10 @@ namespace sd {
     }
 
     vein _tool_desc(tl: stone) -> obsidian {
+        if (_pixel_pen(tl)) {
+            if (doc.pixel_perfect && brush_size_i()==1) { return "Pixel Perfect · 1 px · sem suavização"; }
+            return "Pixel Art · "+sys.itos(brush_size_i())+" px · sem suavização";
+        }
         if (tl == T_BRUSH) { return presets.desc_of(presets.active); }
         if (tl == T_ERASER) { return "Apaga traços apenas na camada ativa."; }
         if (tl == T_MULTIHAND) { return "Espelha o que você desenha nos dois lados ao mesmo tempo."; }
@@ -4004,18 +4097,96 @@ namespace sd {
         }
     }
 
+    forge new_pixel = false;
+    forge new_perfect = true;
+    forge sprite_w = "32";
+    forge sprite_h = "32";
+    forge sprite_lock = false;
+    forge ratio_w = 1;
+    forge ratio_h = 1;
+    forge other_name = "Sprite";
+    forge other_bg = 1;
+    forge sprite_sizes: Array<stone> = [8,16,24,32,48,64,128,256,512];
+    forge _np_down_x = 0;
+    forge _np_down_y = 0;
+    forge _np_scroll = 0;
+    forge _np_drag = 0;
+    forge _np_axis = 0;
+    forge _np_finger = -1;
+
+    vein pixel_mode() -> bool { return doc.pixel_art; }
+    vein set_new_perfect(v: stone) -> void { new_perfect = v!=0; oal.refresh(); }
+    vein sprite_dim(txt: obsidian) -> stone {
+        if (sys.len(txt)<1 || sys.len(txt)>4) { return 0; }
+        forge i=0;
+        while (i<sys.len(txt)) {
+            if (sys.ch(txt,i)<48 || sys.ch(txt,i)>57) { return 0; }
+            i++;
+        }
+        forge v = sys.to_int(txt);
+        if (v>2048) { return 0; }
+        return v;
+    }
+    vein lock_sprite(v: stone) -> void {
+        if (v!=0 && (sprite_dim(sprite_w)==0 || sprite_dim(sprite_h)==0)) {
+            sprite_lock=false; oal.toast(sprite_action()); oal.refresh(); return;
+        }
+        sprite_lock = v!=0;
+        ratio_w = sys.maxi(1,sprite_dim(sprite_w));
+        ratio_h = sys.maxi(1,sprite_dim(sprite_h));
+        oal.refresh();
+    }
+    vein type_sprite_w(v: obsidian) -> void {
+        sprite_w=v;
+        if (sprite_lock && sprite_dim(v)>0) { sprite_h=sys.itos(sys.maxi(1,sys.roundi(sprite_dim(v)*1.0*ratio_h/ratio_w))); }
+        oal.refresh();
+    }
+    vein type_sprite_h(v: obsidian) -> void {
+        sprite_h=v;
+        if (sprite_lock && sprite_dim(v)>0) { sprite_w=sys.itos(sys.maxi(1,sys.roundi(sprite_dim(v)*1.0*ratio_w/ratio_h))); }
+        oal.refresh();
+    }
+    vein sprite_action() -> obsidian {
+        if (sprite_dim(sprite_w)==0 || sprite_dim(sprite_h)==0) { return tr("Use de 1 a 2048 px","Enter 1–2048 px","Usa de 1 a 2048 px","Saisissez 1 à 2048 px","1–2048 px eingeben","Inserisci 1–2048 px"); }
+        return tr("Criar sprite","Create sprite","Crear sprite","Créer un sprite","Sprite erstellen","Crea sprite")+" · "+sprite_w+" × "+sprite_h+" px";
+    }
+    vein _new_studio_mode(px: bool) -> void {
+        if (new_pixel==px) { return; }
+        new_pixel=px;
+        forge name=new_name; new_name=other_name; other_name=name;
+        forge b=new_bg; new_bg=other_bg; other_bg=b;
+    }
+    vein next_studio() -> void {
+        _new_studio_mode(!new_pixel);
+        oal.scroll=0; oal.refresh();
+    }
+
     // ── Grade visual de Nova Tela com a FORMA PROPORCIONAL REAL de cada folha ──
-    forge NP_NAMES: Array<obsidian> = ["9:16 Celular", "3:4 Retrato", "1:1 Quadrado", "4:5 Ilustração", "16:9 Paisagem", "Pixel Art", "A4 Impressão", "A5 Caderno", "Webtoon"];
-    forge NP_RATIOS: Array<obsidian> = ["9:16", "3:4", "1:1", "4:5", "16:9", "PX", "A4", "A5", "WEB"];
-    forge NP_W: Array<stone> = [1080, 1536, 1080, 1600, 1920, 256, 1240, 874, 800];
-    forge NP_H: Array<stone> = [1920, 2048, 1080, 2000, 1080, 256, 1754, 1240, 2048];
+    forge NP_NAMES: Array<obsidian> = ["9:16 Celular", "3:4 Retrato", "1:1 Quadrado", "4:5 Ilustração", "16:9 Paisagem", "Banner", "A4 Impressão", "A5 Caderno", "Webtoon"];
+    forge NP_RATIOS: Array<obsidian> = ["9:16", "3:4", "1:1", "4:5", "16:9", "3:1", "A4", "A5", "WEB"];
+    forge NP_W: Array<stone> = [1080, 1536, 1080, 1600, 1920, 1920, 1240, 874, 800];
+    forge NP_H: Array<stone> = [1920, 2048, 1080, 2000, 1080, 640, 1754, 1240, 2048];
     forge _np_w: stone = 300;
     forge _np_h: stone = 340;
 
-    vein paint_new_presets(x: stone, y: stone, w: stone, h: stone) -> void {
+    vein paint_new_presets(x: stone, top: stone, w: stone, total: stone) -> void {
+        forge y = top+oal.dp(54);
+        forge h = total-oal.dp(54);
         _np_w = w;
         _np_h = h;
         forge cv = oal.cv();
+        forge half = w/2;
+        forge th = oal.dp(44);
+        forge active = 0;
+        forge ca=_c_accent_fg(); forge cb=_c_ink();
+        if (new_pixel) { active=half; ca=_c_ink(); cb=_c_accent_fg(); }
+        active=sys.clampi(active-_np_drag/2,0,half);
+        raster.fill_round_rect(cv,x as crystal,top as crystal,w as crystal,th as crystal,oal.dp(12) as crystal,_c_card_hi());
+        raster.fill_round_rect(cv,(x+active+oal.dp(3)) as crystal,(top+oal.dp(3)) as crystal,(half-oal.dp(6)) as crystal,(th-oal.dp(6)) as crystal,oal.dp(10) as crystal,_c_accent());
+        forge font_size = oal.dp(13);
+        if (half<oal.dp(138)) { font_size=oal.dp(11); }
+        ttf.draw_centered(cv,oal.font_bold(),font_size,x,half,top+oal.dp(26),tr("Ilustração","Illustration","Ilustración","Illustration","Illustration","Illustrazione"),ca);
+        ttf.draw_centered(cv,oal.font_bold(),font_size,x+half,half,top+oal.dp(26),"Pixel Art",cb);
         forge cols = 3;
         if (w >= oal.dp(660)) { cols = 5; }
         forge rows = (9 + cols - 1) / cols;
@@ -4028,6 +4199,34 @@ namespace sd {
             forge r = i / cols;
             forge cx = x + c * (cw + gap);
             forge cy = y + r * (ch + gap);
+            if (new_pixel) {
+                forge sz=sprite_sizes[i];
+                forge chosen=sprite_dim(sprite_w)==sz && sprite_dim(sprite_h)==sz;
+                forge bg=_c_card_hi(); forge border=_c_card_bd();
+                if (chosen) { bg=_c_accent_bg(); border=_c_accent(); }
+                raster.fill_round_rect(cv,cx as crystal,cy as crystal,cw as crystal,ch as crystal,oal.dp(10) as crystal,bg);
+                raster.stroke_round_rect(cv,cx as crystal,cy as crystal,cw as crystal,ch as crystal,oal.dp(10) as crystal,1.6,border);
+                forge unit=sys.maxi(1,sys.mini(sys.mini(ch-oal.dp(36),cw-oal.dp(12))/10,oal.dp(8)));
+                forge ax=cx+cw/2-unit*5;
+                forge ay=cy+(ch-oal.dp(24))/2-unit*5;
+                forge gy=0;
+                while (gy<10) {
+                    forge gx=0;
+                    while (gx<10) {
+                        forge tile=15593975;
+                        if (((gx+gy)&1)==1) { tile=13423839; }
+                        forge u=sys.absi(2*gx-9); forge v=sys.absi(2*gy-9);
+                        if (u+v<=4+2*(i/3) || (i%3==1 && (u==v && u<=7)) || (i%3==2 && (u==1 || v==1))) { tile=_c_accent(); }
+                        if (u+v==2) { tile=_c_amber(); }
+                        canvas.fill_rect(cv,ax+gx*unit,ay+gy*unit,unit,unit,tile);
+                        gx++;
+                    }
+                    gy++;
+                }
+                ttf.draw_centered(cv,oal.font_bold(),oal.dp(12),cx,cw,cy+ch-oal.dp(12),sys.itos(sz)+"×"+sys.itos(sz),_c_ink());
+                i++;
+                continue;
+            }
             raster.fill_round_rect(cv, cx as crystal, cy as crystal, cw as crystal, ch as crystal, oal.dp(12) as crystal, _c_card_hi());
             raster.stroke_round_rect(cv, cx as crystal, cy as crystal, cw as crystal, ch as crystal, oal.dp(12) as crystal, 1.2, _c_card_bd());
 
@@ -4050,24 +4249,7 @@ namespace sd {
             forge sy = cy + oal.dp(8) + (box_h - sh) / 2;
             // sombra + papel branco na proporcao real!
             raster.fill_round_rect(cv, (sx + 2) as crystal, (sy + 3) as crystal, sw as crystal, sh as crystal, oal.dp(4) as crystal, _argb(55, 0));
-            if (i == 5) {
-                // Pixel Art: folha quadriculada!
-                raster.fill_round_rect(cv, sx as crystal, sy as crystal, sw as crystal, sh as crystal, oal.dp(4) as crystal, 15593975);
-                forge gs = sys.maxi(sw / 4, 4);
-                forge gy2 = 0;
-                while (gy2 < sh) {
-                    forge gx2 = 0;
-                    while (gx2 < sw) {
-                        if ((((gx2 / gs) + (gy2 / gs)) & 1) == 1) {
-                            canvas.fill_rect(cv, sx + gx2, sy + gy2, sys.mini(gs, sw - gx2), sys.mini(gs, sh - gy2), 13423839);
-                        }
-                        gx2 = gx2 + gs;
-                    }
-                    gy2 = gy2 + gs;
-                }
-            } else {
-                raster.fill_round_rect(cv, sx as crystal, sy as crystal, sw as crystal, sh as crystal, oal.dp(4) as crystal, 16777215);
-            }
+            raster.fill_round_rect(cv, sx as crystal, sy as crystal, sw as crystal, sh as crystal, oal.dp(4) as crystal, 16777215);
             raster.stroke_round_rect(cv, sx as crystal, sy as crystal, sw as crystal, sh as crystal, oal.dp(4) as crystal, 1.4, _c_accent());
             if (sw >= oal.dp(24)) {
                 ttf.draw_centered(cv, oal.font_bold(), oal.dp(9), sx, sw, sy + sh / 2 + oal.dp(3), NP_RATIOS[i], _c_accent());
@@ -4083,23 +4265,47 @@ namespace sd {
     }
 
     vein touch_new_presets(kind: stone, finger: stone, tx: stone, ty: stone) -> void {
-        // Navega apenas no soltar (kind == 2): evita trocar de tela com _f_node ainda preso na OAL!
-        if (kind != 2 || tx < 0 || ty < 0) { return; }
-        forge cols = 3;
-        if (_np_w >= oal.dp(660)) { cols = 5; }
-        forge rows = (9 + cols - 1) / cols;
-        forge gap = oal.dp(8);
-        forge cw = (_np_w - gap * (cols - 1)) / cols;
-        forge ch = (_np_h - gap * (rows - 1)) / rows;
-        if (cw <= 0 || ch <= 0) { return; }
-        forge c = tx / (cw + gap);
-        forge r = ty / (ch + gap);
-        if (c >= 0 && c < cols && r >= 0 && r < rows) {
-            forge idx = r * cols + c;
-            if (idx >= 0 && idx < 9) {
-                new_preset(NP_W[idx], NP_H[idx]);
-            }
+        if (kind==0) {
+            _np_finger=finger; _np_down_x=tx; _np_down_y=ty-oal.scroll;
+            _np_scroll=oal.scroll; _np_drag=0; _np_axis=0;
+            return;
         }
+        if (_np_finger!=finger) { return; }
+        forge dx=tx-_np_down_x; forge dy=ty-oal.scroll-_np_down_y;
+        if (_np_axis==0 && sys.maxi(sys.absi(dx),sys.absi(dy))>oal.dp(8)) {
+            _np_axis=2; if (sys.absi(dx)>sys.absi(dy)) { _np_axis=1; }
+        }
+        if (kind==1) {
+            if (_np_axis==1) { _np_drag=dx; }
+            if (_np_axis==2) { oal.scroll=_np_scroll-dy; oal._clamp_scroll(); }
+            oal.redraw(); return;
+        }
+        _np_finger=-1; _np_drag=0; oal.redraw();
+        if (tx<0 && ty<0) { return; }
+        if (_np_axis!=0) {
+            if (_np_axis==1 && sys.absi(dx)>=oal.dp(36) && (dx<0)!=new_pixel) { next_studio(); }
+            return;
+        }
+        if (tx<0 || ty<0 || tx>=_np_w) { return; }
+        if (ty<oal.dp(44)) {
+            if ((tx>=_np_w/2)!=new_pixel) { next_studio(); }
+            return;
+        }
+        forge yy=ty-oal.dp(54);
+        if (yy<0 || yy>=_np_h) { return; }
+        forge cols=3; if (_np_w>=oal.dp(660)) { cols=5; }
+        forge rows=(9+cols-1)/cols;
+        forge gap=oal.dp(8);
+        forge cw=(_np_w-gap*(cols-1))/cols;
+        forge ch=(_np_h-gap*(rows-1))/rows;
+        if (cw<=0 || ch<=0 || tx%(cw+gap)>=cw || yy%(ch+gap)>=ch) { return; }
+        forge idx=(yy/(ch+gap))*cols+tx/(cw+gap);
+        if (idx>=9) { return; }
+        if (new_pixel) {
+            sprite_w=sys.itos(sprite_sizes[idx]); sprite_h=sprite_w;
+            ratio_w=1; ratio_h=1; oal.refresh();
+        } else if (is_desktop()) { new_w=NP_W[idx]; new_h=NP_H[idx]; oal.refresh(); }
+        else { new_preset(NP_W[idx],NP_H[idx]); }
     }
 
     vein toggle_theme() -> void {
@@ -4193,6 +4399,8 @@ namespace sd {
     }
 
     vein init() -> void {
+        history.budget=512*1024*1024;
+        if (oal.mobile_ui) { history.budget=144*1024*1024; }
         if (ready) { return; }
         ready = true;
         if (oal.mobile_ui) {
@@ -4205,6 +4413,7 @@ namespace sd {
         stylus.palm_reject = palm_reject;
         _setup_dirs();
         _prefs_load();
+        if (is_desktop()) { oal.screen_modal(S_NOVO, 876, lbl_new_canvas()); }
         if (!oal.mobile_ui) {
             automatic_updates=!sys.eq(sys.trim(sys.read_text(prefs_dir+"/update-enabled.txt")),"0");
             if (automatic_updates) { _begin_check(false); }
@@ -4224,6 +4433,8 @@ namespace sd {
             if (sys.eq(auto, "lang_en")) { lang = 1; }
             else if (sys.eq(auto, "lang_es")) { lang = 2; }
             else if (sys.eq(auto, "lang_fr")) { lang = 3; }
+            else if (sys.eq(auto,"pixel-new")) { _new_studio_mode(true); oal.go(S_NOVO); }
+            else if (sys.eq(auto,"pixel")) { _new_studio_mode(true); create_custom_doc(); }
             else if (sys.eq(auto, "config")) { open_settings(); }
             else if (sys.eq(auto, "changelogs")) { set_cfg_tab(1); }
             else if (sys.eq(auto,"theme")) { set_cfg_tab(4); }
@@ -4254,9 +4465,6 @@ namespace sd {
             } else if (sys.eq(auto, "demo_tl_export")) {
                 _dev_create_tl_demo();
                 export_timelapse();
-                _start_replay_mode();
-                _replay_seek_to(0.72);
-                replay_paused = true;
             } else if (sys.eq(auto, "demo_fx")) {
                 _dev_create_tl_demo();
                 fx_tab = 0;
@@ -4546,6 +4754,40 @@ namespace sd {
     forge _dh_w: stone = 1200;
     forge _dh_h: stone = 800;
 
+    // A grade usa as mesmas medidas para desenhar, paginar e testar cliques.
+    forge gallery_page=0;
+    forge gallery_pages=1;
+    vein _page_by(delta: stone) -> void {
+        gallery_page=sys.clampi(gallery_page+delta,0,gallery_pages-1);
+        oal.redraw();
+    }
+    vein _home_columns(w: stone) -> stone {
+        if (w<oal.dp(370)) { return 1; }
+        if (w<oal.dp(560)) { return 2; }
+        if (w<oal.dp(740)) { return 3; }
+        return 4;
+    }
+    vein _home_capacity(cols: stone,available: stone) -> stone {
+        forge rows=sys.maxi(0,(available+oal.dp(16))/(oal.dp(224)+oal.dp(16)));
+        return rows*cols;
+    }
+    vein _home_img_width(w: stone) -> stone {
+        return sys.maxi(oal.dp(80),sys.mini(w-oal.dp(382),sys.mini(w/3+oal.dp(30),oal.dp(300))));
+    }
+    vein _home_menu_end(w: stone) -> stone {
+        return w-oal.dp(10)-5*oal.dp(34)-4*oal.dp(4)-oal.dp(10);
+    }
+    vein _support_top(y: stone) -> stone { return y+oal.dp(52)+oal.dp(224)+oal.dp(18); }
+    vein _support_short(h: stone) -> bool { return h<oal.dp(580); }
+    vein _support_button_y(y: stone,h: stone) -> stone {
+        if (_support_short(h)) { return y+oal.dp(48); }
+        return y+oal.dp(74);
+    }
+    vein _support_button_h(h: stone) -> stone {
+        if (_support_short(h)) { return oal.dp(56); }
+        return oal.dp(102);
+    }
+
     vein _dh_in(mx: stone, my: stone, x: stone, y: stone, w: stone, h: stone) -> bool {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
@@ -4588,6 +4830,7 @@ namespace sd {
         forge mi = 0;
         while (mi < 7) {
             forge mw = ttf.width(oal.font(), oal.dp(12), m_lbls[mi]) + oal.dp(18);
+            if (mx0+mw>rx+_home_menu_end(rw)) { break; }
             forge hov = _dh_in(mx, my, mx0 - rx, oal.dp(6), mw, tbh - oal.dp(12));
             if (hov) {
                 raster.fill_round_rect(cv, mx0 as crystal, (ry + oal.dp(7)) as crystal, mw as crystal, (tbh - oal.dp(14)) as crystal, oal.dp(7) as crystal, bg_hi);
@@ -4723,7 +4966,7 @@ namespace sd {
             // Seletor de versoes (pilulas clicaveis) + botoes externos a direita
             forge py_tab = cy + oal.dp(54);
             forge ph_tab = oal.dp(32);
-            forge vers: Array<obsidian> = ["v0.4.2.3", "v0.4.2", "v0.4.1", "v0.4.0", "v0.3.4", "v0.3.0", "v0.2.0"];
+            forge vers: Array<obsidian> = ["v"+APP_VERSION, "v0.4.2", "v0.4.1", "v0.4.0", "v0.3.4", "v0.3.0", "v0.2.0"];
             forge px_tab = cx;
             forge vi = 0;
             while (vi < 7) {
@@ -4781,18 +5024,18 @@ namespace sd {
             _draw_roadmap_card(cv, cx, rm_y, cw, rm_h);
 
             // Card Apoie abaixo da Jornada de Marcos (com icones e links clicaveis!)
-            forge sp_y = rm_y + rm_h + oal.dp(18);
-            forge sp_h = oal.dp(208);
+            forge sp_y = _support_top(cy);
+            forge sp_h = sys.mini(oal.dp(208),sys.maxi(oal.dp(116),ry+rh-sp_y-oal.dp(12)));
             raster.fill_round_rect(cv, cx as crystal, sp_y as crystal, cw as crystal, sp_h as crystal, oal.dp(16) as crystal, bg_card);
             raster.stroke_round_rect(cv, cx as crystal, sp_y as crystal, cw as crystal, sp_h as crystal, oal.dp(16) as crystal, 1.2, bd);
 
             ttf.draw(cv, oal.font_bold(), oal.dp(16), cx + oal.dp(22), sp_y + oal.dp(30), lbl_support_title(), ink);
-            ttf.draw(cv, oal.font(), oal.dp(12), cx + oal.dp(22), sp_y + oal.dp(52), ttf.ellipsize(oal.font(), oal.dp(12), lbl_support_desc(), cw - oal.dp(44)), mut);
+            if (!_support_short(rh)) { ttf.draw(cv, oal.font(), oal.dp(12), cx + oal.dp(22), sp_y + oal.dp(52), ttf.ellipsize(oal.font(), oal.dp(12), lbl_support_desc(), cw - oal.dp(44)), mut); }
 
             forge s_gap = oal.dp(14);
             forge s_w = (cw - oal.dp(44) - s_gap * 2) / 3;
-            forge s_h = oal.dp(102);
-            forge s_y = sp_y + oal.dp(74);
+            forge s_h = _support_button_h(rh);
+            forge s_y = _support_button_y(sp_y,rh);
             forge s_names: Array<obsidian> = ["LivePix", "Ko-fi", "Patreon"];
             forge s_urls: Array<obsidian> = ["livepix.gg/samnws", "ko-fi.com/samwns", "patreon.com/cw/Samwns"];
             forge s_desc: Array<obsidian> = [tr("Apoio rápido via Pix", "Quick support via Pix", "Apoyo rápido Pix", "Soutien Pix", "Pix Unterstützung", "Supporto Pix"), tr("Pague um café ao dev", "Buy the dev a coffee", "Invita un café", "Offrir un café", "Spendiere einen Kaffee", "Offri un caffè"), tr("Apoio mensal contínuo", "Monthly membership", "Apoyo mensual", "Soutien mensuel", "Monatliche Unterstützung", "Supporto mensile")];
@@ -4810,8 +5053,10 @@ namespace sd {
                 raster.fill_circle(cv, (sx + oal.dp(26)) as crystal, (s_y + oal.dp(28)) as crystal, oal.dp(13) as crystal, s_cols[si]);
                 _draw_ic(cv, "star", sx + oal.dp(13), s_y + oal.dp(15), oal.dp(26), oal.dp(26), oal.dp(14), 1185055);
                 ttf.draw(cv, oal.font_bold(), oal.dp(14), sx + oal.dp(48), s_y + oal.dp(33), s_names[si], ink);
-                ttf.draw(cv, oal.font(), oal.dp(11), sx + oal.dp(16), s_y + oal.dp(62), s_desc[si], mut);
-                ttf.draw(cv, oal.font_bold(), oal.dp(11), sx + oal.dp(16), s_y + oal.dp(84), s_urls[si] + " ↗", s_cols[si]);
+                if (!_support_short(rh)) {
+                    ttf.draw(cv,oal.font(),oal.dp(11),sx+oal.dp(16),s_y+oal.dp(62),ttf.ellipsize(oal.font(),oal.dp(11),s_desc[si],s_w-oal.dp(32)),mut);
+                ttf.draw(cv, oal.font_bold(), oal.dp(11), sx + oal.dp(16), s_y + oal.dp(84), ttf.ellipsize(oal.font_bold(),oal.dp(11),s_urls[si]+" ↗",s_w-oal.dp(32)), s_cols[si]);
+                }
                 si++;
             }
             return;
@@ -4827,10 +5072,11 @@ namespace sd {
             raster.stroke_round_rect(cv, cx as crystal, hy as crystal, cw as crystal, hh as crystal, oal.dp(14) as crystal, 1.2, bd);
 
             // Lado esquerdo do Hero: miniatura ao vivo do doc aberto, obra mais recente, ou emblema limpo
-            forge img_w = sys.mini(cw / 3 + oal.dp(30), oal.dp(300));
+            forge img_w = _home_img_width(cw);
             forge ix = cx + oal.dp(12);
             forge iy = hy + oal.dp(12);
             forge ih = hh - oal.dp(24);
+            if (cw<oal.dp(462)) { ih=ih-oal.dp(48); }
             raster.fill_round_rect(cv, ix as crystal, iy as crystal, img_w as crystal, ih as crystal, oal.dp(10) as crystal, bg_main);
             if (has_doc()) {
                 forge comp_h = doc.render();
@@ -4882,10 +5128,10 @@ namespace sd {
             forge h_desc = tr("Pincéis físicos Kubelka-Munk, cursor ao vivo e Timelapse real quadro-a-quadro com exportação MP4.", "Kubelka-Munk pigment brushes, live brush cursor, and real frame-by-frame Timelapse with MP4 export.", "Pinceles físicos Kubelka-Munk, cursor en vivo y Timelapse real cuadro a cuadro con exportación MP4.", "Pinceaux physiques Kubelka-Munk, curseur en direct et Timelapse réel image par image (MP4).", "Kubelka-Munk-Pigmentpinsel, Live-Pinselcursor und echtes Einzelbild-Timelapse mit MP4-Export.", "Pennelli fisici Kubelka-Munk, cursore dal vivo e Timelapse reale fotogramma per fotogramma (MP4).");
             if (has_doc()) {
                 h_title = lbl_continue() + ": " + proj_name;
-                h_desc = sys.itos(doc.width) + " × " + sys.itos(doc.height) + " px · " + sys.itos(doc.count()) + tr(" camadas · Pronto para continuar ou assistir Timelapse.", " layers · Ready to continue or watch Timelapse.", " capas · Listo para continuar o ver Timelapse.", " calques · Prêt à continuer ou lire le Timelapse.", " Ebenen · Bereit zum Weiterzeichnen oder Timelapse.", " livelli · Pronto per continuare o guardare il Timelapse.");
+                h_desc = sys.itos(doc.width) + " × " + sys.itos(doc.height) + " px · " + layer_total(doc.count()) + tr(" · Continue a desenhar ou assista ao timelapse.", " · Ready to continue or watch Timelapse.", " · Listo para continuar o ver Timelapse.", " · Prêt à continuer ou lire le Timelapse.", " · Bereit zum Weiterzeichnen oder Timelapse.", " · Pronto per continuare o guardare il Timelapse.");
             } else if (obras_count() > 0) {
                 h_title = tr("Mais recente: ", "Most recent: ", "Más reciente: ", "Plus récent : ", "Zuletzt: ", "Più recente: ") + G_nome[0];
-                h_desc = sys.itos(G_w[0]) + " × " + sys.itos(G_h[0]) + " px · " + sys.itos(G_layers[0]) + tr(" camadas · Clique em Continuar para retomar esta obra.", " layers · Click Continue to resume this artwork.", " capas · Haz clic en Continuar para retomar esta obra.", " calques · Cliquez sur Continuer pour reprendre.", " Ebenen · Klicke auf Fortsetzen zum Weiterzeichnen.", " livelli · Clicca Continua per riprendere quest'opera.");
+                h_desc = sys.itos(G_w[0]) + " × " + sys.itos(G_h[0]) + " px · " + layer_total(G_layers[0]) + tr(" · Clique em Continuar para retomar esta obra.", " · Click Continue to resume this artwork.", " · Haz clic en Continuar para retomar esta obra.", " · Cliquez sur Continuer pour reprendre.", " · Klicke auf Fortsetzen zum Weiterzeichnen.", " · Clicca Continua per riprendere quest'opera.");
             }
             ttf.draw(cv, oal.font_bold(), oal.dp(18), tx, hy + oal.dp(42), ttf.ellipsize(oal.font_bold(), oal.dp(18), h_title, tw_avail), ink);
             ttf.draw(cv, oal.font(), oal.dp(12), tx, hy + oal.dp(68), ttf.ellipsize(oal.font(), oal.dp(12), h_desc, tw_avail), mut);
@@ -4896,6 +5142,7 @@ namespace sd {
             // - Se estiver vazio (0 obras): APENAS [+ Nova Tela] e [Abrir Arquivo] (SEM Continuar!)
             forge hby = hy + hh - oal.dp(50);
             forge hbh = oal.dp(36);
+            if (cw<oal.dp(462)) { tx=cx+oal.dp(12); }
             if (can_continue()) {
                 forge hb1w = oal.dp(156);
                 forge hb2w = oal.dp(148);
@@ -4942,10 +5189,29 @@ namespace sd {
         forge sec_lbl = tr("Recentes", "Recent", "Recientes", "Récents", "Zuletzt", "Recenti");
         if (desk_home_nav == 1) { sec_lbl = lbl_gallery() + " · " + sys.itos(obras_count()); }
         ttf.draw(cv, oal.font_bold(), oal.dp(15), cx, grid_top + oal.dp(14), sec_lbl, ink);
-        ttf.draw(cv, oal.font(), oal.dp(11), cx + oal.dp(180), grid_top + oal.dp(14), ttf.ellipsize(oal.font(), oal.dp(11), tr("Clique no desenho para editar ou em ▶ para assistir / exportar Timelapse real", "Click a drawing to edit or ▶ to watch / export real Timelapse", "Haz clic para editar o en ▶ para ver / exportar Timelapse real", "Cliquez pour éditer ou ▶ pour voir / exporter le Timelapse réel", "Klicke zum Bearbeiten oder ▶ für echtes Timelapse / Export", "Clicca per modificare o ▶ per guardare / esportare Timelapse reale"), cw - oal.dp(186)), mut);
-
-        forge gy = grid_top + oal.dp(28);
-        forge n = obras_count();
+        forge gy=grid_top+oal.dp(28);
+        forge n=obras_count();
+        forge cols=_home_columns(cw);
+        forge cap=_home_capacity(cols,ry+rh-gy-oal.dp(8));
+        gallery_pages=1;
+        if (cap>0) { gallery_pages=sys.maxi(1,(n+cap-1)/cap); }
+        gallery_page=sys.clampi(gallery_page,0,gallery_pages-1);
+        if (gallery_pages>1) {
+            forge buttons=cx+cw-oal.dp(148);
+            forge k=0;
+            while (k<2) {
+                forge xx=buttons+k*oal.dp(112);
+                forge fg_btn=acc;
+                if ((k==0 && gallery_page==0) || (k==1 && gallery_page==gallery_pages-1)) { fg_btn=mut; }
+                raster.fill_round_rect(cv,xx as crystal,(grid_top-oal.dp(5)) as crystal,oal.dp(36) as crystal,oal.dp(26) as crystal,oal.dp(8) as crystal,bg_hi);
+                forge arrow="<"; if (k==1) { arrow=">"; }
+                ttf.draw_centered(cv,oal.font_bold(),oal.dp(15),xx,oal.dp(36),grid_top+oal.dp(13),arrow,fg_btn);
+                k++;
+            }
+            ttf.draw_centered(cv,oal.font_bold(),oal.dp(12),buttons+oal.dp(36),oal.dp(76),grid_top+oal.dp(13),sys.itos(gallery_page+1)+" / "+sys.itos(gallery_pages),ink);
+        } else if (n>0 && cap==0) {
+            ttf.draw(cv,oal.font_bold(),oal.dp(12),cx+cw-oal.dp(154),grid_top+oal.dp(14),lbl_gallery()+" >",acc);
+        }
         if (n == 0) {
             forge eh = oal.dp(140);
             raster.fill_round_rect(cv, cx as crystal, gy as crystal, cw as crystal, eh as crystal, oal.dp(14) as crystal, bg_card);
@@ -4954,18 +5220,16 @@ namespace sd {
             return;
         }
 
-        forge cols = 4;
-        if (cw < oal.dp(740)) { cols = 3; }
         forge gap = oal.dp(16);
         forge card_w = (cw - gap * (cols - 1)) / cols;
         forge card_h = oal.dp(224);
-        forge i = 0;
-        while (i < n) {
-            forge c = i % cols;
-            forge r = i / cols;
+        forge start=gallery_page*cap;
+        forge i=start;
+        while (i < sys.mini(n,start+cap)) {
+            forge c = (i-start) % cols;
+            forge r = (i-start) / cols;
             forge kx = cx + c * (card_w + gap);
             forge ky = gy + r * (card_h + gap);
-            if (ky + card_h > ry + rh - oal.dp(8)) { break; }
             forge hov_c = _dh_in(mx, my, kx - rx, ky - ry, card_w, card_h);
             forge cbd = bd;
             if (hov_c) { cbd = acc; }
@@ -4988,7 +5252,7 @@ namespace sd {
             // Titulo e metadados
             forge info_y = py0 + prev_h + oal.dp(18);
             ttf.draw(cv, oal.font_bold(), oal.dp(12), px0 + oal.dp(2), info_y, ttf.ellipsize(oal.font_bold(), oal.dp(12), G_nome[i], pw0 - oal.dp(4)), ink);
-            forge sub = sys.itos(G_w[i]) + "×" + sys.itos(G_h[i]) + " · " + sys.itos(G_layers[i]) + tr(" cam.", " lay.", " cap.", " calq.", " Eb.", " liv.");
+            forge sub = obras_badge(i)+" "+sys.itos(G_w[i]) + "×" + sys.itos(G_h[i]) + " · " + sys.itos(G_layers[i]) + tr(" cam.", " lay.", " cap.", " calq.", " Eb.", " liv.");
             ttf.draw(cv, oal.font(), oal.dp(10), px0 + oal.dp(2), info_y + oal.dp(15), sub, mut);
 
             // Acoes diretas no rodape do card: [Editar] [▶ Play] [⋯]
@@ -5022,12 +5286,13 @@ namespace sd {
         // No clique (kind == 0): apenas arrasta janela frameless se tocar espaco vazio da barra superior
         if (kind == 0) {
             if (ty < tbh && oal.window_frameless()) {
-                forge wbw0 = oal.dp(34);
-                forge wx_thm0 = rw - oal.dp(10) - wbw0 * 5 - oal.dp(22);
+                forge wx_thm0 = _home_menu_end(rw);
                 forge mx_end = oal.dp(156);
                 forge mi0 = 0;
                 while (mi0 < 7) {
-                    mx_end = mx_end + ttf.width(oal.font(), oal.dp(12), m_lbls_top[mi0]) + oal.dp(22);
+                    forge width0=ttf.width(oal.font(),oal.dp(12),m_lbls_top[mi0])+oal.dp(18);
+                    if (mx_end+width0>wx_thm0) { break; }
+                    mx_end=mx_end+width0+oal.dp(4);
                     mi0++;
                 }
                 if (tx < oal.dp(150) || (tx > mx_end && tx < wx_thm0)) {
@@ -5057,13 +5322,14 @@ namespace sd {
             forge mi = 0;
             while (mi < 7) {
                 forge mw = ttf.width(oal.font(), oal.dp(12), m_lbls_top[mi]) + oal.dp(18);
+                if (mx0+mw>_home_menu_end(rw)) { break; }
                 if (tx >= mx0 && tx < mx0 + mw) {
-                    if (mi == 0) { desk_home_nav = 0; oal.redraw(); }
+                    if (mi == 0) { gallery_page=0; desk_home_nav = 0; oal.redraw(); }
                     else if (mi == 1) { oal.go(S_NOVO); }
-                    else if (mi == 2) { desk_home_nav = 1; oal.redraw(); }
+                    else if (mi == 2) { gallery_page=0; desk_home_nav = 1; oal.redraw(); }
                     else if (mi == 3) { open_file_dialog(); }
-                    else if (mi == 4) { desk_home_nav = 3; oal.redraw(); }
-                    else if (mi == 5) { desk_home_nav = 2; oal.redraw(); }
+                    else if (mi == 4) { gallery_page=0; desk_home_nav = 3; oal.redraw(); }
+                    else if (mi == 5) { gallery_page=0; desk_home_nav = 2; oal.redraw(); }
                     else { open_home_tutorial(); }
                     return;
                 }
@@ -5082,10 +5348,10 @@ namespace sd {
             while (ni < 5) {
                 forge iy = ny + ni * (nh + oal.dp(4));
                 if (ty >= iy && ty <= iy + nh) {
-                    if (ni == 0) { desk_home_nav = 0; oal.redraw(); }
-                    else if (ni == 1) { desk_home_nav = 1; oal.redraw(); }
-                    else if (ni == 2) { desk_home_nav = 2; oal.redraw(); }
-                    else if (ni == 3) { desk_home_nav = 3; oal.redraw(); }
+                    if (ni == 0) { gallery_page=0; desk_home_nav = 0; oal.redraw(); }
+                    else if (ni == 1) { gallery_page=0; desk_home_nav = 1; oal.redraw(); }
+                    else if (ni == 2) { gallery_page=0; desk_home_nav = 2; oal.redraw(); }
+                    else if (ni == 3) { gallery_page=0; desk_home_nav = 3; oal.redraw(); }
                     else { open_settings(); }
                     return;
                 }
@@ -5131,6 +5397,7 @@ namespace sd {
                 forge b_spl_x = cx + cw - b_spl_w;
                 forge b_rel_x = b_spl_x - b_rel_w - oal.dp(8);
                 forge b_sit_x = b_rel_x - b_sit_w - oal.dp(8);
+                if (b_sit_x<=px_tab+oal.dp(8)) { return; }
                 if (tx >= b_spl_x && tx <= b_spl_x + b_spl_w) { replay_splash(); return; }
                 if (tx >= b_rel_x && tx <= b_rel_x + b_rel_w) { open_releases(); return; }
                 if (tx >= b_sit_x && tx <= b_sit_x + b_sit_w) { open_website(); return; }
@@ -5139,11 +5406,9 @@ namespace sd {
         }
 
         if (desk_home_nav == 3) {
-            forge rm_y = cy + oal.dp(52);
-            forge rm_h = oal.dp(224);
-            forge sp_y = rm_y + rm_h + oal.dp(18);
-            forge s_y = sp_y + oal.dp(74);
-            forge s_h = oal.dp(102);
+            forge sp_y = _support_top(cy);
+            forge s_y = _support_button_y(sp_y,rh);
+            forge s_h = _support_button_h(rh);
             if (ty >= s_y && ty <= s_y + s_h) {
                 forge s_gap = oal.dp(14);
                 forge s_w = (cw - oal.dp(44) - s_gap * 2) / 3;
@@ -5166,8 +5431,9 @@ namespace sd {
             forge hy = cy + oal.dp(26);
             forge hh = oal.dp(174);
             if (ty >= hy && ty <= hy + hh && tx >= cx && tx <= cx + cw) {
-                forge img_w = sys.mini(cw / 3 + oal.dp(30), oal.dp(300));
+                forge img_w = _home_img_width(cw);
                 forge tx0 = cx + oal.dp(12) + img_w + oal.dp(24);
+                if (cw<oal.dp(462)) { tx0=cx+oal.dp(12); }
                 forge hby = hy + hh - oal.dp(50);
                 forge hbh = oal.dp(36);
                 if (can_continue()) {
@@ -5179,7 +5445,7 @@ namespace sd {
                     if (ty >= hby - oal.dp(4) && ty <= hby + hbh + oal.dp(4)) {
                         if (tx >= tx0 && tx <= tx0 + hb1w) { resume_latest(); return; }
                         if (tx >= hb2x && tx <= hb2x + hb2w) { play_latest(); return; }
-                        if (tx >= hb3x && tx <= hb3x + hb3w) { oal.go(S_NOVO); return; }
+                        if (hb3x+hb3w<=cx+cw-oal.dp(10) && tx >= hb3x && tx <= hb3x + hb3w) { oal.go(S_NOVO); return; }
                     }
                     resume_latest();
                     return;
@@ -5198,17 +5464,27 @@ namespace sd {
             grid_top = hy + hh + oal.dp(26);
         }
 
-        forge gy = grid_top + oal.dp(28);
-        forge n = obras_count();
-        forge cols = 4;
-        if (cw < oal.dp(740)) { cols = 3; }
+        forge gy=grid_top+oal.dp(28);
+        forge n=obras_count();
+        forge cols=_home_columns(cw);
+        forge cap=_home_capacity(cols,rh-gy-oal.dp(8));
+        if (ty>=grid_top-oal.dp(5) && ty<=grid_top+oal.dp(21)) {
+            if (cap==0 && n>0 && tx>=cx+cw-oal.dp(154) && tx<=cx+cw) { desk_home_nav=1; oal.redraw(); return; }
+            if (gallery_pages>1) {
+                forge left=cx+cw-oal.dp(148);
+                if (tx>=left && tx<=left+oal.dp(36)) { _page_by(-1); }
+                if (tx>=left+oal.dp(112) && tx<=cx+cw) { _page_by(1); }
+            }
+            return;
+        }
         forge gap = oal.dp(16);
         forge card_w = (cw - gap * (cols - 1)) / cols;
         forge card_h = oal.dp(224);
-        forge i = 0;
-        while (i < n) {
-            forge c = i % cols;
-            forge r = i / cols;
+        forge start=gallery_page*cap;
+        forge i=start;
+        while (i < sys.mini(n,start+cap)) {
+            forge c = (i-start) % cols;
+            forge r = (i-start) / cols;
             forge kx = cx + c * (card_w + gap);
             forge ky = gy + r * (card_h + gap);
             if (tx >= kx && tx <= kx + card_w && ty >= ky && ty <= ky + card_h) {
@@ -5252,6 +5528,7 @@ namespace sd {
     }
 
     vein on_back() -> void {
+        if (job_active) { cancel_export(); return; }
         if (blend_open) { _blend_end(false); return; }
         if (oal.screen==S_EDITOR) { finish_field(false); return; }
         if (oal.screen == S_CATEGORY && editing_theme) {
@@ -5300,6 +5577,7 @@ namespace sd {
         G_thumb = [];
         G_w = [];
         G_h = [];
+        G_pixel = [];
         G_layers = [];
         forge idx_path = data_dir + "/projects.json";
         forge txt = sys.read_text(idx_path);
@@ -5319,6 +5597,7 @@ namespace sd {
                 ofs_array_push(G_thumb, json.get_str(it, "thumb", ""));
                 ofs_array_push(G_w, json.get_num(it, "w", 1080.0) as stone);
                 ofs_array_push(G_h, json.get_num(it, "h", 1080.0) as stone);
+                ofs_array_push(G_pixel,json.get_bool(it,"pixel_art",false) as stone);
                 ofs_array_push(G_layers, json.get_num(it, "layers", 2.0) as stone);
             }
             i++;
@@ -5333,7 +5612,7 @@ namespace sd {
             if (i > 0) { s = s + ","; }
             s = s + "\n    {\"id\": " + json.str(G_id[i]) + ", \"name\": " + json.str(G_nome[i]);
             s = s + ", \"path\": " + json.str(G_path[i]) + ", \"thumb\": " + json.str(G_thumb[i]);
-            s = s + ", \"w\": " + G_w[i] + ", \"h\": " + G_h[i] + ", \"layers\": " + G_layers[i] + "}";
+            s = s + ", \"w\": " + G_w[i] + ", \"h\": " + G_h[i] + ", \"layers\": " + G_layers[i] + ", \"pixel_art\": "+json.bool_s(G_pixel[i]!=0)+"}";
             i++;
         }
         s = s + "\n  ]\n}\n";
@@ -5412,18 +5691,25 @@ namespace sd {
         return out;
     }
 
-    vein _register_current(path: obsidian, thumb: obsidian) -> void {
-        forge found = -1;
-        forge i = 0;
-        while (i < ofs_array_len(G_path)) {
-            if (sys.eq(G_path[i], path)) { found = i; }
+    vein _gallery_index(path: obsidian) -> stone {
+        forge i=0;
+        while (i<ofs_array_len(G_path)) {
+            if (sys.eq(G_path[i],path)) { return i; }
             i++;
         }
+        return -1;
+    }
+
+    vein _register_current(path: obsidian, thumb: obsidian) -> void {
+        gallery_page=0;
+        forge found=_gallery_index(path);
         if (found >= 0) {
+            G_id[found] = cur_id;
             G_nome[found] = proj_name;
             G_thumb[found] = thumb;
             G_w[found] = doc.width;
             G_h[found] = doc.height;
+            G_pixel[found]=doc.pixel_art as stone;
             G_layers[found] = doc.count();
             // promove a obra recem-editada/salva para o topo (indice 0 = mais recente!)
             forge m = found;
@@ -5434,6 +5720,7 @@ namespace sd {
                 forge tth0 = G_thumb[m]; G_thumb[m] = G_thumb[m - 1]; G_thumb[m - 1] = tth0;
                 forge tw0 = G_w[m]; G_w[m] = G_w[m - 1]; G_w[m - 1] = tw0;
                 forge th0 = G_h[m]; G_h[m] = G_h[m - 1]; G_h[m - 1] = th0;
+                forge tpm=G_pixel[m]; G_pixel[m]=G_pixel[m-1]; G_pixel[m-1]=tpm;
                 forge tly0 = G_layers[m]; G_layers[m] = G_layers[m - 1]; G_layers[m - 1] = tly0;
                 m--;
             }
@@ -5445,6 +5732,7 @@ namespace sd {
             ofs_array_push(G_thumb, thumb);
             ofs_array_push(G_w, doc.width);
             ofs_array_push(G_h, doc.height);
+            ofs_array_push(G_pixel,doc.pixel_art as stone);
             ofs_array_push(G_layers, doc.count());
             forge k = ofs_array_len(G_id) - 1;
             while (k > 0) {
@@ -5454,6 +5742,7 @@ namespace sd {
                 forge tth = G_thumb[k]; G_thumb[k] = G_thumb[k - 1]; G_thumb[k - 1] = tth;
                 forge tw2 = G_w[k]; G_w[k] = G_w[k - 1]; G_w[k - 1] = tw2;
                 forge th2 = G_h[k]; G_h[k] = G_h[k - 1]; G_h[k - 1] = th2;
+                forge tpk=G_pixel[k]; G_pixel[k]=G_pixel[k-1]; G_pixel[k-1]=tpk;
                 forge tly = G_layers[k]; G_layers[k] = G_layers[k - 1]; G_layers[k - 1] = tly;
                 k--;
             }
@@ -5465,26 +5754,30 @@ namespace sd {
     vein obras_count() -> stone { return ofs_array_len(G_id); }
     vein obras_nome(i: stone) -> obsidian { return G_nome[i]; }
     vein obras_sub(i: stone) -> obsidian {
-        return sys.itos(G_w[i]) + "×" + sys.itos(G_h[i]) + " · " + sys.itos(G_layers[i]) + " cam.";
+        return sys.itos(G_w[i]) + "×" + sys.itos(G_h[i]) + " · " + sys.itos(G_layers[i]) + tr(" cam."," lay."," cap."," calq."," Eb."," liv.");
     }
     vein obras_thumb(i: stone) -> obsidian { return G_thumb[i]; }
-    vein obras_badge(i: stone) -> obsidian { return ""; }
+    vein obras_badge(i: stone) -> obsidian { if (G_pixel[i]!=0) { return "PIXEL"; } return ""; }
 
+    vein layer_total(n: stone) -> obsidian {
+        if (n==1) { return tr("1 camada","1 layer","1 capa","1 calque","1 Ebene","1 livello"); }
+        return sys.itos(n)+tr(" camadas"," layers"," capas"," calques"," Ebenen"," livelli");
+    }
     vein gallery_header() -> obsidian {
         forge n = obras_count();
-        if (n == 0) { return "Galeria"; }
-        if (n == 1) { return "Galeria · 1 obra"; }
-        return "Galeria · " + sys.itos(n) + " obras";
+        forge title=tr("Galeria","Gallery","Galería","Galerie","Galerie","Galleria");
+        if (n==0) { return title; }
+        if (n==1) { return title+tr(" · 1 obra"," · 1 artwork"," · 1 obra"," · 1 œuvre"," · 1 Werk"," · 1 opera"); }
+        return title+" · "+sys.itos(n)+tr(" obras"," artworks"," obras"," œuvres"," Werke"," opere");
     }
 
     vein has_doc() -> bool { return doc_open && doc.width > 0 && doc.height > 0; }
     vein can_continue() -> bool { return has_doc() || obras_count() > 0; }
     vein active_title() -> obsidian { return proj_name; }
     vein active_summary() -> obsidian {
-        if (doc.count() == 1) {
-            return sys.itos(doc.width) + " × " + sys.itos(doc.height) + " px · 1" + tr(" camada · ", " layer · ", " capa · ", " calque · ", " Ebene · ", " livello · ") + TOOL_NAMES[tool];
-        }
-        return sys.itos(doc.width) + " × " + sys.itos(doc.height) + " px · " + sys.itos(doc.count()) + tr(" camadas · ", " layers · ", " capas · ", " calques · ", " Ebenen · ", " livelli · ") + TOOL_NAMES[tool];
+        forge name=TOOL_NAMES[tool];
+        if (_pixel_pen(tool)) { name=_pixel_label(); }
+        return sys.itos(doc.width)+" × "+sys.itos(doc.height)+" px · "+layer_total(doc.count())+" · "+name;
     }
 
     vein resume_studio() -> void {
@@ -5502,29 +5795,32 @@ namespace sd {
         if (obras_count() > 0) { play_obra(0); return; }
     }
 
+    vein _load_gallery(i: stone) -> bool {
+        if (i<0 || i>=obras_count()) { return false; }
+        if (!io.load_any(G_path[i])) {
+            oal.toast(tr("Erro ao abrir: ", "Open error: ", "Error al abrir: ", "Erreur d'ouverture : ", "Fehler beim Öffnen: ", "Errore apertura: ") + io.last_error);
+            return false;
+        }
+        _studio_defaults();
+        doc_open=true;
+        cur_id=G_id[i]; cur_path=G_path[i]; proj_name=G_nome[i];
+        history.clear();
+        replay_active=false;
+        _tl_load(cur_id);
+        _replay_load(cur_id);
+        if (ofs_array_len(TL_ptr)==0) { _tl_capture(true); }
+        fit_view();
+        return true;
+    }
+
     vein open_obra(i: stone) -> void {
-        if (i < 0 || i >= obras_count()) { return; }
-        if (io.load_any(G_path[i])) {
-            doc_open = true;
-            cur_id = G_id[i];
-            cur_path = G_path[i];
-            proj_name = G_nome[i];
-            history.clear();
-            _tl_load(cur_id);
-            _replay_load(cur_id);
-            if (ofs_array_len(TL_ptr) == 0) { _tl_capture(true); }
-            replay_active = false;
-            view_rot = 0.0;
-            _vp_valid = false;
-            fit_view();
+        if (_load_gallery(i)) {
             if (!_auto_active && !tut_studio_done) {
                 tut_studio_step = 0;
                 tut_studio_on = true;
             }
             oal.go(S_ESTUDIO);
             oal.toast(tr("Aberto: ", "Opened: ", "Abierto: ", "Ouvert : ", "Geöffnet: ", "Aperto: ") + proj_name);
-        } else {
-            oal.toast(tr("Erro ao abrir: ", "Open error: ", "Error al abrir: ", "Erreur d'ouverture : ", "Fehler beim Öffnen: ", "Errore apertura: ") + io.last_error);
         }
     }
 
@@ -5557,49 +5853,20 @@ namespace sd {
     }
 
     vein play_obra(i: stone) -> void {
-        if (i < 0 || i >= obras_count()) { return; }
-        if (io.load_any(G_path[i])) {
-            doc_open = true;
-            cur_id = G_id[i];
-            cur_path = G_path[i];
-            proj_name = G_nome[i];
-            history.clear();
-            _tl_load(cur_id);
-            _replay_load(cur_id);
-            fit_view();
+        if (_load_gallery(i)) {
             _start_replay_mode();
             oal.go(S_ESTUDIO);
-        } else {
-            oal.toast(tr("Erro ao abrir: ", "Open error: ", "Error al abrir: ", "Erreur d'ouverture : ", "Fehler beim Öffnen: ", "Errore apertura: ") + io.last_error);
         }
     }
 
     vein pop_obra_export() -> void {
-        forge i = pop_idx;
-        pop = 0;
-        if (i < 0 || i >= obras_count()) { return; }
-        if (io.load_any(G_path[i])) {
-            doc_open = true;
-            proj_name = G_nome[i];
-            cur_id = G_id[i];
-            cur_path = G_path[i];
-            open_export_screen();
-        }
+        pop=0;
+        if (_load_gallery(pop_idx)) { open_export_screen(); }
     }
 
     vein pop_obra_export_timelapse() -> void {
-        forge i = pop_idx;
-        pop = 0;
-        if (i < 0 || i >= obras_count()) { return; }
-        if (io.load_any(G_path[i])) {
-            doc_open = true;
-            proj_name = G_nome[i];
-            cur_id = G_id[i];
-            cur_path = G_path[i];
-            _tl_load(cur_id);
-            _replay_load(cur_id);
-            open_export_timelapse_screen();
-        }
+        pop=0;
+        if (_load_gallery(pop_idx)) { open_export_timelapse_screen(); }
     }
 
     vein pop_obra_delete() -> void {
@@ -5613,6 +5880,7 @@ namespace sd {
         forge nth: Array<obsidian> = [];
         forge nw: Array<stone> = [];
         forge nh: Array<stone> = [];
+        forge npx: Array<stone> = [];
         forge nly: Array<stone> = [];
         forge i = 0;
         while (i < obras_count()) {
@@ -5623,12 +5891,13 @@ namespace sd {
                 ofs_array_push(nth, G_thumb[i]);
                 ofs_array_push(nw, G_w[i]);
                 ofs_array_push(nh, G_h[i]);
+                ofs_array_push(npx,G_pixel[i]);
                 ofs_array_push(nly, G_layers[i]);
             }
             i++;
         }
         G_id = nid; G_nome = nnm; G_path = npt; G_thumb = nth;
-        G_w = nw; G_h = nh; G_layers = nly;
+        G_w = nw; G_h = nh; G_layers = nly; G_pixel=npx;
         if (sys.eq(del_id, cur_id)) {
             doc_open = false;
             cur_id = "";
@@ -5648,7 +5917,11 @@ namespace sd {
             if (!editing_theme) { set_cfg_tab(4); }
             _theme_import(path,5); return;
         }
+        forge known=_gallery_index(path);
+        if (known>=0) { open_obra(known); return; }
         if (io.load_any(path)) {
+            _studio_defaults();
+            replay_active=false;
             doc_open = true;
             cur_id = "ext_" + sys.itos(sys.now_ms());
             cur_path = "";
@@ -5656,6 +5929,9 @@ namespace sd {
                 cur_path = path;
             }
             proj_name = sys.basename(path);
+            if (sys.ends_with(proj_name,".sdraw") && sys.len(proj_name)>6) {
+                proj_name=sys.sub(proj_name,0,sys.len(proj_name)-6);
+            }
             history.clear();
             R_lines = [];
             _tl_clear();
@@ -5686,10 +5962,60 @@ namespace sd {
     vein menu_new() -> void { pop = 0; oal.go(S_NOVO); }
     vein menu_open() -> void { pop = 0; open_file_dialog(); }
     vein menu_refresh_gallery() -> void { pop = 0; _gallery_load(); oal.refresh(); oal.toast("Galeria atualizada"); }
-    vein show_about() -> void { pop = 0; oal.toast("Seadrawing 0.1.0 · OFS 3.0 + OAL"); }
+    vein show_about() -> void { pop = 0; oal.toast("Seadrawing "+APP_VERSION+" · OFS 3.0 + OAL"); }
+
+    forge _pixel_active = false;
+    forge _art_size = 16.0;
+    forge _art_opacity = 1.0;
+    forge _art_tool = 1;
+    forge _art_color_tab = 0;
+
+    vein _save_pixel_colors() -> void {
+        if (doc.pixel_art) { doc.pixel_fg=color.rgb(fg); doc.pixel_bg=color.rgb(bg); }
+    }
+
+    vein _studio_defaults() -> void {
+        tile_preview=false; pixel_colors=false;
+        pixel.pattern(0,0);
+        if (doc.pixel_art) {
+            if (!_pixel_active) {
+                _art_size=brush.size; _art_opacity=opacity; _art_tool=tool; _art_color_tab=bal_col_tab;
+            }
+            if (doc.pixel_fg>=0 && doc.pixel_bg>=0) {
+                fg=doc.pixel_fg | 4278190080; bg=doc.pixel_bg | 4278190080;
+            }
+            brush.size=1.0; opacity=1.0; tool=T_BRUSH; bal_col_tab=2;
+        } else if (_pixel_active) {
+            brush.size=_art_size; opacity=_art_opacity; tool=_art_tool; bal_col_tab=_art_color_tab;
+        }
+        _pixel_active=doc.pixel_art;
+        exp_scale=100;
+        _vp_valid=false;
+    }
+    vein _pixel_pen(tl: stone) -> bool { return doc.pixel_art && (tl==T_BRUSH || tl==T_ERASER); }
+    vein _zoom_limit() -> crystal { if (doc.pixel_art) { return 128.0; } return 24.0; }
+    vein _perfect_on() -> bool { return doc.pixel_perfect && brush_size_i()==1; }
+    vein _toggle_perfect() -> void {
+        doc.pixel_perfect=!_perfect_on();
+        if (doc.pixel_perfect && tool!=T_ERASER) { tool=T_BRUSH; }
+        if (doc.pixel_perfect) { set_brush_size(1); }
+        if (doc.pixel_perfect) { oal.toast("Pixel Perfect ativo em 1 px"); }
+        else { oal.toast("Pixel Perfect desligado"); }
+        oal.redraw();
+    }
+    vein _pixel_label() -> obsidian {
+        if (tool==T_ERASER) { return "Borracha Pixel"; }
+        return "Lápis Pixel";
+    }
 
     vein _start_doc(w: stone, h: stone, bgc: stone, name: obsidian) -> void {
-        doc.create(w, h, bgc);
+        _start_mode_doc(w,h,bgc,name,false);
+    }
+
+    vein _start_mode_doc(w: stone,h: stone,bgc: stone,name: obsidian,sprite: bool) -> void {
+        doc.create(w,h,bgc);
+        if (sprite) { doc.pixel_art=true; doc.pixel_perfect=new_perfect; }
+        _studio_defaults();
         history.clear();
         doc_open = true;
         cur_id = "sd_" + sys.itos(sys.now_ms());
@@ -5714,24 +6040,31 @@ namespace sd {
             tut_studio_step = 0;
             tut_studio_on = true;
         }
-        oal.go(S_ESTUDIO);
+        if (oal.screen == S_NOVO) { oal.replace(S_ESTUDIO); }
+        else { oal.go(S_ESTUDIO); }
     }
 
     vein new_preset(w: stone, h: stone) -> void {
+        _prefs_save();
         forge n = obras_count() + 1;
         _start_doc(w, h, 4294967295, "Desenho " + sys.itos(n));
     }
 
     vein set_new_name(v: obsidian) -> void { new_name = v; }
-    vein set_new_w(v: stone) -> void { new_w = sys.clampi(v, 128, 2048); oal.refresh(); }
-    vein set_new_h(v: stone) -> void { new_h = sys.clampi(v, 128, 2048); oal.refresh(); }
+    vein set_new_w(v: stone) -> void { new_w = sys.clampi(v, 128, 6144); oal.refresh(); }
+    vein set_new_h(v: stone) -> void { new_h = sys.clampi(v, 128, 6144); oal.refresh(); }
     vein swap_new_dims() -> void {
+        if (new_pixel) {
+            forge txt=sprite_w; sprite_w=sprite_h; sprite_h=txt;
+            forge rw=ratio_w; ratio_w=ratio_h; ratio_h=rw;
+            oal.refresh(); return;
+        }
         forge t = new_w;
         new_w = new_h;
         new_h = t;
         oal.refresh();
     }
-    vein new_dim_label() -> obsidian { return "Tela: " + sys.itos(new_w) + " × " + sys.itos(new_h) + " px"; }
+    vein new_dim_label() -> obsidian { if (new_pixel) { return sprite_action(); } return "Tela: " + sys.itos(new_w) + " × " + sys.itos(new_h) + " px"; }
     vein new_bg_is(m: stone) -> bool { return new_bg == m; }
     vein set_new_bg(m: stone) -> void { new_bg = m; oal.refresh(); }
 
@@ -5740,7 +6073,16 @@ namespace sd {
         if (new_bg == 1) { bgc = 0; }     // transparente
         if (new_bg == 2) { bgc = 4279769894; } // escuro #181C26
         forge nm = sys.trim(new_name);
-        if (sys.len(nm) == 0) { nm = "Desenho " + sys.itos(obras_count() + 1); }
+        if (sys.len(nm) == 0) { nm = tr("Desenho ","Drawing ","Dibujo ","Dessin ","Zeichnung ","Disegno "); if (new_pixel) { nm="Sprite "; } nm=nm+sys.itos(obras_count()+1); }
+        if (new_pixel) {
+            forge w=sprite_dim(sprite_w); forge h=sprite_dim(sprite_h);
+            if (w==0 || h==0) { oal.toast(sprite_action()); return; }
+            _prefs_save();
+            _start_mode_doc(w,h,bgc,nm,true);
+            return;
+        }
+        _prefs_save();
+        if (oal.mobile_ui && new_w*new_h>20250000) { oal.toast("Máximo de 20,25 MP no celular (4500 × 4500)"); return; }
         _start_doc(new_w, new_h, bgc, nm);
     }
 
@@ -5756,21 +6098,35 @@ namespace sd {
         return tr("Pasta: ", "Folder: ", "Carpeta: ", "Dossier : ", "Ordner: ", "Cartella: ") + path;
     }
 
-    vein quick_save() -> void {
-        if (!has_doc()) { return; }
+    vein quick_save() -> void { _save_current(); }
+
+    vein _save_current() -> bool {
+        if (!has_doc()) { return false; }
         if (sys.len(cur_id) == 0) { cur_id = "sd_" + sys.itos(sys.now_ms()); }
         if (sys.len(cur_path) == 0) { cur_path = data_dir + "/projects/" + cur_id + ".sdraw"; }
-        forge thumb = data_dir + "/thumbs/" + cur_id + ".png";
+        _save_pixel_colors();
         if (io.save_project(cur_path)) {
-            _write_thumb(thumb);
-            _tl_capture(true);
-            _tl_save(cur_id);
-            _replay_save(cur_id);
-            _register_current(cur_path, thumb);
-            oal.toast(tr("Salvo: ", "Saved: ", "Guardado: ", "Enregistré : ", "Gespeichert: ", "Salvato: ") + proj_name + ".sdraw");
+            _saved_project(cur_path);
+            oal.toast(tr("Salvo: ", "Saved: ", "Guardado: ", "Enregistré : ", "Gespeichert: ", "Salvato: ") + sys.basename(cur_path));
+            return true;
         } else {
             oal.toast(tr("Erro ao salvar: ", "Save error: ", "Error al guardar: ", "Erreur d'enregistrement : ", "Fehler beim Speichern: ", "Errore salvataggio: ") + io.last_error);
         }
+        return false;
+    }
+
+    // A cópia tem miniatura e histórico próprios. Só mude de arquivo após gravar.
+    vein _saved_project(path: obsidian) -> void {
+        if (!sys.eq(path,cur_path)) {
+            cur_id="copy_"+sys.itos(sys.now_ms());
+            cur_path=path;
+        }
+        forge thumb=data_dir+"/thumbs/"+cur_id+".png";
+        _write_thumb(thumb);
+        _tl_capture(true);
+        _tl_save(cur_id);
+        _replay_save(cur_id);
+        _register_current(path,thumb);
     }
 
     vein save_sdraw_here() -> void {
@@ -5783,6 +6139,7 @@ namespace sd {
         _mkdir_p(export_dir);
         forge base = _safe_slug(proj_name);
         forge outp = export_dir + "/" + base + "." + ext;
+        _save_pixel_colors();
         if (io.save_any(outp)) {
             oal.toast("Exportado: " + base + "." + ext);
         } else {
@@ -5800,12 +6157,10 @@ namespace sd {
         if (!has_doc()) { return; }
         forge p = oal.save_file("Salvar Como", _safe_slug(proj_name) + ".sdraw");
         if (sys.len(p) == 0) { return; }
+        _save_pixel_colors();
         if (io.save_any(p)) {
             if (sys.ends_with(p, ".sdraw")) {
-                cur_path = p;
-                forge thumb = data_dir + "/thumbs/" + cur_id + ".png";
-                _write_thumb(thumb);
-                _register_current(p, thumb);
+                _saved_project(p);
             }
             oal.toast("Salvo em: " + sys.basename(p));
         } else {
@@ -5872,8 +6227,8 @@ namespace sd {
     vein save_and_exit() -> void {
         pop = 0;
         if (replay_active) { _stop_replay_mode(false); }
-        quick_save();
-        oal.reset_to(S_INICIO);
+        if (_save_current()) { oal.reset_to(S_INICIO); }
+        else { oal.refresh(); }
     }
 
     vein exit_no_save() -> void {
@@ -5903,7 +6258,7 @@ namespace sd {
     }
 
     // ── ferramentas ──────────────────────────────────────────────────────
-    vein cur_color() -> stone { return color.with_alpha(fg, sys.roundi(opacity * 255.0)); }
+    vein cur_color() -> stone { return color.with_alpha(_pixel_ink(fg), sys.roundi(opacity * 255.0)); }
     vein is_eraser() -> bool { return tool == T_ERASER; }
 
     vein toggle_brush_eraser() -> void {
@@ -6553,7 +6908,7 @@ namespace sd {
     }
 
     // ── cores (colorpicker + FG/BG + amostras) ───────────────────────────
-    vein fg_rgb() -> stone { return color.rgb(fg); }
+    vein fg_rgb() -> stone { return color.rgb(_pixel_ink(fg)); }
     vein set_fg_rgb(rgb: stone) -> void {
         fg = (rgb & 16777215) | 4278190080;
         oal.redraw();
@@ -6573,15 +6928,15 @@ namespace sd {
         forge bh = h - oal.dp(14);
         forge yy = y + oal.dp(7);
         // FG
-        raster.fill_round_rect(cv, (x + oal.dp(10)) as crystal, yy as crystal, bw as crystal, bh as crystal, oal.dp(10) as crystal, color.rgb(fg));
+        raster.fill_round_rect(cv, (x + oal.dp(10)) as crystal, yy as crystal, bw as crystal, bh as crystal, oal.dp(10) as crystal, color.rgb(_pixel_ink(fg)));
         raster.stroke_round_rect(cv, (x + oal.dp(10)) as crystal, yy as crystal, bw as crystal, bh as crystal, oal.dp(10) as crystal, oal.dp(2) as crystal, _c_ink());
         // BG
         forge bx = x + oal.dp(72);
-        raster.fill_round_rect(cv, bx as crystal, yy as crystal, bw as crystal, bh as crystal, oal.dp(10) as crystal, color.rgb(bg));
+        raster.fill_round_rect(cv, bx as crystal, yy as crystal, bw as crystal, bh as crystal, oal.dp(10) as crystal, color.rgb(_pixel_ink(bg)));
         raster.stroke_round_rect(cv, bx as crystal, yy as crystal, bw as crystal, bh as crystal, oal.dp(10) as crystal, 1.0, _c_muted());
         // Hex + instrução
         forge fs = oal.dp(16);
-        ttf.draw(cv, oal.font_bold(), fs, x + oal.dp(138), y + h / 2 + oal.dp(2), color.hex(fg), _c_ink());
+        ttf.draw(cv, oal.font_bold(), fs, x + oal.dp(138), y + h / 2 + oal.dp(2), color.hex(_pixel_ink(fg)), _c_ink());
         ttf.draw(cv, oal.font(), oal.dp(12), x + oal.dp(138), y + h / 2 + oal.dp(18), "Toque nas cores para trocar FG / BG", _c_muted());
     }
 
@@ -6611,9 +6966,9 @@ namespace sd {
             forge r = i / cols;
             forge sx = x + gap + c * (cw + gap);
             forge sy = y + gap + r * (ch + gap);
-            forge rgb = color.rgb(QUICK_COLORS[i]);
+            forge rgb = color.rgb(_swatch(i));
             raster.fill_round_rect(cv, sx as crystal, sy as crystal, cw as crystal, ch as crystal, oal.dp(8) as crystal, rgb);
-            if (rgb == color.rgb(fg)) {
+            if (rgb == color.rgb(_pixel_ink(fg))) {
                 raster.stroke_round_rect(cv, sx as crystal, sy as crystal, cw as crystal, ch as crystal, oal.dp(8) as crystal, oal.dp(2) as crystal, 11109119);
             } else {
                 raster.stroke_round_rect(cv, sx as crystal, sy as crystal, cw as crystal, ch as crystal, oal.dp(8) as crystal, 1.0, 3160400);
@@ -6635,7 +6990,7 @@ namespace sd {
         if (c < 0 || c >= cols || r < 0 || r >= rows) { return; }
         forge idx = r * cols + c;
         if (idx >= 0 && idx < ofs_array_len(QUICK_COLORS)) {
-            fg = QUICK_COLORS[idx];
+            fg = _swatch(idx);
             oal.refresh();
         }
     }
@@ -7080,6 +7435,20 @@ namespace sd {
     vein canvas_rot_cw() -> void { history.push(); doc.rotate_90cw(); _tl_capture(true); fit_view(); oal.toast("Girado 90° horário"); oal.back(); }
     vein canvas_rot_ccw() -> void { history.push(); doc.rotate_90ccw(); _tl_capture(true); fit_view(); oal.toast("Girado 90° anti-horário"); oal.back(); }
     vein canvas_rot_180() -> void { history.push(); doc.rotate_180(); _tl_capture(true); oal.toast("Girado 180°"); oal.back(); }
+    vein layer_flip(horizontal: bool) -> void {
+        history.push();
+        forge buf=doc.cur(); forge w=doc.width; forge h=doc.height;
+        forge i=0;
+        while (i<w*h) {
+            forge j=(h-1-i/w)*w+i%w;
+            if (horizontal) { j=i-i%w+w-1-i%w; }
+            if (i<j) {
+                forge v=sys.rd32(buf,i); sys.wr32(buf,i,sys.rd32(buf,j)); sys.wr32(buf,j,v);
+            }
+            i++;
+        }
+        doc.touch_all(); _vp_valid=false; _tl_capture(true); oal.back();
+    }
     vein canvas_flip_h() -> void { history.push(); doc.mirror_horizontal(); _tl_capture(true); oal.toast("Espelhado horizontal"); oal.back(); }
     vein canvas_flip_v() -> void { history.push(); doc.mirror_vertical(); _tl_capture(true); oal.toast("Espelhado vertical"); oal.back(); }
     vein canvas_flatten() -> void { history.push(); doc.flatten(); _tl_capture(true); oal.toast("Camadas achatadas"); oal.refresh(); }
@@ -7273,6 +7642,15 @@ namespace sd {
                 oh = max_s;
             }
         }
+        // Não corte a última linha ou coluna de sprites ímpares.
+        if (doc.pixel_art) {
+            if (ow<32 && oh<32) {
+                forge factor=(32+sys.maxi(ow,oh)-1)/sys.maxi(ow,oh);
+                ow=ow*factor; oh=oh*factor;
+            }
+            if ((ow%2)!=0) { ow++; }
+            if ((oh%2)!=0) { oh++; }
+        }
         ow = (ow / 2) * 2;
         oh = (oh / 2) * 2;
         if (ow < 32) { ow = 32; }
@@ -7282,7 +7660,7 @@ namespace sd {
     }
 
     vein _tl_hash_frame(buf: stone, npix: stone) -> stone {
-        forge step = sys.maxi(npix / 12000, 1);
+        forge step = 1;
         forge h = 2166136261;
         forge i = 0;
         while (i < npix) {
@@ -7315,7 +7693,7 @@ namespace sd {
         }
         forge ox0 = (ow - fit_w) / 2;
         forge oy0 = (oh - fit_h) / 2;
-        if (ox0 > 0 || oy0 > 0) {
+        if (fit_w<ow || fit_h<oh) {
             sys.fill32(out, ow * oh, 4279769894); // matte escuro limpo
         }
 
@@ -7330,7 +7708,9 @@ namespace sd {
             while (x < fit_w) {
                 forge fx = (x + 0.5) * inv_sx - 0.5;
                 forge p = 0;
-                if (do_area) {
+                if (doc.pixel_art) {
+                    p=sys.rd32(comp,(y*dh/fit_h)*dw+x*dw/fit_w);
+                } else if (do_area) {
                     p = _sample_area(comp, dw, dh, fx, fy, sys.maxf(inv_sx, inv_sy));
                 } else {
                     p = _sample_bilinear(comp, dw, dh, fx, fy);
@@ -7389,6 +7769,11 @@ namespace sd {
         return out;
     }
 
+    forge motion_samples=0;
+    vein _capture_motion() -> void {
+        motion_samples++;
+        if (motion_samples==2 || (motion_samples>2 && sys.now_ms()-_tl_last_cap_ms>=120)) { _tl_capture(false); }
+    }
     vein _tl_capture(force: bool) -> void {
         if (!has_doc() || replay_active) { return; }
         if (_tl_fw <= 0 || _tl_fh <= 0) { _tl_calc_dims(); }
@@ -7409,7 +7794,12 @@ namespace sd {
 
         // Compactacao automatica acima de 480 quadros (mantem inicio, fim e ritmo fluido!)
         forge cur_n = ofs_array_len(TL_ptr);
-        if (cur_n >= 480) {
+        forge cap=128*1024*1024;
+        if (oal.mobile_ui) { cap=48*1024*1024; }
+        forge j=0; forge used=qlen;
+        while (j<cur_n) { used=used+TL_len[j]; j++; }
+        if (cur_n >= 480 || (cur_n>2 && used>cap)) {
+            _tl_stroke_base=(_tl_stroke_base+1)/2;
             forge np: Array<stone> = [];
             forge nl: Array<stone> = [];
             forge k = 0;
@@ -7500,7 +7890,7 @@ namespace sd {
         while (i < nf && pos + 4 <= nbytes) {
             forge fl = _tl_rd_u32(b, pos);
             pos = pos + 4;
-            if (fl <= 0 || pos + fl > nbytes) { break; }
+            if (fl<22 || pos+fl>nbytes || io.be32(b,pos)!=1903126886 || io.be32(b,pos+4)!=fw || io.be32(b,pos+8)!=fh) { break; }
             ofs_array_push(TL_ptr, sys.clone(b + pos, fl));
             ofs_array_push(TL_len, fl);
             pos = pos + fl;
@@ -7554,7 +7944,9 @@ namespace sd {
                 forge x = vx0;
                 while (x < vx1) {
                     forge fx = (x - dx0 + 0.5) * scx - 0.5;
-                    forge p = _sample_bilinear(_tl_disp_buf, fw, fh, fx, fy);
+                    forge p=0;
+                    if (doc.pixel_art) { p=sys.rd32(_tl_disp_buf,((y-dy0)*fh/ch)*fw+(x-dx0)*fw/cw); }
+                    else { p=_sample_bilinear(_tl_disp_buf,fw,fh,fx,fy); }
                     forge dp: *u32 = fault_step(dst_row, x);
                     *dp = (_pack_px(p, swap_rb)) as u32;
                     x++;
@@ -7597,7 +7989,7 @@ namespace sd {
     }
 
     vein _rec_stroke_begin() -> void {
-        _rec_pts = "";
+        _rec_pts = ""; _rec_chunk="";
         _rec_n = 0;
         _rec_col = brush.col;
         _rec_sz = brush.size;
@@ -7619,9 +8011,10 @@ namespace sd {
             forge ddx = dx - _rec_lx;
             forge ddy = dy - _rec_ly;
             if (ddx * ddx + ddy * ddy < 6.25) { return; }
-            _rec_pts = _rec_pts + ";";
+            if ((_rec_n%48)==0) { _rec_pts=_rec_pts+_rec_chunk; _rec_chunk=""; }
+            _rec_chunk = _rec_chunk + ";";
         }
-        _rec_pts = _rec_pts + sys.itos(sys.roundi(dx)) + "," + sys.itos(sys.roundi(dy));
+        _rec_chunk = _rec_chunk + sys.itos(sys.roundi(dx)) + "," + sys.itos(sys.roundi(dy));
         _rec_lx = dx;
         _rec_ly = dy;
         _rec_n++;
@@ -7629,9 +8022,9 @@ namespace sd {
 
     vein _rec_stroke_end() -> void {
         if (_rec_n <= 0) { return; }
-        forge line = "S|" + sys.itos(_rec_col) + "|" + sys.itos(sys.roundi(_rec_sz * 10.0)) + "|" + sys.itos(sys.roundi(_rec_hard * 100.0)) + "|" + sys.itos(_rec_er) + "|" + sys.itos(_rec_sym) + "|" + _rec_pts + "|" + sys.itos(sys.roundi(_rec_mix * 100.0)) + "|" + sys.itos(sys.roundi(_rec_chg * 100.0)) + "|" + sys.itos(sys.roundi(_rec_fl * 100.0)) + "|" + sys.itos(sys.roundi(_rec_gr * 100.0)) + "|" + sys.itos(_rec_layer);
+        forge line = "S|" + sys.itos(_rec_col) + "|" + sys.itos(sys.roundi(_rec_sz * 10.0)) + "|" + sys.itos(sys.roundi(_rec_hard * 100.0)) + "|" + sys.itos(_rec_er) + "|" + sys.itos(_rec_sym) + "|" + _rec_pts + _rec_chunk + "|" + sys.itos(sys.roundi(_rec_mix * 100.0)) + "|" + sys.itos(sys.roundi(_rec_chg * 100.0)) + "|" + sys.itos(sys.roundi(_rec_fl * 100.0)) + "|" + sys.itos(sys.roundi(_rec_gr * 100.0)) + "|" + sys.itos(_rec_layer);
         ofs_array_push(R_lines, line);
-        _rec_pts = "";
+        _rec_pts = ""; _rec_chunk="";
         _rec_n = 0;
     }
 
@@ -7817,7 +8210,9 @@ namespace sd {
         }
         // comandos instantaneos (F, L, R, E, G)
         if (sys.eq(kind, "F") && ofs_array_len(f) >= 5) {
-            fill.flood(ofs_obsidian_to_stone(f[1]), ofs_obsidian_to_stone(f[2]), ofs_obsidian_to_stone(f[3]), ofs_obsidian_to_stone(f[4]));
+            forge level=0; forge other=0;
+            if (ofs_array_len(f)>=7) { level=sys.clampi(ofs_obsidian_to_stone(f[5]),0,3); other=ofs_obsidian_to_stone(f[6]); }
+            fill.flood_pattern(ofs_obsidian_to_stone(f[1]),ofs_obsidian_to_stone(f[2]),ofs_obsidian_to_stone(f[3]),ofs_obsidian_to_stone(f[4]),level,other);
         } else if (sys.eq(kind, "L") && ofs_array_len(f) >= 7) {
             shapes.line(ofs_obsidian_to_stone(f[1]) * 1.0, ofs_obsidian_to_stone(f[2]) * 1.0, ofs_obsidian_to_stone(f[3]) * 1.0, ofs_obsidian_to_stone(f[4]) * 1.0, ofs_obsidian_to_stone(f[5]), ofs_obsidian_to_stone(f[6]) / 10.0);
         } else if (sys.eq(kind, "R") && ofs_array_len(f) >= 8) {
@@ -7946,6 +8341,7 @@ namespace sd {
     }
 
     vein _stop_replay_mode(keep_studio: bool) -> void {
+        seek_owner = -1;
         if (!replay_active) { return; }
         if (_tl_mode) {
             _tl_mode = false;
@@ -7988,141 +8384,56 @@ namespace sd {
     }
 
     // Composita o documento atual sobre fundo branco e reduz para (ow x oh) u32 ARGB
-    vein _render_scaled_frame(ow: stone, oh: stone) -> stone {
-        forge comp = doc.render();
-        forge dw = doc.width;
-        forge dh = doc.height;
-        forge out = sys.alloc(ow * oh * 4);
-        forge y = 0;
-        while (y < oh) {
-            forge sy = (y * dh) / oh;
-            forge row_s = sy * dw;
-            forge row_d = y * ow;
-            forge x = 0;
-            while (x < ow) {
-                forge sx = (x * dw) / ow;
-                forge p = sys.rd32(comp, row_s + sx);
-                forge a = (p >> 24) & 255;
-                if (a < 255) {
-                    p = 4278190080 | _blend_over_bg(16777215, p);
-                }
-                sys.wr32(out, row_d + x, p);
-                x++;
-            }
-            y++;
-        }
-        return out;
+    vein export_timelapse() -> void { _export_timelapse_named(_safe_slug(proj_name)); }
+
+    forge job_active=false;
+    forge job_video=false;
+    forge job_path="";
+    forge job_n=0;
+    forge job_idx=0;
+    forge job_delay=0;
+    vein paint_progress(x: stone,y: stone,w: stone,h: stone) -> void {
+        canvas.fill_rect(oal.cv(),x,y,w,h,_c_card_hi());
+        canvas.fill_rect(oal.cv(),x,y,w*job_idx/sys.maxi(job_n,1),h,_c_accent());
     }
-
-    vein _pad4(n: stone) -> obsidian {
-        if (n < 10) { return "000" + sys.itos(n); }
-        if (n < 100) { return "00" + sys.itos(n); }
-        if (n < 1000) { return "0" + sys.itos(n); }
-        return sys.itos(n);
+    vein cancel_export() -> void {
+        if (!job_active) { return; }
+        if (job_video) { mp4.close_file(); }
+        else if (gifw.ob!=0) { mem.free(gifw.ob); gifw.ob=0; }
+        fs.remove(job_path+".part");
+        job_active=false;
+        if (oal.screen==S_PROGRESS) { oal.back(); }
     }
-
-    // Exporta o Timelapse REAL quadro-a-quadro: MP4 (H.264 via ffmpeg no PC) ou GIF89a animado (Android + fallback PC)!
-    vein export_timelapse() -> void {
-        if (!has_doc()) { return; }
-        if (!replay_active) { _tl_capture(true); }
-
-        // Caminho principal: fluxo real .sdtl (quadros QOI reais — zero mutacao das camadas!)
-        forge ntl = ofs_array_len(TL_ptr);
-        if (ntl >= 2 && _tl_fw > 0 && _tl_fh > 0) {
-            _mkdir_p(export_dir);
-            forge use_mp4 = false;
-            if (exp_tl_fmt == 0 && !oal.mobile_ui) {
-                if ((system("command -v ffmpeg >/dev/null 2>&1") as stone) == 0) {
-                    use_mp4 = true;
-                }
-            }
-            forge ow = _tl_fw;
-            forge oh = _tl_fh;
-            forge spd_div = sys.clampi(exp_tl_spd, 1, 8);
-            forge max_out = sys.maxi(24, 90 / spd_div);
-            if (use_mp4) { max_out = sys.maxi(30, 180 / spd_div); }
-            forge tmp_dir = data_dir + "/tmp_tl_" + sys.itos(sys.now_ms());
-            if (use_mp4) { _mkdir_p(tmp_dir); }
-            else { gifw.begin(ow, oh); }
-
-            forge fidx = 0;
-            forge n_emit = sys.mini(ntl, max_out);
-            forge fps_out = sys.clampi(exp_tl_fps, 12, 60);
-            forge gif_dly = sys.clampi(100 / fps_out, 2, 20);
-            forge ei = 0;
-            while (ei < n_emit) {
-                forge src_i = 0;
-                if (n_emit > 1) {
-                    src_i = (ei * (ntl - 1)) / (n_emit - 1);
-                }
-                forge dec = imgfmt.decode_qoi(TL_ptr[src_i], TL_len[src_i]);
-                if (dec != 0) {
-                    if (use_mp4) {
-                        pngw.save(tmp_dir + "/f_" + _pad4(fidx) + ".png", dec, ow, oh);
-                        if (n_emit < 36 && spd_div == 1) {
-                            fidx++;
-                            pngw.save(tmp_dir + "/f_" + _pad4(fidx) + ".png", dec, ow, oh);
-                        }
-                    } else {
-                        forge dly = gif_dly;
-                        if (ei == 0) { dly = gif_dly * 2; }
-                        gifw.add_frame(dec, dly);
-                    }
+    vein _export_step() -> void {
+        if (oal.screen!=S_PROGRESS) { cancel_export(); return; }
+        forge ok=true;
+        if (job_idx<job_n) {
+            forge i=job_idx*(ofs_array_len(TL_ptr)-1)/(job_n-1);
+            forge q=TL_ptr[i];
+            ok=TL_len[i]>=22 && imgfmt._be32(q,4)==_tl_fw && imgfmt._be32(q,8)==_tl_fh;
+            if (ok) {
+                forge dec=imgfmt.decode_qoi(q,TL_len[i]);
+                ok=dec!=0;
+                if (ok) {
+                    if (job_video) { ok=mp4.add(dec); }
+                    else { gifw.add_frame(dec,job_delay); }
                     mem.free(dec);
-                    fidx++;
-                }
-                ei++;
-            }
-            // pausa final na arte concluida (~1.2s)
-            forge dec_end = imgfmt.decode_qoi(TL_ptr[ntl - 1], TL_len[ntl - 1]);
-            if (dec_end != 0) {
-                if (use_mp4) {
-                    forge hk = 0;
-                    while (hk < fps_out) {
-                        pngw.save(tmp_dir + "/f_" + _pad4(fidx) + ".png", dec_end, ow, oh);
-                        fidx++;
-                        hk++;
-                    }
-                } else {
-                    gifw.add_frame(dec_end, 140);
-                }
-                mem.free(dec_end);
-            }
-
-            forge slug = _safe_slug(proj_name) + "_timelapse_" + sys.itos(sys.now_ms());
-            forge saved_ok = false;
-            forge saved_name = "";
-            if (use_mp4) {
-                forge out_mp4 = export_dir + "/" + slug + ".mp4";
-                forge cmd = "ffmpeg -y -framerate " + sys.itos(fps_out) + " -i '" + tmp_dir + "/f_%04d.png' -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart '" + out_mp4 + "' >/dev/null 2>&1";
-                forge rc = system(cmd) as stone;
-                system("rm -rf '" + tmp_dir + "' >/dev/null 2>&1");
-                if (rc == 0) {
-                    saved_ok = true;
-                    saved_name = slug + ".mp4";
-                }
-            } else {
-                forge out_gif = export_dir + "/" + slug + ".gif";
-                if (gifw.finish(out_gif)) {
-                    saved_ok = true;
-                    saved_name = slug + ".gif";
                 }
             }
-            if (saved_ok) {
-                oal.toast(tr("Timelapse exportado: ", "Timelapse exported: ", "Timelapse exportado: ", "Timelapse exporté : ", "Timelapse exportiert: ", "Timelapse esportato: ") + saved_name);
-            } else {
-                oal.toast(tr("Erro ao exportar Timelapse", "Timelapse export error", "Error al exportar Timelapse", "Erreur export Timelapse", "Fehler beim Timelapse-Export", "Errore esportazione Timelapse"));
+            if (ok) { job_idx++; oal.set_animating(true); oal.redraw(); return; }
+        } else {
+            if (job_video) { ok=mp4.finish(); }
+            else { ok=gifw.finish(job_path+".part"); }
+            if (ok && fs.rename(job_path+".part",job_path)) {
+                job_active=false; oal.back(); oal.toast("Timelapse · "+job_path); return;
             }
-            oal.redraw();
-            return;
         }
-
-        if (ofs_array_len(R_lines) == 0) {
-            oal.toast(tr("Desenhe alguns traços antes de exportar o Timelapse", "Draw some strokes before exporting Timelapse", "Dibuja algunos trazos antes de exportar Timelapse", "Dessinez quelques traits avant d'exporter", "Zeichne zuerst einige Striche für Timelapse", "Disegna alcuni tratti prima di esportare"));
-            return;
-        }
-        _mkdir_p(export_dir);
-
+        cancel_export(); oal.toast("Falha ao exportar o timelapse");
+    }
+    vein _export_timelapse_named(base_name: obsidian) -> void {
+        if (!has_doc() || job_active) { return; }
+        if (!replay_active) { _tl_capture(true); }
+        if (ofs_array_len(TL_ptr)<2 && ofs_array_len(R_lines)>0) {
         // preserva estado atual (funciona tanto dentro do Modo Play quanto fora dele!)
         forge was_replay = replay_active;
         forge was_paused = replay_paused;
@@ -8137,115 +8448,14 @@ namespace sd {
             li++;
         }
 
-        // detecta ffmpeg no Desktop para MP4 H.264 nativo; senao GIF89a puro OFS (Android/PC)!
-        forge use_mp4 = false;
-        if (!oal.mobile_ui) {
-            if ((system("command -v ffmpeg >/dev/null 2>&1") as stone) == 0) {
-                use_mp4 = true;
-            }
-        }
-        forge max_side = 420;
-        if (use_mp4) { max_side = 720; }
-        forge ow = doc.width;
-        forge oh = doc.height;
-        if (ow > max_side || oh > max_side) {
-            if (ow >= oh) {
-                oh = sys.maxi((oh * max_side) / ow, 32);
-                ow = max_side;
-            } else {
-                ow = sys.maxi((ow * max_side) / oh, 32);
-                oh = max_side;
-            }
-        }
-        // par para H.264 yuv420p
-        ow = (ow / 2) * 2;
-        oh = (oh / 2) * 2;
-        if (ow < 32) { ow = 32; }
-        if (oh < 32) { oh = 32; }
 
-        forge tot = _replay_count_steps();
-        forge target_frames = 56;
-        if (use_mp4) { target_frames = 84; }
-        if (tot < target_frames) { target_frames = tot; }
-        if (target_frames < 12) { target_frames = 12; }
-
-        forge tmp_dir = data_dir + "/tmp_tl_" + sys.itos(sys.now_ms());
-        if (use_mp4) {
-            _mkdir_p(tmp_dir);
-        } else {
-            gifw.begin(ow, oh);
-        }
-
-        _replay_clear_canvas();
-        replay_idx = 0;
-        _rp_done = 0;
-
-        // quadro 0: folha limpa inicial
-        forge fidx = 0;
-        forge fr0 = _render_scaled_frame(ow, oh);
-        if (use_mp4) {
-            pngw.save(tmp_dir + "/f_" + _pad4(fidx) + ".png", fr0, ow, oh);
-        } else {
-            gifw.add_frame(fr0, 12);
-        }
-        sys.free(fr0);
-        fidx++;
-
-        // avanca progressivamente capturando quadros suaves
-        forge step_i = 0;
-        forge next_cap = 1;
-        while (step_i < tot) {
-            if (!_replay_step()) { break; }
-            step_i++;
-            forge want = (next_cap * tot) / target_frames;
-            if (step_i >= want || step_i >= tot) {
-                forge fr = _render_scaled_frame(ow, oh);
-                if (use_mp4) {
-                    pngw.save(tmp_dir + "/f_" + _pad4(fidx) + ".png", fr, ow, oh);
-                } else {
-                    gifw.add_frame(fr, 5);
-                }
-                sys.free(fr);
-                fidx++;
-                next_cap++;
-            }
-        }
-        _replay_finish_stroke();
-
-        // pausa final na arte concluida (~1.2s)
-        forge fr_end = _render_scaled_frame(ow, oh);
-        if (use_mp4) {
-            forge hk = 0;
-            while (hk < 24) {
-                pngw.save(tmp_dir + "/f_" + _pad4(fidx) + ".png", fr_end, ow, oh);
-                fidx++;
-                hk++;
-            }
-        } else {
-            gifw.add_frame(fr_end, 140);
-        }
-        sys.free(fr_end);
-
-        forge slug = _safe_slug(proj_name) + "_timelapse_" + sys.itos(sys.now_ms());
-        forge saved_ok = false;
-        forge saved_name = "";
-        if (use_mp4) {
-            forge out_mp4 = export_dir + "/" + slug + ".mp4";
-            forge cmd = "ffmpeg -y -framerate 24 -i '" + tmp_dir + "/f_%04d.png' -c:v libx264 -pix_fmt yuv420p -movflags +faststart '" + out_mp4 + "' >/dev/null 2>&1";
-            forge rc = system(cmd) as stone;
-            system("rm -rf '" + tmp_dir + "' >/dev/null 2>&1");
-            if (rc == 0) {
-                saved_ok = true;
-                saved_name = slug + ".mp4";
-            }
-        } else {
-            forge out_gif = export_dir + "/" + slug + ".gif";
-            if (gifw.finish(out_gif)) {
-                saved_ok = true;
-                saved_name = slug + ".gif";
-            }
-        }
-
+        replay_active=false;
+        _replay_clear_canvas(); replay_idx=0; _rp_done=0;
+        forge stride=sys.maxi(1,_replay_count_steps()/120);
+        forge k=0;
+        _tl_truncate(0); _tl_capture(true);
+        while (_replay_step()) { k++; if ((k%stride)==0) { _tl_capture(true); } }
+        _replay_finish_stroke(); _tl_capture(true);
         // restaura exatamente os pixels anteriores
         li = 0;
         while (li < doc.count() && li < ofs_array_len(snap_px)) {
@@ -8263,12 +8473,21 @@ namespace sd {
             _rp_done = was_done;
             replay_last_ms = sys.now_ms();
         }
-        if (saved_ok) {
-            oal.toast("Timelapse exportado: " + saved_name);
-        } else {
-            oal.toast("Erro ao exportar Timelapse");
+
         }
-        oal.redraw();
+        forge n=ofs_array_len(TL_ptr);
+        if (n<2) { oal.toast("Desenhe antes de exportar o timelapse"); return; }
+        _mkdir_p(export_dir);
+        job_video=exp_tl_fmt==0;
+        forge fps=sys.clampi(exp_tl_fps,12,60);
+        job_delay=sys.maxi(2,sys.roundi(100.0/fps));
+        job_n=2+(n-2)/sys.clampi(exp_tl_spd,1,8); job_idx=0;
+        job_path=export_dir+"/"+base_name;
+        if (job_video) {
+            job_path=job_path+".mp4";
+            if (!mp4.begin(job_path+".part",_tl_fw,_tl_fh,fps)) { oal.toast("Erro ao abrir MP4"); return; }
+        } else { job_path=job_path+".gif"; gifw.begin(_tl_fw,_tl_fh); }
+        job_active=true; oal.go(S_PROGRESS); oal.set_animating(true); oal.redraw();
     }
 
     vein _open_bal(k: stone) -> void {
@@ -8277,7 +8496,7 @@ namespace sd {
             return;
         }
         if (tip_open) { _dismiss_tip(); }
-        if (k == BAL_BRUSH) { _automatic_samples(); }
+        if (k == BAL_BRUSH && !doc.pixel_art) { _automatic_samples(); }
         bal_open = k;
         bal_vis = k;
         bal_t = 0.04;
@@ -8348,6 +8567,7 @@ namespace sd {
     }
 
     vein tick() -> void {
+        if (job_active) { _export_step(); return; }
         if (oal.screen==S_EDITOR && asset_io.cancel_field()) { finish_field(false); return; }
         _poll_update();
         stylus_hw.poll();
@@ -8683,7 +8903,12 @@ namespace sd {
         }
         forge aw = sys.maxf(vp_w - pad_l - pad_r, 80.0);
         forge ah = sys.maxf(vp_h - pad_t - pad_b, 80.0);
-        zoom = sys.clampf(sys.minf(aw / doc.width, ah / doc.height), 0.05, 8.0);
+        forge available = sys.minf(aw / doc.width, ah / doc.height);
+        zoom = sys.clampf(available, 0.05, 8.0);
+        if (doc.pixel_art) {
+            zoom=sys.clampf(available,0.05,_zoom_limit());
+            if (zoom>1.0) { zoom=sys.floori(zoom)*1.0; }
+        }
         pan_x = (pad_l - pad_r) / 2.0;
         pan_y = (pad_t - pad_b) / 2.0;
         _vp_valid = false;
@@ -8877,6 +9102,7 @@ namespace sd {
         } else if (k == BAL_BRUSH) {
             _bw = sys.mini(max_w, oal.dp(340));
             _bh = sys.mini(vp_h - oal.dp(112), oal.dp(462));
+            if (doc.pixel_art) { _bh=sys.mini(_bh,oal.dp(286)); }
         } else if (k == BAL_COLOR) {
             _bw = sys.mini(max_w, oal.dp(326));
             _bh = sys.mini(vp_h - oal.dp(120), oal.dp(412));
@@ -9083,7 +9309,8 @@ namespace sd {
             forge avail_s = right_start_s - left_end_s;
             if (avail_s >= oal.dp(62)) {
                 forge nm_s = TOOL_NAMES[tool];
-                if (mixer_active()) { nm_s = "Mistura"; }
+                if (_pixel_pen(tool)) { nm_s = _pixel_label(); }
+        else if (mixer_active()) { nm_s = "Mistura"; }
                 else if (tool == T_BRUSH && presets.active >= 0 && presets.active < presets.count()) { nm_s = presets.P_name[presets.active]; }
                 forge ztxt_s = nm_s + " · " + sys.itos(sys.roundi(zoom * 100.0)) + "%";
                 forge deg_s = sys.roundi(view_rot * 180.0 / sys.PI);
@@ -9281,8 +9508,11 @@ namespace sd {
                 raster.fill_circle(cv, (cx + oal.dp(11)) as crystal, (cy + oal.dp(10)) as crystal, oal.dp(3) as crystal, acc);
             }
         } else if (kind == 10) {
-            // 10 (Modo Limpo): Misturar Pigmento 1-toque (Pincel Mistura)
-            if (mixer_active()) {
+            if (doc.pixel_art) {
+                forge tint=ink;
+                if (_perfect_on()) { tint=_c_accent_fg(); raster.fill_round_rect(cv,px as crystal,py as crystal,pw as crystal,ph as crystal,oal.dp(10) as crystal,acc); }
+                ttf.draw_centered(cv,oal.font_bold(),oal.dp(13),px,pw,cy+oal.dp(5),"PX",tint);
+            } else if (mixer_active()) {
                 raster.fill_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, oal.dp(12) as crystal, acc_bg);
                 raster.stroke_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, oal.dp(12) as crystal, 1.4, _c_amber());
                 _draw_mix_icon(cv, cx, cy, acc, _c_amber());
@@ -9313,15 +9543,15 @@ namespace sd {
             // 3: Cor FG/BG -> Roda HSV
             if (bal_open == BAL_COLOR) {
                 raster.fill_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, oal.dp(12) as crystal, acc);
-                raster.fill_round_rect(cv, (cx - oal.dp(10)) as crystal, (cy - oal.dp(10)) as crystal, oal.dp(20) as crystal, oal.dp(20) as crystal, oal.dp(6) as crystal, color.rgb(fg));
+                raster.fill_round_rect(cv, (cx - oal.dp(10)) as crystal, (cy - oal.dp(10)) as crystal, oal.dp(20) as crystal, oal.dp(20) as crystal, oal.dp(6) as crystal, color.rgb(_pixel_ink(fg)));
                 raster.stroke_round_rect(cv, (cx - oal.dp(10)) as crystal, (cy - oal.dp(10)) as crystal, oal.dp(20) as crystal, oal.dp(20) as crystal, oal.dp(6) as crystal, 1.5, _c_accent_fg());
             } else {
                 forge sq = oal.dp(24);
                 forge bx2 = cx - sq / 2 - oal.dp(2);
                 forge by2 = cy - sq / 2 - oal.dp(2);
-                raster.fill_round_rect(cv, (bx2 + oal.dp(5)) as crystal, (by2 + oal.dp(5)) as crystal, (sq - oal.dp(2)) as crystal, (sq - oal.dp(2)) as crystal, oal.dp(5) as crystal, color.rgb(bg));
+                raster.fill_round_rect(cv, (bx2 + oal.dp(5)) as crystal, (by2 + oal.dp(5)) as crystal, (sq - oal.dp(2)) as crystal, (sq - oal.dp(2)) as crystal, oal.dp(5) as crystal, color.rgb(_pixel_ink(bg)));
                 raster.stroke_round_rect(cv, (bx2 + oal.dp(5)) as crystal, (by2 + oal.dp(5)) as crystal, (sq - oal.dp(2)) as crystal, (sq - oal.dp(2)) as crystal, oal.dp(5) as crystal, 1.0, _c_muted());
-                raster.fill_round_rect(cv, bx2 as crystal, by2 as crystal, sq as crystal, sq as crystal, oal.dp(6) as crystal, color.rgb(fg));
+                raster.fill_round_rect(cv, bx2 as crystal, by2 as crystal, sq as crystal, sq as crystal, oal.dp(6) as crystal, color.rgb(_pixel_ink(fg)));
                 raster.stroke_round_rect(cv, bx2 as crystal, by2 as crystal, sq as crystal, sq as crystal, oal.dp(6) as crystal, 1.6, ink);
             }
         } else if (kind == 4) {
@@ -9439,8 +9669,7 @@ namespace sd {
             at_end = (replay_reveal >= 1.0);
         }
         ttf.draw(cv, oal.font_bold(), oal.dp(12), bx + pad, by + oal.dp(20), ptxt, _c_ink());
-        forge exp_tag = "GIF";
-        if (!oal.mobile_ui) { exp_tag = "MP4"; }
+
         forge pw = bw - pad * 2;
         forge py = by + oal.dp(29);
         raster.fill_round_rect(cv, (bx + pad) as crystal, py as crystal, pw as crystal, oal.dp(7) as crystal, oal.dp(3) as crystal, _c_track());
@@ -9458,7 +9687,7 @@ namespace sd {
             else { p_lbl = "Play"; }
         }
         forge s_lbl = sys.itos(replay_speed) + "x";
-        forge blbls: Array<obsidian> = [p_lbl, s_lbl, tr("Exportar ", "Export ", "Exportar ", "Exporter ", "Export ", "Esporta ") + exp_tag, tr("Editar", "Edit", "Editar", "Éditer", "Öffnen", "Modifica"), tr("Voltar", "Back", "Volver", "Retour", "Zurück", "Indietro")];
+        forge blbls: Array<obsidian> = [p_lbl, s_lbl, tr("Exportar","Export","Exportar","Exporter","Export","Esporta"), tr("Editar", "Edit", "Editar", "Éditer", "Öffnen", "Modifica"), tr("Voltar", "Back", "Volver", "Retour", "Zurück", "Indietro")];
         forge k = 0;
         while (k < 5) {
             forge xk = bx + pad + k * (b0w + gap);
@@ -9687,6 +9916,10 @@ namespace sd {
                 "Copia qualquer cor direto do desenho",
                 "Arrasta o desenho da camada ativa"
             ];
+            if (doc.pixel_art) {
+                ess_names[0]="Lápis Pixel"; ess_subs[0]="Desenha células sem suavização";
+                ess_ids[1]=T_LINE; ess_names[1]="Linha"; ess_subs[1]="Liga dois pontos sem suavização";
+            }
             forge foot_h = oal.dp(36);
             forge gy = y + oal.dp(34);
             forge gh = h - oal.dp(44) - foot_h;
@@ -9774,7 +10007,197 @@ namespace sd {
         ttf.draw(cv, oal.font(), oal.dp(10), x + pad + oal.dp(8), iy + oal.dp(21), dtxt, _c_ink());
     }
 
+    forge pen_sizes: Array<stone> = [1,2,3,4,5,6,8,12];
+    forge tile_preview=false;
+    forge pixel_colors=false;
+    forge palette_names: Array<obsidian> = ["Padrão","Retrô","Oceano","Cinza"];
+    forge retro: Array<stone> = [4280359989,4294964185,4292428642,4294482758,4294891369,4283871609,4283724474,4282659934,4293638315,4287704660,4288826932,4290676287,4280903251,4281745017,4288049303,4294966002,4294934678,4294689675,4294963619,4288603283,4287937535];
+    forge ocean: Array<stone> = [4278851890,4293263356,4279321715,4279663773,4280401078,4286967748,4294941038,4280562252,4290047479,4280768144,4282687945,4278425988,4284659605,4291782238,4278455331,4294965728,4286559743,4284863231,4284805839,4291229585,4294496150];
+    vein _swatch(index: stone) -> stone {
+        if (doc.pixel_art) {
+            if (doc.pixel_palette==1) { return retro[index]; }
+            if (doc.pixel_palette==2) { return ocean[index]; }
+            if (doc.pixel_palette==3) {
+                forge shade=(index%7*3+index/7)*255/20;
+                return color.argb(255,shade,shade,shade);
+            }
+        }
+        return QUICK_COLORS[index];
+    }
+
+    // A restrição afeta a tinta das ferramentas raster, sem converter a imagem.
+    vein _pixel_ink(c: stone) -> stone {
+        if (!doc.pixel_art || !doc.pixel_restrict) { return c; }
+        forge best=0; forge distance=200000;
+        forge i=0;
+        while (i<21) {
+            forge sw=_swatch(i);
+            forge dr=color.r(c)-color.r(sw); forge dg=color.g(c)-color.g(sw); forge db=color.b(c)-color.b(sw);
+            forge d=dr*dr+dg*dg+db*db;
+            if (d<distance) { best=sw; distance=d; }
+            i++;
+        }
+        return best;
+    }
+
+    vein _paint_pixel_colors(cv: Canvas,x: stone,y: stone,w: stone,h: stone) -> void {
+        forge selected=color.rgb(_pixel_ink(fg));
+        forge i=0;
+        while (i<27) {
+            forge row=0; forge cols=4; forge col=i;
+            forge label=""; forge active=false; forge fill_c=_c_card_hi(); forge ink=_c_ink();
+            if (i<4) { label=palette_names[i]; active=doc.pixel_palette==i; }
+            else if (i<25) {
+                row=1+(i-4)/7; cols=7; col=(i-4)%7;
+                fill_c=color.rgb(_swatch(i-4));
+            } else {
+                row=4; cols=2; col=i-25;
+                label="Voltar";
+                if (i==26) { label="Limitar cores"; active=doc.pixel_restrict; }
+            }
+            forge cx=x+col*w/cols; forge cy=y+row*h;
+            forge ww=w/cols-oal.dp(3);
+            if (active) { fill_c=_c_accent(); ink=_c_accent_fg(); }
+            raster.fill_round_rect(cv,cx as crystal,cy as crystal,ww as crystal,(h-oal.dp(3)) as crystal,oal.dp(6) as crystal,fill_c);
+            if (i>=4 && i<25) {
+                if (fill_c==selected) {
+                    raster.fill_circle(cv,(cx+ww/2) as crystal,(cy+h/2) as crystal,oal.dp(4) as crystal,studio_theme.contrast(0,fill_c));
+                }
+            } else {
+                forge fs=sys.mini(h-oal.dp(4),oal.dp(11));
+                ttf.draw_centered(cv,oal.font_bold(),fs,cx,ww,cy+h/2+fs/4,label,ink);
+            }
+            i++;
+        }
+    }
+
+    vein _pixel_panel_press(tx: stone,ty: stone,pw: stone,ph: stone) -> void {
+        forge px=tx-oal.dp(10); forge py=ty-oal.dp(32);
+        forge w=pw-oal.dp(20); forge h=sys.maxi(1,(ph-oal.dp(38))/5);
+        if (px<0 || px>=w || py<0 || py>=5*h) { return; }
+        if (tile_preview) { tile_preview=false; oal.redraw(); return; }
+        forge row=py/h; forge col=px*4/w;
+        if (pixel_colors) {
+            if (row==0) { doc.pixel_palette=col; }
+            else if (row<4) { bg=fg; fg=_swatch((row-1)*7+px*7/w); }
+            else if (col<2) { pixel_colors=false; }
+            else {
+                doc.pixel_restrict=!doc.pixel_restrict;
+                if (doc.pixel_restrict) { oal.toast("Tinta limitada às 21 cores da paleta"); }
+                else { oal.toast("Cores livres"); }
+            }
+            oal.redraw(); return;
+        }
+        if (row<2) {
+            if (tool!=T_ERASER) { tool=T_BRUSH; }
+            set_brush_size(pen_sizes[row*4+col]); _close_bal();
+        } else if (row==2) {
+            if (col<2) { _toggle_perfect(); }
+            else {
+                doc.pixel_dither=(doc.pixel_dither+1)%4;
+                if (doc.pixel_dither!=0) { oal.toast("Dithering com as duas cores atuais"); }
+            }
+        } else if (row==3) {
+            if (px<w/3) {
+                pixel_colors=true;
+            } else {
+                forge idx=(px-w/3)*7/(w-w/3);
+                bg=fg; fg=_swatch(idx);
+            }
+        } else if (col==0 || col==1) {
+            history.push();
+            if (col==0) { doc.mirror_horizontal(); } else { doc.mirror_vertical(); }
+            _vp_valid=false; _tl_capture(true);
+        } else if (col==2) { zoom_100(); _close_bal(); }
+        else { tile_preview=true; }
+        oal.redraw();
+    }
+
+    vein _paint_tiles(cv: Canvas,x: stone,y: stone,w: stone,h: stone) -> void {
+        forge ratio=sys.minf(w*1.0/doc.width,h*1.0/doc.height)/3.0;
+        forge tw=sys.maxi(1,sys.floori(doc.width*ratio));
+        forge th=sys.maxi(1,sys.floori(doc.height*ratio));
+        forge px=x+(w-3*tw)/2; forge py=y+(h-3*th)/2;
+        forge buf=doc.render();
+        forge j=0;
+        while (j<th*3) {
+            forge start=(j%th)*doc.height/th*doc.width;
+            forge i=0;
+            while (i<tw*3) {
+                forge ink=sys.rd32(buf,start+(i%tw)*doc.width/tw);
+                forge under=4293059298;
+                if (((i/8+j/8)&1)!=0) { under=4292269782; }
+                canvas.set_pixel(cv,px+i,py+j,color.rgb(color.over(under,ink)));
+                i++;
+            }
+            j++;
+        }
+    }
+
+    vein _paint_pixel_panel(cv: Canvas,x: stone,y: stone,pw: stone,ph: stone) -> void {
+        forge pad=oal.dp(10);
+        forge w=pw-2*pad;
+        forge h=(ph-oal.dp(38))/5;
+        if (h<oal.dp(6) || w<oal.dp(40)) { return; }
+        forge title="Pixel Art";
+        if (doc.pixel_restrict) { title="Pixel Art · "+palette_names[doc.pixel_palette]+" · 21 cores"; }
+        if (pixel_colors) { title="Paleta · "+color.hex(_pixel_ink(fg)); }
+        if (tile_preview) { title="Tiles 3×3 · toque para voltar"; }
+        ttf.draw(cv,oal.font_bold(),oal.dp(13),x+pad,y+oal.dp(22),title,_c_ink());
+        if (pixel_colors) { _paint_pixel_colors(cv,x+pad,y+oal.dp(32),w,h); return; }
+        if (tile_preview) { _paint_tiles(cv,x+pad,y+oal.dp(32),w,h*5); return; }
+        forge dither="Dither –";
+        if (doc.pixel_dither>0) { dither="Dither "+sys.itos(doc.pixel_dither*25)+"%"; }
+        forge labels: Array<obsidian> = ["Pixel Perfect",dither,palette_names[doc.pixel_palette]+" ›","Esp. H","Esp. V","1:1","Tiles"];
+        forge i=0;
+        while (i<15) {
+            forge row=i/4; forge col=i%4; forge cols=4;
+            forge txt=""; forge active=false;
+            if (i<8) { txt=sys.itos(pen_sizes[i])+" px"; active=pen_sizes[i]==brush_size_i(); }
+            else {
+                txt=labels[i-8];
+                if (i<10) {
+                    cols=2; col=i-8;
+                    active=(i==8 && _perfect_on()) || (i==9 && doc.pixel_dither!=0);
+                } else if (i==10) { cols=3; row=3; col=0; }
+                else { row=4; col=i-11; }
+            }
+            forge cx=x+pad+col*w/cols;
+            forge cy=y+oal.dp(32)+row*h;
+            forge ww=w/cols-oal.dp(3);
+            forge fill_c=_c_card_hi(); forge ink=_c_ink();
+            if (active) { fill_c=_c_accent(); ink=_c_accent_fg(); }
+            raster.fill_round_rect(cv,cx as crystal,cy as crystal,ww as crystal,(h-oal.dp(3)) as crystal,oal.dp(7) as crystal,fill_c);
+            forge fs=sys.mini(h-oal.dp(4),oal.dp(11));
+            if (i==9 && doc.pixel_dither>0 && ww>=oal.dp(98) && h>=oal.dp(24)) {
+                forge cell=sys.mini(oal.dp(4),(h-oal.dp(10))/4);
+                forge a=_pixel_ink(fg); forge b=_pixel_ink(bg);
+                forge j=0;
+                while (j<16) {
+                    forge colr=pixel.bayer(a,j%4,j/4,doc.pixel_dither,b);
+                    canvas.fill_rect(cv,cx+oal.dp(6)+j%4*cell,cy+(h-oal.dp(3))/2-2*cell+j/4*cell,cell,cell,color.rgb(colr));
+                    j++;
+                }
+                cx=cx+4*cell+oal.dp(8); ww=ww-4*cell-oal.dp(8);
+            }
+            ttf.draw_centered(cv,oal.font_bold(),fs,cx,ww,cy+h/2+fs/4,txt,ink);
+            i++;
+        }
+        i=0;
+        while (i<7) {
+            forge sx=x+pad+w/3+i*(w-w/3)/7;
+            forge sy=y+oal.dp(32)+3*h;
+            forge sw=(w-w/3)/7-oal.dp(2);
+            raster.fill_round_rect(cv,sx as crystal,sy as crystal,sw as crystal,(h-oal.dp(3)) as crystal,oal.dp(5) as crystal,color.rgb(_swatch(i)));
+            if (color.rgb(_pixel_ink(fg))==color.rgb(_swatch(i))) {
+                raster.stroke_round_rect(cv,sx as crystal,sy as crystal,sw as crystal,(h-oal.dp(3)) as crystal,oal.dp(5) as crystal,2.0,_c_accent());
+            }
+            i++;
+        }
+    }
+
     vein _paint_bal_brush(cv: Canvas, rx: stone, ry: stone) -> void {
+        if (doc.pixel_art) { _paint_pixel_panel(cv,rx+_bx,ry+_by,_bw,_bh); return; }
         forge x = rx + _bx;
         forge y = ry + _by;
         forge w = _bw;
@@ -9868,15 +10291,15 @@ namespace sd {
         forge h = _bh;
         forge pad = oal.dp(12);
         ttf.draw(cv, oal.font_bold(), oal.dp(15), x + pad, y + oal.dp(24), "Cor", _c_ink());
-        ttf.draw(cv, oal.font_bold(), oal.dp(12), x + pad + oal.dp(40), y + oal.dp(24), color.hex(fg), _c_muted());
+        ttf.draw(cv, oal.font_bold(), oal.dp(12), x + pad + oal.dp(40), y + oal.dp(24), color.hex(_pixel_ink(fg)), _c_muted());
         forge sw = oal.dp(32);
         forge sh = oal.dp(22);
         forge fgx = x + w - pad - sw * 2 - oal.dp(6);
         forge bgx = x + w - pad - sw;
         forge swy = y + oal.dp(8);
-        raster.fill_round_rect(cv, fgx as crystal, swy as crystal, sw as crystal, sh as crystal, oal.dp(7) as crystal, color.rgb(fg));
+        raster.fill_round_rect(cv, fgx as crystal, swy as crystal, sw as crystal, sh as crystal, oal.dp(7) as crystal, color.rgb(_pixel_ink(fg)));
         raster.stroke_round_rect(cv, fgx as crystal, swy as crystal, sw as crystal, sh as crystal, oal.dp(7) as crystal, 1.8, _c_ink());
-        raster.fill_round_rect(cv, bgx as crystal, swy as crystal, sw as crystal, sh as crystal, oal.dp(7) as crystal, color.rgb(bg));
+        raster.fill_round_rect(cv, bgx as crystal, swy as crystal, sw as crystal, sh as crystal, oal.dp(7) as crystal, color.rgb(_pixel_ink(bg)));
         raster.stroke_round_rect(cv, bgx as crystal, swy as crystal, sw as crystal, sh as crystal, oal.dp(7) as crystal, 1.2, _c_muted());
 
         forge tab_h = oal.dp(34);
@@ -9891,14 +10314,14 @@ namespace sd {
             forge wx = x + (w - d) / 2;
             forge wy = body_y + (body_h - op_h - d) / 2;
             _paint_color_wheel(cv, wx, wy, d);
-            _paint_hslider(cv, x + pad, tab_y - op_h - oal.dp(4), w - pad * 2, op_h, opacity, color.rgb(fg), "Opacidade", sys.itos(opacity_pct()) + "%", true);
+            _paint_hslider(cv, x + pad, tab_y - op_h - oal.dp(4), w - pad * 2, op_h, opacity, color.rgb(_pixel_ink(fg)), "Opacidade", sys.itos(opacity_pct()) + "%", true);
         } else if (bal_col_tab == 1) {
             forge rh = body_h / 4;
             forge cr = color.r(fg); forge cg = color.g(fg); forge cb = color.b(fg);
             _paint_hslider(cv, x + pad, body_y, w - pad * 2, rh, (cr * 1.0) / 255.0, 15022660, "Vermelho (R)", sys.itos(cr), false);
             _paint_hslider(cv, x + pad, body_y + rh, w - pad * 2, rh, (cg * 1.0) / 255.0, 3194712, "Verde (G)", sys.itos(cg), false);
             _paint_hslider(cv, x + pad, body_y + rh * 2, w - pad * 2, rh, (cb * 1.0) / 255.0, 3899382, "Azul (B)", sys.itos(cb), false);
-            _paint_hslider(cv, x + pad, body_y + rh * 3, w - pad * 2, rh, opacity, color.rgb(fg), "Opacidade", sys.itos(opacity_pct()) + "%", true);
+            _paint_hslider(cv, x + pad, body_y + rh * 3, w - pad * 2, rh, opacity, color.rgb(_pixel_ink(fg)), "Opacidade", sys.itos(opacity_pct()) + "%", true);
         } else {
             forge op_h = oal.dp(42);
             forge pal_h = body_h - op_h - oal.dp(8);
@@ -9912,16 +10335,16 @@ namespace sd {
                 forge r = i / cols;
                 forge sx = x + pad + c * (cw + gap);
                 forge sy = body_y + r * (ch + gap);
-                forge rgb = color.rgb(QUICK_COLORS[i]);
+                forge rgb = color.rgb(_swatch(i));
                 raster.fill_round_rect(cv, sx as crystal, sy as crystal, cw as crystal, ch as crystal, oal.dp(8) as crystal, rgb);
-                if (rgb == color.rgb(fg)) {
+                if (rgb == color.rgb(_pixel_ink(fg))) {
                     raster.stroke_round_rect(cv, sx as crystal, sy as crystal, cw as crystal, ch as crystal, oal.dp(8) as crystal, 2.2, _c_accent());
                 } else {
                     raster.stroke_round_rect(cv, sx as crystal, sy as crystal, cw as crystal, ch as crystal, oal.dp(8) as crystal, 1.0, _c_card_bd());
                 }
                 i++;
             }
-            _paint_hslider(cv, x + pad, tab_y - op_h - oal.dp(4), w - pad * 2, op_h, opacity, color.rgb(fg), "Opacidade", sys.itos(opacity_pct()) + "%", true);
+            _paint_hslider(cv, x + pad, tab_y - op_h - oal.dp(4), w - pad * 2, op_h, opacity, color.rgb(_pixel_ink(fg)), "Opacidade", sys.itos(opacity_pct()) + "%", true);
         }
 
         forge tw = (w - pad * 2 - oal.dp(12)) / 3;
@@ -10380,6 +10803,7 @@ namespace sd {
     vein _grid_rgb(rgb: stone) -> stone {
         forge tint = 0;
         if (((rgb >> 8) & 255) < 128) { tint = 16777215; }
+        if (doc.pixel_art) { return _blend_over_bg(rgb, (64 << 24) | tint); }
         return _blend_over_bg(rgb, (38 << 24) | tint);
     }
 
@@ -10391,11 +10815,13 @@ namespace sd {
         forge swap_rb = canvas.rgba_order();
         forge chk_a = 14803425;
         forge chk_b = 12369084;
+        forge pixel_checker = doc.pixel_art && zoom >= 4.0;
+        if (pixel_checker) { chk_a=15263976; chk_b=13948116; }
         if (bg_mode == 2) { chk_a = 4870232; chk_b = 2633796; }
         forge solid_bg = 16777215;
         forge use_chk = true;
         forge fast_nav = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (stroke_tool == T_PAN || stroke_tool == T_ZOOM)) || (sys.now_ms() - _nav_fast_ms < 135);
-        forge pixels = zoom >= 8.0;
+        forge pixels = zoom >= 8.0 || doc.pixel_art;
         forge grid = !fast_nav && ((grid_mode == 0 && zoom >= 12.0) || (grid_mode == 1 && zoom >= 4.0));
         forge use_aa = aa_view && !pixels && (!fast_nav || perf_mode == 2) && sys.absf(zoom - 1.0) > 0.01;
         forge use_area = use_aa && (!stroke_active || perf_mode == 2) && zoom < 0.88;
@@ -10486,7 +10912,10 @@ namespace sd {
                         if (a < 255) {
                             forge bg_rgb = solid_bg;
                             if (use_chk) {
-                                if ((((x - dx0) / 10 + cy_chk) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
+                                if (pixel_checker) {
+                                    bg_rgb = chk_a;
+                                    if ((((fx_fp >> 16) + doc_y) & 1) == 1) { bg_rgb = chk_b; }
+                                } else if ((((x - dx0) / 10 + cy_chk) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
                             }
                             rgb = _blend_over_bg(bg_rgb, p);
                         }
@@ -10550,7 +10979,10 @@ namespace sd {
                             if (a < 255) {
                                 forge bg_rgb = solid_bg;
                                 if (use_chk) {
-                                    if (((((ux as stone) / 14) + ((uy as stone) / 14)) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
+                                    if (pixel_checker) {
+                                        bg_rgb = chk_a;
+                                        if ((((ux as stone) + (uy as stone)) & 1) == 1) { bg_rgb = chk_b; }
+                                    } else if (((((ux as stone) / 14) + ((uy as stone) / 14)) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
                                 }
                                 rgb = _blend_over_bg(bg_rgb, p);
                             }
@@ -10953,7 +11385,7 @@ namespace sd {
             }
             forge r_ring = sys.clampf((brush.size * zoom) / 2.0, 4.0, (sys.mini(rw, rh) * 0.28));
             forge a_fill = sys.clampi(sys.roundi(opacity * 200.0), 20, 200);
-            raster.fill_circle(cv, cx as crystal, cy as crystal, r_ring, _argb(a_fill, color.rgb(fg)));
+            raster.fill_circle(cv, cx as crystal, cy as crystal, r_ring, _argb(a_fill, color.rgb(_pixel_ink(fg))));
             raster.stroke_round_rect(cv, (cx - r_ring) as crystal, (cy - r_ring) as crystal, (r_ring * 2.0) as crystal, (r_ring * 2.0) as crystal, r_ring, 2.0, _c_ink());
             forge lbl = sys.itos(brush_size_i()) + " px";
             if (ui_drag == 2 || ui_drag == 10 || ui_drag == 29) { lbl = "Opacidade " + sys.itos(opacity_pct()) + "%"; }
@@ -11201,15 +11633,19 @@ namespace sd {
         forge ly = my - vp_y;
         if (!_cursor_in_canvas(lx, ly)) { return; }
         _update_origin();
-        forge c = shapes.sample(_to_doc_xy_x(lx, ly) as stone, _to_doc_xy_y(lx, ly) as stone);
+        forge c = shapes.sample(sys.floori(_to_doc_xy_x(lx, ly)), sys.floori(_to_doc_xy_y(lx, ly)));
         if (c >= 0) {
             fg = c | 4278190080;
-            oal.toast(tr("Cor: ", "Color: ", "Color: ", "Couleur : ", "Farbe: ", "Colore: ") + color.hex(fg));
+            oal.toast(tr("Cor: ", "Color: ", "Color: ", "Couleur : ", "Farbe: ", "Colore: ") + color.hex(_pixel_ink(fg)));
             oal.redraw();
         }
     }
 
     vein on_wheel_zoom(mx: stone, my: stone, dir: stone) -> bool {
+        if (oal.screen==S_INICIO && is_desktop() && desk_home_nav<=1 && gallery_pages>1 && pop==0 && dir!=0) {
+            if (dir>0) { _page_by(1); } else { _page_by(-1); }
+            return true;
+        }
         if (oal.screen != S_ESTUDIO || !has_doc() || replay_active || blend_open || stroke_active) { return false; }
         if (_focus_scroll(mx-vp_x,my-vp_y,dir)) { return true; }
         if (focus_owner>=0) { return false; }
@@ -11221,7 +11657,7 @@ namespace sd {
         forge doc_y = _to_doc_xy_y(lx, ly);
         forge fac = 1.16;
         if (dir > 0) { fac = 1.0 / 1.16; }
-        forge next_zoom = sys.clampf(zoom * fac,0.05,24.0);
+        forge next_zoom = sys.clampf(zoom * fac,0.05,_zoom_limit());
         if (sys.absf(next_zoom-zoom)<0.000001) { return true; }
         zoom = next_zoom;
         fitted = true;
@@ -11260,6 +11696,43 @@ namespace sd {
         return true;
     }
 
+    // O contorno acompanha os mesmos limites inteiros de pixel._stamp.
+    vein _pixel_edge(cv: Canvas,rx: stone,ry: stone,ax: stone,ay: stone,bx: stone,by: stone,ink: stone) -> void {
+        forge x1=rx+_to_loc_xy_x(ax*1.0,ay*1.0);
+        forge y1=ry+_to_loc_xy_y(ax*1.0,ay*1.0);
+        forge x2=rx+_to_loc_xy_x(bx*1.0,by*1.0);
+        forge y2=ry+_to_loc_xy_y(bx*1.0,by*1.0);
+        raster.stroke_line(cv,x1*1.0,y1*1.0,x2*1.0,y2*1.0,2.8,4278190080);
+        raster.stroke_line(cv,x1*1.0,y1*1.0,x2*1.0,y2*1.0,1.2,ink);
+    }
+
+    vein _pixel_cursor(cv: Canvas,rx: stone,ry: stone,lx: stone,ly: stone) -> void {
+        forge side=brush_size_i();
+        forge left=sys.floori(_to_doc_xy_x(lx,ly))-side/2;
+        forge top=sys.floori(_to_doc_xy_y(lx,ly))-side/2;
+        forge right=sys.mini(doc.width,left+side); forge bottom=sys.mini(doc.height,top+side);
+        left=sys.maxi(0,left); top=sys.maxi(0,top);
+        forge ink=4294967295;
+        if (tool==T_ERASER || stylus.eraser_override) { ink=4294265452; }
+        if (is_desktop_ui()) {
+            canvas.push_clip(cv,rx+_desk_left_w(),ry+_desk_top_h(),vp_w-_desk_left_w()-_desk_right_w(),vp_h-_desk_top_h()-_desk_bot_h());
+        }
+        if (left<right && top<bottom && zoom>=2.0) {
+            _pixel_edge(cv,rx,ry,left,top,right,top,ink);
+            _pixel_edge(cv,rx,ry,right,top,right,bottom,ink);
+            _pixel_edge(cv,rx,ry,right,bottom,left,bottom,ink);
+            _pixel_edge(cv,rx,ry,left,bottom,left,top,ink);
+        }
+        if (zoom<5.0 || side>1 || left>=right || top>=bottom) {
+            forge x=(rx+lx)*1.0; forge y=(ry+ly)*1.0;
+            raster.stroke_line(cv,x-4.0,y,x+4.0,y,3.0,4278190080);
+            raster.stroke_line(cv,x,y-4.0,x,y+4.0,3.0,4278190080);
+            raster.stroke_line(cv,x-4.0,y,x+4.0,y,1.0,ink);
+            raster.stroke_line(cv,x,y-4.0,x,y+4.0,1.0,ink);
+        }
+        if (is_desktop_ui()) { canvas.pop_clip(cv); }
+    }
+
     vein _paint_pc_cursor(cv: Canvas, rx: stone, ry: stone) -> void {
         if (oal.mobile_ui || !cur_hover_on || replay_active || lp_active || ui_drag != 0) { return; }
         forge lx = cur_mx - rx;
@@ -11288,6 +11761,7 @@ namespace sd {
             raster.stroke_line(cv, sx as crystal, (sy - ar) as crystal, sx as crystal, (sy + ar) as crystal, 1.4, light_c);
             return;
         }
+        if (_pixel_pen(tool)) { _pixel_cursor(cv,rx,ry,lx,ly); return; }
         if (_brush_like(tool)) {
             forge r = sys.clampf((brush.size * zoom) / 2.0, 3.0, 260.0);
             forge ring_out = dark_c;
@@ -11317,10 +11791,10 @@ namespace sd {
             }
         } else if (tool == T_SAMPLER) {
             // Conta-gotas: anel vivo mostrando a cor exata sob o cursor
-            forge dx = _to_doc_xy_x(lx, ly) as stone;
-            forge dy = _to_doc_xy_y(lx, ly) as stone;
+            forge dx = sys.floori(_to_doc_xy_x(lx, ly));
+            forge dy = sys.floori(_to_doc_xy_y(lx, ly));
             forge sc = shapes.sample(dx, dy);
-            forge sample_rgb = color.rgb(fg);
+            forge sample_rgb = color.rgb(_pixel_ink(fg));
             if (sc >= 0) { sample_rgb = color.rgb(sc); }
             forge ro = oal.dp(14);
             raster.stroke_round_rect(cv, (sx - ro - 1) as crystal, (sy - ro - 1) as crystal, ((ro + 1) * 2) as crystal, ((ro + 1) * 2) as crystal, (ro + 1) as crystal, 4.0, sample_rgb);
@@ -11332,7 +11806,7 @@ namespace sd {
             raster.stroke_line(cv, sx as crystal, (sy - 8) as crystal, sx as crystal, (sy + 8) as crystal, 2.4, dark_c);
             raster.stroke_line(cv, (sx - 7) as crystal, sy as crystal, (sx + 7) as crystal, sy as crystal, 1.2, light_c);
             raster.stroke_line(cv, sx as crystal, (sy - 7) as crystal, sx as crystal, (sy + 7) as crystal, 1.2, light_c);
-            raster.fill_circle(cv, (sx + 10) as crystal, (sy + 10) as crystal, 5.0, color.rgb(fg));
+            raster.fill_circle(cv, (sx + 10) as crystal, (sy + 10) as crystal, 5.0, color.rgb(_pixel_ink(fg)));
             raster.stroke_round_rect(cv, (sx + 5) as crystal, (sy + 5) as crystal, 10.0, 10.0, 5.0, 1.2, light_c);
         } else if (tool == T_PAN || tool == T_MOVE || tool == T_TRANSFORM) {
             forge ar = 8;
@@ -11525,7 +11999,8 @@ namespace sd {
         // Ferramenta/Pincel ativo
         forge ox = rx + oal.dp(10);
         forge nm = TOOL_NAMES[tool];
-        if (mixer_active()) { nm = "Mistura"; }
+        if (_pixel_pen(tool)) { nm = _pixel_label(); }
+        else if (mixer_active()) { nm = "Mistura"; }
         else if (tool == T_BRUSH && presets.active >= 0 && presets.active < presets.count()) { nm = presets.P_name[presets.active]; }
         forge nm_w = oal.dp(148);
         raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(5)) as crystal, nm_w as crystal, (t2h - oal.dp(10)) as crystal, oal.dp(8) as crystal, bar);
@@ -11536,13 +12011,18 @@ namespace sd {
         // Botao 1-toque Misturar — identidade Seadrawing no Desktop!
         forge mx_w = oal.dp(106);
         forge m_on = mixer_active();
+        if (doc.pixel_art) { m_on=_perfect_on(); }
         forge m_bg = bar; forge m_fg = ink; forge m_bd = bd;
         if (m_on) { m_bg = acc_bg; m_fg = acc; m_bd = acc; }
         raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(5)) as crystal, mx_w as crystal, (t2h - oal.dp(10)) as crystal, oal.dp(8) as crystal, m_bg);
         raster.stroke_round_rect(cv, ox as crystal, (t2y + oal.dp(5)) as crystal, mx_w as crystal, (t2h - oal.dp(10)) as crystal, oal.dp(8) as crystal, 1.2, m_bd);
+        if (doc.pixel_art) {
+            ttf.draw_centered(cv,oal.font_bold(),oal.dp(11),ox,mx_w,t2y+oal.dp(22),"Pixel Perfect",m_fg);
+        } else {
         raster.fill_circle(cv, (ox + oal.dp(13)) as crystal, (t2y + t2h / 2) as crystal, oal.dp(4) as crystal, 2544598);
         raster.fill_circle(cv, (ox + oal.dp(19)) as crystal, (t2y + t2h / 2) as crystal, oal.dp(4) as crystal, 16434740);
         ttf.draw(cv, oal.font_bold(), oal.dp(11), ox + oal.dp(28), t2y + oal.dp(22), "Misturar (M)", m_fg);
+        }
         ox = ox + mx_w + oal.dp(10);
 
         // Sliders embutidos de Tamanho e Opacidade (arrastaveis direto na barra!)
@@ -11551,14 +12031,16 @@ namespace sd {
         ox = ox + sl1_w + oal.dp(8);
 
         forge sl2_w = oal.dp(122);
-        _desk_paint_mini_slider(cv, ox, t2y, sl2_w, t2h, opacity, color.rgb(fg), "Opac", sys.itos(opacity_pct()) + "%");
+        _desk_paint_mini_slider(cv, ox, t2y, sl2_w, t2h, opacity, color.rgb(_pixel_ink(fg)), "Opac", sys.itos(opacity_pct()) + "%");
         ox = ox + sl2_w + oal.dp(8);
 
         // Pilula de Estabilizador (- 4 +)
         forge est_w = oal.dp(92);
         raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(5)) as crystal, est_w as crystal, (t2h - oal.dp(10)) as crystal, oal.dp(8) as crystal, bar);
         raster.stroke_round_rect(cv, ox as crystal, (t2y + oal.dp(5)) as crystal, est_w as crystal, (t2h - oal.dp(10)) as crystal, oal.dp(8) as crystal, 1.0, bd);
-        ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), ox, est_w, t2y + oal.dp(22), "Estab: " + sys.itos(stabilizer) + "/10", mut);
+        forge context_label="Estab: "+sys.itos(stabilizer)+"/10";
+        if (doc.pixel_art) { context_label="Lápis · 1 px"; }
+        ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), ox, est_w, t2y + oal.dp(22), context_label, mut);
 
         // Acoes rapidas a direita na Faixa 2: Girar -15° | 0° | +15° | Simetria | Formas | Selecao
         forge qa_w = oal.dp(58);
@@ -11608,7 +12090,9 @@ namespace sd {
             }
             forge ic_c = _c_icon();
             if (active_t) { ic_c = acc; }
-            if (tid == -1) {
+            if (tid == -1 && doc.pixel_art) {
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(12), lt_x, lt_sz, iy + oal.dp(22), "PX", ic_c);
+            } else if (tid == -1) {
                 forge cxm = lt_x + lt_sz / 2; forge cym = iy + lt_sz / 2;
                 raster.fill_circle(cv, (cxm - oal.dp(4)) as crystal, cym as crystal, oal.dp(6) as crystal, 2544598);
                 raster.fill_circle(cv, (cxm + oal.dp(4)) as crystal, cym as crystal, oal.dp(6) as crystal, 16434740);
@@ -11626,11 +12110,11 @@ namespace sd {
         forge sw_sz = oal.dp(24);
         forge bg_x = rx + lw - sw_sz - oal.dp(8);
         forge bg_y = sw_y + oal.dp(14);
-        raster.fill_round_rect(cv, bg_x as crystal, bg_y as crystal, sw_sz as crystal, sw_sz as crystal, oal.dp(6) as crystal, color.rgb(bg));
+        raster.fill_round_rect(cv, bg_x as crystal, bg_y as crystal, sw_sz as crystal, sw_sz as crystal, oal.dp(6) as crystal, color.rgb(_pixel_ink(bg)));
         raster.stroke_round_rect(cv, bg_x as crystal, bg_y as crystal, sw_sz as crystal, sw_sz as crystal, oal.dp(6) as crystal, 1.4, mut);
         forge fg_x = rx + oal.dp(8);
         forge fg_y = sw_y;
-        raster.fill_round_rect(cv, fg_x as crystal, fg_y as crystal, sw_sz as crystal, sw_sz as crystal, oal.dp(6) as crystal, color.rgb(fg));
+        raster.fill_round_rect(cv, fg_x as crystal, fg_y as crystal, sw_sz as crystal, sw_sz as crystal, oal.dp(6) as crystal, color.rgb(_pixel_ink(fg)));
         raster.stroke_round_rect(cv, fg_x as crystal, fg_y as crystal, sw_sz as crystal, sw_sz as crystal, oal.dp(6) as crystal, 1.8, 16777215);
         ttf.draw(cv, oal.font_bold(), oal.dp(9), fg_x + sw_sz + oal.dp(4), fg_y + oal.dp(10), "X", mut);
 
@@ -11650,7 +12134,7 @@ namespace sd {
         forge th1 = oal.dp(26);
         forge tw1 = (pw - oal.dp(12)) / 2;
         forge tb1 = 0;
-        forge t1_lbls: Array<obsidian> = ["Cor · " + color.hex(fg), "Navegador"];
+        forge t1_lbls: Array<obsidian> = ["Cor · " + color.hex(_pixel_ink(fg)), "Navegador"];
         while (tb1 < 2) {
             forge tbx = px + oal.dp(4) + tb1 * (tw1 + oal.dp(4));
             forge tbg = card; forge tfg = mut;
@@ -11670,8 +12154,9 @@ namespace sd {
             while (qi < 7) {
                 forge qx = px + oal.dp(8) + qi * (qw + qg);
                 forge rgb = color.rgb(quick7[qi]);
+                if (doc.pixel_art) { rgb=color.rgb(_swatch(qi+7)); }
                 raster.fill_round_rect(cv, qx as crystal, qy as crystal, qw as crystal, oal.dp(16) as crystal, oal.dp(5) as crystal, rgb);
-                if (rgb == color.rgb(fg)) {
+                if (rgb == color.rgb(_pixel_ink(fg))) {
                     raster.stroke_round_rect(cv, qx as crystal, qy as crystal, qw as crystal, oal.dp(16) as crystal, oal.dp(5) as crystal, 1.8, acc);
                 } else {
                     raster.stroke_round_rect(cv, qx as crystal, qy as crystal, qw as crystal, oal.dp(16) as crystal, oal.dp(5) as crystal, 0.8, bd);
@@ -11726,67 +12211,70 @@ namespace sd {
         forge p2h = _dr_p2h;
         raster.fill_round_rect(cv, px as crystal, p2y as crystal, pw as crystal, p2h as crystal, oal.dp(12) as crystal, card);
         raster.stroke_round_rect(cv, px as crystal, p2y as crystal, pw as crystal, p2h as crystal, oal.dp(12) as crystal, 1.0, bd);
-        forge t2_lbls: Array<obsidian> = ["Pincéis (" + sys.itos(presets.count()) + ")", "Mistura & Ajustes"];
-        forge tb2 = 0;
-        while (tb2 < 2) {
-            forge tbx = px + oal.dp(4) + tb2 * (tw1 + oal.dp(4));
-            forge tbg = card; forge tfg = mut;
-            if (desk_mid_tab == tb2) { tbg = acc_bg; tfg = acc; }
-            raster.fill_round_rect(cv, tbx as crystal, (p2y + oal.dp(4)) as crystal, tw1 as crystal, (th1 - oal.dp(4)) as crystal, oal.dp(8) as crystal, tbg);
-            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), tbx, tw1, p2y + oal.dp(19), t2_lbls[tb2], tfg);
-            tb2++;
-        }
-        if (desk_mid_tab == 0) {
-            forge by2 = p2y + oal.dp(31);
-            forge bh2 = p2h - oal.dp(60);
-            forge vis_n = 5;
-            forge br_rh = sys.maxi(bh2 / vis_n, oal.dp(24));
-            forge total_p = presets.count();
-            if (desk_br_scroll > total_p - vis_n) { desk_br_scroll = sys.maxi(total_p - vis_n, 0); }
-            forge bi = 0;
-            while (bi < vis_n && (bi + desk_br_scroll) < total_p) {
-                forge idx = bi + desk_br_scroll;
-                forge ry2 = by2 + bi * br_rh;
-                forge act_p = (presets.active == idx && tool == T_BRUSH);
-                forge hov_p = _dh_in(mx, my, px + oal.dp(6) - rx, ry2 - ry, pw - oal.dp(12), br_rh - oal.dp(3));
-                forge pbg = bar; forge pfg = ink;
-                if (act_p) { pbg = acc_bg; pfg = acc; }
-                else if (hov_p) { pbg = hi; }
-                raster.fill_round_rect(cv, (px + oal.dp(6)) as crystal, ry2 as crystal, (pw - oal.dp(12)) as crystal, (br_rh - oal.dp(3)) as crystal, oal.dp(7) as crystal, pbg);
-                if (act_p) {
-                    raster.stroke_round_rect(cv, (px + oal.dp(6)) as crystal, ry2 as crystal, (pw - oal.dp(12)) as crystal, (br_rh - oal.dp(3)) as crystal, oal.dp(7) as crystal, 1.2, acc);
-                }
-                forge has_mix = presets.P_mix[idx] >= 0.30;
-                forge max_tw = pw - oal.dp(28);
-                if (has_mix) { max_tw = max_tw - oal.dp(54); }
-                ttf.draw(cv, oal.font_bold(), oal.dp(11), px + oal.dp(14), ry2 + (br_rh - oal.dp(3)) / 2 + oal.dp(4), ttf.ellipsize(oal.font_bold(), oal.dp(11), presets.P_name[idx], max_tw), pfg);
-                if (has_mix) {
-                    forge bw_m = oal.dp(48);
-                    forge bx_m = px + pw - oal.dp(12) - bw_m;
-                    forge by_m = ry2 + (br_rh - oal.dp(18)) / 2;
-                    raster.fill_round_rect(cv, bx_m as crystal, by_m as crystal, bw_m as crystal, oal.dp(15) as crystal, oal.dp(7) as crystal, _argb(60, 16434740));
-                    ttf.draw_centered(cv, oal.font_bold(), oal.dp(8), bx_m, bw_m, by_m + oal.dp(11), "MISTURA", _c_amber());
-                }
-                bi++;
+        if (doc.pixel_art) { _paint_pixel_panel(cv,px,p2y,pw,p2h); }
+        else {
+            forge t2_lbls: Array<obsidian> = ["Pincéis (" + sys.itos(presets.count()) + ")", "Mistura & Ajustes"];
+            forge tb2 = 0;
+            while (tb2 < 2) {
+                forge tbx = px + oal.dp(4) + tb2 * (tw1 + oal.dp(4));
+                forge tbg = card; forge tfg = mut;
+                if (desk_mid_tab == tb2) { tbg = acc_bg; tfg = acc; }
+                raster.fill_round_rect(cv, tbx as crystal, (p2y + oal.dp(4)) as crystal, tw1 as crystal, (th1 - oal.dp(4)) as crystal, oal.dp(8) as crystal, tbg);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), tbx, tw1, p2y + oal.dp(19), t2_lbls[tb2], tfg);
+                tb2++;
             }
-            // Barra de rolagem dos pinceis (▲ Ant | pagina | Próx ▼)
-            forge fy = p2y + p2h - oal.dp(25);
-            forge fw_b = oal.dp(54);
-            raster.fill_round_rect(cv, (px + oal.dp(6)) as crystal, fy as crystal, fw_b as crystal, oal.dp(20) as crystal, oal.dp(6) as crystal, hi);
-            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), px + oal.dp(6), fw_b, fy + oal.dp(14), "▲ Ant", ink);
-            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), px + oal.dp(6) + fw_b, pw - oal.dp(12) - fw_b * 2, fy + oal.dp(14), _brush_library_label(), acc);
-            raster.fill_round_rect(cv, (px + pw - oal.dp(6) - fw_b) as crystal, fy as crystal, fw_b as crystal, oal.dp(20) as crystal, oal.dp(6) as crystal, hi);
-            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), px + pw - oal.dp(6) - fw_b, fw_b, fy + oal.dp(14), "Próx ▼", ink);
-        } else {
-            forge sy2 = p2y + oal.dp(32);
-            forge sh2 = (p2h - oal.dp(38)) / 5;
-            _desk_paint_mini_slider(cv, px + oal.dp(8), sy2, pw - oal.dp(16), sh2, _size_to_t(brush.size), acc, "Tamanho", sys.itos(brush_size_i()) + " px");
-            _desk_paint_mini_slider(cv, px + oal.dp(8), sy2 + sh2, pw - oal.dp(16), sh2, brush.mix, _c_amber(), "Mistura", sys.itos(mix_pct()) + "%");
-            _desk_paint_mini_slider(cv, px + oal.dp(8), sy2 + sh2 * 2, pw - oal.dp(16), sh2, brush.charge, acc, "Carga Tinta", sys.itos(charge_pct()) + "%");
-            _desk_paint_mini_slider(cv, px + oal.dp(8), sy2 + sh2 * 3, pw - oal.dp(16), sh2, brush.hardness, acc, "Borda", sys.itos(hardness_pct()) + "%");
-            _desk_paint_mini_slider(cv, px + oal.dp(8), sy2 + sh2 * 4, pw - oal.dp(16), sh2, brush.grain, _c_amber(), "Grão Papel", sys.itos(grain_pct()) + "%");
-        }
+            if (desk_mid_tab == 0) {
+                forge by2 = p2y + oal.dp(31);
+                forge bh2 = p2h - oal.dp(60);
+                forge vis_n = 5;
+                forge br_rh = sys.maxi(bh2 / vis_n, oal.dp(24));
+                forge total_p = presets.count();
+                if (desk_br_scroll > total_p - vis_n) { desk_br_scroll = sys.maxi(total_p - vis_n, 0); }
+                forge bi = 0;
+                while (bi < vis_n && (bi + desk_br_scroll) < total_p) {
+                    forge idx = bi + desk_br_scroll;
+                    forge ry2 = by2 + bi * br_rh;
+                    forge act_p = (presets.active == idx && tool == T_BRUSH);
+                    forge hov_p = _dh_in(mx, my, px + oal.dp(6) - rx, ry2 - ry, pw - oal.dp(12), br_rh - oal.dp(3));
+                    forge pbg = bar; forge pfg = ink;
+                    if (act_p) { pbg = acc_bg; pfg = acc; }
+                    else if (hov_p) { pbg = hi; }
+                    raster.fill_round_rect(cv, (px + oal.dp(6)) as crystal, ry2 as crystal, (pw - oal.dp(12)) as crystal, (br_rh - oal.dp(3)) as crystal, oal.dp(7) as crystal, pbg);
+                    if (act_p) {
+                        raster.stroke_round_rect(cv, (px + oal.dp(6)) as crystal, ry2 as crystal, (pw - oal.dp(12)) as crystal, (br_rh - oal.dp(3)) as crystal, oal.dp(7) as crystal, 1.2, acc);
+                    }
+                    forge has_mix = presets.P_mix[idx] >= 0.30;
+                    forge max_tw = pw - oal.dp(28);
+                    if (has_mix) { max_tw = max_tw - oal.dp(54); }
+                    ttf.draw(cv, oal.font_bold(), oal.dp(11), px + oal.dp(14), ry2 + (br_rh - oal.dp(3)) / 2 + oal.dp(4), ttf.ellipsize(oal.font_bold(), oal.dp(11), presets.P_name[idx], max_tw), pfg);
+                    if (has_mix) {
+                        forge bw_m = oal.dp(48);
+                        forge bx_m = px + pw - oal.dp(12) - bw_m;
+                        forge by_m = ry2 + (br_rh - oal.dp(18)) / 2;
+                        raster.fill_round_rect(cv, bx_m as crystal, by_m as crystal, bw_m as crystal, oal.dp(15) as crystal, oal.dp(7) as crystal, _argb(60, 16434740));
+                        ttf.draw_centered(cv, oal.font_bold(), oal.dp(8), bx_m, bw_m, by_m + oal.dp(11), "MISTURA", _c_amber());
+                    }
+                    bi++;
+                }
+                // Barra de rolagem dos pinceis (▲ Ant | pagina | Próx ▼)
+                forge fy = p2y + p2h - oal.dp(25);
+                forge fw_b = oal.dp(54);
+                raster.fill_round_rect(cv, (px + oal.dp(6)) as crystal, fy as crystal, fw_b as crystal, oal.dp(20) as crystal, oal.dp(6) as crystal, hi);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), px + oal.dp(6), fw_b, fy + oal.dp(14), "▲ Ant", ink);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), px + oal.dp(6) + fw_b, pw - oal.dp(12) - fw_b * 2, fy + oal.dp(14), _brush_library_label(), acc);
+                raster.fill_round_rect(cv, (px + pw - oal.dp(6) - fw_b) as crystal, fy as crystal, fw_b as crystal, oal.dp(20) as crystal, oal.dp(6) as crystal, hi);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), px + pw - oal.dp(6) - fw_b, fw_b, fy + oal.dp(14), "Próx ▼", ink);
+            } else {
+                forge sy2 = p2y + oal.dp(32);
+                forge sh2 = (p2h - oal.dp(38)) / 5;
+                _desk_paint_mini_slider(cv, px + oal.dp(8), sy2, pw - oal.dp(16), sh2, _size_to_t(brush.size), acc, "Tamanho", sys.itos(brush_size_i()) + " px");
+                _desk_paint_mini_slider(cv, px + oal.dp(8), sy2 + sh2, pw - oal.dp(16), sh2, brush.mix, _c_amber(), "Mistura", sys.itos(mix_pct()) + "%");
+                _desk_paint_mini_slider(cv, px + oal.dp(8), sy2 + sh2 * 2, pw - oal.dp(16), sh2, brush.charge, acc, "Carga Tinta", sys.itos(charge_pct()) + "%");
+                _desk_paint_mini_slider(cv, px + oal.dp(8), sy2 + sh2 * 3, pw - oal.dp(16), sh2, brush.hardness, acc, "Borda", sys.itos(hardness_pct()) + "%");
+                _desk_paint_mini_slider(cv, px + oal.dp(8), sy2 + sh2 * 4, pw - oal.dp(16), sh2, brush.grain, _c_amber(), "Grão Papel", sys.itos(grain_pct()) + "%");
+            }
 
+        }
         // --- Painel 3 (Base — Maior painel): Camadas ---
         forge p3y = ry + _dr_p3y;
         forge p3h = _dr_p3h;
@@ -11986,6 +12474,7 @@ namespace sd {
             ox = ox + sl2_w + oal.dp(8);
             forge est_w = oal.dp(92);
             if (tx >= ox && tx <= ox + est_w) {
+                if (doc.pixel_art) { tool=T_BRUSH; set_brush_size(1); return true; }
                 stabilizer = (stabilizer + 2) % 12;
                 if (stabilizer > 10) { stabilizer = 0; }
                 _prefs_save();
@@ -12073,7 +12562,8 @@ namespace sd {
                         forge qi = (tx - (px + oal.dp(8))) / sys.maxi(qw + qg, 1);
                         forge quick7: Array<stone> = [4278190080, 4294967295, 4294914867, 4294962688, 4283223920, 4280984319, 4288952319];
                         if (qi >= 0 && qi < 7) {
-                            fg = quick7[qi];
+                            if (doc.pixel_art) { bg=fg; fg=_swatch(qi+7); }
+                            else { fg=quick7[qi]; }
                             oal.redraw();
                         }
                         return true;
@@ -12095,7 +12585,7 @@ namespace sd {
                         forge ni = ((tx - (px + oal.dp(8))) * 4) / sys.maxi(pw - oal.dp(16), 1);
                         if (ni == 0) { fit_view(); }
                         else if (ni == 1) { zoom_100(); }
-                        else if (ni == 2) { history.push(); doc.mirror_horizontal(); _vp_valid = false; oal.toast("Espelhado"); oal.redraw(); }
+                        else if (ni == 2) { history.push(); doc.mirror_horizontal(); _tl_capture(true); _vp_valid = false; oal.toast("Espelhado"); oal.redraw(); }
                         else { history.push(); doc.rotate_90cw(); fit_view(); oal.toast("Girado 90°"); }
                     }
                 }
@@ -12104,6 +12594,7 @@ namespace sd {
 
             // Painel 2: Pinceis | Ajustes
             if (ty >= _dr_p2y && ty <= _dr_p2y + _dr_p2h) {
+                if (doc.pixel_art) { _pixel_panel_press(tx-px,ty-_dr_p2y,pw,_dr_p2h); return true; }
                 if (ty < _dr_p2y + th1 + oal.dp(2)) {
                     if (tx < px + pw / 2) { desk_mid_tab = 0; } else { desk_mid_tab = 1; }
                     oal.redraw();
@@ -12262,19 +12753,25 @@ namespace sd {
         }
 
         if (_brush_like(tool)) {
-            history.push();
+            history.push_paint();
             stroke_pushed_hist = true;
-            _tl_stroke_base = ofs_array_len(TL_ptr);
+            motion_samples=0; _tl_stroke_base = ofs_array_len(TL_ptr);
             _tl_lx = dx;
             _tl_ly = dy;
             _tl_dist = 0.0;
+            if (_pixel_pen(tool)) {
+                pixel.pattern(doc.pixel_dither,_pixel_ink(bg));
+                pixel.begin_at(sys.floori(dx),sys.floori(dy),brush_size_i(),cur_color(),tool==T_ERASER || stylus.eraser_override,doc.pixel_perfect);
+                _motion_frame(); return;
+            }
             _vel_last_ms = sys.now_ms();
             _vel_p = 0.85;
             stylus_hw.poll();
+            _st_base_hardness = brush.hardness;
             _st_base_angle = brush.angle;
             _st_base_round = brush.roundness;
-            _stroke_pressure = stylus.effective_pressure(_vel_p, pressure_dyn);
-            brush.pressure_on = pressure_dyn || stylus.is_hw_fresh();
+            _stroke_pressure = stylus.stroke_pressure(_vel_p,pressure_dyn,true);
+            brush.pressure_on = pressure_dyn || stylus.stroke_hw;
             brush.col = cur_color();
             brush.eraser = (tool == T_ERASER) || stylus.eraser_override;
             brush.angle = stylus.effective_angle(_st_base_angle);
@@ -12304,17 +12801,24 @@ namespace sd {
         } else if (tool == T_FILL) {
             history.push();
             stroke_pushed_hist = true;
-            fill.flood(dx as stone, dy as stone, cur_color(), tolerance);
-            _rec_cmd("F|" + sys.itos(dx as stone) + "|" + sys.itos(dy as stone) + "|" + sys.itos(cur_color()) + "|" + sys.itos(tolerance));
+            forge fx=sys.floori(dx); forge fy=sys.floori(dy);
+            forge tol=tolerance; forge level=0; forge other=0;
+            if (doc.pixel_art) { tol=0; level=doc.pixel_dither; other=_pixel_ink(bg); }
+            fill.flood_pattern(fx,fy,cur_color(),tol,level,other);
+            forge cmd="F|"+sys.itos(fx)+"|"+sys.itos(fy)+"|"+sys.itos(cur_color())+"|"+sys.itos(tol);
+            if (level>0) { cmd=cmd+"|"+sys.itos(level)+"|"+sys.itos(other); }
+            _rec_cmd(cmd);
             _tl_capture(true);
         } else if (tool == T_SAMPLER) {
-            forge c = shapes.sample(dx as stone, dy as stone);
+            forge c = shapes.sample(sys.floori(dx), sys.floori(dy));
             if (c >= 0) {
                 fg = c | 4278190080;
-                oal.toast("Cor: " + color.hex(fg));
+                oal.toast("Cor: " + color.hex(_pixel_ink(fg)));
             }
         } else if (tool == T_WAND) {
-            fill.select_contiguous(dx as stone, dy as stone, tolerance);
+            forge wand_tol=tolerance;
+            if (doc.pixel_art) { wand_tol=0; }
+            fill.select_contiguous(sys.floori(dx),sys.floori(dy),wand_tol);
             oal.toast("Seleção contígua criada");
         } else if (tool == T_POLYGON || tool == T_POLYLINE) {
             ofs_array_push(PX, dx);
@@ -12358,7 +12862,7 @@ namespace sd {
             if (sys.absi(delta) > 4) { z_drag_moved = true; }
             forge step_z = 1.0 + (delta * 0.0065);
             if (delta < 0) { step_z = 1.0 / (1.0 - (delta * 0.0065)); }
-            zoom = sys.clampf(z_drag_z0 * step_z, 0.06, 24.0);
+            zoom = sys.clampf(z_drag_z0 * step_z, 0.06, _zoom_limit());
             fitted = true;
             forge ddx = (z_doc_x - doc.width / 2.0) * zoom;
             forge ddy = (z_doc_y - doc.height / 2.0) * zoom;
@@ -12371,6 +12875,10 @@ namespace sd {
             return;
         }
 
+        if (_pixel_pen(stroke_tool)) {
+            pixel.to_cell(sys.floori(dx),sys.floori(dy));
+            _capture_motion(); _motion_frame(); return;
+        }
         if (_brush_like(stroke_tool)) {
             if (dx == px && dy == py) { return; }
             forge cx_p = dx;
@@ -12388,9 +12896,9 @@ namespace sd {
             }
             _vel_p = _vel_p + (tgt_p - _vel_p) * 0.25;
             stylus_hw.poll();
-            forge p_eff = stylus.effective_pressure(_vel_p, pressure_dyn);
+            forge p_eff = stylus.stroke_pressure(_vel_p,pressure_dyn,false);
             _stroke_pressure = p_eff;
-            brush.pressure_on = pressure_dyn || stylus.is_hw_fresh();
+            brush.pressure_on = pressure_dyn || stylus.stroke_hw;
             brush.angle = stylus.effective_angle(_st_base_angle);
             brush.roundness = stylus.effective_roundness(_st_base_round);
 
@@ -12413,6 +12921,7 @@ namespace sd {
                     _rec_stroke_pt(dx, dy);
                 }
             }
+            _capture_motion();
         } else if (stroke_tool == T_LASSO) {
             forge ln = ofs_array_len(LAS_X);
             if (ln < 1600) {
@@ -12445,13 +12954,22 @@ namespace sd {
             fitted = true;
             _vp_valid = false;
         } else if (stroke_tool == T_SAMPLER) {
-            forge c = shapes.sample(dx as stone, dy as stone);
+            forge c = shapes.sample(sys.floori(dx), sys.floori(dy));
             if (c >= 0) { fg = c | 4278190080; }
         } else if (stroke_tool == T_REF && ref_buf != 0) {
             ref_x = ref_x + (dx - px);
             ref_y = ref_y + (dy - py);
         }
         _motion_frame();
+    }
+
+    vein _restore_pen() -> void {
+        brush.angle=_st_base_angle;
+        brush.roundness=_st_base_round;
+        brush.hardness=_st_base_hardness;
+        brush.eraser=tool==T_ERASER;
+        brush.pressure_on=pressure_dyn;
+        stylus.release();
     }
 
     vein _tool_up() -> void {
@@ -12464,7 +12982,7 @@ namespace sd {
         if (tl == T_ZOOM) {
             if (z_drag_on && !z_drag_moved) {
                 // clique rapido com Z / Lupa aproxima no ponto clicado!
-                zoom = sys.clampf(zoom * 1.25, 0.06, 24.0);
+                zoom = sys.clampf(zoom * 1.25, 0.06, _zoom_limit());
                 fitted = true;
                 forge ddx = (z_doc_x - doc.width / 2.0) * zoom;
                 forge ddy = (z_doc_y - doc.height / 2.0) * zoom;
@@ -12481,7 +12999,10 @@ namespace sd {
         if (tl == T_MOVE && doc._fl_on) {
             doc.float_commit();
         }
-        if (_brush_like(tl) && tl != T_PATCH) {
+        if (_pixel_pen(tl)) {
+            pixel.to_cell(sys.floori(drag_ex),sys.floori(drag_ey));
+            stylus.release();
+        } else if (_brush_like(tl) && tl != T_PATCH) {
             if (stab_on) {
                 // Inclui o ponto de soltura mesmo quando o Android agrupa eventos.
                 stab_x = drag_ex;
@@ -12491,11 +13012,10 @@ namespace sd {
                 stab_on = false;
             }
             brush.stroke_end();
-            brush.angle = _st_base_angle;
-            brush.roundness = _st_base_round;
-            brush.eraser = (tool == T_ERASER);
-            stylus.release();
+            _restore_pen();
             _rec_stroke_end();
+        } else if (tl==T_PATCH) {
+            _restore_pen();
         } else if (tl == T_LASSO) {
             if (ofs_array_len(LAS_X) >= 3) {
                 doc.select_lasso(LAS_X, LAS_Y);
@@ -12505,16 +13025,26 @@ namespace sd {
             LAS_Y = [];
         } else if (tl == T_LINE) {
             history.push();
-            shapes.line(drag_sx, drag_sy, drag_ex, drag_ey, cur_color(), brush.size);
+            if (doc.pixel_art) {
+                pixel.pattern(doc.pixel_dither,_pixel_ink(bg));
+                pixel.begin_at(sys.floori(drag_sx),sys.floori(drag_sy),brush_size_i(),cur_color(),false,false);
+                pixel.to_cell(sys.floori(drag_ex),sys.floori(drag_ey));
+            } else { shapes.line(drag_sx, drag_sy, drag_ex, drag_ey, cur_color(), brush.size); }
             _rec_cmd("L|" + sys.itos(drag_sx as stone) + "|" + sys.itos(drag_sy as stone) + "|" + sys.itos(drag_ex as stone) + "|" + sys.itos(drag_ey as stone) + "|" + sys.itos(cur_color()) + "|" + sys.itos(sys.roundi(brush.size * 10.0)));
         } else if (tl == T_RECT) {
             history.push();
-            shapes.rect(drag_sx, drag_sy, drag_ex, drag_ey, cur_color(), brush.size, shape_filled);
+            if (doc.pixel_art) {
+                pixel.pattern(doc.pixel_dither,_pixel_ink(bg));
+                pixel.shape(sys.floori(drag_sx),sys.floori(drag_sy),sys.floori(drag_ex),sys.floori(drag_ey),cur_color(),brush_size_i(),false,shape_filled);
+            } else { shapes.rect(drag_sx, drag_sy, drag_ex, drag_ey, cur_color(), brush.size, shape_filled); }
             forge sf = 0; if (shape_filled) { sf = 1; }
             _rec_cmd("R|" + sys.itos(drag_sx as stone) + "|" + sys.itos(drag_sy as stone) + "|" + sys.itos(drag_ex as stone) + "|" + sys.itos(drag_ey as stone) + "|" + sys.itos(cur_color()) + "|" + sys.itos(sys.roundi(brush.size * 10.0)) + "|" + sys.itos(sf));
         } else if (tl == T_ELLIPSE) {
             history.push();
-            shapes.ellipse((drag_sx + drag_ex) / 2.0, (drag_sy + drag_ey) / 2.0, sys.absf(drag_ex - drag_sx) / 2.0, sys.absf(drag_ey - drag_sy) / 2.0, cur_color(), brush.size, shape_filled);
+            if (doc.pixel_art) {
+                pixel.pattern(doc.pixel_dither,_pixel_ink(bg));
+                pixel.shape(sys.floori(drag_sx),sys.floori(drag_sy),sys.floori(drag_ex),sys.floori(drag_ey),cur_color(),brush_size_i(),true,shape_filled);
+            } else { shapes.ellipse((drag_sx + drag_ex) / 2.0, (drag_sy + drag_ey) / 2.0, sys.absf(drag_ex - drag_sx) / 2.0, sys.absf(drag_ey - drag_sy) / 2.0, cur_color(), brush.size, shape_filled); }
             forge sf2 = 0; if (shape_filled) { sf2 = 1; }
             _rec_cmd("E|" + sys.itos(drag_sx as stone) + "|" + sys.itos(drag_sy as stone) + "|" + sys.itos(drag_ex as stone) + "|" + sys.itos(drag_ey as stone) + "|" + sys.itos(cur_color()) + "|" + sys.itos(sys.roundi(brush.size * 10.0)) + "|" + sys.itos(sf2));
         } else if (tl == T_GRADIENT) {
@@ -12555,9 +13085,13 @@ namespace sd {
         stroke_tool = -1;
         stroke_pushed_hist = false;
         stab_on = false;
-        _rec_pts = "";
+        _rec_pts = ""; _rec_chunk="";
         _rec_n = 0;
-        if (_brush_like(tl) && tl != T_PATCH) { brush.stroke_end(); }
+        if (_pixel_pen(tl)) { stylus.release(); }
+        else if (_brush_like(tl)) {
+            if (tl!=T_PATCH) { brush.stroke_end(); }
+            _restore_pen();
+        }
         if (was_pushed && dt < 520) {
             history.undo();
             if (_brush_like(tl)) { _tl_truncate(_tl_stroke_base); }
@@ -12710,9 +13244,9 @@ namespace sd {
                                 if (bp < 0 || bp >= presets.count()) { bp = 0; }
                                 opacity = presets.apply(bp);
                             }
-                            oal.toast("Pincel");
+                            if (doc.pixel_art) { oal.toast("Lápis Pixel"); } else { oal.toast("Pincel"); }
                         } else if (row == 1) {
-                            pick_mixer_brush();
+                            if (doc.pixel_art) { pick_tool_stay(T_LINE); } else { pick_mixer_brush(); }
                         } else if (row == 2) {
                             pick_tool_stay(T_ERASER);
                         } else if (row == 3) {
@@ -12752,6 +13286,10 @@ namespace sd {
             return true;
         }
         if (bal_vis == BAL_BRUSH) {
+            if (doc.pixel_art) {
+                _pixel_panel_press(tx-_bx,ty-_by,_bw,_bh);
+                return true;
+            }
             if (ty < _by + oal.dp(34) && tx >= _bx + _bw / 2) { _open_brush_library(); return true; }
             forge py = _by + oal.dp(34);
             forge ph = sys.clampi(_bh - oal.dp(380), oal.dp(46), oal.dp(80));
@@ -12882,7 +13420,7 @@ namespace sd {
                 if (c >= 0 && c < cols && r >= 0 && r < rows) {
                     forge idx = r * cols + c;
                     if (idx >= 0 && idx < ofs_array_len(QUICK_COLORS)) {
-                        fg = QUICK_COLORS[idx];
+                        fg = _swatch(idx);
                         oal.redraw();
                     }
                 }
@@ -13095,7 +13633,7 @@ namespace sd {
             oal.toast("Velocidade: " + sys.itos(replay_speed) + "x");
             oal.redraw();
         } else if (k == 2) {
-            export_timelapse();
+            replay_paused=true; open_export_timelapse_screen();
         } else if (k == 3) {
             _stop_replay_mode(true);
         } else {
@@ -13342,7 +13880,7 @@ namespace sd {
         forge d = sys.maxf(sys.sqrt(dx * dx + dy * dy), 10.0);
         forge cx = (f_x[0] + f_x[1]) / 2.0;
         forge cy = (f_y[0] + f_y[1]) / 2.0;
-        zoom = sys.clampf(pinch_z0 * (d / pinch_d0), 0.08, 24.0);
+        zoom = sys.clampf(pinch_z0 * (d / pinch_d0), 0.08, _zoom_limit());
         if (rot_enabled) {
             forge a = atan2(dy, dx);
             forge nr = pinch_r0 + (a - pinch_a0);
@@ -13366,7 +13904,23 @@ namespace sd {
         _motion_frame();
     }
 
+    forge seek_owner = -1;
     vein touch(kind: stone, finger: stone, tx: stone, ty: stone) -> void {
+        if (replay_active) {
+            forge bw=sys.mini(vp_w-oal.dp(20),oal.dp(500));
+            forge left=(vp_w-bw)/2;
+            forge top=vp_h-oal.dp(106);
+            if (kind==0 && seek_owner<0 && tx>=left && tx<=left+bw && ty>=top && ty<=top+oal.dp(42)) {
+                seek_owner=finger; replay_paused=true;
+            }
+            if (seek_owner>=0) {
+                if (finger==seek_owner) {
+                    if (tx>=0 || ty>=0) { _replay_seek_to(sys.clampf((tx-left-oal.dp(14))*1.0/sys.maxi(1,bw-2*oal.dp(14)),0.0,1.0)); }
+                    if (kind>=2) { seek_owner = -1; }
+                }
+                return;
+            }
+        }
         if (!has_doc()) { return; }
         if (tut_studio_on) {
             _touch_studio_tutorial(kind, tx, ty);
@@ -13480,7 +14034,7 @@ namespace sd {
         if (lp_active) {
             lp_active = false;
             fg = lp_col;
-            oal.toast("Cor capturada: " + color.hex(fg));
+            oal.toast("Cor capturada: " + color.hex(_pixel_ink(fg)));
             forge idxl = _f_find(finger);
             if (idxl >= 0) { _f_remove(idxl); }
             oal.redraw();
@@ -13497,7 +14051,7 @@ namespace sd {
             _update_origin();
             drag_ex = _to_doc_xy_x(tx,ty);
             drag_ey = _to_doc_xy_y(tx,ty);
-            if (!stab_on) {
+            if (!stab_on && !_pixel_pen(stroke_tool)) {
                 brush.stroke_add_p(drag_ex,drag_ey,_stroke_pressure);
                 _rec_stroke_pt(drag_ex,drag_ey);
             }
