@@ -1,0 +1,111 @@
+claim rift, abyss
+// JNI para callbacks do Android que podem executar sem Activity.
+// Cada chamada usa o JNIEnv recebido e seus próprios jvalues. O coletor
+// do estúdio e os globais de android.jni_call pertencem à thread da UI.
+extern vein malloc(size: stone) -> *stone
+extern vein free(ptr: *stone) -> void
+
+namespace nj {
+    vein fn_at(e: stone,slot: stone) -> stone {
+        return sys.rd64(sys.rd64(e,0),slot);
+    }
+    vein failed(e: stone) -> bool {
+        abyss {
+            if ((fault_call(fn_at(e,228),e)&255)==0) { return false; }
+            fault_call(fn_at(e,17),e);
+            return true;
+        }
+    }
+    vein cls(e: stone,name: obsidian) -> stone {
+        abyss {
+            forge id=fault_call(fn_at(e,6),e,name);
+            if (failed(e)) { return 0; }
+            return id;
+        }
+    }
+    vein str(e: stone,text: obsidian) -> stone {
+        abyss {
+            forge r=fault_call(fn_at(e,167),e,text);
+            if (failed(e)) { return 0; }
+            return r;
+        }
+    }
+    // kind 0 = método, 1 = estático, 2 = construtor. Retorno void:
+    // 1 se concluiu, 0 se a API recusou a operação.
+    vein invoke(e: stone,kind: stone,obj: stone,name: obsidian,sig: obsidian,a: stone,b: stone,c: stone,d: stone) -> stone {
+        abyss {
+            if (obj==0) { return 0; }
+            forge cl=obj;
+            if (kind==0) { cl=fault_call(fn_at(e,31),e,obj); }
+            if (failed(e) || cl==0) { return 0; }
+            forge lookup=33;
+            if (kind==1) { lookup=113; }
+            forge mid=fault_call(fn_at(e,lookup),e,cl,name,sig);
+            if (failed(e) || mid==0) { return 0; }
+            forge args=malloc(32);
+            if (args==null) { return 0; }
+            android.poke(args,0,a); android.poke(args,1,b);
+            android.poke(args,2,c); android.poke(args,3,d);
+            forge ret=android._sig_ret(sig);
+            forge slot=36;
+            if (ret==86) { slot=63; }
+            if (ret==90) { slot=39; }
+            if (ret==73) { slot=51; }
+            if (ret==74) { slot=54; }
+            if (kind==1) { slot=slot+80; }
+            if (kind==2) { slot=30; }
+            forge r=fault_call(fn_at(e,slot),e,obj,mid,args);
+            free(args);
+            if (failed(e)) { return 0; }
+            if (kind==2) { return r; }
+            if (ret==86) { return 1; }
+            return android._jni_result(ret,r);
+        }
+    }
+    vein call(e: stone,obj: stone,name: obsidian,sig: obsidian,a: stone,b: stone) -> stone {
+        return invoke(e,0,obj,name,sig,a,b,0,0);
+    }
+    vein make(e: stone,name: obsidian,sig: obsidian,a: stone,b: stone,c: stone) -> stone {
+        return invoke(e,2,cls(e,name),"<init>",sig,a,b,c,0);
+    }
+    vein method(e: stone,name: obsidian,method_name: obsidian,sig: obsidian,a: stone,b: stone,c: stone,d: stone) -> stone {
+        return invoke(e,1,cls(e,name),method_name,sig,a,b,c,d);
+    }
+    vein attr(e: stone,obj: stone,name: obsidian,sig: obsidian,value: stone,write: bool) -> stone {
+        abyss {
+            if (obj==0) { return 0; }
+            forge cl=fault_call(fn_at(e,31),e,obj);
+            if (failed(e) || cl==0) { return 0; }
+            forge id=fault_call(fn_at(e,94),e,cl,name,sig);
+            if (failed(e) || id==0) { return 0; }
+            if (write) {
+                fault_call(fn_at(e,104),e,obj,id,value);
+                if (failed(e)) { return 0; }
+                return 1;
+            }
+            forge r=fault_call(fn_at(e,95),e,obj,id);
+            if (failed(e)) { return 0; }
+            return r;
+        }
+    }
+    vein get(e: stone,obj: stone,name: obsidian) -> stone {
+        return attr(e,obj,name,"Ljava/lang/Object;",0,false);
+    }
+    vein put(e: stone,obj: stone,name: obsidian,value: stone) -> void {
+        attr(e,obj,name,"Ljava/lang/Object;",value,true);
+    }
+    vein same(e: stone,a: stone,b: stone) -> bool {
+        abyss { return (fault_call(fn_at(e,24),e,a,b)&255)!=0; }
+    }
+    vein sdk(e: stone) -> stone {
+        abyss {
+            forge c=cls(e,"android/os/Build$VERSION");
+            if (c==0) { return 0; }
+            forge f=fault_call(fn_at(e,144),e,c,"SDK_INT","I");
+            if (failed(e) || f==0) { return 0; }
+            forge v=fault_call(fn_at(e,150),e,c,f);
+            if (failed(e)) { return 0; }
+            return v&4294967295;
+        }
+    }
+}

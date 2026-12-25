@@ -6,6 +6,7 @@
 
 namespace stylus_hw {
     vein haptic_tick() -> void {}
+    vein desktop_palette(dark: bool,base: Array<stone>) -> Array<stone> { return system_palette.tint(base,dark,-1); }
     vein system_dark(fallback: bool) -> bool { return fallback; }
 
     vein init() -> void {}

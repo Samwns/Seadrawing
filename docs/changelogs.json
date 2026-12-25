@@ -1,8 +1,50 @@
 [
   {
+    "version": "v0.4.2.1",
+    "date": "2026-12-25",
+    "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2.1",
+    "title": {
+      "pt": "Cores do sistema e temas portáteis",
+      "en": "System colors and portable themes",
+      "es": "Colores del sistema y temas portátiles"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "O modo Sistema lê as cores do aparelho no Android, Windows e Linux (KDE e GNOME).",
+        "en": "System mode reads device colors on Android, Windows and Linux (KDE and GNOME).",
+        "es": "El modo Sistema toma los colores del dispositivo en Android, Windows y Linux (KDE y GNOME)."
+      },
+      {
+        "kind": "improved",
+        "pt": "Copie a paleta para Personalizado, ajuste o fundo e exporte o tema em .stheme para outro aparelho.",
+        "en": "Copy the palette to Custom, change the background and export a .stheme file for another device.",
+        "es": "Copia la paleta a Personalizado, cambia el fondo y exporta un archivo .stheme para otro dispositivo."
+      },
+      {
+        "kind": "new",
+        "pt": "No Android, edite nomes e cores em telas do próprio app. Os avisos de atualização usam OFS e mostram o ícone do Seadrawing.",
+        "en": "Android uses in-app screens for names and colors. Update notifications use OFS and show the Seadrawing icon.",
+        "es": "En Android, edita nombres y colores dentro de la aplicación. Los avisos usan OFS y muestran el icono de Seadrawing."
+      },
+      {
+        "kind": "fix",
+        "pt": "Corrigida uma falha ao detectar mesas digitalizadoras no X11. O verificador de versões agora reconhece o quarto número.",
+        "en": "Fixed a startup crash during X11 tablet detection. Update checks now recognize four-part versions.",
+        "es": "Se corrigió un cierre al detectar tabletas en X11. El verificador reconoce versiones de cuatro números."
+      }
+    ]
+  },
+  {
     "version": "v0.4.2",
     "date": "2026-12-24",
-    "latest": true,
+    "latest": false,
     "platforms": ["Linux", "Windows", "Android"],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2",
     "title": {

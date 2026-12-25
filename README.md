@@ -1,13 +1,14 @@
-<p align="center">
-  <img src="assets/icon_512.png" width="150" alt="Seadrawing">
-</p>
-<p align="center">
-  Icon Art: <a href="https://www.facebook.com/profile.php?id=61596680639616&amp;locale=pt_BR"><b>Nakimushi</b></a>
-</p>
-
 <h1 align="center">Seadrawing</h1>
-<p align="center"><b>Digital Studio for Art, Retouch &amp; Draw</b><br>
-Cross-platform digital painting and drawing studio (Linux + Windows Desktop + Android Phone &amp; Tablet APK) written in <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/">Obsidian Fault Script</a> (OFS - 3.0)</p>
+<p align="center">Quick sketches, digital illustration and layered photo retouching with a mouse, pen or touch.</p>
+<p align="center"><strong>Download Alpha · v0.4.2.1</strong></p>
+<p align="center">
+  <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download Alpha · Linux x64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download Alpha · Windows x64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk"><img src="https://img.shields.io/badge/Android_ARM64-16724a?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Alpha · Android ARM64"></a>
+</p>
+<p align="center">
+  <a href="https://samwns.github.io/Seadrawing/assets/sketch.gif"><img src="docs/assets/sketch-4x.gif" width="720" alt="Seadrawing · Linux"><br>Sketch on Linux · 4× · Watch in real time</a>
+</p>
 
 <p align="center">
   <b>English</b> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.it.md">Italiano</a> · <a href="README.ja.md">日本語</a>
@@ -16,11 +17,7 @@ Cross-platform digital painting and drawing studio (Linux + Windows Desktop + An
 <p align="center">
   <a href="https://samwns.github.io/Seadrawing/"><img src="https://img.shields.io/badge/Official_Website-samwns.github.io%2FSeadrawing-7c5cff?style=flat&logo=googlechrome&logoColor=white" alt="Official Website"></a>
   <a href="https://github.com/Samwns/Seadrawing/actions/workflows/release.yml"><img src="https://github.com/Samwns/Seadrawing/actions/workflows/release.yml/badge.svg" alt="Auto Release"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/github/v/release/Samwns/Seadrawing?display_name=tag&sort=semver&filter=v*&color=7c5cff&cacheSeconds=300" alt="Latest Release"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases"><img src="https://img.shields.io/github/downloads/Samwns/Seadrawing/total?color=22c55e&cacheSeconds=300" alt="Downloads"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/badge/Linux-x86__64-000000?logo=linux&logoColor=white" alt="Linux x86_64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/badge/Windows-x64-0078D6?logo=windows&logoColor=white" alt="Windows x64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest"><img src="https://img.shields.io/badge/Android-ARM64_APK-3DDC84?logo=android&logoColor=white" alt="Android ARM64 APK"></a>
 </p>
 
 <p align="center">
@@ -45,6 +42,14 @@ Cross-platform digital painting and drawing studio (Linux + Windows Desktop + An
   <a href="https://www.patreon.com/cw/Samwns"><img src="https://img.shields.io/badge/patreon-samwns-000000?style=for-the-badge&logo=patreon&logoColor=e8e8e8" alt="Patreon"></a>
 </p>
 
+<p align="center">
+  <img src="assets/icon_512.png" width="56" alt="Seadrawing">
+</p>
+<p align="center">
+  Icon Art: <a href="https://www.facebook.com/profile.php?id=61596680639616&amp;locale=pt_BR"><b>Nakimushi</b></a>
+</p>
+
+
 ---
 
 ## Downloads
@@ -53,12 +58,20 @@ Pre-built binaries for **Linux**, **Windows**, and **Android** are published on 
 
 | Platform | Direct Download (Latest) |
 |---|---|
-| **Linux (x86_64)** | [seadrawing-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64) |
+| **Linux (x86_64)** | [Linux + assets (.tar.gz)](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz) · [seadrawing-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64) |
 | **Windows (x64)** | [seadrawing-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.exe) · [seadrawing-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip) |
 | **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
 | **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
 
 ---
+
+## What’s new in v0.4.2.1
+
+- Open **Personalization → System**, copy your device colors to **Custom**, then export a `.stheme` to use the palette on another device.
+- Android adds dedicated theme screens, in-app text editing and OFS update notifications with the app icon. This release also fixes a Linux X11 startup crash.
+- **Upgrading from v0.4.2?** Download manually. The older updater may skip four-part version numbers. The Android signing certificate is unchanged from the permanently signed v0.4.2 APK.
+
+[Changelog](https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2.1)
 
 ## What’s new in v0.4.2
 

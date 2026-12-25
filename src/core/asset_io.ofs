@@ -5,6 +5,11 @@ attach {F:fs.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
+    vein bars(top: bool,bottom: bool) -> void { }
+    vein palette(dark: bool,base: Array<stone>) -> Array<stone> { return stylus_hw.desktop_palette(dark,base); }
+    vein place_field(x: stone,y: stone,w: stone,h: stone,v: obsidian,ink: stone,bg: stone,num: bool) -> bool { return false; }
+    vein cancel_field() -> bool { return false; }
+    vein finish_field(v: obsidian,accept: bool) -> obsidian { return v; }
     vein update_action(method: obsidian) -> bool { return false; }
     forge w: stone = 0;
     forge h: stone = 0;

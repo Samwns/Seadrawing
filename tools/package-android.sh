@@ -11,14 +11,16 @@ jar=$(find "$sdk/platforms" -name android.jar | grep -E '/android-[0-9]+/android
 work=$(mktemp -d "$out/package-XXXXXXXX")
 trap 'rm -r -- "$work"' EXIT
 mkdir "$work/classes"
-javac -encoding UTF-8 --release 8 -classpath "$jar" -d "$work/classes" src/android/*.java
-"$bt/d8" --min-api 26 --lib "$jar" --output "$work" "$work/classes/com/samwns/seadrawing/"*.class
+"${OFS_HOME:+$OFS_HOME/}ofs" build tools/android_entries.ofs -o "$work/entries"
+OFS_ANDROID_CLASSES="$work/classes" "$work/entries"
+"$bt/d8" --min-api 26 --lib "$jar" --output "$work" "$work/classes/"*.class
+"$bt/aapt2" compile --dir src/android/res -o "$work/notification.zip"
 sed -e 's/android:hasCode="false"/android:hasCode="true"/' \
     -e 's/android:name="android.app.NativeActivity"/android:name=".StudioActivity"/' \
     -e '/<\/application>/i\        <service android:name=".UpdateJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />' \
     "$out/AndroidManifest.xml" >"$work/AndroidManifest.xml"
 grep -q 'android:name=".StudioActivity"' "$work/AndroidManifest.xml"
-"$bt/aapt2" link -o "$work/app.apk" --manifest "$work/AndroidManifest.xml" -I "$jar" "$out/res.zip"
+"$bt/aapt2" link -o "$work/app.apk" --manifest "$work/AndroidManifest.xml" -I "$jar" "$out/res.zip" "$work/notification.zip"
 (cd "$work" && zip -q app.apk classes.dex)
 (cd "$out" && zip -qr "$work/app.apk" assets)
 (cd "$out/apk" && zip -q -0 -r "$work/app.apk" lib)

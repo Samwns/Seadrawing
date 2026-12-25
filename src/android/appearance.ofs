@@ -1,0 +1,141 @@
+claim abyss
+// Cores do Android e campo de edição inserido na Activity, sem Dialog.
+attach {F:jni.ofs}
+namespace mobile_ui {
+    vein resource_color(e: stone,res: stone,name: obsidian,fallback: stone) -> stone {
+        forge id=nj.invoke(e,0,res,"getIdentifier","(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I",nj.str(e,name),nj.str(e,"color"),nj.str(e,"android"),0);
+        if (id==0) { return fallback; }
+        forge v=nj.call(e,res,"getColor","(I)I",id,0);
+        if (v==0) { return fallback; }
+        return v & 16777215;
+    }
+    abyss vein palette(dark: bool,base: Array<stone>) -> Array<stone> {
+        forge result: Array<stone> = [];
+        forge names: Array<obsidian> = ["system_accent1_200","system_accent3_200","system_neutral1_900","system_neutral2_800","system_neutral2_700","system_neutral1_50","system_neutral2_100","system_neutral1_1000","system_neutral2_900","system_neutral2_600",
+            "system_accent1_600","system_accent3_600","system_neutral1_50","system_neutral1_10","system_neutral2_100","system_neutral1_900","system_neutral2_800","system_neutral1_100","system_neutral2_50","system_neutral2_200"];
+        forge e=android.jni_env();
+        if (e==0 || fault_call(nj.fn_at(e,19),e,96)!=0) { return result; }
+        forge act=android.jni_activity();
+        forge res=nj.call(e,act,"getResources","()Landroid/content/res/Resources;",0,0);
+        forge dynamic_colors=nj.sdk(e)>=31;
+        forge i=0;
+        if (!dark) { i=10; }
+        while (ofs_array_len(result)<10) {
+            forge c=base[i];
+            if (dynamic_colors) { c=resource_color(e,res,names[i],c); }
+            else if (i==0 || i==10) {
+                forge theme=nj.call(e,act,"getTheme","()Landroid/content/res/Resources$Theme;",0,0);
+                forge tv=nj.make(e,"android/util/TypedValue","()V",0,0,0);
+                forge attr=android.jni_static_int_field("android/R$attr","colorAccent");
+                if (nj.invoke(e,0,theme,"resolveAttribute","(ILandroid/util/TypedValue;Z)Z",attr,tv,1,0)!=0) {
+                    forge cl=nj.cls(e,"android/util/TypedValue");
+                    forge field=fault_call(nj.fn_at(e,94),e,cl,"data","I");
+                    if (!nj.failed(e) && field!=0) { c=fault_call(nj.fn_at(e,100),e,tv,field)&16777215; }
+                }
+            }
+            ofs_array_push(result,c); i++;
+        }
+        fault_call(nj.fn_at(e,20),e,0);
+        return result;
+    }
+
+    vein bars(light_top: bool,light_bottom: bool) -> void {
+        forge win=android.jni_call_object(android.jni_activity(),"getWindow","()Landroid/view/Window;");
+        if (win==0) { return; }
+        forge view=android.jni_call_object(win,"getDecorView","()Landroid/view/View;");
+        if (view!=0) {
+            forge flags=android.jni_call(view,"getSystemUiVisibility","()I",0,0,0,0,0,0);
+            forge next=flags & -8209;
+            if (light_top) { next=next|8192; }
+            if (light_bottom) { next=next|16; }
+            if (next!=flags) { android.jni_call_void1(view,"setSystemUiVisibility","(I)V",next); }
+            android.jni_delete(view);
+        }
+        android.jni_delete(win);
+    }
+
+    abyss vein layout_int(e: stone,lp: stone,cl: stone,name: obsidian,v: stone) -> void {
+        forge f=fault_call(nj.fn_at(e,94),e,cl,name,"I");
+        if (!nj.failed(e) && f!=0) { fault_call(nj.fn_at(e,109),e,lp,f,v); nj.failed(e); }
+    }
+    vein manager(e: stone) -> stone {
+        return nj.call(e,android.jni_activity(),"getWindowManager","()Landroid/view/WindowManager;",0,0);
+    }
+    forge cancel_pending=false;
+    forge field_view: stone = 0;
+    forge last_x = -1;
+    forge last_y = -1;
+    forge last_width = 0;
+    forge last_height = 0;
+    vein keyboard(e: stone) -> stone {
+        return nj.call(e,android.jni_activity(),"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;",nj.str(e,"input_method"),0);
+    }
+    abyss vein place(x: stone,y: stone,w: stone,h: stone,value: obsidian,ink: stone,bg: stone,numeric: bool) -> bool {
+        if (field_view!=0 && x==last_x && y==last_y && w==last_width && h==last_height) { return true; }
+        forge e=android.jni_env();
+        if (e==0 || fault_call(nj.fn_at(e,19),e,96)!=0) { return false; }
+        forge act=android.jni_activity();
+        // A NativeActivity desenha diretamente na Surface. Um painel filho
+        // limitado ao campo mantém a barra e os botões sob controle do OAL.
+        forge cl=nj.cls(e,"android/view/WindowManager$LayoutParams");
+        forge lp=nj.make(e,"android/view/WindowManager$LayoutParams","(II)V",1000,288,0);
+        layout_int(e,lp,cl,"width",w); layout_int(e,lp,cl,"height",h);
+        layout_int(e,lp,cl,"gravity",51);
+        layout_int(e,lp,cl,"x",x); layout_int(e,lp,cl,"y",y);
+        layout_int(e,lp,cl,"softInputMode",53);
+        forge window=nj.call(e,act,"getWindow","()Landroid/view/Window;",0,0);
+        forge decor=nj.call(e,window,"getDecorView","()Landroid/view/View;",0,0);
+        forge token=nj.call(e,decor,"getWindowToken","()Landroid/os/IBinder;",0,0);
+        nj.attr(e,lp,"token","Landroid/os/IBinder;",token,true);
+        if (field_view==0) {
+            forge et=nj.make(e,"android/widget/EditText","(Landroid/content/Context;)V",act,0,0);
+            forge kind=1;
+            if (numeric) { kind=2; }
+            cancel_pending=false;
+            nj.call(e,et,"setOnKeyListener","(Landroid/view/View$OnKeyListener;)V",act,0);
+            nj.call(e,et,"setInputType","(I)V",kind,0);
+            nj.call(e,et,"setSingleLine","(Z)V",1,0);
+            nj.call(e,et,"setTextColor","(I)V",ink|4278190080,0);
+            nj.call(e,et,"setBackgroundColor","(I)V",bg|4278190080,0);
+            nj.call(e,et,"setText","(Ljava/lang/CharSequence;)V",nj.str(e,value),0);
+            nj.call(e,et,"setSelection","(I)V",nj.call(e,et,"length","()I",0,0),0);
+            if (et!=0 && nj.call(e,manager(e),"addView","(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V",et,lp)!=0) {
+                field_view=android.jni_global(et);
+                nj.call(e,et,"requestFocus","()Z",0,0);
+                nj.call(e,keyboard(e),"showSoftInput","(Landroid/view/View;I)Z",et,1);
+            }
+        } else {
+            nj.call(e,manager(e),"updateViewLayout","(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V",field_view,lp);
+        }
+        last_x=x; last_y=y; last_width=w; last_height=h;
+        fault_call(nj.fn_at(e,20),e,0);
+        return field_view!=0;
+    }
+    abyss vein finish(value: obsidian,accept: bool) -> obsidian {
+        if (field_view==0) { return value; }
+        forge e=android.jni_env();
+        if (fault_call(nj.fn_at(e,19),e,48)!=0) { nj.failed(e); return value; }
+        if (accept) {
+            forge ed=nj.call(e,field_view,"getText","()Landroid/text/Editable;",0,0);
+            forge s=nj.call(e,ed,"toString","()Ljava/lang/String;",0,0);
+            if (s!=0) { value=android.jni_to_text(s); }
+        }
+        forge token=nj.call(e,field_view,"getWindowToken","()Landroid/os/IBinder;",0,0);
+        nj.call(e,keyboard(e),"hideSoftInputFromWindow","(Landroid/os/IBinder;I)Z",token,0);
+        nj.call(e,manager(e),"removeViewImmediate","(Landroid/view/View;)V",field_view,0);
+        android.jni_delete_global(field_view); field_view=0;
+        fault_call(nj.fn_at(e,20),e,0);
+        return value;
+    }
+}
+
+// O teclado consome o primeiro Voltar. O próximo cancela a edição no
+// próximo quadro, depois que o Android terminar de despachar a tecla.
+vein Java_com_samwns_seadrawing_StudioActivity_onKey(e: stone,act: stone,view: stone,key: stone,event: stone) -> bool {
+    if (key!=4 || !nj.same(e,view,mobile_ui.field_view)) { return false; }
+    if (nj.call(e,event,"getAction","()I",0,0)==1) {
+        mobile_ui.cancel_pending=true;
+        oal.set_animating(true);
+    }
+    return true;
+}

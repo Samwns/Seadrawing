@@ -5,11 +5,13 @@
 // 24 ferramentas, 9 presets de pincel, 14 modos de mesclagem, filtros, texto e galeria .sdraw.
 
 attach {F:../seadrawing_oal_core.ofs}
+attach {F:../core/system_palette.ofs}
 attach {F:../core/stylus_hw.ofs}
 attach {F:../core/asset_io.ofs}
 attach {F:../../lib/clipboard.ofs}
 
 attach {F:../core/studio_theme.ofs}
+attach {F:../core/updates.ofs}
 
 namespace sd {
     // ── telas (ordem exata em seadrawing.oal) ────────────────────────────
@@ -64,7 +66,7 @@ namespace sd {
         "Zoom (Segurar Z)", "Referência", "Laço Livre"
     ];
 
-    forge APP_VERSION: obsidian = "0.4.2";
+    forge APP_VERSION: obsidian = "0.4.2.1";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -202,7 +204,7 @@ namespace sd {
     forge SITE_URL: obsidian = "https://samwns.github.io/Seadrawing/";
     forge RELEASES_URL: obsidian = "https://github.com/Samwns/Seadrawing/releases";
     forge cfg_tab: stone = 0;
-    forge cl_ver: stone = 0;           // 0=v0.4.1, 1=v0.4.0, 2=v0.3.4, 3=v0.3.0, 4=v0.2.0, 5=v0.1.0
+    forge cl_ver: stone = 0;
     forge custom_brush_name: obsidian = "Meu Pincel";
     forge preview_preset_idx: stone = -1;
     forge _custom_brushes_loaded: bool = false;
@@ -552,12 +554,35 @@ namespace sd {
     // Personalização: as edições só chegam ao tema ativo em Aplicar.
     forge follow_system = false;
     forge original_auto = false;
+    forge custom_theme = false;
+    forge original_custom = false;
+    forge system_colors: Array<stone> = [];
+    forge theme_page = 0;
+    forge theme_sections: Array<obsidian> = ["Personalização","Cores e fundo do app","Menus e gavetas","Fundo do estúdio","Temas prontos","Meus temas"];
+    vein theme_root() -> bool { return theme_page==0; }
+    vein theme_menu() -> bool { return oal.mobile_ui && theme_root(); }
+    vein show_theme_section(i: stone) -> bool { return !oal.mobile_ui || theme_page==i; }
+    vein theme_section(i: stone) -> void { theme_page=i; oal.scroll=0; oal.refresh(); }
+    vein custom_light() -> bool { return !dark_mode; }
+    vein custom_base(v: stone) -> void { dark_mode=v!=0; _apply_theme(); oal.refresh(); }
+    vein choose_custom() -> void { follow_system=false; custom_theme=true; _apply_theme(); oal.refresh(); }
+    // O arquivo .stheme continua a conter RGB concreto, sem dependência do SO.
+    vein copy_system_colors() -> void {
+        if (!follow_system || ofs_array_len(system_colors)!=10) { return; }
+        forge i=0;
+        while (i<10) { studio_theme.values[_slot(i)]=system_colors[i]; i++; }
+        choose_custom();
+    }
+    vein read_system() -> void {
+        dark_mode=stylus_hw.system_dark(dark_mode);
+        system_colors=asset_io.palette(dark_mode,studio_theme.defaults);
+    }
     forge focus_haptic = false;
     vein android_ui() -> bool { return oal.mobile_ui; }
     vein set_haptic(v: stone) -> void { focus_haptic = v != 0; _prefs_save(); oal.refresh(); }
-    vein manual_dark() -> bool { return dark_mode && !follow_system; }
-    vein manual_light() -> bool { return !dark_mode && !follow_system; }
-    vein theme_system() -> void { follow_system = true; dark_mode = stylus_hw.system_dark(dark_mode); _apply_theme(); }
+    vein manual_dark() -> bool { return dark_mode && !follow_system && !custom_theme; }
+    vein manual_light() -> bool { return !dark_mode && !follow_system && !custom_theme; }
+    vein theme_system() -> void { custom_theme=false; follow_system=true; read_system(); _apply_theme(); oal.refresh(); }
     forge editing_theme = false;
     forge original_dark = true;
     forge theme_slot = 0;
@@ -571,7 +596,8 @@ namespace sd {
 
     vein _slot(i: stone) -> stone { if (dark_mode) { return i; } return 10+i; }
     vein _shade(i: stone) -> stone {
-        if (ofs_array_len(studio_theme.values) == 0) { return studio_theme.defaults[_slot(i)]; }
+        if (follow_system && ofs_array_len(system_colors)==10) { return system_colors[i]; }
+        if (!custom_theme || ofs_array_len(studio_theme.values) == 0) { return studio_theme.defaults[_slot(i)]; }
         return studio_theme.values[_slot(i)];
     }
     vein _c_ws() -> stone { return _shade(7); }
@@ -588,10 +614,13 @@ namespace sd {
     vein _c_accent_fg() -> stone { return studio_theme.contrast(_shade(5),_shade(0)); }
     vein _c_amber() -> stone { return _shade(1); }
     vein _c_track() -> stone { return _shade(9); }
+    vein refresh_bars() -> void {
+        if (oal.mobile_ui) { asset_io.bars(studio_theme.contrast(0,_c_bar())==0,studio_theme.contrast(0,_shade(2))==0); }
+    }
     vein _apply_theme() -> void {
         _vp_valid = false;
         sys.free(wall_cache); wall_cache = 0;
-        forge r = studio_theme.radius;
+        forge r = menu_radius();
         oal.style_def(0,-107,-112,r,-108,-1);
         oal.style_def(1,-102,-104,r,-103,-1);
         oal.style_def(5,-106,-111,r,-106,-1);
@@ -602,12 +631,13 @@ namespace sd {
         oal.c_accent_fg = _c_accent_fg();
         oal.c_bar_fg = studio_theme.contrast(_shade(5),_shade(8));
         oal.c_button_fg = studio_theme.contrast(_shade(5),_shade(4));
+        refresh_bars();
         theme_hex = color.hex(_shade(theme_slot));
         oal.redraw();
     }
     vein _restore_theme() -> void {
         studio_theme.reset();
-        studio_theme.load(prefs_dir + "/active.stheme");
+        if (!studio_theme.load(prefs_dir + "/active.stheme") && !editing_theme) { custom_theme=false; }
         _apply_theme();
     }
     vein _theme_list() -> void {
@@ -642,7 +672,7 @@ namespace sd {
         } else { oal.toast("Falha ao salvar tema"); }
     }
     vein theme_apply() -> void {
-        if (!studio_theme.save(prefs_dir+"/active.stheme")) { oal.toast("Falha ao aplicar tema"); return; }
+        if (custom_theme && !studio_theme.save(prefs_dir+"/active.stheme")) { oal.toast("Falha ao aplicar tema"); return; }
         editing_theme = false;
         _prefs_save(); oal.back(); oal.toast("Tema aplicado");
     }
@@ -691,7 +721,7 @@ namespace sd {
     forge wall_h = 0;
     forge wall_rb = false;
     vein _wall(cv: Canvas, x: stone,y: stone,w: stone,h: stone) -> void {
-        if (studio_theme.pixels == 0 || studio_theme.strength == 0 || w <= 0 || h <= 0) { return; }
+        if (!custom_theme || studio_theme.pixels == 0 || studio_theme.strength == 0 || w <= 0 || h <= 0) { return; }
         forge iw = studio_theme.width;
         forge ih = studio_theme.height;
         forge b = studio_theme.pixels;
@@ -732,16 +762,18 @@ namespace sd {
         }
     }
     vein remove_wall() -> void { studio_theme.wallpaper(0,0,0); _apply_theme(); }
+    vein menu_radius() -> stone { if (custom_theme) { return studio_theme.radius; } return 16; }
+    vein drawer_alpha() -> stone { if (custom_theme) { return studio_theme.alpha; } return 98; }
     vein set_round(v: stone) -> void { studio_theme.radius = v; _apply_theme(); }
     vein set_alpha(v: stone) -> void { studio_theme.alpha = v; _apply_theme(); }
     vein set_strength(v: stone) -> void { studio_theme.strength = v; _apply_theme(); }
     vein set_blur(v: stone) -> void { studio_theme.blur = v; studio_theme.invalidate(); _apply_theme(); }
     vein fields_count() -> stone { return 10; }
     vein fields_nome(i: stone) -> obsidian {
-        forge names: Array<obsidian> = ["Principal","Secundária","Fundo","Painéis","Botões","Textos","Ícones","Área de trabalho","Barra","Contornos"];
+        forge names: Array<obsidian> = ["Principal","Secundária","Fundo do app","Painéis","Botões","Textos","Ícones","Área de trabalho","Barra","Contornos"];
         return names[i];
     }
-    vein set_field(i: stone) -> void { theme_slot = i; _apply_theme(); }
+    vein set_field(i: stone) -> void { theme_slot = i; _apply_theme(); oal.refresh(); }
     vein theme_rgb() -> stone { return _shade(theme_slot); }
     vein set_rgb(v: stone) -> void { studio_theme.values[_slot(theme_slot)] = color.rgb(v); _apply_theme(); }
     vein theme_r() -> stone { return color.r(theme_rgb()); }
@@ -849,7 +881,9 @@ namespace sd {
         if (ofs_str_contains(txt, "dark=1")) { dark_mode = true; }
         focus_haptic = ofs_str_contains(txt,"haptic=1");
         follow_system = ofs_str_contains(txt,"system=1");
-        if (follow_system) { dark_mode = stylus_hw.system_dark(dark_mode); }
+        // Temas salvos antes da separação dos modos continuam ativos.
+        custom_theme = !follow_system && !ofs_str_contains(txt,"customtheme=0");
+        if (follow_system) { read_system(); }
         if (ofs_str_contains(txt, "tip=0")) { tip_open = false; tip_t = 0.0; }
         if (ofs_str_contains(txt, "eyedrop=0")) { quick_eyedrop = false; }
         if (ofs_str_contains(txt, "dock=0")) { dock_pos = 0; }
@@ -920,6 +954,7 @@ namespace sd {
         forge d = 0;
         while (d < 7) { s = s+"dockpos"+sys.itos(d)+"="+sys.itos(dock_order[d])+"\n"; d++; }
         if (focus_haptic) { s = s+"haptic=1\n"; }
+        if (custom_theme) { s=s+"customtheme=1\n"; } else { s=s+"customtheme=0\n"; }
         if (follow_system) { s = s+"system=1\n"; }
         s = s+"fps="+sys.itos(target_fps)+"\n"+_focus_prefs();
         s = s+"grid="+sys.itos(grid_mode)+"\nperf="+sys.itos(perf_mode)+"\nquality="+sys.itos(preview_quality)+"\n";
@@ -1548,20 +1583,6 @@ namespace sd {
         if (ok) { upd_status = "Atualização baixada em "+update_path; }
         oal.refresh();
     }
-    vein _newer_version(tag: obsidian) -> bool {
-        forge i = 0;
-        if (sys.len(tag)>0 && sys.ch(tag,0)==118) { i++; }
-        forge j = 0;
-        forge k = 0;
-        while (k<3) {
-            forge a = 0; forge b = 0;
-            while (i<sys.len(tag) && sys.ch(tag,i)>=48 && sys.ch(tag,i)<=57) { a=a*10+sys.ch(tag,i)-48; i++; }
-            while (j<sys.len(APP_VERSION) && sys.ch(APP_VERSION,j)>=48 && sys.ch(APP_VERSION,j)<=57) { b=b*10+sys.ch(APP_VERSION,j)-48; j++; }
-            if (a!=b) { return a>b; }
-            i++; j++; k++;
-        }
-        return false;
-    }
     vein notification_settings() -> void {
         if (!asset_io.update_action("updateSettings")) { open_releases(); }
     }
@@ -1600,7 +1621,7 @@ namespace sd {
         upd_latest = tag;
         if (sys.len(body) > 120) { body = sys.sub(body, 0, 120) + "..."; }
         upd_notes = body;
-        if (_newer_version(tag)) {
+        if (updates.newer(tag,APP_VERSION)) {
             upd_avail = true;
             upd_bin_url = "https://github.com/" + REPO_SLUG + "/releases/download/" + tag + "/seadrawing-linux-x86_64";
             upd_status = tr("Nova atualização disponível: ", "New update available: ", "Nueva actualización: ", "Nouvelle mise à jour : ", "Neues Update verfügbar: ", "Nuovo aggiornamento: ") + tag;
@@ -1634,6 +1655,53 @@ namespace sd {
 
     // ── aba Changelogs & acoes externas (Site / Releases / Splash) ───────
     vein cfg_tab_is(i: stone) -> bool { return cfg_tab == i; }
+    forge S_EDITOR=16;
+    forge field_id=0;
+    forge field_scroll=0;
+    forge field_titles: Array<obsidian> = ["Nome do desenho","Pesquisar configurações","Nome do pincel personalizado","Digite o texto aqui","Nome do arquivo (sem extensão)","Nova pasta...","#RRGGBB","Nome do tema","Caminho da pasta de projetos"];
+    vein editor_title() -> obsidian { return field_titles[field_id]; }
+    vein field_value(i: stone) -> obsidian {
+        if (i==0) { return new_name; }
+        if (i==1) { return search_cfg; }
+        if (i==2) { return custom_brush_name; }
+        if (i==3) { return txt_content; }
+        if (i==4) { return exp_name; }
+        if (i==5) { return fm_new_name; }
+        if (i==6) { return theme_hex; }
+        if (i==7) { return theme_name; }
+        if (i==8) { return proj_dir_edit; }
+        return "";
+    }
+    vein field_caption(i: stone) -> obsidian {
+        forge v=field_value(i);
+        if (sys.len(v)==0) { return field_titles[i]; }
+        return v;
+    }
+    vein open_field(i: stone) -> void { field_id=i; field_scroll=oal.scroll; oal.go(S_EDITOR); }
+    vein paint_field(x: stone,y: stone,w: stone,h: stone) -> void {
+        forge pad=oal.dp(10);
+        raster.fill_round_rect(oal.cv(),x as crystal,y as crystal,w as crystal,h as crystal,pad as crystal,_c_card_hi());
+        if (!asset_io.place_field(x+pad,y+pad,w-2*pad,h-2*pad,field_value(field_id),oal.c_button_fg,_c_card_hi(),false)) {
+            ttf.draw(oal.cv(),oal.font_bold(),oal.dp(13),x+pad,y+h/2,"Campo indisponível",_c_ink());
+        }
+    }
+    vein confirm_field() -> void { finish_field(true); }
+    vein finish_field(accept: bool) -> void {
+        forge v=asset_io.finish_field(field_value(field_id),accept);
+        oal.back(); oal.scroll=field_scroll;
+        if (accept) {
+            if (field_id==0) { set_new_name(v); }
+            if (field_id==1) { cfg_search(v); }
+            if (field_id==2) { set_custom_brush_name(v); }
+            if (field_id==3) { set_txt_content(v); }
+            if (field_id==4) { set_exp_name(v); }
+            if (field_id==5) { set_fm_new_name(v); }
+            if (field_id==6) { type_hex(v); }
+            if (field_id==7) { set_theme_name(v); }
+            if (field_id==8) { set_proj_dir_edit(v); }
+        }
+        oal.refresh();
+    }
     forge S_CATEGORY = 15;
     forge custom_dock = false;
     forge dock_order: Array<stone> = [0,1,2,3,4,5,6];
@@ -1684,7 +1752,7 @@ namespace sd {
     forge icon_pct = 100;
     forge animations = true;
     forge milestone = 4;
-    vein config_title() -> obsidian { return category_names[cfg_tab]; }
+    vein config_title() -> obsidian { if (cfg_tab==4) { return theme_sections[theme_page]; } return category_names[cfg_tab]; }
     vein cfg_search(v: obsidian) -> void { search_cfg = v; oal.refresh(); }
     vein visible_cfg(i: stone) -> bool {
         return sys.len(search_cfg)==0 || ofs_str_contains(sys.lower(category_names[i]+" "+search_terms[i]),sys.lower(search_cfg));
@@ -1714,7 +1782,7 @@ namespace sd {
         return -1;
     }
     vein cancel_theme_preview() -> void {
-        editing_theme = false; dark_mode = original_dark; follow_system = original_auto; _restore_theme();
+        theme_page=0; dark_mode=original_dark; follow_system=original_auto; custom_theme=original_custom; _restore_theme(); editing_theme=false;
     }
     vein set_cfg_tab(i: stone) -> void {
         if (oal.screen == S_CATEGORY) {
@@ -1726,7 +1794,7 @@ namespace sd {
         }
         cfg_tab = i;
         if (i == 4) {
-            original_dark = dark_mode; original_auto = follow_system;
+            original_dark = dark_mode; original_auto = follow_system; original_custom=custom_theme; theme_page=0;
             editing_theme = true;
             _theme_list(); _apply_theme();
         }
@@ -1780,7 +1848,7 @@ namespace sd {
             j++;
         }
     }
-    forge stages: Array<obsidian> = ["v0.1   ·   Motor OFS","v0.2   ·   Mistura","v0.3   ·   Timelapse","v0.4   ·   Caneta","v0.4.2   ·   Atual","v0.5   ·   Animação 2D","v0.6   ·   Vetores"];
+    forge stages: Array<obsidian> = ["v0.1   ·   Motor OFS","v0.2   ·   Mistura","v0.3   ·   Timelapse","v0.4   ·   Caneta","v0.4.2.1   ·   Atual","v0.5   ·   Animação 2D","v0.6   ·   Vetores"];
     forge stages_desc: Array<obsidian> = ["Primeiros traços e camadas","Mistura de cores no pincel","Gravação e reprodução","Pressão e inclinação","Temas, foco e exportação","Próximo passo da jornada","Planejado para o futuro"];
     vein paint_stages(x: stone,y: stone,w: stone,h: stone) -> void {
         forge cv = oal.cv();
@@ -2050,7 +2118,7 @@ namespace sd {
         forge n = _outer_count();
         forge outer = rr+oal.dp(26);
         if (n > 0) { outer = rr*2+oal.dp(21); }
-        raster.fill_circle(cv,x as crystal,y as crystal,outer as crystal,_argb(studio_theme.alpha*255/100,_c_card()));
+        raster.fill_circle(cv,x as crystal,y as crystal,outer as crystal,_argb(drawer_alpha()*255/100,_c_card()));
         forge icons: Array<obsidian> = ["","", "plus","menu","redo","undo","tabs","","image","home","close"];
         forge title = "Cancelar";
         forge i = 0;
@@ -2109,9 +2177,10 @@ namespace sd {
         _draw_ic(cv,"close",x-oal.dp(16),y-oal.dp(16),oal.dp(32),oal.dp(32),oal.dp(14),_c_muted());
     }
     vein cl_ver_is(i: stone) -> bool { return cl_ver == i; }
-    vein set_cl_ver(i: stone) -> void { cl_ver = sys.clampi(i, 0, 5); oal.redraw(); oal.refresh(); }
+    vein set_cl_ver(i: stone) -> void { cl_ver = sys.clampi(i, 0, 6); oal.redraw(); oal.refresh(); }
     vein open_changelogs() -> void { set_cfg_tab(1); }
     vein open_settings() -> void {
+        if (is_desktop() && follow_system) { read_system(); _apply_theme(); }
         if (is_desktop()) { set_cfg_tab(8); return; }
         cfg_tab = 0; oal.go(S_CONFIG);
     }
@@ -2809,6 +2878,17 @@ namespace sd {
         forge kinds: Array<stone> = [];
         forge items: Array<obsidian> = [];
         if (ver == 0) {
+            tag="v0.4.2.1";
+            dt="2026-12-25";
+            headline=tr("Cores do sistema","System colors","Colores del sistema","Couleurs système","Systemfarben","Colori di sistema");
+            kinds=[0,1,1,2];
+            items=[
+                tr("Sistema usa as cores do aparelho.","System uses device colors.","Sistema usa los colores del dispositivo.","Couleurs du système.","Systemfarben übernehmen.","Colori di sistema."),
+                tr("Copie a paleta para Personalizado e exporte em .stheme.","Copy colors to Custom and export a .stheme.","Copia la paleta y expórtala en .stheme.","Copiez et exportez la palette .stheme.","Palette als .stheme exportieren.","Esporta i colori in .stheme."),
+                tr("Android com subtelas de cores e edição de texto integrada.","Android has theme pages and an integrated text editor.","Android con editor de texto integrado.","Éditeur intégré sur Android.","Texteditor in Android integriert.","Editor integrato su Android."),
+                tr("Avisos em OFS com ícone e suporte a revisões.","OFS notifications with icons and revision support.","Avisos OFS con icono y revisiones.","Notifications OFS avec icône.","OFS-Benachrichtigungen mit Symbol.","Notifiche OFS con icona.")
+            ];
+        } else if (ver == 1) {
             kinds = [2,1,0,0,0,1,0,1];
             items = [
                 tr("Fim do traço sem bolinha ou cauda extra. Menos atraso com estabilização.", "No more dots or extra tails at stroke ends. Less stabilizer lag.", "Trazos sin puntos ni colas extra al final. Menos retraso al estabilizar.", "Fin du trait sans point ni prolongement. Stabilisation plus réactive.", "Keine Punkte oder Ausläufer am Strichende. Weniger Verzögerung.", "Niente punti o code a fine tratto. Stabilizzazione più reattiva."),
@@ -2820,7 +2900,7 @@ namespace sd {
                 tr("Tutoriais, exportação e pastas no Android.", "Tutorials, export and Android folders.", "Tutoriales, exportación y carpetas en Android.", "Tutoriels, export et dossiers Android.", "Tutorials, Export und Android-Ordner.", "Tutorial, esportazione e cartelle Android."),
                 tr("Marcos e Apoia-se separados. Atualizações em segundo plano no Linux.", "Separate milestones and support. Background updates on Linux.", "Búsqueda en ajustes. Hitos y apoyo separados.", "Recherche, jalons et soutien séparés.", "Einstellungssuche, Meilensteine und Unterstützung.", "Ricerca, traguardi e supporto separati.")
             ];
-        } else if (ver == 1) {
+        } else if (ver == 2) {
             tag = "v0.4.1";
             dt = "2026-12-24";
             headline = tr("Pincéis Personalizáveis (.sbrush), Prévia Android & Marcos no App", "Custom Brushes (.sbrush), Android Preview & In-App Milestones", "Pinceles Personalizables (.sbrush), Vista Previa Android e Hitos", "Pinceaux Personnalisés (.sbrush), Aperçu Android & Jalons", "Eigene Pinsel (.sbrush), Android-Vorschau & Meilensteine", "Pennelli Personalizzati (.sbrush), Anteprima Android e Traguardi");
@@ -2833,7 +2913,7 @@ namespace sd {
                 tr("Abertura nativa de arquivos .clip, .psd, .gif, .png, .webp, .jpg, .bmp, .tga, .qoi, .tiff e .ora.", "Native opening of .clip, .psd, .gif, .png, .webp, .jpg, .bmp, .tga, .qoi, .tiff and .ora files.", "Apertura nativa de archivos .clip, .psd, .gif, .png, .webp, .jpg, .ora y más.", "Ouverture native de .clip, .psd, .gif, .png, .webp, .jpg, .ora et plus.", "Natives Öffnen von .clip, .psd, .gif, .png, .webp, .jpg, .ora und mehr.", "Apertura nativa di .clip, .psd, .gif, .png, .webp, .jpg, .ora e altro."),
                 tr("Otimização de fluidez no viewport durante pan, zoom e pinceladas + zero uso de CPU ociosa na tela inicial.", "Viewport fluidity optimization during pan, zoom and strokes + zero idle CPU on Home screen.", "Optimización de fluidez al mover/hacer zoom y 0% CPU en reposo en Inicio.", "Fluidité optimisée au zoom/pan et 0% CPU au repos sur l'accueil.", "Flüssigeres Zoomen/Verschieben und 0% Leerlauf-CPU am Startbildschirm.", "Fluidità migliorata durante pan/zoom e 0% CPU a riposo nella Home.")
             ];
-        } else if (ver == 2) {
+        } else if (ver == 3) {
             tag = "v0.4.0";
             dt = "2026-12-24";
             headline = tr("Caneta Real (Win/Linux/Android), WebP, MT & Prévia ao Vivo", "HW Stylus (Win/Linux/Android), WebP, MT & Live Preview", "Lápiz Real, WebP, MT y Vista Previa en Vivo", "Stylet Réel, WebP, MT & Aperçu en Direct", "Echter Stift, WebP, MT & Live-Vorschau", "Stilo Reale, WebP, MT e Anteprima Live");
@@ -2847,7 +2927,7 @@ namespace sd {
                 tr("Área de transferência do sistema (wl-copy/xclip no Linux e Win32 CF_DIB no Windows).", "System image clipboard (wl-copy/xclip on Linux & Win32 CF_DIB on Windows).", "Portapapeles de imagen del sistema (wl-copy/xclip en Linux y Win32 CF_DIB).", "Presse-papiers image système (wl-copy/xclip sous Linux et Win32 CF_DIB).", "System-Bildzwischenablage (wl-copy/xclip unter Linux & Win32 CF_DIB).", "Appunti immagine di sistema (wl-copy/xclip su Linux e Win32 CF_DIB)."),
                 tr("Tela de Abertura (Splash Screen) PC/Android e aba de Changelogs integrada.", "Studio Splash Screen for PC & Android plus built-in Changelogs tab.", "Splash Screen para PC/Android y pestaña de Changelogs integrada.", "Écran Splash PC/Android et onglet Nouveautés intégré.", "Splash-Screen für PC/Android und integrierter Changelog-Tab.", "Splash Screen PC/Android e scheda Novità integrata.")
             ];
-        } else if (ver == 3) {
+        } else if (ver == 4) {
             tag = "v0.3.4";
             dt = "2026-12-24";
             headline = tr("Seleções, Windows x64, Auto-Releases & Anti-Serrilhado", "Selections, Windows x64, Auto-Releases & Anti-Aliasing", "Selecciones, Windows x64, Auto-Releases y Antialiasing", "Sélections, Windows x64, Auto-Releases & Anticrénelage", "Auswahlen, Windows x64, Auto-Releases & Anti-Aliasing", "Selezioni, Windows x64, Auto-Release e Anti-Aliasing");
@@ -2859,7 +2939,7 @@ namespace sd {
                 tr("Anti-aliasing subpixel nos pincéis, supersampling ao afastar zoom e ocultação real do cursor do SO.", "Sub-pixel brush anti-aliasing, zoom-out supersampling and native OS cursor hiding on canvas.", "Antialiasing subpíxel en pinceles y ocultación real del cursor del sistema.", "Anticrénelage sous-pixel des pinceaux et masquage natif du curseur OS.", "Subpixel-Anti-Aliasing für Pinsel und natives Ausblenden des OS-Cursors.", "Anti-aliasing subpixel dei pennelli e cursore OS nascosto sulla tela."),
                 tr("Corrigido fantasma nas bordas durante transições de tela e barra superior unificada frameless.", "Fixed border ghosting during transitions and unified frameless desktop topbar.", "Corregido efecto fantasma en transiciones y barra superior unificada.", "Correction des bordures fantômes en transition et barre supérieure unifiée.", "Geisterränder bei Übergängen behoben und einheitliche Desktop-Titelleiste.", "Corretti artefatti nelle transizioni e barra superiore frameless unificata.")
             ];
-        } else if (ver == 4) {
+        } else if (ver == 5) {
             tag = "v0.3.0";
             dt = "2026-12-23";
             headline = tr("Timelapse Real HD, Interface Híbrida & 6 Idiomas", "Real HD Timelapse, Hybrid Desktop UI & 6 Languages", "Timelapse Real HD, Interfaz Híbrida y 6 Idiomas", "Timelapse Réel HD, UI Hybride & 6 Langues", "Echter HD-Zeitraffer, Hybrid-UI & 6 Sprachen", "Timelapse Reale HD, UI Ibrida e 6 Lingue");
@@ -3501,7 +3581,7 @@ namespace sd {
 
     vein is_light_mode() -> bool { return !dark_mode; }
     vein set_dark_mode(v: stone) -> void {
-        follow_system = false;
+        follow_system = false; custom_theme=false;
         dark_mode = v != 0;
         _vp_valid = false;
         _apply_theme();
@@ -3646,7 +3726,7 @@ namespace sd {
         grid_mode = 0; target_fps = 0; perf_mode = 0; preview_quality = 1;
         history.max_steps = 20; animations = true; _animation_settings();
         focus_mode = false; focus_snap = false; icon_pct = 100;
-        studio_theme.reset(); _apply_theme(); studio_theme.save(prefs_dir+"/active.stheme");
+        custom_theme=false; follow_system=false; studio_theme.reset(); _apply_theme(); studio_theme.save(prefs_dir+"/active.stheme");
         dock_pos = 0;
         dock_invert = false;
         simple_ui = true;
@@ -3803,7 +3883,7 @@ namespace sd {
         if (dock_invert) { inv_lbl = " · Invertido"; }
         forge plbl = layout_short() + inv_lbl;
         if (focus_mode) { plbl = "Modo foco"; }
-        if (studio_theme.pixels!=0) {
+        if (custom_theme && studio_theme.pixels!=0) {
             raster.fill_round_rect(cv,(x+w/2-oal.dp(70)) as crystal,(y+oal.dp(3)) as crystal,oal.dp(140) as crystal,oal.dp(20) as crystal,oal.dp(9) as crystal,_c_card());
         }
         ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), x + oal.dp(42), w - oal.dp(94), y + oal.dp(17), plbl, _c_muted());
@@ -3813,7 +3893,7 @@ namespace sd {
             forge mx = x+oal.dp(12); forge my = y+h-mh-oal.dp(12);
             if (dock_pos==1) { mx = x+w-mw-oal.dp(12); }
             if (dock_pos==2) { my = my-oal.dp(24); }
-            raster.fill_round_rect(cv,mx as crystal,my as crystal,mw as crystal,mh as crystal,oal.dp(studio_theme.radius) as crystal,_argb(studio_theme.alpha*255/100,_c_card()));
+            raster.fill_round_rect(cv,mx as crystal,my as crystal,mw as crystal,mh as crystal,oal.dp(menu_radius()) as crystal,_argb(drawer_alpha()*255/100,_c_card()));
             _draw_svg(cv,2,mx,my,oal.dp(28),mh,oal.dp(15),_c_icon());
             ttf.draw(cv,oal.font_bold(),oal.dp(11),mx+oal.dp(29),my+oal.dp(28),"Pincel",_c_ink());
         }
@@ -4578,11 +4658,12 @@ namespace sd {
             // Seletor de versoes (pilulas clicaveis) + botoes externos a direita
             forge py_tab = cy + oal.dp(54);
             forge ph_tab = oal.dp(32);
-            forge vers: Array<obsidian> = ["v0.4.2", "v0.4.1", "v0.4.0", "v0.3.4", "v0.3.0", "v0.2.0"];
+            forge vers: Array<obsidian> = ["v0.4.2.1", "v0.4.2", "v0.4.1", "v0.4.0", "v0.3.4", "v0.3.0", "v0.2.0"];
             forge px_tab = cx;
             forge vi = 0;
-            while (vi < 6) {
-                forge vw_t = oal.dp(68);
+            while (vi < 7) {
+                forge vw_t = oal.dp(58);
+                if (vi==0) { vw_t=oal.dp(78); }
                 forge sel_v = (cl_ver == vi);
                 forge hov_v = _dh_in(mx, my, px_tab - rx, py_tab - ry, vw_t, ph_tab);
                 forge vbg = bg_card;
@@ -4968,8 +5049,9 @@ namespace sd {
             if (ty >= py_tab - oal.dp(4) && ty <= py_tab + ph_tab + oal.dp(4)) {
                 forge px_tab = cx;
                 forge vi = 0;
-                while (vi < 6) {
-                    forge vw_t = oal.dp(68);
+                while (vi < 7) {
+                    forge vw_t = oal.dp(58);
+                if (vi==0) { vw_t=oal.dp(78); }
                     if (tx >= px_tab && tx <= px_tab + vw_t) {
                         cl_ver = vi;
                         oal.redraw();
@@ -5106,7 +5188,9 @@ namespace sd {
 
     vein on_back() -> void {
         if (blend_open) { _blend_end(false); return; }
+        if (oal.screen==S_EDITOR) { finish_field(false); return; }
         if (oal.screen == S_CATEGORY && editing_theme) {
+            if (!theme_root()) { theme_section(0); return; }
             cancel_theme_preview();
         }
         if (oal.screen == S_CONFIG) { search_cfg = ""; }
@@ -8179,11 +8263,11 @@ namespace sd {
 
     // Só consulta o Android ao voltar à atividade, nunca a cada quadro do desenho.
     vein on_resume() -> void {
-        if (!ready || !oal.mobile_ui) { return; }
-        if (follow_system && !editing_theme) {
-            forge next = stylus_hw.system_dark(dark_mode);
-            if (next!=dark_mode) { dark_mode = next; _apply_theme(); }
+        if (!ready) { return; }
+        if (follow_system) {
+            read_system(); _apply_theme(); oal.refresh();
         }
+        if (!oal.mobile_ui) { return; }
         forge granted = asset_io.has_all_files();
         if (granted == _had_storage_perm) { return; }
         _had_storage_perm = granted;
@@ -8198,6 +8282,7 @@ namespace sd {
     }
 
     vein tick() -> void {
+        if (oal.screen==S_EDITOR && asset_io.cancel_field()) { finish_field(false); return; }
         _poll_update();
         stylus_hw.poll();
         stylus.palm_reject = palm_reject;
@@ -8769,8 +8854,8 @@ namespace sd {
         forge y = ry + _by;
         forge w = _bw;
         forge h = _bh;
-        forge r = oal.dp(studio_theme.radius);
-        forge a = sys.clampi(sys.roundi(sys.clampf(bal_t, 0.0, 1.0) * 2.55 * studio_theme.alpha), 1, 255);
+        forge r = oal.dp(menu_radius());
+        forge a = sys.clampi(sys.roundi(sys.clampf(bal_t, 0.0, 1.0) * 2.55 * drawer_alpha()), 1, 255);
         forge sh_a = (a * 38) / 255;
         if (!dark_mode) { sh_a = (a * 22) / 255; }
         // sombra unica e discreta (sem camadas deslocadas que pareciam multiplas bordas)
@@ -9843,7 +9928,7 @@ namespace sd {
         _map_bounds();
         forge tx = rx+_map_tab_x(); forge ty = ry+_map_tab_y();
         forge tw = _map_tab_w(); forge mid = ty+oal.dp(21);
-        raster.fill_round_rect(cv,tx as crystal,ty as crystal,tw as crystal,oal.dp(42) as crystal,oal.dp(12) as crystal,_argb(studio_theme.alpha*255/100,_c_card()));
+        raster.fill_round_rect(cv,tx as crystal,ty as crystal,tw as crystal,oal.dp(42) as crystal,oal.dp(12) as crystal,_argb(drawer_alpha()*255/100,_c_card()));
         raster.stroke_round_rect(cv,tx as crystal,ty as crystal,tw as crystal,oal.dp(42) as crystal,oal.dp(12) as crystal,1.4,_c_card_bd());
         forge dx = oal.dp(4); if (map_open) { dx = 0-dx; }
         raster.stroke_line(cv,(tx+tw/2-dx) as crystal,(mid-oal.dp(7)) as crystal,(tx+tw/2+dx) as crystal,mid as crystal,2.4,_c_icon());
@@ -9851,7 +9936,7 @@ namespace sd {
         if (!map_open) { return; }
         forge x = rx+map_x; forge y = ry+map_y;
         forge pad = oal.dp(5);
-        raster.fill_round_rect(cv,(x-pad) as crystal,(y-pad) as crystal,(map_w+2*pad) as crystal,(map_h+2*pad) as crystal,pad as crystal,_argb(studio_theme.alpha*255/100,_c_card()));
+        raster.fill_round_rect(cv,(x-pad) as crystal,(y-pad) as crystal,(map_w+2*pad) as crystal,(map_h+2*pad) as crystal,pad as crystal,_argb(drawer_alpha()*255/100,_c_card()));
         forge p = doc.render();
         forge j = 0;
         while (j < map_h) {
@@ -9920,7 +10005,7 @@ namespace sd {
     vein _paint_blend(cv: Canvas,rx: stone,ry: stone) -> void {
         forge x = rx+_blend_x(); forge y = ry+_blend_y();
         forge w = _blend_w(); forge h = _blend_row();
-        raster.fill_round_rect(cv,x as crystal,y as crystal,w as crystal,(7*h+oal.dp(50)) as crystal,oal.dp(studio_theme.radius) as crystal,_argb(studio_theme.alpha*255/100,_c_card()));
+        raster.fill_round_rect(cv,x as crystal,y as crystal,w as crystal,(7*h+oal.dp(50)) as crystal,oal.dp(menu_radius()) as crystal,_argb(drawer_alpha()*255/100,_c_card()));
         ttf.draw(cv,oal.font_bold(),oal.dp(16),x+oal.dp(14),y+oal.dp(28),"Modo de mesclagem",_c_ink());
         _draw_ic(cv,"close",x+w-oal.dp(40),y,oal.dp(40),oal.dp(42),oal.dp(15),_c_icon());
         forge i = 0;

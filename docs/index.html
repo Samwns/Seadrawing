@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Seadrawing — Estúdio Digital para Arte, Retoque e Desenho</title>
-  <meta name="description" content="Seadrawing v0.4.2: estúdio digital de pintura e desenho em OFS - 3.0 para Linux, Windows e Android — Kubelka-Munk, tutorial interativo, pincéis .sbrush, tela de exportação, pressão real e Timelapse HD.">
+  <meta name="description" content="Seadrawing v0.4.2.1: estúdio digital de pintura e desenho em OFS - 3.0 para Linux, Windows e Android — Kubelka-Munk, tutorial interativo, pincéis .sbrush, tela de exportação, pressão real e Timelapse HD.">
   <link rel="icon" type="image/png" href="assets/icon_512.png">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -16,7 +16,7 @@
       <a class="brand" href="index.html">
         <img src="assets/icon_512.png" alt="Seadrawing">
         <span>Seadrawing</span>
-        <span class="brand-ver">v0.4.2</span>
+        <span class="brand-ver">v0.4.2.1</span>
       </a>
       <nav class="nav-links" aria-label="Navegação principal">
         <a href="#previews" data-i18n="nav_previews">Capturas</a>
@@ -27,7 +27,7 @@
       <div class="nav-actions">
         <button id="lang-toggle" class="lang-btn" type="button" title="Idioma / Language">PT</button>
         <button id="theme-toggle" class="icon-btn" type="button" title="Alternar tema">☀</button>
-        <a class="btn btn-primary btn-sm nav-dl-btn" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar v0.4.2</a>
+        <a class="btn btn-primary btn-sm nav-dl-btn" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar Alpha</a>
         <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobile-nav">☰</button>
       </div>
     </div>
@@ -36,7 +36,7 @@
       <a href="#features" data-i18n="nav_features">Recursos</a>
       <a href="#downloads" data-i18n="nav_downloads">Downloads</a>
       <a href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
-      <a class="btn btn-primary mobile-dl-cta" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar v0.4.2</a>
+      <a class="btn btn-primary mobile-dl-cta" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar Alpha</a>
     </nav>
   </header>
 
@@ -47,17 +47,20 @@
         <div>
           <div class="pill-tag">
             <span class="pill-dot"></span>
-            <span data-i18n="hero_pill">v0.4.2 · Linux · Windows · Android APK</span>
+            <span data-i18n="hero_pill">v0.4.2.1 · Linux · Windows · Android APK</span>
           </div>
           <h1>
-            <span data-i18n="hero_title_1">Estúdio Digital para </span>
-            <span class="grad-text" data-i18n="hero_title_2">Arte, Retoque e Desenho</span>
+            <span data-i18n="hero_title_1">Estúdio de </span>
+            <span class="grad-text" data-i18n="hero_title_2">desenho e pintura</span>
           </h1>
-          <p class="hero-desc" data-i18n="hero_desc">
-            Mistura física Kubelka-Munk, pincéis personalizáveis (.sbrush / .gbr / .png), tutorial interativo, tela dedicada de exportação, pressão e tilt reais da caneta no Windows, Linux e Android, composição em 2 ms e Timelapse HD — em OFS - 3.0.
-          </p>
+          <p class="hero-desc" data-i18n="hero_desc">Para quem faz esboços rápidos, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.</p>
+          <div class="alpha-links">
+            <strong data-i18n="cta_download">Baixar Alpha</strong>
+            <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz">Linux x64</a>
+            <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip">Windows x64</a>
+            <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk">Android ARM64</a>
+          </div>
           <div class="hero-cta">
-            <a class="btn btn-primary" href="#downloads" data-i18n="cta_download">Baixar v0.4.2</a>
             <a class="btn history-link" href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
             <a class="btn source-link" href="https://github.com/Samwns/Seadrawing" target="_blank" rel="noopener noreferrer" aria-label="Source · GitHub">
               <svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -66,23 +69,16 @@
               Source
             </a>
           </div>
-          <div class="hero-metrics">
-            <div class="metric"><strong>~2 MB</strong><span data-i18n="m_bin">Binário nativo</span></div>
-            <div class="metric"><strong>2 ms</strong><span data-i18n="m_comp">Composição 1080p</span></div>
-            <div class="metric"><strong>25</strong><span data-i18n="m_tools">Ferramentas</span></div>
-            <div class="metric"><strong>6</strong><span data-i18n="m_langs">Idiomas no app</span></div>
-          </div>
         </div>
-
         <div class="hero-visual">
-          <div class="mascot-stage">
-            <div class="stage-top">
-              <span class="glass-chip">OFS - 3.0</span>
-              <span class="glass-chip">Kubelka-Munk · plume MT</span>
-            </div>
-            <img class="mascot-img" src="assets/icon_crop.png" alt="Mascote oficial Seadrawing">
-          </div>
-          <p class="icon-credit">Icon Art: <a href="https://www.facebook.com/profile.php?id=61596680639616&amp;locale=pt_BR"><b>Nakimushi</b></a></p>
+          <a href="assets/sketch.gif">
+            <picture>
+              <source media="(prefers-reduced-motion: reduce)" srcset="assets/sketch.png">
+              <img width="780" height="520" class="brush-demo" fetchpriority="high" src="assets/sketch-4x.gif" alt="Seadrawing · Linux">
+            </picture>
+          </a>
+          <p class="icon-credit"><a href="assets/sketch.gif" data-i18n="demo_caption">Desenho no Linux · 4× · Ver em tempo real</a></p>
+          <p class="icon-credit"><img src="assets/icon_512.png" alt="" width="24" height="24"> Icon Art: <a href="https://www.facebook.com/profile.php?id=61596680639616&amp;locale=pt_BR"><b>Nakimushi</b></a></p>
         </div>
       </div>
     </section>
@@ -195,7 +191,7 @@
             <h3>Linux Desktop (x86_64)</h3>
             <p>Binário nativo Wayland &amp; X11 frameless, XInput2 + evdev para mesas digitalizadoras, clipboard <code>wl-copy</code>/<code>xclip</code> e composição 4-thread <code>plume</code>.</p>
             <div class="dl-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64" target="_blank" rel="noopener">Baixar Binário Linux</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz" target="_blank" rel="noopener">Linux (.tar.gz)</a>
             </div>
           </div>
 
@@ -281,7 +277,7 @@ ofs build --target windows seadrawing.oal -o seadrawing.exe       <span class="c
 
   <footer>
     <div class="container footer-row">
-      <span><strong>Seadrawing v0.4.2</strong> · Criado por <a href="https://github.com/Samwns" target="_blank" rel="noopener" style="text-decoration:underline">Samwns</a> em <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener" style="text-decoration:underline">OFS - 3.0</a></span>
+      <span><strong>Seadrawing v0.4.2.1</strong> · Criado por <a href="https://github.com/Samwns" target="_blank" rel="noopener" style="text-decoration:underline">Samwns</a> em <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener" style="text-decoration:underline">OFS - 3.0</a></span>
       <div class="footer-links">
         <a href="https://github.com/Samwns/Seadrawing" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/Samwns/Seadrawing/releases" target="_blank" rel="noopener">Releases</a>
@@ -291,6 +287,6 @@ ofs build --target windows seadrawing.oal -o seadrawing.exe       <span class="c
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?sketch=1"></script>
 </body>
 </html>

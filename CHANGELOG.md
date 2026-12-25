@@ -4,6 +4,15 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.2.1] — 2026-12-25 · Cores do sistema e temas portáteis
+
+- **Personalização** ganhou quatro opções. Escuro e Claro usam a paleta padrão. Sistema acompanha as cores disponíveis no aparelho. Personalizado mantém suas próprias paletas clara e escura, inclusive a cor de fundo.
+- **No PC**, o app lê a paleta do KDE, o destaque do GNOME quando disponível e o destaque do Windows. No Android 12 ou mais recente, usa cores dinâmicas. Em versões anteriores, usa a cor de destaque disponível.
+- **Temas entre dispositivos**. Em Personalização, escolha Sistema e copie as cores para Personalizado. Em Meus temas, exporte o arquivo `.stheme`. A paleta copiada mantém os valores RGB no outro aparelho. O formato continua compatível com a v0.4.2.
+- **Android** ganhou subtelas para cores, menus, fundo do estúdio e temas. O editor de texto agora usa o teclado do aparelho dentro da interface do app. Os avisos de atualização em OFS mostram o ícone do Seadrawing.
+- **Linux**. Correção de uma falha na abertura ao detectar dispositivos XInput2 no X11.
+- **Atualizações**. A comparação agora aceita versões de três e quatro números. Como o verificador da v0.4.2 pode ignorar esta revisão, use o download manual. A assinatura permanente do APK foi mantida.
+
 ## [v0.4.2] — 2026-12-24 · Modo foco, temas, zoom e exportação
 
 ### Traço e pressão

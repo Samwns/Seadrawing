@@ -17,7 +17,7 @@ attach {F:win32win.ofs}
 namespace stylus_hw {
     vein haptic_tick() -> void {}
     forge _reg_lib = 0;
-    abyss vein system_dark(fallback: bool) -> bool {
+    abyss vein registry_dword(path: obsidian,key: obsidian,fallback: stone) -> stone {
         if (_reg_lib==0) { _reg_lib = LoadLibraryA("advapi32.dll"); }
         if (_reg_lib==0) { return fallback; }
         forge addr = win32win._fn(_reg_lib,"RegGetValueA");
@@ -25,11 +25,28 @@ namespace stylus_hw {
         forge get = addr as vein(stone,obsidian,obsidian,stone,stone,stone,stone) -> stone;
         forge data = sys.zalloc(8);
         sys.wr32(data,1,4);
-        forge status = get(-2147483647,"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize","AppsUseLightTheme",16,0,data,data+4);
-        forge dark = sys.rd32(data,0)==0;
+        forge status = get(-2147483647,path,key,16,0,data,data+4);
+        forge value = sys.rd32(data,0);
         sys.free(data);
         if ((status & 4294967295)!=0) { return fallback; }
-        return dark;
+        return value & 4294967295;
+    }
+    vein system_dark(fallback: bool) -> bool {
+        forge value=registry_dword("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize","AppsUseLightTheme",-1);
+        if (value<0) { return fallback; }
+        return value==0;
+    }
+    vein desktop_palette(dark: bool,base: Array<stone>) -> Array<stone> {
+        forge key="Software\\Microsoft\\Windows\\DWM";
+        forge accent=registry_dword(key,"AccentColor",-1);
+        if (accent>=0) {
+            // AccentColor é ABGR. ColorizationColor usa ARGB.
+            accent=color.rgb(color.argb(255,color.b(accent),color.g(accent),color.r(accent)));
+        } else {
+            accent=registry_dword(key,"ColorizationColor",-1);
+            if (accent>=0) { accent=color.rgb(accent); }
+        }
+        return system_palette.tint(base,dark,accent);
     }
 
     forge _hooked_hwnd: stone = 0;

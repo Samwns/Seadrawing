@@ -15,12 +15,38 @@ rift vein _stx_ioctl(fd: i32, req: u64, arg: *stone) -> i32 bind "ioctl" abi c
 
 namespace stylus_hw {
     vein haptic_tick() -> void {}
+    vein kde_config() -> obsidian {
+        forge dir=sys.env("XDG_CONFIG_HOME");
+        if (sys.len(dir)==0) { dir=sys.env("HOME")+"/.config"; }
+        return sys.read_text(dir+"/kdeglobals");
+    }
+    vein desktop_palette(dark: bool,base: Array<stone>) -> Array<stone> {
+        if (ofs_str_contains(sys.lower(sys.env("XDG_CURRENT_DESKTOP")),"kde")) {
+            forge lines=sys.split_lines(kde_config());
+            forge accent=system_palette.kde(lines,"[General]","AccentColor=");
+            if (accent<0) { accent=system_palette.kde(lines,"[Colors:Selection]","BackgroundNormal="); }
+            forge p=system_palette.tint(base,dark,accent);
+            forge groups: Array<obsidian> = ["Window","View","Button","Window","Button","View","Window","Window"];
+            forge keys: Array<obsidian> = ["BackgroundNormal=","BackgroundNormal=","BackgroundNormal=","ForegroundNormal=","ForegroundNormal=","BackgroundAlternate=","BackgroundNormal=","ForegroundInactive="];
+            forge i=0;
+            while (i<8) {
+                forge v=system_palette.kde(lines,"[Colors:"+groups[i]+"]",keys[i]);
+                if (v>=0) { p[i+2]=v; }
+                i++;
+            }
+            return p;
+        }
+        forge key=sys.trim(sys.run_line("gsettings get org.gnome.desktop.interface accent-color 2>/dev/null"));
+        return system_palette.tint(base,dark,system_palette.gnome(key));
+    }
     vein system_dark(fallback: bool) -> bool {
         forge theme = sys.lower(sys.env("GTK_THEME"));
         if (sys.len(theme)>0) { return ofs_str_contains(theme,"dark"); }
         if (ofs_str_contains(sys.lower(sys.env("XDG_CURRENT_DESKTOP")),"kde")) {
-            forge path = sys.env("HOME")+"/.config/kdeglobals";
-            forge config = sys.lower(sys.read_text(path));
+            forge raw=kde_config();
+            forge bg=system_palette.kde(sys.split_lines(raw),"[Colors:Window]","BackgroundNormal=");
+            if (bg>=0) { return color.r(bg)*299+color.g(bg)*587+color.b(bg)*114<128000; }
+            forge config = sys.lower(raw);
             if (ofs_str_contains(config,"colorscheme=")) {
                 forge lines = sys.split_lines(config);
                 forge i = 0;
@@ -229,18 +255,18 @@ namespace stylus_hw {
         forge list = fault_call(_fn_xi_qdev, dp, 0, _xi_scratch + 8);
         forge ndev = _r32s(_xi_scratch + 8);
         if (list == 0 || ndev <= 0) { return; }
-        // XIDeviceInfo (x86_64): sizeof = 48
-        //   +0  int deviceid | +8 char* name | +16 int use (4=XISlavePointer)
+        // XIDeviceInfo (x86_64): sizeof = 40
+        //   +0  int deviceid | +8 char* name | +16 int use (3=XISlavePointer)
         //   +28 int num_classes | +32 XIAnyClassInfo** classes
         forge di = 0;
         while (di < ndev) {
-            forge base = list + di * 48;
+            forge base = list + di * 40;
             forge dev_id = _r32s(base);
             forge dname = _cstr_at(mem.rd64(base + 8, 0));
             forge duse = _r32s(base + 16);
             forge ncls = _r32s(base + 28);
             forge clsp = mem.rd64(base + 32, 0);
-            if (duse == 4 && clsp != 0 && ncls > 0) {
+            if (duse == 3 && clsp != 0 && ncls > 0) {
                 forge p_num = -1; forge p_mn = 0.0; forge p_mx = 1.0;
                 forge tx_num = -1; forge tx_mn = -60.0; forge tx_mx = 60.0;
                 forge ty_num = -1; forge ty_mn = -60.0; forge ty_mx = 60.0;

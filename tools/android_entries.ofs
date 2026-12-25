@@ -1,0 +1,107 @@
+// Entradas mínimas que o Android instancia pelo manifesto e pelo Looper.
+// OFS escreve classfiles v49 diretamente para D8. Não há fontes Java.
+// Os únicos corpos gerados são chamadas ao construtor, loadLibrary,
+// super.onResume e o gancho nativo. As demais funções são nativas.
+attach {F:../src/core/sys.ofs}
+
+namespace entry {
+    forge buf: stone = 0;
+    forge pos=0;
+    forge constants=0;
+
+    vein byte(v: stone) -> void { sys.wr8(buf,pos,v); pos++; }
+    vein u2(v: stone) -> void { byte(v>>8); byte(v); }
+    vein u4(v: stone) -> void { u2(v>>16); u2(v); }
+    vein text(value: obsidian) -> stone {
+        byte(1); u2(sys.len(value));
+        forge i=0;
+        while (i<sys.len(value)) { byte(sys.ch(value,i)); i++; }
+        constants++; return constants;
+    }
+    vein ref(kind: stone,index: stone) -> stone {
+        byte(kind); u2(index); constants++; return constants;
+    }
+    vein method(owner: stone,name: stone,sig: stone) -> stone {
+        ref(12,name); u2(sig);
+        forge pair=constants;
+        ref(10,owner); u2(pair);
+        return constants;
+    }
+    vein member(flags: stone,name: stone,sig: stone,attributes: stone) -> void {
+        u2(flags); u2(name); u2(sig); u2(attributes);
+    }
+    vein body(code: stone,len: stone,locals: stone) -> void {
+        u2(code); u4(len+12); u2(1); u2(locals); u4(len);
+    }
+    vein end_body() -> void { u2(0); u2(0); }
+    vein emit(out: obsidian,name: obsidian,parent: obsidian,kind: stone) -> bool {
+        pos=0; constants=0;
+        u4(3405691582); u2(0); u2(49); u2(0);
+        forge me=ref(7,text("com/samwns/seadrawing/"+name));
+        forge base=ref(7,text(parent));
+        forge ctor=text("<init>");
+        forge empty=text("()V");
+        forge code=text("Code");
+        forge super_init=method(base,ctor,empty);
+        forge init=text("<clinit>");
+        forge lib=ref(8,text("seadrawing"));
+        forge system_cls=ref(7,text("java/lang/System"));
+        forge load=method(system_cls,text("loadLibrary"),text("(Ljava/lang/String;)V"));
+        forge resume=text("onResume");
+        forge setup=text("setup");
+        forge super_resume=method(base,resume,empty);
+        forge setup_call=method(me,setup,empty);
+        forge start=text("onStartJob");
+        forge stop=text("onStopJob");
+        forge job=text("(Landroid/app/job/JobParameters;)Z");
+        forge keys=ref(7,text("android/view/View$OnKeyListener"));
+        forge on_key=text("onKey");
+        forge key_sig=text("(Landroid/view/View;ILandroid/view/KeyEvent;)Z");
+        forge runnable=ref(7,text("java/lang/Runnable"));
+        forge run=text("run");
+        forge obj=text("Ljava/lang/Object;");
+        forge context=text("context");
+        forge params=text("params");
+        forge result=text("result");
+        forge daily=text("daily");
+        forge first=text("first");
+        sys.wr8(buf,8,(constants+1)>>8); sys.wr8(buf,9,constants+1);
+        u2(49); u2(me); u2(base);
+        if (kind==2) { u2(1); u2(runnable); } else if (kind==0) { u2(1); u2(keys); } else { u2(0); }
+        if (kind==1) {
+            u2(2); member(1,daily,obj,0); member(1,first,obj,0);
+        } else if (kind==2) {
+            u2(3); member(1,context,obj,0); member(1,params,obj,0); member(1,result,obj,0);
+        } else { u2(0); }
+        if (kind==2) { u2(2); } else if (kind==0) { u2(5); } else { u2(4); }
+        member(1,ctor,empty,1); body(code,5,1);
+        byte(42); byte(183); u2(super_init); byte(177); end_body();
+        if (kind!=2) {
+            member(8,init,empty,1); body(code,6,0);
+            byte(18); byte(lib); byte(184); u2(load); byte(177); end_body();
+        }
+        if (kind==0) {
+            member(4,resume,empty,1); body(code,9,1);
+            byte(42); byte(183); u2(super_resume);
+            byte(42); byte(182); u2(setup_call); byte(177); end_body();
+            member(257,setup,empty,0);
+            member(257,on_key,key_sig,0);
+        } else if (kind==1) {
+            member(257,start,job,0); member(257,stop,job,0);
+        } else { member(257,run,empty,0); }
+        u2(0);
+        return sys.write_file(out+"/"+name+".class",buf,pos);
+    }
+}
+
+core main() {
+    forge out=sys.env("OFS_ANDROID_CLASSES");
+    if (sys.len(out)==0) { return 1; }
+    entry.buf=sys.alloc(8192);
+    forge ok=entry.emit(out,"StudioActivity","android/app/NativeActivity",0)
+        && entry.emit(out,"UpdateJob","android/app/job/JobService",1)
+        && entry.emit(out,"UpdateWorker","java/lang/Object",2);
+    sys.free(entry.buf);
+    if (!ok) { return 1; }
+    return 0;
+}

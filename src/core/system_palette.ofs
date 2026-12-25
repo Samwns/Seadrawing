@@ -1,0 +1,71 @@
+// Leitura de cores das configurações do desktop. -1 indica ausência.
+namespace system_palette {
+    vein parse(raw: obsidian) -> stone {
+        forge s=sys.lower(sys.trim(raw));
+        forge n=sys.len(s);
+        forge v=0;
+        forge i=0;
+        if (n==7 && sys.ch(s,0)==35) {
+            i=1;
+            while (i<n) {
+                forge d=sys.ch(s,i)-48;
+                if (d>=49 && d<=54) { d=d-39; }
+                else if (d<0 || d>9) { return -1; }
+                v=v*16+d; i++;
+            }
+            return v;
+        }
+        forge part=0; forge digits=0; forge c=0;
+        while (i<=n) {
+            if (i==n || sys.ch(s,i)==44) {
+                if (digits==0 || c>255 || part>=3) { return -1; }
+                v=v*256+c; part++; c=0; digits=0;
+            } else {
+                forge d=sys.ch(s,i)-48;
+                if (d<0 || d>9 || digits>=3) { return -1; }
+                c=c*10+d; digits++;
+            }
+            i++;
+        }
+        if (part!=3) { return -1; }
+        return v;
+    }
+    vein kde(lines: Array<obsidian>,group: obsidian,key: obsidian) -> stone {
+        forge active=false;
+        forge i=0;
+        while (i<ofs_array_len(lines)) {
+            forge line=lines[i];
+            if (sys.starts_with(line,"[")) { active=sys.eq(line,group); }
+            else if (active && sys.starts_with(line,key)) {
+                return parse(sys.sub(line,sys.len(key),sys.len(line)-sys.len(key)));
+            }
+            i++;
+        }
+        return -1;
+    }
+    vein gnome(name: obsidian) -> stone {
+        forge names: Array<obsidian> = ["blue","teal","green","yellow","orange","red","pink","purple","slate"];
+        forge codes: Array<obsidian> = ["#3584e4","#2190a4","#3a944a","#c88800","#ed5b00","#e62d42","#d56199","#9141ac","#6f8396"];
+        forge i=0;
+        while (i<ofs_array_len(names)) {
+            if (sys.eq(name,names[i]) || sys.eq(name,"'"+names[i]+"'")) { return parse(codes[i]); }
+            i++;
+        }
+        return -1;
+    }
+    vein tint(base: Array<stone>,dark: bool,accent: stone) -> Array<stone> {
+        forge p: Array<stone> = [];
+        forge start=10;
+        if (dark) { start=0; }
+        forge i=0;
+        while (i<10) {
+            forge v=base[start+i];
+            if (accent>=0) {
+                if (i==0) { v=accent; }
+                else if (i!=1 && i!=5 && i!=6) { v=color.rgb(color.lerp(v,accent,0.07)); }
+            }
+            ofs_array_push(p,v); i++;
+        }
+        return p;
+    }
+}

@@ -2,6 +2,8 @@
 // Cada verificacao imprime OK/FALHA; o codigo de saida e 1 se algo falhar.
 attach {F:../src/seadrawing_core.ofs}
 attach {F:../src/core/studio_theme.ofs}
+attach {F:../src/core/updates.ofs}
+attach {F:../src/core/system_palette.ofs}
 
 forge falhas: stone = 0;
 
@@ -12,6 +14,15 @@ vein check(nome: obsidian, ok: bool) -> void {
 vein px_at(x: stone, y: stone) -> stone { return sys.rd32(doc.cur(), y * doc.width + x); }
 
 core main() {
+    check("revisão de quatro componentes",updates.newer("v0.4.2.1","0.4.2") && updates.newer("v0.4.3","0.4.2.1") && !updates.newer("v0.4.2","0.4.2.1") && !updates.newer("v0.4.2.1.1","0.4.2.1"));
+    check("cores do KDE",system_palette.parse("255,0,128")==16711808 && system_palette.parse("#ff0080")==16711808 && system_palette.parse("255,256,0")==-1);
+    check("cores do GNOME",system_palette.gnome("'teal'")==system_palette.parse("#2190a4") && system_palette.gnome("")==-1);
+    check("atualizações: versões estáveis",updates.newer("v0.4.3","0.4.2") && updates.newer("0.4.10","0.4.2") && updates.newer("v0.5.0","0.4.2") && updates.newer("v1.0.0","0.4.2"));
+    check("atualizações: versão local ou anterior",!updates.newer("v0.4.2","0.4.2") && !updates.newer("0.4.1","0.4.2") && !updates.newer("v0.3.99","0.4.2"));
+    check("atualizações: tags inválidas",!updates.newer("v1.0.0-beta","0.4.2") && !updates.newer("v5","0.4.2") && !updates.newer("","0.4.2") && !updates.newer("v9999999999.0.0","0.4.2") && !updates.newer("v1..0","0.4.2"));
+    check("avisos: automática, repetida e manual",updates.decision("v1.0.0","0.4.2","",false)==2 && updates.decision("v1.0.0","0.4.2","v1.0.0",false)==1 && updates.decision("v1.0.0","0.4.2","v1.0.0",true)==2);
+    check("avisos: atual e desconhecida",updates.decision("v0.4.2","0.4.2","",true)==0 && updates.decision("v1.0.0-rc","0.4.2","",true)==-1);
+    check("avisos: permissão, consulta inicial e intervalo",updates.schedule(false,0,1000)==0 && updates.schedule(true,0,1000)==2 && updates.schedule(true,1000,86400999)==1 && updates.schedule(true,1000,86401000)==2 && updates.schedule(true,2000,1000)==2);
     studio_theme.reset();
     studio_theme.values[0] = 123;
     studio_theme.values[10] = 456;

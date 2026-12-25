@@ -7,12 +7,13 @@
 //
 // Telas (indices sd.S_*):
 //   0 inicio  | 1 galeria | 2 novo | 3 estudio | 4 config
-//   5 ferramentas | 6 pinceis | 7 cores | 8 camadas | 9 filtros | 10 texto | 11 splash | 12 tutorial | 13 exportar | 14 arquivos | 15 config_page
+//   5 ferramentas | 6 pinceis | 7 cores | 8 camadas | 9 filtros | 10 texto | 11 splash | 12 tutorial | 13 exportar | 14 arquivos | 15 config_page | 16 editor
 
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.4.2"
+  version "0.4.2.1"
+  code "40201"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
@@ -279,7 +280,10 @@ screen novo pad=0 gap=0
 
     frame.painel
       title sd.lbl_custom_sz()
-      input value=sd.new_name hint="Nome do desenho" -> sd.set_new_name(item)
+      if sd.android_ui()
+        button sd.field_caption(0) icon="assets/draw-text.svg" -> sd.open_field(0)
+      else
+        input value=sd.new_name hint="Nome do desenho" -> sd.set_new_name(item)
       slider "Largura (px)" value=sd.new_w min=128 max=2048 -> sd.set_new_w(item)
       slider "Altura (px)" value=sd.new_h min=128 max=2048 -> sd.set_new_h(item)
       text sd.new_dim_label()
@@ -361,7 +365,10 @@ screen config pad=0 gap=0
       button.icon "assets/sdraw_theme.svg" -> sd.toggle_theme
 
   frame.corpo
-    input value=sd.search_cfg hint="Pesquisar configurações" -> sd.cfg_search(item)
+    if sd.android_ui()
+      button sd.field_caption(1) -> sd.open_field(1)
+    else
+      input value=sd.search_cfg hint="Pesquisar configurações" -> sd.cfg_search(item)
     if sd.cfg_empty()
       text "Nenhuma opção encontrada."
     if sd.group_cfg(4,7)
@@ -577,7 +584,10 @@ screen pinceis pad=0 gap=0
         text sd.brushes_dir_label()
         if sd.needs_storage_perm()
           button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
-        input value=sd.custom_brush_name hint="Nome do pincel personalizado" -> sd.set_custom_brush_name(item)
+        if sd.android_ui()
+          button sd.field_caption(2) -> sd.open_field(2)
+        else
+          input value=sd.custom_brush_name hint="Nome do pincel personalizado" -> sd.set_custom_brush_name(item)
         button.primario "Salvar e exportar (.sbrush)" icon="save" -> sd.export_custom_brush
         button "Escolher pasta" icon="folder" -> sd.browse_brushes_dir
         button "Importar pincel" icon="folder" -> sd.import_custom_brush
@@ -739,7 +749,10 @@ screen texto pad=0 gap=0
   frame.corpo
     frame.painel
       title "Conteúdo e Estilo"
-      input value=sd.txt_content hint="Digite o texto aqui" -> sd.set_txt_content(item)
+      if sd.android_ui()
+        button sd.field_caption(3) -> sd.open_field(3)
+      else
+        input value=sd.txt_content hint="Digite o texto aqui" -> sd.set_txt_content(item)
       row
         text "Fonte:"
         select value=sd.txt_family from sd.font_fams -> sd.set_txt_family(item)
@@ -797,7 +810,10 @@ screen exportar pad=0 gap=0
       title sd.lbl_exp_dest_title()
       if sd.needs_storage_perm()
         button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
-      input value=sd.exp_name hint="Nome do arquivo (sem extensão)" -> sd.set_exp_name(item)
+      if sd.android_ui()
+        button sd.field_caption(4) -> sd.open_field(4)
+      else
+        input value=sd.exp_name hint="Nome do arquivo (sem extensão)" -> sd.set_exp_name(item)
       text sd.export_dir_label()
       button.primario sd.lbl_pick_dir() icon="folder" -> sd.browse_export_dir
       button "Seadrawing" -> sd.exp_quick_dir(0)
@@ -878,7 +894,10 @@ screen arquivos pad=0 gap=0
       if sd.fm_is_dir_mode()
         button.primario sd.lbl_fm_use_dir() icon="check" -> sd.fm_confirm_dir
         row
-          input value=sd.fm_new_name hint="Nova pasta..." -> sd.set_fm_new_name(item)
+          if sd.android_ui()
+            button sd.field_caption(5) -> sd.open_field(5)
+          else
+            input value=sd.fm_new_name hint="Nova pasta..." -> sd.set_fm_new_name(item)
           button "Criar" icon="plus" -> sd.fm_create_dir
 
     list fm_lista from sd.fm_items
@@ -915,13 +934,15 @@ screen config_page pad=0 gap=0
         frame.painel
           title sd.lbl_cl_header()
           tabs
-            tab "v0.4.2" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
-            tab "v0.4.1" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
-            tab "v0.4.0" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
+            tab "v0.4.2.1" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
           tabs
-            tab "v0.3.4" selected=sd.cl_ver_is(3) -> sd.set_cl_ver(3)
-            tab "v0.3.0" selected=sd.cl_ver_is(4) -> sd.set_cl_ver(4)
-            tab "v0.2.0" selected=sd.cl_ver_is(5) -> sd.set_cl_ver(5)
+            tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
+            tab "v0.4.1" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
+            tab "v0.4.0" selected=sd.cl_ver_is(3) -> sd.set_cl_ver(3)
+          tabs
+            tab "v0.3.4" selected=sd.cl_ver_is(4) -> sd.set_cl_ver(4)
+            tab "v0.3.0" selected=sd.cl_ver_is(5) -> sd.set_cl_ver(5)
+            tab "v0.2.0" selected=sd.cl_ver_is(6) -> sd.set_cl_ver(6)
           canvas draw=sd.paint_changelog_card height=540
           button.primario sd.lbl_open_site() icon="star" -> sd.open_website
           button sd.lbl_open_releases() icon="download" -> sd.open_releases
@@ -948,57 +969,98 @@ screen config_page pad=0 gap=0
 
       if sd.cfg_tab_is(4)
         frame.painel
-          tabs
-            tab "Escuro" selected=sd.manual_dark() -> sd.set_dark_mode(1)
-            tab "Claro" selected=sd.manual_light() -> sd.set_dark_mode(0)
-            tab "Sistema" selected=sd.follow_system -> sd.theme_system
-          canvas draw=sd.paint_layout_preview height=195
-          row
-            button "Cancelar" -> sd.nav_back
-            button.primario "Aplicar" icon="check" -> sd.theme_apply
-        frame.painel
-          title "Paleta"
-          select value=sd.theme_slot from sd.fields -> sd.set_field(item)
-          canvas draw=sd.paint_theme_wheel touch=sd.touch_theme_wheel height=176
-          row
-            input value=sd.theme_hex hint="#RRGGBB" -> sd.type_hex(item)
-            button "Usar HEX" -> sd.apply_hex
-          slider "Vermelho" value=sd.theme_r() min=0 max=255 -> sd.set_red(item)
-          slider "Verde" value=sd.theme_g() min=0 max=255 -> sd.set_green(item)
-          slider "Azul" value=sd.theme_b() min=0 max=255 -> sd.set_blue(item)
-        frame.painel
-          title "Menus e gavetas"
-          slider "Arredondamento" value=studio_theme.radius min=0 max=30 -> sd.set_round(item)
-          slider "Opacidade (%)" value=studio_theme.alpha min=35 max=100 -> sd.set_alpha(item)
-        frame.painel
-          title "Fundo do estúdio"
-          text "A imagem fica atrás da folha e só aparece no estúdio."
-          button "Escolher imagem" icon="folder" -> sd.pick_theme(6)
-          slider "Opacidade (%)" value=studio_theme.strength min=0 max=100 -> sd.set_strength(item)
-          slider "Desfoque" value=studio_theme.blur min=0 max=32 -> sd.set_blur(item)
-          button "Remover imagem" -> sd.remove_wall
-        frame.painel
-          title "Temas prontos"
-          row
-            button "Oceano" -> sd.theme_preset(1)
-            button "Sakura" -> sd.theme_preset(2)
-          row
-            button "Floresta" -> sd.theme_preset(3)
-            button "Pôr do Sol" -> sd.theme_preset(4)
-          row
-            button "AMOLED" -> sd.theme_preset(5)
-            button "Grafite" -> sd.theme_preset(6)
-          button "Restaurar padrão roxo" icon="reload" -> sd.theme_preset(0)
-        frame.painel
-          title "Meus temas"
-          if sd.has_saved()
-            select value=sd.theme_index from sd.saved -> sd.load_saved(item)
-            button "Carregar tema" -> sd.load_saved(sd.theme_index)
-          input value=sd.theme_name hint="Nome do tema" -> sd.set_theme_name(item)
-          button "Salvar com este nome" -> sd.theme_save
-          button "Importar .stheme" icon="folder" -> sd.pick_theme(5)
-          button "Exportar .stheme" icon="download" -> sd.theme_export
-          button.primario "Aplicar e voltar" icon="check" -> sd.theme_apply
+          if sd.theme_root()
+            if sd.pc_sidebar()
+              tabs
+                tab "Escuro" selected=sd.manual_dark() -> sd.set_dark_mode(1)
+                tab "Claro" selected=sd.manual_light() -> sd.set_dark_mode(0)
+                tab "Sistema" selected=sd.follow_system -> sd.theme_system
+                tab "Personalizado" selected=sd.custom_theme -> sd.choose_custom
+            else
+              tabs
+                tab "Escuro" selected=sd.manual_dark() -> sd.set_dark_mode(1)
+                tab "Claro" selected=sd.manual_light() -> sd.set_dark_mode(0)
+              tabs
+                tab "Sistema" selected=sd.follow_system -> sd.theme_system
+                tab "Personalizado" selected=sd.custom_theme -> sd.choose_custom
+            if sd.follow_system
+              text "Acompanha a aparência e as cores disponíveis no sistema."
+              button "Copiar cores para Personalizado" -> sd.copy_system_colors
+          if sd.custom_theme
+            tabs
+              tab "Base escura" selected=sd.dark_mode -> sd.custom_base(1)
+              tab "Base clara" selected=sd.custom_light() -> sd.custom_base(0)
+          canvas draw=sd.paint_layout_preview height=155
+          if sd.theme_root()
+            row
+              button "Cancelar" -> sd.nav_back
+              button.primario "Aplicar" icon="check" -> sd.theme_apply
+          else
+            button.primario "Concluir" icon="check" -> sd.theme_section(0)
+        if sd.custom_theme
+          if sd.theme_menu()
+            frame.painel
+              button "Cores e fundo do app" -> sd.theme_section(1)
+              button "Menus e gavetas" -> sd.theme_section(2)
+              button "Fundo do estúdio" -> sd.theme_section(3)
+              button "Temas prontos" -> sd.theme_section(4)
+              button "Meus temas" -> sd.theme_section(5)
+          if sd.show_theme_section(1)
+            frame.painel
+              title "Paleta"
+              row
+                button "Fundo do app" -> sd.set_field(2)
+                button "Barra" -> sd.set_field(8)
+              select value=sd.theme_slot from sd.fields -> sd.set_field(item)
+              canvas draw=sd.paint_theme_wheel touch=sd.touch_theme_wheel height=176
+              row
+                if sd.android_ui()
+                  button sd.field_caption(6) -> sd.open_field(6)
+                else
+                  input value=sd.theme_hex hint="#RRGGBB" -> sd.type_hex(item)
+                button "Usar HEX" -> sd.apply_hex
+              slider "Vermelho" value=sd.theme_r() min=0 max=255 -> sd.set_red(item)
+              slider "Verde" value=sd.theme_g() min=0 max=255 -> sd.set_green(item)
+              slider "Azul" value=sd.theme_b() min=0 max=255 -> sd.set_blue(item)
+          if sd.show_theme_section(2)
+            frame.painel
+              title "Menus e gavetas"
+              slider "Arredondamento" value=studio_theme.radius min=0 max=30 -> sd.set_round(item)
+              slider "Opacidade (%)" value=studio_theme.alpha min=35 max=100 -> sd.set_alpha(item)
+          if sd.show_theme_section(3)
+            frame.painel
+              title "Fundo do estúdio"
+              text "A imagem fica atrás da folha e só aparece no estúdio."
+              button "Escolher imagem" icon="folder" -> sd.pick_theme(6)
+              slider "Opacidade (%)" value=studio_theme.strength min=0 max=100 -> sd.set_strength(item)
+              slider "Desfoque" value=studio_theme.blur min=0 max=32 -> sd.set_blur(item)
+              button "Remover imagem" -> sd.remove_wall
+          if sd.show_theme_section(4)
+            frame.painel
+              title "Temas prontos"
+              row
+                button "Oceano" -> sd.theme_preset(1)
+                button "Sakura" -> sd.theme_preset(2)
+              row
+                button "Floresta" -> sd.theme_preset(3)
+                button "Pôr do Sol" -> sd.theme_preset(4)
+              row
+                button "AMOLED" -> sd.theme_preset(5)
+                button "Grafite" -> sd.theme_preset(6)
+              button "Restaurar padrão roxo" icon="reload" -> sd.theme_preset(0)
+          if sd.show_theme_section(5)
+            frame.painel
+              title "Meus temas"
+              if sd.has_saved()
+                select value=sd.theme_index from sd.saved -> sd.load_saved(item)
+                button "Carregar tema" -> sd.load_saved(sd.theme_index)
+              if sd.android_ui()
+                button sd.field_caption(7) -> sd.open_field(7)
+              else
+                input value=sd.theme_name hint="Nome do tema" -> sd.set_theme_name(item)
+              button "Salvar com este nome" -> sd.theme_save
+              button "Importar .stheme" icon="folder" -> sd.pick_theme(5)
+              button "Exportar .stheme" icon="download" -> sd.theme_export
       if sd.cfg_tab_is(5)
         frame.painel
           title sd.lbl_lang_title()
@@ -1166,7 +1228,10 @@ screen config_page pad=0 gap=0
           text sd.proj_dir_hint()
           if sd.needs_storage_perm()
             button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
-          input value=sd.proj_dir_edit hint="Caminho da pasta de projetos" -> sd.set_proj_dir_edit(item)
+          if sd.android_ui()
+            button sd.field_caption(8) -> sd.open_field(8)
+          else
+            input value=sd.proj_dir_edit hint="Caminho da pasta de projetos" -> sd.set_proj_dir_edit(item)
           button.primario sd.lbl_pick_dir() icon="folder" -> sd.browse_proj_dir
           button sd.lbl_apply_dir() icon="check" -> sd.apply_proj_dir
           button sd.lbl_default_dir() icon="reload" -> sd.reset_proj_dir
@@ -1210,7 +1275,18 @@ screen config_page pad=0 gap=0
             button "Baixar / Atualizar" icon="download" -> sd.apply_update
 
         frame.painel
-          title "Seadrawing v0.4.2"
+          title "Seadrawing v0.4.2.1"
           button "Arte do ícone · Nakimushi" -> sd.open_artist
           button sd.lbl_restore_def() icon="reload" -> sd.reset_settings
           button sd.lbl_replay_splash() icon="play" -> sd.replay_splash
+
+screen editor pad=0 gap=0
+  bar sd.editor_title()
+    button.icon "back" -> sd.nav_back
+    button.icon "check" -> sd.confirm_field
+  frame.corpo
+    frame.painel
+      canvas draw=sd.paint_field height=60
+      row
+        button "Cancelar" -> sd.nav_back
+        button.primario "Confirmar" icon="check" -> sd.confirm_field

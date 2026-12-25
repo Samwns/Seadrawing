@@ -3,11 +3,21 @@
 // (acesso real a /storage/emulated/0/Seadrawing) e lista pastas/arquivos via fs.ofs.
 
 attach {F:android.ofs}
+attach {F:updates_android.ofs}
+attach {F:../android/appearance.ofs}
 attach {F:fs.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
-    vein update_action(method: obsidian) -> bool { android.jni_call(android.jni_activity(),method,"()V",0,0,0,0,0,0); return !android.jni_failed; }
+    vein bars(top: bool,bottom: bool) -> void { mobile_ui.bars(top,bottom); }
+    vein palette(dark: bool,base: Array<stone>) -> Array<stone> { return mobile_ui.palette(dark,base); }
+    vein place_field(x: stone,y: stone,w: stone,h: stone,v: obsidian,ink: stone,bg: stone,num: bool) -> bool {
+        forge scale=android.win_w; forge width=oal.width;
+        return mobile_ui.place(x*scale/width,y*scale/width,w*scale/width,h*scale/width,v,ink,bg,num);
+    }
+    vein cancel_field() -> bool { return mobile_ui.cancel_pending; }
+    vein finish_field(v: obsidian,accept: bool) -> obsidian { return mobile_ui.finish(v,accept); }
+    vein update_action(method: obsidian) -> bool { return notices.action(method); }
     forge w: stone = 0;
     forge h: stone = 0;
 

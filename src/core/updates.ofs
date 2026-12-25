@@ -1,0 +1,51 @@
+// Política compartilhada do estúdio e do serviço de atualizações.
+// Sem estado global ou alocações. O serviço pode iniciar sem uma Activity.
+namespace updates {
+    vein valid(text: obsidian, allow_v: bool) -> bool {
+        forge n=sys.len(text);
+        if (n<5 || n>40) { return false; }
+        forge i=0;
+        if (allow_v && sys.ch(text,0)==118) { i++; }
+        forge dots=0;
+        forge digits=0;
+        while (i<n) {
+            forge c=sys.ch(text,i);
+            if (c==46 && digits>0) { dots++; digits=0; }
+            else if (c>=48 && c<=57 && digits<9) { digits++; }
+            else { return false; }
+            i++;
+        }
+        return (dots==2 || dots==3) && digits>0;
+    }
+
+    vein newer(tag: obsidian, installed: obsidian) -> bool {
+        if (!valid(tag,true) || !valid(installed,false)) { return false; }
+        forge i=0;
+        if (sys.ch(tag,0)==118) { i++; }
+        forge j=0;
+        forge part=0;
+        while (part<4) {
+            forge a=0; forge b=0;
+            while (i<sys.len(tag) && sys.ch(tag,i)!=46) { a=a*10+sys.ch(tag,i)-48; i++; }
+            while (j<sys.len(installed) && sys.ch(installed,j)!=46) { b=b*10+sys.ch(installed,j)-48; j++; }
+            if (a!=b) { return a>b; }
+            i++; j++; part++;
+        }
+        return false;
+    }
+
+    // -1 inválida, 0 atual, 1 disponível já avisada, 2 publicar aviso.
+    vein decision(tag: obsidian, installed: obsidian, seen: obsidian, manual: bool) -> stone {
+        if (!valid(tag,true) || !valid(installed,false)) { return -1; }
+        if (!newer(tag,installed)) { return 0; }
+        if (!manual && sys.eq(tag,seen)) { return 1; }
+        return 2;
+    }
+
+    // 0 cancela, 1 agenda a rotina diária, 2 inclui consulta imediata.
+    vein schedule(enabled: bool, last: stone, now: stone) -> stone {
+        if (!enabled) { return 0; }
+        if (last<=0 || last>now || now-last>=86400000) { return 2; }
+        return 1;
+    }
+}

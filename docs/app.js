@@ -1,8 +1,50 @@
 const FALLBACK_CHANGELOGS = [
   {
+    "version": "v0.4.2.1",
+    "date": "2026-12-25",
+    "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2.1",
+    "title": {
+      "pt": "Cores do sistema e temas portáteis",
+      "en": "System colors and portable themes",
+      "es": "Colores del sistema y temas portátiles"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "O modo Sistema lê as cores do aparelho no Android, Windows e Linux (KDE e GNOME).",
+        "en": "System mode reads device colors on Android, Windows and Linux (KDE and GNOME).",
+        "es": "El modo Sistema toma los colores del dispositivo en Android, Windows y Linux (KDE y GNOME)."
+      },
+      {
+        "kind": "improved",
+        "pt": "Copie a paleta para Personalizado, ajuste o fundo e exporte o tema em .stheme para outro aparelho.",
+        "en": "Copy the palette to Custom, change the background and export a .stheme file for another device.",
+        "es": "Copia la paleta a Personalizado, cambia el fondo y exporta un archivo .stheme para otro dispositivo."
+      },
+      {
+        "kind": "new",
+        "pt": "No Android, edite nomes e cores em telas do próprio app. Os avisos de atualização usam OFS e mostram o ícone do Seadrawing.",
+        "en": "Android uses in-app screens for names and colors. Update notifications use OFS and show the Seadrawing icon.",
+        "es": "En Android, edita nombres y colores dentro de la aplicación. Los avisos usan OFS y muestran el icono de Seadrawing."
+      },
+      {
+        "kind": "fix",
+        "pt": "Corrigida uma falha ao detectar mesas digitalizadoras no X11. O verificador de versões agora reconhece o quarto número.",
+        "en": "Fixed a startup crash during X11 tablet detection. Update checks now recognize four-part versions.",
+        "es": "Se corrigió un cierre al detectar tabletas en X11. El verificador reconoce versiones de cuatro números."
+      }
+    ]
+  },
+  {
     "version": "v0.4.2",
     "date": "2026-12-24",
-    "latest": true,
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -203,11 +245,12 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoie",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2 · Linux · Windows · Android APK",
-    hero_title_1: "Estúdio Digital para ",
-    hero_title_2: "Arte, Retoque e Desenho",
-    hero_desc: "Mistura física Kubelka-Munk, pincéis personalizáveis (.sbrush / .gbr / .png), tutorial interativo, tela dedicada de exportação, pressão e tilt reais da caneta no Windows, Linux e Android, composição em 2 ms e Timelapse HD — em OFS - 3.0.",
-    cta_download: "Baixar v0.4.2",
+    hero_pill: "v0.4.2.1 · Linux · Windows · Android APK",
+    hero_title_1: "Estúdio de ",
+    hero_title_2: "desenho e pintura",
+    hero_desc: "Para quem faz esboços rápidos, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.",
+    cta_download: "Baixar Alpha",
+    demo_caption: "Desenho no Linux · 4× · Ver em tempo real",
     m_bin: "Binário nativo",
     m_comp: "Composição 1080p",
     m_tools: "Ferramentas",
@@ -254,11 +297,12 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Support",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2 · Linux · Windows · Android APK",
-    hero_title_1: "Digital Studio for ",
-    hero_title_2: "Art, Retouch & Draw",
-    hero_desc: "Kubelka-Munk physical pigment brushes, custom .sbrush / .gbr / .png brushes, interactive tutorial, dedicated export screen, real hardware stylus pressure & tilt on Windows, Linux and Android, 2 ms compositing and real HD Timelapse — in OFS - 3.0.",
-    cta_download: "Download v0.4.2",
+    hero_pill: "v0.4.2.1 · Linux · Windows · Android APK",
+    hero_title_1: "A studio for ",
+    hero_title_2: "sketching and painting",
+    hero_desc: "For quick sketches, digital illustration and layered photo retouching. Draw with a mouse, pen or touch.",
+    cta_download: "Download Alpha",
+    demo_caption: "Sketch on Linux · 4× · Watch in real time",
     m_bin: "Native binary",
     m_comp: "1080p compositing",
     m_tools: "Creative tools",
@@ -305,11 +349,12 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoyar",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2 · Linux · Windows · Android APK",
-    hero_title_1: "Estudio Digital para ",
-    hero_title_2: "Arte, Retoque y Dibujo",
-    hero_desc: "Mezcla física Kubelka-Munk, pinceles .sbrush / .gbr / .png, tutorial interactivo, pantalla de exportación dedicada, presión e inclinación reales de lápiz en Windows, Linux y Android, composición en 2 ms y Timelapse HD — en OFS - 3.0.",
-    cta_download: "Descargar v0.4.2",
+    hero_pill: "v0.4.2.1 · Linux · Windows · Android APK",
+    hero_title_1: "Estudio de ",
+    hero_title_2: "dibujo y pintura",
+    hero_desc: "Para bocetos rápidos, ilustración digital y retoque por capas. Dibuja con ratón, lápiz o pantalla táctil.",
+    cta_download: "Descargar Alpha",
+    demo_caption: "Dibujo en Linux · 4× · Ver en tiempo real",
     m_bin: "Binario nativo",
     m_comp: "Composición 1080p",
     m_tools: "Herramientas",

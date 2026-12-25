@@ -1,0 +1,278 @@
+claim abyss
+attach {F:updates.ofs}
+attach {F:../android/jni.ofs}
+
+namespace notices {
+    vein channel(e: stone) -> stone { return nj.str(e,"releases"); }
+    vein service(e: stone,ctx: stone,name: obsidian) -> stone {
+        return nj.call(e,ctx,"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;",nj.str(e,name),0);
+    }
+    vein package_name(e: stone,ctx: stone) -> stone {
+        return nj.call(e,ctx,"getPackageName","()Ljava/lang/String;",0,0);
+    }
+    vein version(e: stone,ctx: stone) -> stone {
+        forge manager=nj.call(e,ctx,"getPackageManager","()Landroid/content/pm/PackageManager;",0,0);
+        forge info=nj.call(e,manager,"getPackageInfo","(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;",package_name(e,ctx),0);
+        return nj.attr(e,info,"versionName","Ljava/lang/String;",0,false);
+    }
+    vein prefs(e: stone,ctx: stone) -> stone {
+        return nj.call(e,ctx,"getSharedPreferences","(Ljava/lang/String;I)Landroid/content/SharedPreferences;",nj.str(e,"release-notifications"),0);
+    }
+    vein edit(e: stone,p: stone) -> stone {
+        return nj.call(e,p,"edit","()Landroid/content/SharedPreferences$Editor;",0,0);
+    }
+    vein apply(e: stone,editor: stone) -> void { nj.call(e,editor,"apply","()V",0,0); }
+    vein seen(e: stone,p: stone) -> stone {
+        return nj.call(e,p,"getString","(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",nj.str(e,"notified"),nj.str(e,""));
+    }
+    vein now(e: stone) -> stone {
+        return nj.method(e,"java/lang/System","currentTimeMillis","()J",0,0,0,0);
+    }
+    vein enabled(e: stone,nm: stone) -> bool {
+        if (nj.call(e,nm,"areNotificationsEnabled","()Z",0,0)==0) { return false; }
+        forge ch=nj.call(e,nm,"getNotificationChannel","(Ljava/lang/String;)Landroid/app/NotificationChannel;",channel(e),0);
+        return nj.call(e,ch,"getImportance","()I",0,0)>0;
+    }
+    vein request(e: stone,ctx: stone,p: stone) -> bool {
+        abyss {
+            if (nj.sdk(e)<33) { return false; }
+            forge key=nj.str(e,"asked");
+            if (nj.call(e,p,"getBoolean","(Ljava/lang/String;Z)Z",key,0)!=0) { return false; }
+            forge permission=nj.str(e,"android.permission.POST_NOTIFICATIONS");
+            if (nj.call(e,ctx,"checkSelfPermission","(Ljava/lang/String;)I",permission,0)==0) { return false; }
+            forge string_cls=nj.cls(e,"java/lang/String");
+            if (string_cls==0) { return false; }
+            forge list=fault_call(nj.fn_at(e,172),e,1,string_cls,permission);
+            if (nj.failed(e) || list==0) { return false; }
+            if (nj.call(e,ctx,"requestPermissions","([Ljava/lang/String;I)V",list,42)==0) { return false; }
+            apply(e,nj.call(e,edit(e,p),"putBoolean","(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;",key,1));
+            return true;
+        }
+    }
+    vein decide(e: stone,tag_obj: stone,installed_obj: stone,last_obj: stone,manual: bool) -> stone {
+        abyss {
+            if (tag_obj==0 || installed_obj==0 || last_obj==0) { return -1; }
+            forge get_utf=nj.fn_at(e,169);
+            forge free_utf=nj.fn_at(e,170);
+            forge tag=fault_call(get_utf,e,tag_obj,0);
+            if (nj.failed(e) || tag==0) { return -1; }
+            forge installed=fault_call(get_utf,e,installed_obj,0);
+            forge outcome= -1;
+            if (!nj.failed(e) && installed!=0) {
+                forge previous=fault_call(get_utf,e,last_obj,0);
+                if (!nj.failed(e) && previous!=0) {
+                    outcome=updates.decision(tag as obsidian,installed as obsidian,previous as obsidian,manual);
+                    fault_call(free_utf,e,last_obj,previous);
+                }
+                fault_call(free_utf,e,installed_obj,installed);
+            }
+            fault_call(free_utf,e,tag_obj,tag);
+            return outcome;
+        }
+    }
+    vein schedule_job(e: stone,jobs: stone,component: stone,id: stone) -> void {
+        if (nj.call(e,jobs,"getPendingJob","(I)Landroid/app/job/JobInfo;",id,0)!=0) { return; }
+        forge b=nj.make(e,"android/app/job/JobInfo$Builder","(ILandroid/content/ComponentName;)V",id,component,0);
+        nj.call(e,b,"setRequiredNetworkType","(I)Landroid/app/job/JobInfo$Builder;",1,0);
+        if (id==4201) {
+            nj.call(e,b,"setPeriodic","(JJ)Landroid/app/job/JobInfo$Builder;",86400000,7200000);
+            nj.call(e,b,"setPersisted","(Z)Landroid/app/job/JobInfo$Builder;",1,0);
+        }
+        forge job=nj.call(e,b,"build","()Landroid/app/job/JobInfo;",0,0);
+        if (job!=0) { nj.call(e,jobs,"schedule","(Landroid/app/job/JobInfo;)I",job,0); }
+    }
+    vein setup(e: stone,ctx: stone) -> void {
+        forge nm=service(e,ctx,"notification");
+        forge ch=nj.make(e,"android/app/NotificationChannel","(Ljava/lang/String;Ljava/lang/CharSequence;I)V",channel(e),nj.str(e,"Atualizações do Seadrawing"),3);
+        nj.call(e,ch,"setDescription","(Ljava/lang/String;)V",nj.str(e,"Avisos de novas versões no GitHub"),0);
+        nj.call(e,nm,"createNotificationChannel","(Landroid/app/NotificationChannel;)V",ch,0);
+        forge p=prefs(e,ctx);
+        if (request(e,ctx,p)) { return; }
+        forge jobs=service(e,ctx,"jobscheduler");
+        forge last=nj.call(e,p,"getLong","(Ljava/lang/String;J)J",nj.str(e,"checked"),0);
+        forge action=updates.schedule(enabled(e,nm),last,now(e));
+        if (action==0) {
+            nj.call(e,jobs,"cancel","(I)V",4201,0);
+            nj.call(e,jobs,"cancel","(I)V",4202,0);
+            return;
+        }
+        if (decide(e,seen(e,p),version(e,ctx),nj.str(e,""),false)<=0) {
+            nj.call(e,nm,"cancel","(I)V",42,0);
+        }
+        forge component=nj.make(e,"android/content/ComponentName","(Landroid/content/Context;Ljava/lang/Class;)V",ctx,nj.cls(e,"com/samwns/seadrawing/UpdateJob"),0);
+        schedule_job(e,jobs,component,4201);
+        if (action==2) { schedule_job(e,jobs,component,4202); }
+    }
+
+    vein concat(e: stone,a: stone,b: stone) -> stone {
+        return nj.call(e,a,"concat","(Ljava/lang/String;)Ljava/lang/String;",b,0);
+    }
+    vein toast(e: stone,ctx: stone,msg: stone) -> void {
+        forge t=nj.method(e,"android/widget/Toast","makeText","(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;",ctx,msg,1,0);
+        nj.call(e,t,"show","()V",0,0);
+    }
+    vein settings(e: stone,ctx: stone) -> bool {
+        forge action=nj.str(e,"android.settings.APP_NOTIFICATION_SETTINGS");
+        if (enabled(e,service(e,ctx,"notification"))) { action=nj.str(e,"android.settings.CHANNEL_NOTIFICATION_SETTINGS"); }
+        forge it=nj.make(e,"android/content/Intent","(Ljava/lang/String;)V",action,0,0);
+        nj.call(e,it,"putExtra","(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",nj.str(e,"android.provider.extra.APP_PACKAGE"),package_name(e,ctx));
+        nj.call(e,it,"putExtra","(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",nj.str(e,"android.provider.extra.CHANNEL_ID"),channel(e));
+        return nj.call(e,ctx,"startActivity","(Landroid/content/Intent;)V",it,0)!=0;
+    }
+    vein resource(e: stone,ctx: stone,name: obsidian,kind: obsidian) -> stone {
+        forge res=nj.call(e,ctx,"getResources","()Landroid/content/res/Resources;",0,0);
+        return nj.invoke(e,0,res,"getIdentifier","(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I",nj.str(e,name),nj.str(e,kind),package_name(e,ctx),0);
+    }
+    vein publish(e: stone,ctx: stone,nm: stone,tag: stone,title: stone) -> bool {
+        forge link=concat(e,nj.str(e,"https://github.com/Samwns/Seadrawing/releases/tag/"),tag);
+        forge uri=nj.method(e,"android/net/Uri","parse","(Ljava/lang/String;)Landroid/net/Uri;",link,0,0,0);
+        forge open=nj.make(e,"android/content/Intent","(Ljava/lang/String;Landroid/net/Uri;)V",nj.str(e,"android.intent.action.VIEW"),uri,0);
+        forge click=nj.method(e,"android/app/PendingIntent","getActivity","(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;",ctx,0,open,67108864);
+        forge builder=nj.make(e,"android/app/Notification$Builder","(Landroid/content/Context;Ljava/lang/String;)V",ctx,channel(e),0);
+        forge small=resource(e,ctx,"ic_notification","drawable");
+        forge large=resource(e,ctx,"ic_launcher","mipmap");
+        if (small==0) { small=large; }
+        if (small==0 || click==0) { return false; }
+        nj.call(e,builder,"setSmallIcon","(I)Landroid/app/Notification$Builder;",small,0);
+        forge icon=nj.method(e,"android/graphics/drawable/Icon","createWithResource","(Landroid/content/Context;I)Landroid/graphics/drawable/Icon;",ctx,large,0,0);
+        if (icon!=0) { nj.call(e,builder,"setLargeIcon","(Landroid/graphics/drawable/Icon;)Landroid/app/Notification$Builder;",icon,0); }
+        nj.call(e,builder,"setColor","(I)Landroid/app/Notification$Builder;",4286338559,0);
+        nj.call(e,builder,"setContentTitle","(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;",title,0);
+        nj.call(e,builder,"setContentText","(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;",nj.str(e,"Ver novidades e baixar no GitHub."),0);
+        nj.call(e,builder,"setContentIntent","(Landroid/app/PendingIntent;)Landroid/app/Notification$Builder;",click,0);
+        nj.call(e,builder,"setAutoCancel","(Z)Landroid/app/Notification$Builder;",1,0);
+        nj.call(e,builder,"setOnlyAlertOnce","(Z)Landroid/app/Notification$Builder;",1,0);
+        forge notice=nj.call(e,builder,"build","()Landroid/app/Notification;",0,0);
+        return notice!=0 && nj.call(e,nm,"notify","(ILandroid/app/Notification;)V",42,notice)!=0;
+    }
+
+    // Executado somente em UpdateWorker. Sem acesso ao documento ou à UI.
+    vein read_release(e: stone,stream: stone) -> stone {
+        abyss {
+            forge buf=fault_call(nj.fn_at(e,176),e,8192);
+            if (nj.failed(e) || buf==0) { return 0; }
+            forge out=nj.make(e,"java/io/ByteArrayOutputStream","()V",0,0,0);
+            forge total=0;
+            while (true) {
+                forge n=nj.call(e,stream,"read","([B)I",buf,0);
+                if (n<0) { break; }
+                total=total+n;
+                if (n==0 || total>1048576) { return 0; }
+                if (nj.invoke(e,0,out,"write","([BII)V",buf,0,n,0)==0) { return 0; }
+            }
+            forge raw=nj.call(e,out,"toString","(Ljava/lang/String;)Ljava/lang/String;",nj.str(e,"UTF-8"),0);
+            forge parsed=nj.make(e,"org/json/JSONObject","(Ljava/lang/String;)V",raw,0,0);
+            if (parsed==0) { return 0; }
+            if (nj.call(e,parsed,"optBoolean","(Ljava/lang/String;)Z",nj.str(e,"draft"),0)!=0) { return 0; }
+            if (nj.call(e,parsed,"optBoolean","(Ljava/lang/String;)Z",nj.str(e,"prerelease"),0)!=0) { return 0; }
+            return nj.call(e,parsed,"getString","(Ljava/lang/String;)Ljava/lang/String;",nj.str(e,"tag_name"),0);
+        }
+    }
+    vein latest(e: stone) -> stone {
+        forge url=nj.make(e,"java/net/URL","(Ljava/lang/String;)V",nj.str(e,"https://api.github.com/repos/Samwns/Seadrawing/releases/latest"),0,0);
+        forge conn=nj.call(e,url,"openConnection","()Ljava/net/URLConnection;",0,0);
+        if (conn==0) { return 0; }
+        nj.call(e,conn,"setConnectTimeout","(I)V",8000,0);
+        nj.call(e,conn,"setReadTimeout","(I)V",8000,0);
+        nj.call(e,conn,"setRequestProperty","(Ljava/lang/String;Ljava/lang/String;)V",nj.str(e,"User-Agent"),nj.str(e,"Seadrawing-Android"));
+        forge result=0;
+        if (nj.call(e,conn,"getResponseCode","()I",0,0)==200) {
+            forge stream=nj.call(e,conn,"getInputStream","()Ljava/io/InputStream;",0,0);
+            if (stream!=0) {
+                result=read_release(e,stream);
+                nj.call(e,stream,"close","()V",0,0);
+            }
+        }
+        nj.call(e,conn,"disconnect","()V",0,0);
+        return result;
+    }
+    vein deliver(e: stone,ctx: stone,tag: stone,manual: bool) -> void {
+        forge p=prefs(e,ctx);
+        forge action=decide(e,tag,version(e,ctx),seen(e,p),manual);
+        forge msg=nj.str(e,"Não foi possível verificar atualizações.");
+        if (action>=0) {
+            forge editor=edit(e,p);
+            nj.call(e,editor,"putLong","(Ljava/lang/String;J)Landroid/content/SharedPreferences$Editor;",nj.str(e,"checked"),now(e));
+            msg=nj.str(e,"O Seadrawing está atualizado.");
+            if (action>0) {
+                msg=concat(e,concat(e,nj.str(e,"Seadrawing "),tag),nj.str(e," disponível"));
+                forge nm=service(e,ctx,"notification");
+                if (action==2 && enabled(e,nm) && publish(e,ctx,nm,tag,msg)) {
+                    nj.call(e,editor,"putString","(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;",nj.str(e,"notified"),tag);
+                }
+            }
+            apply(e,editor);
+        }
+        if (manual) { toast(e,ctx,msg); }
+    }
+    vein slot(e: stone,params: stone) -> obsidian {
+        if (nj.call(e,params,"getJobId","()I",0,0)==4201) { return "daily"; }
+        return "first";
+    }
+    vein begin_check(e: stone,ctx: stone,params: stone) -> bool {
+        if (!enabled(e,service(e,ctx,"notification"))) { return false; }
+        forge work=nj.make(e,"com/samwns/seadrawing/UpdateWorker","()V",0,0,0);
+        if (work==0) { return false; }
+        nj.put(e,work,"context",ctx);
+        nj.put(e,work,"params",params);
+        forge thread=nj.make(e,"java/lang/Thread","(Ljava/lang/Runnable;)V",work,0,0);
+        if (nj.call(e,thread,"start","()V",0,0)==0) { return false; }
+        if (params!=0) { nj.put(e,ctx,slot(e,params),params); }
+        return true;
+    }
+    // Mesmo Runnable em duas etapas. Primeiro HTTPS na thread de rede,
+    // depois atualização da preferência e do aviso no Looper principal.
+    vein run(e: stone,work: stone) -> void {
+        forge tag=nj.get(e,work,"result");
+        if (tag==0) {
+            tag=latest(e);
+            if (tag==0) { tag=nj.str(e,""); }
+            nj.put(e,work,"result",tag);
+            forge loop=nj.method(e,"android/os/Looper","getMainLooper","()Landroid/os/Looper;",0,0,0,0);
+            forge handler=nj.make(e,"android/os/Handler","(Landroid/os/Looper;)V",loop,0,0);
+            nj.call(e,handler,"post","(Ljava/lang/Runnable;)Z",work,0);
+            return;
+        }
+        forge ctx=nj.get(e,work,"context");
+        forge params=nj.get(e,work,"params");
+        if (params!=0) {
+            forge key=slot(e,params);
+            if (!nj.same(e,nj.get(e,ctx,key),params)) { return; }
+            nj.put(e,ctx,key,0);
+        }
+        deliver(e,ctx,tag,params==0);
+        if (params!=0) { nj.call(e,ctx,"jobFinished","(Landroid/app/job/JobParameters;Z)V",params,0); }
+    }
+
+    vein action(name: obsidian) -> bool {
+        abyss {
+            forge e=android.jni_env();
+            forge ctx=android.jni_activity();
+            if (e==0 || ctx==0) { return false; }
+            if (fault_call(nj.fn_at(e,19),e,128)!=0) { nj.failed(e); return false; }
+            forge ok=false;
+            if (sys.eq(name,"updateSettings")) { ok=settings(e,ctx); }
+            else if (sys.eq(name,"checkNow")) {
+                forge app=nj.call(e,ctx,"getApplicationContext","()Landroid/content/Context;",0,0);
+                ok=begin_check(e,app,0);
+                if (ok) { toast(e,ctx,nj.str(e,"Consultando o GitHub…")); }
+            }
+            fault_call(nj.fn_at(e,20),e,0);
+            return ok;
+        }
+    }
+}
+
+vein Java_com_samwns_seadrawing_StudioActivity_setup(e: stone,ctx: stone) -> void {
+    notices.setup(e,ctx);
+}
+vein Java_com_samwns_seadrawing_UpdateJob_onStartJob(e: stone,ctx: stone,params: stone) -> bool {
+    return notices.begin_check(e,ctx,params);
+}
+vein Java_com_samwns_seadrawing_UpdateJob_onStopJob(e: stone,ctx: stone,params: stone) -> bool {
+    nj.put(e,ctx,notices.slot(e,params),0);
+    return false;
+}
+vein Java_com_samwns_seadrawing_UpdateWorker_run(e: stone,worker: stone) -> void {
+    notices.run(e,worker);
+}
