@@ -1,8 +1,38 @@
 const FALLBACK_CHANGELOGS = [
   {
-    "version": "v0.4.2.1",
+    "version": "v0.4.2.2",
     "date": "2026-12-25",
     "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2.2",
+    "title": {
+      "pt": "Avisos de atualização no PC",
+      "en": "Desktop update notifications",
+      "es": "Avisos de actualización en PC"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "O Seadrawing procura novas versões ao abrir e a cada seis horas de uso. O aviso automático aparece uma vez por versão.",
+        "en": "Seadrawing checks at startup and every six hours of use. Automatic alerts appear once per version.",
+        "es": "Se buscan versiones al iniciar y cada seis horas de uso. Un aviso automático por versión."
+      },
+      {
+        "kind": "improved",
+        "pt": "Em Configurações → Sobre e atualizações, ative os avisos ou verifique agora. Use curl e notify-send no Linux ou o curl do sistema no Windows.",
+        "en": "Use Settings → About and updates to toggle alerts or check now. Requires curl and notify-send on Linux or system curl on Windows.",
+        "es": "Configura los avisos o comprueba ahora en Ajustes. Usa curl y notify-send en Linux o curl del sistema en Windows."
+      }
+    ]
+  },
+  {
+    "version": "v0.4.2.1",
+    "date": "2026-12-25",
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -245,7 +275,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoie",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2.1 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.2.2 · Linux · Windows · Android APK",
     hero_title_1: "Estúdio de ",
     hero_title_2: "desenho e pintura",
     hero_desc: "Para quem faz esboços rápidos, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.",
@@ -297,7 +327,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Support",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2.1 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.2.2 · Linux · Windows · Android APK",
     hero_title_1: "A studio for ",
     hero_title_2: "sketching and painting",
     hero_desc: "For quick sketches, digital illustration and layered photo retouching. Draw with a mouse, pen or touch.",
@@ -349,7 +379,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoyar",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.2.1 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.2.2 · Linux · Windows · Android APK",
     hero_title_1: "Estudio de ",
     hero_title_2: "dibujo y pintura",
     hero_desc: "Para bocetos rápidos, ilustración digital y retoque por capas. Dibuja con ratón, lápiz o pantalla táctil.",

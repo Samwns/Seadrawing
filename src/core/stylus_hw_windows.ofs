@@ -73,6 +73,11 @@ namespace stylus_hw {
     // WndProc subclass para capturar WM_POINTER* (pressao + tilt) e ocultar cursor sobre a folha
     abyss vein _pen_wndproc(hwnd: stone, msg: u32, wp: stone, lp: stone) -> stone {
         forge m = (msg as stone) & 4294967295;
+        if (m==32810 && wp==42) {
+            if (lp==1029 || lp==514) { sd.open_releases(); desktop_updates.remove_icon(); }
+            return 0;
+        }
+        if (m==2) { desktop_updates.remove_icon(); }
         // A janela gerada pelo OAL só rola listas. Consumir a roda sobre a folha.
         if (m == 522 && oal.screen == sd.S_ESTUDIO) {
             forge delta = (wp >> 16) & 65535;

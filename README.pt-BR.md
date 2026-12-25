@@ -1,6 +1,6 @@
 <h1 align="center">Seadrawing</h1>
 <p align="center">Para esboços rápidos, ilustração digital e retoque em camadas com mouse, caneta ou toque.</p>
-<p align="center"><strong>Baixar Alpha · v0.4.2.1</strong></p>
+<p align="center"><strong>Baixar Alpha · v0.4.2.2</strong></p>
 <p align="center">
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Baixar Alpha · Linux x64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Baixar Alpha · Windows x64"></a>
@@ -64,6 +64,13 @@ Os binários prontos para **Linux**, **Windows** e **Android** são publicados a
 | **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
 
 ---
+
+## Novidades da v0.4.2.2
+
+- O Seadrawing procura novas versões ao abrir e a cada seis horas de uso. O aviso automático aparece uma vez por versão.
+- Em Configurações → Sobre e atualizações, ative os avisos ou verifique agora. Use curl e notify-send no Linux ou o curl do sistema no Windows.
+
+[Changelog](https://github.com/Samwns/Seadrawing/releases/tag/v0.4.2.2)
 
 ## Novidades da v0.4.2.1
 

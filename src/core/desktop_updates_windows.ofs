@@ -1,0 +1,66 @@
+claim rift, abyss
+attach {F:win32win.ofs}
+namespace desktop_updates {
+    forge windows=true;
+    forge process = 0;
+    forge shell = 0;
+    forge tray = 0;
+
+    // Apenas o curl do sistema. Sem console, interpretador de comandos ou espera na UI.
+    abyss vein start(cmd: obsidian,path: obsidian) -> bool {
+        forge k=win32win._k32;
+        if (k==0 || process!=0 || sys.len(path)>900) { return false; }
+        forge exe=sys.zalloc(2100);
+        forge n=win32win._c2(win32win._fn(k,"GetSystemDirectoryW"),exe,1024);
+        if (n<=0 || n>1000) { sys.free(exe); return false; }
+        sys.copy(exe+2*n,win32win._wide("\\curl.exe"),20);
+        forge data=sys.zalloc(128);
+        sys.wr32(data,0,104);
+        forge launch=win32win._fn(k,"CreateProcessW") as vein(stone,stone,stone,stone,stone,stone,stone,stone,stone,stone) -> stone;
+        forge ok=launch(exe,win32win._wide("curl.exe "+cmd+" -o \""+path+"\""),0,0,0,134217728,0,0,data,data+104);
+        if (ok!=0) {
+            process=sys.rd64(data,13);
+            win32win._c1(win32win._fn(k,"CloseHandle"),sys.rd64(data,14));
+        }
+        sys.free(data); sys.free(exe);
+        return process!=0;
+    }
+    abyss vein result(expired: bool) -> stone {
+        if (process==0) { return -1; }
+        forge k=win32win._k32;
+        forge state=win32win._c2(win32win._fn(k,"WaitForSingleObject"),process,0);
+        if (state==258 && !expired) { return 0; }
+        forge code=sys.zalloc(8);
+        forge ok=state==0 && win32win._c2(win32win._fn(k,"GetExitCodeProcess"),process,code)!=0 && sys.rd32(code,0)==0;
+        win32win._c1(win32win._fn(k,"CloseHandle"),process);
+        process=0; sys.free(code);
+        if (ok) { return 1; }
+        return -1;
+    }
+    abyss vein remove_icon() -> void {
+        if (tray!=0) {
+            win32win._c2(win32win._fn(shell,"Shell_NotifyIconW"),2,tray);
+            sys.free(tray); tray=0;
+        }
+    }
+    abyss vein notify(title: obsidian,body: obsidian) -> bool {
+        if (shell==0) { shell=LoadLibraryA("shell32.dll"); }
+        if (shell==0 || win32win._hwnd==0) { return false; }
+        forge send=win32win._fn(shell,"Shell_NotifyIconW");
+        if (send==0) { return false; }
+        remove_icon();
+        // NOTIFYICONDATAW x64, NIF_MESSAGE | NIF_ICON | NIF_TIP.
+        tray=sys.zalloc(976);
+        sys.wr32(tray,0,976); sys.wr64(tray,1,win32win._hwnd);
+        sys.wr32(tray,4,42); sys.wr32(tray,5,7); sys.wr32(tray,6,32810);
+        sys.wr64(tray,4,win32win._c2(win32win._fn(win32win._u32,"LoadIconW"),0,32516));
+        sys.copy(tray+40,win32win._wide("Seadrawing"),20);
+        if (win32win._c2(send,0,tray)==0) { remove_icon(); return false; }
+        sys.wr32(tray,5,16);
+        sys.copy(tray+304,win32win._wide(body),sys.mini(255,sys.len(body))*2);
+        sys.copy(tray+820,win32win._wide(title),sys.mini(63,sys.len(title))*2);
+        sys.wr32(tray,237,1);
+        if (win32win._c2(send,1,tray)==0) { remove_icon(); return false; }
+        return true;
+    }
+}

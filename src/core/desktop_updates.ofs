@@ -1,0 +1,7 @@
+// Android usa o serviço próprio. Plataformas sem integração ficam com o aviso interno.
+namespace desktop_updates {
+    forge windows=false;
+    vein start(cmd: obsidian,path: obsidian) -> bool { return false; }
+    vein result(expired: bool) -> stone { return -1; }
+    vein notify(title: obsidian,body: obsidian) -> bool { return false; }
+}

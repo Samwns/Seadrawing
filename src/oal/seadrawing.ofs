@@ -12,6 +12,7 @@ attach {F:../../lib/clipboard.ofs}
 
 attach {F:../core/studio_theme.ofs}
 attach {F:../core/updates.ofs}
+attach {F:../core/desktop_updates.ofs}
 
 namespace sd {
     // ── telas (ordem exata em seadrawing.oal) ────────────────────────────
@@ -66,7 +67,7 @@ namespace sd {
         "Zoom (Segurar Z)", "Referência", "Laço Livre"
     ];
 
-    forge APP_VERSION: obsidian = "0.4.2.1";
+    forge APP_VERSION: obsidian = "0.4.2.2";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -1547,6 +1548,15 @@ namespace sd {
     }
 
     // O processo de rede não bloqueia a interface. Só lemos o resultado após o marcador.
+    forge automatic_updates = true;
+    forge automatic_job = false;
+    forge update_next = 0;
+    vein set_automatic_updates(v: stone) -> void {
+        automatic_updates = v!=0;
+        sys.write_text(prefs_dir+"/update-enabled.txt",sys.itos(v));
+        if (automatic_updates) { update_next=0; _begin_check(false); }
+        oal.refresh();
+    }
     forge update_job = 0;
     forge update_path = "";
     forge update_ready = "";
@@ -1559,25 +1569,39 @@ namespace sd {
         update_deadline = now+timeout;
         update_poll = now+120;
         update_job = job;
-        forge mark = sys.shell_quote(update_ready);
-        forge rc = system("( "+command+" && echo ok > "+mark+" || echo error > "+mark+" ) >/dev/null 2>&1 &");
-        if (rc!=0) { update_deadline = now; }
+        if (desktop_updates.windows) {
+            if (!desktop_updates.start(command,path)) { update_deadline=now; }
+        } else {
+            forge mark = sys.shell_quote(update_ready);
+            if (system("( "+command+" && echo ok > "+mark+" || echo error > "+mark+" ) >/dev/null 2>&1 &")!=0) { update_deadline = now; }
+        }
         upd_status = "Consultando o GitHub...";
         if (job==2) { upd_status = "Baixando atualização..."; }
         oal.set_idle_frame_interval(180);
         oal.refresh();
     }
     vein _poll_update() -> void {
-        if (update_job==0) { return; }
+        if (oal.mobile_ui) { return; }
+        if (update_job==0) {
+            if (automatic_updates && sys.now_ms()>=update_next) { _begin_check(false); }
+            return;
+        }
         forge now = sys.now_ms();
         if (now<update_poll) { return; }
         update_poll = now+180;
-        forge done = sys.trim(sys.read_text(update_ready));
-        if (sys.len(done)==0 && now<update_deadline) { return; }
-        forge ok = sys.eq(done,"ok");
+        forge ok=false;
+        if (desktop_updates.windows) {
+            forge res=desktop_updates.result(now>=update_deadline);
+            if (res==0) { return; }
+            ok=res==1;
+        } else {
+            forge done = sys.trim(sys.read_text(update_ready));
+            if (sys.len(done)==0 && now<update_deadline) { return; }
+            ok=sys.eq(done,"ok");
+            if (sys.len(done)>0) { system("rm -f "+sys.shell_quote(update_ready)); }
+        }
         forge job = update_job;
         update_job = 0; oal.set_idle_frame_interval(0);
-        if (sys.len(done)>0) { system("rm -f "+sys.shell_quote(update_ready)); }
         if (job==1) { _finish_update_check(ok,update_path); return; }
         upd_status = "Não foi possível baixar a atualização.";
         if (ok) { upd_status = "Atualização baixada em "+update_path; }
@@ -1587,9 +1611,11 @@ namespace sd {
         if (!asset_io.update_action("updateSettings")) { open_releases(); }
     }
 
-    vein check_updates() -> void {
+    vein check_updates() -> void { _begin_check(true); }
+    vein _begin_check(manual: bool) -> void {
         if (update_job!=0) { return; }
-        if (sys.eq(stylus.backend,"Win32 Pointer")) { open_releases(); return; }
+        automatic_job=!manual;
+        update_next=sys.now_ms()+21600000;
         upd_checked = true;
         upd_avail = false;
         upd_bin_url = "";
@@ -1598,35 +1624,32 @@ namespace sd {
             return;
         }
         forge tmp = prefs_dir+"/update_check.json";
-        forge cmd = "curl -fsSL -m 8 -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/"+REPO_SLUG+"/releases/latest' -o "+sys.shell_quote(tmp);
-        _queue_update(1,cmd,tmp,10000);
+        forge cmd = "-q -fsSL -m 10 --max-filesize 1048576 https://api.github.com/repos/"+REPO_SLUG+"/releases/latest";
+        if (!desktop_updates.windows) { cmd="curl "+cmd+" -o "+sys.shell_quote(tmp); }
+        _queue_update(1,cmd,tmp,12000);
     }
     vein _finish_update_check(ok: bool,tmp: obsidian) -> void {
-        if (!ok) {
-            upd_status = tr("Versão v" + APP_VERSION + " · Sem novas releases publicadas ou sem conexão.",
-                "Version v" + APP_VERSION + " · No newer release published yet or offline.",
-                "Versión v" + APP_VERSION + " · Sin nuevas versiones o sin conexión.",
-                "Version v" + APP_VERSION + " · Aucune nouvelle version ou hors ligne.",
-                "Version v" + APP_VERSION + " · Keine neuere Version oder offline.",
-                "Versione v" + APP_VERSION + " · Nessuna nuova release o offline.");
-            oal.toast(tr("Nenhuma atualização encontrada", "No updates found", "Sin actualizaciones", "Aucune mise à jour", "Kein Update gefunden", "Nessun aggiornamento"));
-            oal.refresh();
-            return;
+        forge tag="";
+        if (ok) { tag=_json_str_field(sys.read_text(tmp),"tag_name"); }
+        forge seen_path=prefs_dir+"/update-notified.txt";
+        forge action=updates.decision(tag,APP_VERSION,sys.trim(sys.read_text(seen_path)),!automatic_job);
+        if (action<0) {
+            upd_status="Não foi possível consultar o GitHub. Confira a conexão e o curl.";
+            if (!automatic_job) { oal.toast(upd_status); }
+            oal.refresh(); return;
         }
-        forge raw = sys.read_text(tmp);
-        forge tag = _json_str_field(raw, "tag_name");
-        forge hurl = _json_str_field(raw, "html_url");
-        forge body = _json_str_field(raw, "body");
-        if (sys.len(hurl) > 0) { upd_url = hurl; }
-        upd_latest = tag;
-        if (sys.len(body) > 120) { body = sys.sub(body, 0, 120) + "..."; }
-        upd_notes = body;
-        if (updates.newer(tag,APP_VERSION)) {
-            upd_avail = true;
-            upd_bin_url = "https://github.com/" + REPO_SLUG + "/releases/download/" + tag + "/seadrawing-linux-x86_64";
+        upd_latest=tag;
+        upd_url=RELEASES_URL+"/tag/"+tag;
+        upd_notes="";
+        if (action>0) {
+            upd_avail=true;
+            if (action==2 && (!automatic_job || automatic_updates)) {
+                forge title="Seadrawing "+tag;
+                forge message=tr("Atualização disponível. Abra Configurações > Sobre para baixar.","Update available. Open Settings > About to download.","Actualización disponible. Abre Ajustes > Acerca de.","Mise à jour disponible.","Update verfügbar.","Aggiornamento disponibile.");
+                if (automatic_updates && desktop_updates.notify(title,message)) { sys.write_text(seen_path,tag); }
+                oal.toast(title+" · "+message);
+            }
             upd_status = tr("Nova atualização disponível: ", "New update available: ", "Nueva actualización: ", "Nouvelle mise à jour : ", "Neues Update verfügbar: ", "Nuovo aggiornamento: ") + tag;
-            if (sys.len(upd_notes) > 0) { upd_status = upd_status + " · " + upd_notes; }
-            oal.toast(tr("Atualização disponível: ", "Update available: ", "Actualización: ", "Mise à jour : ", "Update verfügbar: ", "Aggiornamento: ") + tag);
         } else {
             upd_status = tr("Seadrawing está atualizado! (v" + APP_VERSION + ")",
                 "Seadrawing is up to date! (v" + APP_VERSION + ")",
@@ -1634,7 +1657,7 @@ namespace sd {
                 "Seadrawing est à jour ! (v" + APP_VERSION + ")",
                 "Seadrawing ist aktuell! (v" + APP_VERSION + ")",
                 "Seadrawing è aggiornato! (v" + APP_VERSION + ")");
-            oal.toast(tr("Você já está na versão mais recente", "Already up to date", "Ya tienes la última versión", "Déjà à jour", "Bereits aktuell", "Già aggiornato"));
+            if (!automatic_job) { oal.toast(tr("Você já está na versão mais recente", "Already up to date", "Ya tienes la última versión", "Déjà à jour", "Bereits aktuell", "Già aggiornato")); }
         }
         oal.refresh();
     }
@@ -1643,6 +1666,7 @@ namespace sd {
 
     vein apply_update() -> void {
         if (update_job!=0) { return; }
+        if (!oal.mobile_ui && upd_avail) { _open_url(upd_url); return; }
         if (!oal.mobile_ui && sys.len(upd_bin_url)>0) {
             forge dst = data_dir+"/seadrawing-latest";
             forge part = sys.shell_quote(dst+".part");
@@ -1848,7 +1872,7 @@ namespace sd {
             j++;
         }
     }
-    forge stages: Array<obsidian> = ["v0.1   ·   Motor OFS","v0.2   ·   Mistura","v0.3   ·   Timelapse","v0.4   ·   Caneta","v0.4.2.1   ·   Atual","v0.5   ·   Animação 2D","v0.6   ·   Vetores"];
+    forge stages: Array<obsidian> = ["v0.1   ·   Motor OFS","v0.2   ·   Mistura","v0.3   ·   Timelapse","v0.4   ·   Caneta","v0.4.2.2   ·   Atual","v0.5   ·   Animação 2D","v0.6   ·   Vetores"];
     forge stages_desc: Array<obsidian> = ["Primeiros traços e camadas","Mistura de cores no pincel","Gravação e reprodução","Pressão e inclinação","Temas, foco e exportação","Próximo passo da jornada","Planejado para o futuro"];
     vein paint_stages(x: stone,y: stone,w: stone,h: stone) -> void {
         forge cv = oal.cv();
@@ -2348,7 +2372,7 @@ namespace sd {
     }
 
     vein _open_url(url: obsidian) -> void {
-        if (oal.mobile_ui || sys.eq(stylus.backend,"Win32 Pointer")) {
+        if (oal.mobile_ui || desktop_updates.windows) {
             if (!oal.open_url(url)) { oal.toast(url); }
         } else {
             system("xdg-open "+sys.shell_quote(url)+" >/dev/null 2>&1 &");
@@ -2878,15 +2902,14 @@ namespace sd {
         forge kinds: Array<stone> = [];
         forge items: Array<obsidian> = [];
         if (ver == 0) {
-            tag="v0.4.2.1";
+            tag="v0.4.2.2";
             dt="2026-12-25";
-            headline=tr("Cores do sistema","System colors","Colores del sistema","Couleurs système","Systemfarben","Colori di sistema");
-            kinds=[0,1,1,2];
+            headline=tr("Atualizações no PC","Desktop updates","Actualizaciones de PC","Mises à jour PC","PC-Updates","Aggiornamenti PC");
+            kinds=[0,1,1];
             items=[
-                tr("Sistema usa as cores do aparelho.","System uses device colors.","Sistema usa los colores del dispositivo.","Couleurs du système.","Systemfarben übernehmen.","Colori di sistema."),
-                tr("Copie a paleta para Personalizado e exporte em .stheme.","Copy colors to Custom and export a .stheme.","Copia la paleta y expórtala en .stheme.","Copiez et exportez la palette .stheme.","Palette als .stheme exportieren.","Esporta i colori in .stheme."),
-                tr("Android com subtelas de cores e edição de texto integrada.","Android has theme pages and an integrated text editor.","Android con editor de texto integrado.","Éditeur intégré sur Android.","Texteditor in Android integriert.","Editor integrato su Android."),
-                tr("Avisos em OFS com ícone e suporte a revisões.","OFS notifications with icons and revision support.","Avisos OFS con icono y revisiones.","Notifications OFS avec icône.","OFS-Benachrichtigungen mit Symbol.","Notifiche OFS con icona.")
+                tr("Avisos de versão no Linux e Windows.","Linux and Windows update alerts.","Avisos en Linux y Windows.","Alertes sur Linux et Windows.","Hinweise unter Linux und Windows.","Avvisi su Linux e Windows."),
+                tr("Controle os avisos em Sobre e atualizações.","Manage alerts in About and updates.","Configura los avisos en Acerca de.","Options dans À propos.","Einstellungen unter Info.","Opzioni in Informazioni."),
+                tr("Os avisos automáticos não repetem a versão.","One automatic alert per version.","Un aviso por versión.","Une alerte par version.","Ein Hinweis pro Version.","Un avviso per versione.")
             ];
         } else if (ver == 1) {
             kinds = [2,1,0,0,0,1,0,1];
@@ -4144,6 +4167,10 @@ namespace sd {
         stylus.palm_reject = palm_reject;
         _setup_dirs();
         _prefs_load();
+        if (!oal.mobile_ui) {
+            automatic_updates=!sys.eq(sys.trim(sys.read_text(prefs_dir+"/update-enabled.txt")),"0");
+            if (automatic_updates) { _begin_check(false); }
+        }
         _restore_theme();
         _animation_settings();
         if (presets.count() == 0) {
@@ -4658,7 +4685,7 @@ namespace sd {
             // Seletor de versoes (pilulas clicaveis) + botoes externos a direita
             forge py_tab = cy + oal.dp(54);
             forge ph_tab = oal.dp(32);
-            forge vers: Array<obsidian> = ["v0.4.2.1", "v0.4.2", "v0.4.1", "v0.4.0", "v0.3.4", "v0.3.0", "v0.2.0"];
+            forge vers: Array<obsidian> = ["v0.4.2.2", "v0.4.2", "v0.4.1", "v0.4.0", "v0.3.4", "v0.3.0", "v0.2.0"];
             forge px_tab = cx;
             forge vi = 0;
             while (vi < 7) {

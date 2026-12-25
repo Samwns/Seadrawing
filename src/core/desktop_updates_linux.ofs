@@ -1,0 +1,11 @@
+namespace desktop_updates {
+    forge windows=false;
+    vein start(cmd: obsidian,path: obsidian) -> bool { return false; }
+    vein result(expired: bool) -> stone { return -1; }
+    vein notify(title: obsidian,body: obsidian) -> bool {
+        forge icon = "applications-graphics";
+        if (sys.exists("assets/icon_64.png")) { icon = "$(realpath assets/icon_64.png)"; }
+        forge cmd = "notify-send -a Seadrawing -i \""+icon+"\" "+sys.shell_quote(title)+" "+sys.shell_quote(body);
+        return system("command -v notify-send >/dev/null && ( "+cmd+" >/dev/null 2>&1 & )")==0;
+    }
+}

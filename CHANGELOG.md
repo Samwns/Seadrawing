@@ -4,6 +4,11 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.2.2] — 2026-12-25 · Avisos de atualização no PC
+
+- O Seadrawing procura novas versões ao abrir e a cada seis horas de uso. O aviso automático aparece uma vez por versão.
+- Em Configurações → Sobre e atualizações, ative os avisos ou verifique agora. Use curl e notify-send no Linux ou o curl do sistema no Windows.
+
 ## [v0.4.2.1] — 2026-12-25 · Cores do sistema e temas portáteis
 
 - **Personalização** ganhou quatro opções. Escuro e Claro usam a paleta padrão. Sistema acompanha as cores disponíveis no aparelho. Personalizado mantém suas próprias paletas clara e escura, inclusive a cor de fundo.
