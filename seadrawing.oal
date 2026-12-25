@@ -12,8 +12,8 @@
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.4.3.5"
-  code "40305"
+  version "0.4.3.6"
+  code "40306"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
@@ -993,7 +993,8 @@ screen config_page pad=0 gap=0
         frame.painel
           title sd.lbl_cl_header()
           tabs
-            tab "v0.4.3.5" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+            tab "v0.4.3.6" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+            tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
           tabs
             tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
             tab "v0.4.1" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
@@ -1344,7 +1345,7 @@ screen config_page pad=0 gap=0
             button "Baixar / Atualizar" icon="download" -> sd.apply_update
 
         frame.painel
-          title "Seadrawing v0.4.3.5"
+          title "Seadrawing v0.4.3.6"
           button "Reportar problema · GitHub" -> sd.report_bug
           button "Arte do ícone · Nakimushi" -> sd.open_artist
           button sd.lbl_restore_def() icon="reload" -> sd.reset_settings

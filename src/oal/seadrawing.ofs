@@ -68,7 +68,7 @@ namespace sd {
         "Zoom (Segurar Z)", "Referência", "Laço Livre"
     ];
 
-    forge APP_VERSION: obsidian = "0.4.3.5";
+    forge APP_VERSION: obsidian = "0.4.3.6";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -2317,7 +2317,7 @@ namespace sd {
         _draw_ic(cv,"close",x-oal.dp(16),y-oal.dp(16),oal.dp(32),oal.dp(32),oal.dp(14),_c_muted());
     }
     vein cl_ver_is(i: stone) -> bool { return cl_ver == i; }
-    vein set_cl_ver(i: stone) -> void { cl_ver = sys.clampi(i, 0, 6); oal.redraw(); oal.refresh(); }
+    vein set_cl_ver(i: stone) -> void { cl_ver = sys.clampi(i, 0, 7); oal.redraw(); oal.refresh(); }
     vein open_changelogs() -> void { set_cfg_tab(1); }
     vein open_settings() -> void {
         if (is_desktop() && follow_system) { read_system(); _apply_theme(); }
@@ -3027,6 +3027,15 @@ namespace sd {
         forge items: Array<obsidian> = [];
         if (ver == 0) {
             tag="v"+APP_VERSION;
+            dt="2026-12-25";
+            headline=tr("Gaveta de mesclagem","Blend mode drawer","Panel de fusión","Tiroir de fusion","Mischmodus-Leiste","Pannello di fusione");
+            kinds=[1,1];
+            items=[
+                tr("A gaveta sobe do botão e tem a mesma largura.","The drawer slides up from the button and matches its width.","El panel sube desde el botón y respeta su ancho.","Le tiroir monte depuis le bouton de même largeur.","Die Leiste öffnet sich über der gleich breiten Taste.","Il pannello sale dal pulsante della stessa larghezza."),
+                tr("Role ou arraste para ver os 14 modos.","Scroll or drag to see all 14 modes.","Desplázate o arrastra para ver los 14 modos.","Faites défiler pour voir les 14 modes.","Scrollen oder ziehen für alle 14 Modi.","Scorri o trascina per vedere le 14 modalità.")
+            ];
+        } else if (ver == 7) {
+            tag="v0.4.3.5";
             dt="2026-12-25";
             headline="Pixel Art · Timelapse";
             kinds=[0,0,1,1];
@@ -5529,7 +5538,7 @@ namespace sd {
 
     vein on_back() -> void {
         if (job_active) { cancel_export(); return; }
-        if (blend_open) { _blend_end(false); return; }
+        if (blend_open) { _blend_end(); return; }
         if (oal.screen==S_EDITOR) { finish_field(false); return; }
         if (oal.screen == S_CATEGORY && editing_theme) {
             if (!theme_root()) { theme_section(0); return; }
@@ -8613,6 +8622,7 @@ namespace sd {
         }
         forge now = sys.now_ms();
         forge still = _focus_tick(now);
+        if (_blend_tick(now)) { still = true; }
         if (motion_due) {
             if (now>=next_motion) { _motion_frame(); }
             else { still = true; }
@@ -10460,53 +10470,160 @@ namespace sd {
     forge blend_before = 0;
     forge blend_owner = -1;
     forge blend_layer = -1;
-    vein _blend_begin() -> void {
-        blend_before = layer_blend(); blend_layer = doc.active; blend_open = true;
-        _close_bal(); oal.redraw();
+    forge blend_progress = 0.0;
+    forge blend_started = 0;
+    forge blend_close_from = 0.0;
+    forge blend_scroll = 0;
+    forge blend_press_y = 0;
+    forge blend_press_scroll = 0;
+    forge blend_press_item = -1;
+    forge blend_dragging = false;
+    forge blend_labels: Array<obsidian> = [
+        "Normal","Multiplicação","Divisão","Sobreposição","Escurecer","Clarear",
+        "Superexposição","Subexposição","Luz Direta","Luz Suave","Diferença",
+        "Exclusão","Adição","Subtração"
+    ];
+
+    forge blend_anchor_x = 0;
+    forge blend_anchor_y = 0;
+    forge blend_anchor_w = 0;
+    forge blend_anchor_h = 0;
+
+    vein _blend_begin(x: stone,y: stone,w: stone,h: stone) -> void {
+        blend_anchor_x = x;
+        blend_anchor_y = y;
+        blend_anchor_w = w;
+        blend_anchor_h = h;
+        blend_before = layer_blend();
+        blend_scroll = sys.clampi(blend_before*_blend_row(),0,_blend_scroll_max());
+        blend_layer = doc.active;
+        blend_open = true;
+        blend_progress = 1.0;
+        if (animations && perf_mode != 1) { blend_progress = 0.0; }
+        blend_started = sys.now_ms();
+        oal.set_animating(true);
+        oal.redraw();
     }
-    vein _blend_end(commit: bool) -> void {
-        blend_owner = -1; blend_open = false;
+
+    vein _blend_end() -> void {
+        blend_owner = -1;
+        blend_open = false;
+        blend_close_from = blend_progress;
+        blend_started = sys.now_ms();
+        if (!animations || perf_mode == 1) { blend_progress = 0.0; }
         if (blend_layer == doc.active && blend_layer >= 0 && blend_layer < doc.count()) {
-            if (commit) { set_layer_blend(layer_blend()); }
-            else { doc.L_blend[blend_layer] = blend_before; doc.touch_all(); }
-        }
-        _vp_valid = false; oal.redraw();
-    }
-    vein _blend_w() -> stone { return sys.mini(vp_w-oal.dp(20),oal.dp(342)); }
-    vein _blend_x() -> stone {
-        if (is_desktop_ui()) { return vp_w-_blend_w()-oal.dp(12); }
-        return (vp_w-_blend_w())/2;
-    }
-    vein _blend_row() -> stone { return sys.mini(oal.dp(42),(vp_h-oal.dp(88))/7); }
-    vein _blend_y() -> stone { return vp_h-_blend_row()*7-oal.dp(64); }
-    vein _blend_move(k: stone,x: stone,y: stone) -> void {
-        forge dx = x-_blend_x();
-        forge dy = y-_blend_y()-oal.dp(42);
-        forge inside = dx>=0 && dx<_blend_w() && dy>=0 && dy<7*_blend_row();
-        if (inside && blend_layer == doc.active && doc.active >= 0) {
-            forge i = (dy/_blend_row())*2+dx*2/_blend_w();
-            if (i >= 0 && i < color.BLEND_COUNT && i != layer_blend()) {
-                doc.L_blend[doc.active] = i; doc.touch_all(); _vp_valid = false; oal.redraw();
+            if (layer_blend() != blend_before) {
+                doc.L_blend[blend_layer] = blend_before;
+                doc.touch_all();
             }
         }
-        if (k>=2 || (k==0 && !inside)) { _blend_end(k==2 && inside); }
+        _vp_valid = false;
+        oal.set_animating(true);
+        oal.redraw();
     }
-    vein _paint_blend(cv: Canvas,rx: stone,ry: stone) -> void {
-        forge x = rx+_blend_x(); forge y = ry+_blend_y();
-        forge w = _blend_w(); forge h = _blend_row();
-        raster.fill_round_rect(cv,x as crystal,y as crystal,w as crystal,(7*h+oal.dp(50)) as crystal,oal.dp(menu_radius()) as crystal,_argb(drawer_alpha()*255/100,_c_card()));
-        ttf.draw(cv,oal.font_bold(),oal.dp(16),x+oal.dp(14),y+oal.dp(28),"Modo de mesclagem",_c_ink());
-        _draw_ic(cv,"close",x+w-oal.dp(40),y,oal.dp(40),oal.dp(42),oal.dp(15),_c_icon());
-        forge i = 0;
-        while (i < color.BLEND_COUNT) {
-            forge ix = x+(i%2)*w/2+oal.dp(5); forge iy = y+oal.dp(42)+(i/2)*h;
-            forge bw = w/2-oal.dp(10);
-            forge c = _c_card_hi(); forge ink = _c_ink();
-            if (i == layer_blend()) { c = _c_accent(); ink = _c_accent_fg(); }
-            raster.fill_round_rect(cv,ix as crystal,iy as crystal,bw as crystal,(h-oal.dp(4)) as crystal,oal.dp(9) as crystal,c);
-            ttf.draw_centered(cv,oal.font_bold(),oal.dp(12),ix,bw,iy+h/2+oal.dp(2),ttf.ellipsize(oal.font_bold(),oal.dp(12),color.blend_name(i),bw-oal.dp(6)),ink);
-            i++;
+
+    vein _blend_tick(now: stone) -> bool {
+        if ((blend_open && blend_progress >= 1.0) || (!blend_open && blend_progress <= 0.0)) { return false; }
+        forge elapsed = (now - blend_started) * 1.0;
+        if (blend_open) { blend_progress = _ease_out(sys.clampf(elapsed / 210.0, 0.0, 1.0)); }
+        else { blend_progress = blend_close_from * (1.0 - _ease_out(sys.clampf(elapsed / 155.0, 0.0, 1.0))); }
+        oal.redraw();
+        return true;
+    }
+
+    vein _blend_w() -> stone { return blend_anchor_w; }
+    vein _blend_x() -> stone { return blend_anchor_x; }
+    vein _blend_base() -> stone { return sys.clampi(blend_anchor_y,0,vp_h); }
+    vein _blend_row() -> stone { return oal.dp(34); }
+    vein _blend_h() -> stone {
+        return sys.maxi(1,sys.mini(_blend_base(),_blend_row()*5));
+    }
+    vein _blend_scroll_max() -> stone {
+        return sys.maxi(0,color.BLEND_COUNT*_blend_row()-_blend_h());
+    }
+    vein _blend_y() -> stone { return _blend_base()-sys.roundi(_blend_h()*blend_progress); }
+
+    vein _blend_inside(x: stone,y: stone) -> bool {
+        return x>=_blend_x() && x<_blend_x()+_blend_w() && y>=_blend_y() && y<_blend_base();
+    }
+
+    vein _blend_set_scroll(value: stone) -> void {
+        blend_scroll = sys.clampi(value,0,_blend_scroll_max());
+        oal.redraw();
+    }
+
+    vein _blend_move(k: stone,x: stone,y: stone) -> void {
+        forge inside = _blend_inside(x,y);
+        forge row = _blend_row();
+        forge item = -1;
+        if (inside) { item = (y-_blend_y()+blend_scroll)/row; }
+        if (k==0) {
+            blend_press_y = y;
+            blend_press_scroll = blend_scroll;
+            blend_press_item = item;
+            blend_dragging = false;
+        } else if (k==1 && blend_press_item>=0) {
+            forge delta = blend_press_y-y;
+            if (blend_dragging || sys.absi(delta)>=oal.dp(6)) {
+                blend_dragging = true;
+                _blend_set_scroll(blend_press_scroll+delta);
+            }
+        } else if (k>=2) {
+            blend_owner = -1;
+            if (k!=2 || x<0 || y<0) { return; }
+            if (!blend_dragging && blend_press_item<0 && !inside) { _blend_end(); }
+            else if (!blend_dragging && inside && item==blend_press_item && item>=0 &&
+                     item<color.BLEND_COUNT && blend_layer==doc.active && item!=layer_blend()) {
+                set_layer_blend(item);
+                blend_before = item;
+                _vp_valid = false;
+                oal.redraw();
+            }
         }
+    }
+
+    vein _paint_blend(cv: Canvas,rx: stone,ry: stone) -> void {
+        forge x = rx+_blend_x();
+        forge y = ry+_blend_y();
+        forge w = _blend_w();
+        forge row = _blend_row();
+        forge h = _blend_h();
+        forge radius = oal.dp(menu_radius()) as crystal;
+        if (blend_open) {
+            raster.stroke_round_rect(cv,(rx+blend_anchor_x) as crystal,(ry+blend_anchor_y) as crystal,blend_anchor_w as crystal,blend_anchor_h as crystal,oal.dp(7) as crystal,1.5,_c_accent());
+        }
+        forge visible = ry+_blend_base()-y;
+        if (visible <= 0) { return; }
+        canvas.push_clip(cv,x,sys.maxi(y,ry),w,sys.mini(visible,_blend_base()));
+        raster.fill_round_rect(cv,x as crystal,y as crystal,w as crystal,h as crystal,radius,_argb(drawer_alpha()*255/100,_c_card()));
+        raster.stroke_round_rect(cv,x as crystal,y as crystal,w as crystal,h as crystal,radius,1.0,_c_card_bd());
+        forge scroll = sys.mini(blend_scroll,_blend_scroll_max());
+        forge i = scroll / row;
+        forge bottom = y+visible;
+        forge top = y+i*row-scroll;
+        while (i<color.BLEND_COUNT && top<bottom) {
+            forge ix = x+oal.dp(3);
+            forge iy = top+oal.dp(2);
+            forge bw = w-oal.dp(9);
+            forge bh = row-oal.dp(4);
+            forge c = _c_card_hi();
+            forge ink = _c_ink();
+            if (i==layer_blend()) { c = _c_accent(); ink = _c_accent_fg(); }
+            raster.fill_round_rect(cv,ix as crystal,iy as crystal,bw as crystal,bh as crystal,oal.dp(6) as crystal,c);
+            forge size = oal.dp(11);
+            if (ttf.width(oal.font_bold(),size,blend_labels[i])>bw-oal.dp(4)) { size = oal.dp(10); }
+            forge label = ttf.ellipsize(oal.font_bold(),size,blend_labels[i],bw-oal.dp(4));
+            ttf.draw_centered(cv,oal.font_bold(),size,ix,bw,iy+bh/2+oal.dp(4),label,ink);
+            i++;
+            top = top+row;
+        }
+        forge max_scroll = _blend_scroll_max();
+        if (max_scroll>0) {
+            forge thumb_h = sys.maxi(oal.dp(14),h*h/(row*color.BLEND_COUNT));
+            forge thumb_y = y+(h-thumb_h)*scroll/max_scroll;
+            canvas.fill_rect(cv,x+w-oal.dp(4),thumb_y,oal.dp(2),thumb_h,_c_accent());
+        }
+        canvas.pop_clip(cv);
     }
     vein _dup_icon(cv: Canvas,x: stone,y: stone,d: stone,c: stone) -> void {
         forge a = d*0.38;
@@ -11375,7 +11492,7 @@ namespace sd {
             ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), zx, zw, zy + oal.dp(21), hlbl, _c_accent());
         }
 
-        if (blend_open) { _paint_blend(cv,rx,ry); }
+        if (blend_open || blend_progress > 0.0) { _paint_blend(cv,rx,ry); }
         // anel central de prévia ao vivo enquanto arrasta sliders de tamanho/opacidade
         if (ui_drag == 1 || ui_drag == 2 || ui_drag == 9 || ui_drag == 10 || ui_drag == 22 || ui_drag == 28 || ui_drag == 29) {
             forge cx = rx + rw / 2;
@@ -11646,7 +11763,11 @@ namespace sd {
             if (dir>0) { _page_by(1); } else { _page_by(-1); }
             return true;
         }
-        if (oal.screen != S_ESTUDIO || !has_doc() || replay_active || blend_open || stroke_active) { return false; }
+        if (oal.screen==S_ESTUDIO && blend_open) {
+            if (_blend_inside(mx-vp_x,my-vp_y)) { _blend_set_scroll(blend_scroll+dir*_blend_row()*2); }
+            return true;
+        }
+        if (oal.screen != S_ESTUDIO || !has_doc() || replay_active || stroke_active) { return false; }
         if (_focus_scroll(mx-vp_x,my-vp_y,dir)) { return true; }
         if (focus_owner>=0) { return false; }
         forge lx = mx - vp_x;
@@ -12670,7 +12791,7 @@ namespace sd {
                         if (layer_lock()) { set_layer_lock(0); oal.toast("Travar Alfa desligado"); }
                         else { set_layer_lock(1); oal.toast("Travar Alfa ligado"); }
                     } else if (tx <= lpx0 + lw_al + oal.dp(4) + lw_bl) {
-                        _blend_begin();
+                        _blend_begin(lpx0+lw_al+oal.dp(4),lpr_y,lw_bl,lpr_h);
                     } else {
                         layer_clear();
                         _vp_valid = false;
@@ -13467,7 +13588,7 @@ namespace sd {
                     if (layer_lock()) { set_layer_lock(0); oal.toast("Travar Alfa desligado"); }
                     else { set_layer_lock(1); oal.toast("Travar Alfa: pinta só onde já tem desenho"); }
                 } else if (tx <= px0 + w_al + oal.dp(5) + w_bl) {
-                    _blend_begin();
+                    _blend_begin(px0+w_al+oal.dp(5),prop_y,w_bl,prop_h);
                 } else if (tx <= px0 + w_al + w_bl + oal.dp(10) + w_cl) {
                     layer_clear();
                     _vp_valid = false;

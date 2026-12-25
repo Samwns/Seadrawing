@@ -1,8 +1,32 @@
 const FALLBACK_CHANGELOGS = [
   {
-    "version": "v0.4.3.5",
+    "version": "v0.4.3.6",
     "date": "2026-12-25",
     "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.6",
+    "title": {
+      "pt": "Gaveta de mesclagem",
+      "en": "Blend mode drawer",
+      "es": "Panel de fusión"
+    },
+    "items": [
+      {
+        "kind": "improved",
+        "pt": "No PC e no Android, a gaveta sobe do botão Mesclagem e tem a mesma largura. Role ou arraste a lista para acessar os 14 modos.",
+        "en": "On desktop and Android, the drawer slides up from the Blend button and matches its width. Scroll or drag to access all 14 modes.",
+        "es": "En PC y Android, el panel sube desde el botón de Fusión y tiene el mismo ancho. Desplázate o arrastra para acceder a los 14 modos."
+      }
+    ]
+  },
+  {
+    "version": "v0.4.3.5",
+    "date": "2026-12-25",
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -482,7 +506,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoie",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.3.5 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.3.6 · Linux · Windows · Android APK",
     hero_title_1: "Estúdio de ",
     hero_title_2: "desenho e pintura",
     hero_desc: "Para quem faz esboços rápidos, pixel art, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.",
@@ -556,7 +580,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Support",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.3.5 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.3.6 · Linux · Windows · Android APK",
     hero_title_1: "A studio for ",
     hero_title_2: "sketching and painting",
     hero_desc: "For quick sketches, pixel art, digital illustration and layered photo retouching. Draw with a mouse, pen or touch.",
@@ -630,7 +654,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoyar",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.3.5 · Linux · Windows · Android APK",
+    hero_pill: "v0.4.3.6 · Linux · Windows · Android APK",
     hero_title_1: "Estudio de ",
     hero_title_2: "dibujo y pintura",
     hero_desc: "Para bocetos rápidos, pixel art, ilustración digital y retoque por capas. Dibuja con ratón, lápiz o pantalla táctil.",

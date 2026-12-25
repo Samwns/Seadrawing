@@ -1,8 +1,32 @@
 [
   {
-    "version": "v0.4.3.5",
+    "version": "v0.4.3.6",
     "date": "2026-12-25",
     "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.6",
+    "title": {
+      "pt": "Gaveta de mesclagem",
+      "en": "Blend mode drawer",
+      "es": "Panel de fusión"
+    },
+    "items": [
+      {
+        "kind": "improved",
+        "pt": "No PC e no Android, a gaveta sobe do botão Mesclagem e tem a mesma largura. Role ou arraste a lista para acessar os 14 modos.",
+        "en": "On desktop and Android, the drawer slides up from the Blend button and matches its width. Scroll or drag to access all 14 modes.",
+        "es": "En PC y Android, el panel sube desde el botón de Fusión y tiene el mismo ancho. Desplázate o arrastra para acceder a los 14 modos."
+      }
+    ]
+  },
+  {
+    "version": "v0.4.3.5",
+    "date": "2026-12-25",
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",

@@ -4,6 +4,16 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.6] — 2026-12-25 · Gaveta de mesclagem
+
+- A gaveta sobe a partir do botão **Mesclagem** e acompanha a largura dele no PC e no Android.
+- A lista mostra cinco modos de cada vez. Role ou arraste para acessar os 14 modos. O modo ativo fica destacado.
+- Você pode experimentar outros modos na camada com a gaveta aberta. Toque no botão novamente ou fora da gaveta para fechar.
+
+O APK mantém a assinatura da atualização anterior. No Linux x86_64, os pacotes exigem glibc 2.38 ou superior.
+
+---
+
 ## [v0.4.3.5] — 2026-12-25 · Pixel Art, timelapse e mesas
 
 - Pixel Art em Nova Tela com lápis de 1 px, borracha, Pixel Perfect, paletas, padrões, formas, grade, repetição e escala sem interpolação. O projeto .sdraw guarda o modo e a paleta.
