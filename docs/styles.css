@@ -851,6 +851,10 @@ footer {
 }
 
 /* Tablet & Android Mobile Responsive Rules */
+@media (min-width: 921px) and (max-width: 1120px) {
+  .hero-cta .btn { padding-inline: 11px; font-size: .86rem; }
+}
+
 @media (max-width: 920px) {
   .hero-grid, .demo-box { grid-template-columns: 1fr; gap: 26px; }
   .bento, .dl-grid { grid-template-columns: 1fr 1fr; }
@@ -864,8 +868,8 @@ footer {
   .nav-dl-btn { display: none; }
   .icon-btn, .lang-btn { min-width: 42px; height: 42px; }
   .hero { padding: 34px 0 26px; }
-  .hero-cta { flex-direction: column; }
-  .hero-cta .btn { width: 100%; min-height: 46px; }
+  .hero-cta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-cta .btn { width: 100%; min-height: 46px; padding-inline: 6px; font-size: clamp(.79rem, 3.7vw, .94rem); }
   .hero-metrics { grid-template-columns: repeat(2, 1fr); }
   .mascot-stage { min-height: 270px; padding: 16px 14px 0; }
   section.section { padding: 38px 0; }
