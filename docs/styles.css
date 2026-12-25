@@ -189,6 +189,11 @@ img { max-width: 100%; display: block; }
   background: var(--bg-card);
   border: 1px solid var(--border);
 }
+.mobile-nav a[aria-current="page"] {
+  color: var(--accent);
+  background: var(--accent-bg);
+  border-color: var(--border-hi);
+}
 .mobile-nav a.mobile-dl-cta {
   text-align: center;
   margin-top: 4px;
@@ -861,7 +866,7 @@ footer {
   border-radius:var(--radius); background:var(--bg-card);
 }
 .sea-art img { width:min(100%,360px); height:auto; border-radius:14px; }
-.sea-art h3 { font-size:2rem; }
+.sea-art h2 { font-size:2rem; }
 .sea-art p { margin:4px 0 18px; color:var(--muted); }
 .sea-art > div { flex:1 1 250px; }
 .dl-total { margin-top:12px; }

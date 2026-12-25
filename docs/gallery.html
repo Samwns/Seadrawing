@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="gallery_title">Galeria · Seadrawing</title>
+  <meta name="description" content="Galeria do Seadrawing com Sea, arte de Nakimushi Art.">
+  <link rel="icon" type="image/png" href="assets/icon_512.png">
+  <link rel="stylesheet" href="styles.css?v=gallery">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-row">
+      <a class="brand" href="index.html">
+        <img src="assets/icon_512.png" alt="Seadrawing">
+        <span>Seadrawing</span>
+        <span class="brand-ver">v0.4.3.5</span>
+      </a>
+      <nav class="nav-links" aria-label="Navegação principal">
+        <a href="index.html#previews" data-i18n="nav_previews">Capturas</a>
+        <a href="index.html#features" data-i18n="nav_features">Recursos</a>
+        <a href="index.html#downloads" data-i18n="nav_downloads">Downloads</a>
+        <a href="gallery.html" class="active" aria-current="page" data-i18n="gallery">Galeria</a>
+        <a href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="lang-toggle" class="lang-btn" type="button" title="Idioma / Language">PT</button>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Alternar tema">☀</button>
+        <a class="btn btn-primary btn-sm nav-dl-btn" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar Alpha</a>
+        <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobile-nav">☰</button>
+      </div>
+    </div>
+    <nav id="mobile-nav" class="mobile-nav" aria-label="Menu mobile">
+      <a href="index.html#previews" data-i18n="nav_previews">Capturas</a>
+      <a href="index.html#features" data-i18n="nav_features">Recursos</a>
+      <a href="index.html#downloads" data-i18n="nav_downloads">Downloads</a>
+      <a href="gallery.html" class="active" aria-current="page" data-i18n="gallery">Galeria</a>
+      <a href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
+      <a class="btn btn-primary mobile-dl-cta" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar Alpha</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="section" id="gallery">
+      <div class="container">
+        <h1 data-i18n="gallery">Galeria</h1>
+        <article class="sea-art">
+          <img src="assets/icon_crop.png" alt="Sea · Nakimushi Art">
+          <div>
+            <h2>Sea</h2>
+            <p>by Nakimushi Art</p>
+            <div class="dl-actions">
+              <a class="btn btn-sm" href="https://www.instagram.com/nakimushiarts/">Instagram</a>
+              <a class="btn btn-sm" href="https://x.com/NakimushiArtt">X</a>
+              <a class="btn btn-sm" href="https://vgen.co/Nakimushiartt">VGen</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-row">
+      <span><strong>Seadrawing v0.4.3.5</strong> · Criado por <a href="https://github.com/Samwns" target="_blank" rel="noopener" style="text-decoration:underline">Samwns</a> em <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener" style="text-decoration:underline">OFS - 3.0</a></span>
+      <div class="footer-links">
+        <a href="https://github.com/Samwns/Seadrawing" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/Samwns/Seadrawing/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener">OFS</a>
+        <a href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js?v=gallery"></script>
+</body>
+</html>
