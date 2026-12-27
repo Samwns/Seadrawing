@@ -9,9 +9,9 @@
 
 <p align="center"><strong>Download Alpha · Linux / Windows / Android v0.4.3.8</strong></p>
 <p align="center">
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download Alpha · Linux x64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download Alpha · Windows x64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk"><img src="https://img.shields.io/badge/Android_ARM64-16724a?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Alpha · Android ARM64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download Alpha · Linux x64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download Alpha · Windows x64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-android-arm64.apk"><img src="https://img.shields.io/badge/Android_ARM64-16724a?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Alpha · Android ARM64"></a>
 </p>
 
 <p align="center">
@@ -68,7 +68,7 @@ The blend mode drawer opens above the Blend button at the same width on desktop 
 - Timelapse captures strokes in progress. Scrub the timeline and export H.264 MP4 or GIF with progress and cancellation on desktop and Android.
 - App-local pressure range, curve and tilt settings. Linux tablet input via OFS, Wayland, evdev and XInput2. Pen pauses preserve the stroke pressure.
 
-[AppImage](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
 
 <details>
 <summary><b>Installation and other downloads</b></summary>
@@ -77,10 +77,10 @@ Extract the archive on Linux or Windows. On Android, install the APK over the pr
 
 | Platform | Direct Download (Latest) |
 |---|---|
-| **Linux (x86_64)** | [Linux + assets (.tar.gz)](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz) · [seadrawing-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64) |
-| **Windows (x64)** | [seadrawing-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.exe) · [seadrawing-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip) |
-| **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
-| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
+| **Linux (x86_64)** | [Linux + assets (.tar.gz)](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-linux-x86_64.tar.gz) · [Seadrawing-v0.4.3.8-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-linux-x86_64) |
+| **Windows (x64)** | [Seadrawing-v0.4.3.8-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-windows-x64.exe) · [Seadrawing-v0.4.3.8-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-windows-x64.zip) |
+| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.8-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-android-arm64.apk) |
+| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/SHA256SUMS.txt) |
 
 </details>
 

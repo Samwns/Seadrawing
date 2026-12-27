@@ -48,14 +48,14 @@ Estudio multiplataforma de pintura y dibujo digital (Linux + Windows Desktop + M
 
 | Plataforma | Descarga Directa |
 |---|---|
-| **Linux (x86_64)** | [seadrawing-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64) |
-| **Windows (x64)** | [seadrawing-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.exe) · [seadrawing-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip) |
-| **Android (ARM64 APK)** | [seadrawing-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk) |
-| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt) |
+| **Linux (x86_64)** | [Seadrawing-v0.4.3.8-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-linux-x86_64) |
+| **Windows (x64)** | [Seadrawing-v0.4.3.8-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-windows-x64.exe) · [Seadrawing-v0.4.3.8-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-windows-x64.zip) |
+| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.8-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-android-arm64.apk) |
+| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/SHA256SUMS.txt) |
 
 ## v0.4.3.5 · Pixel Art
 
-[AppImage](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.8/Seadrawing-v0.4.3.8-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
 
 ## Novedades de la v0.4.2
 

@@ -162,16 +162,16 @@ jobs:
           tools/sign-android.sh dist/intermediate-debug.apk "$apk"
           unlink dist/intermediate-debug.apk
           chmod +x dist/seadrawing-linux-x86_64 dist/seadrawing-linux-x86_64.AppImage
-      - name: Add versioned packages and preserve stable download URLs
+      - name: Stage versioned packages
         env:
           RELEASE_TAG: ${{ needs.build.outputs.tag }}
         run: |
           test "$RELEASE_TAG" = "v$(cat VERSION)"
-          tools/version-packages.sh dist dist
+          tools/version-packages.sh dist release-files
       - name: Generate checksums
         run: |
-          cd dist
-          sha256sum * > SHA256SUMS.txt
+          cd release-files
+          sha256sum Seadrawing-v* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
@@ -181,13 +181,7 @@ jobs:
           tag_name: ${{ needs.build.outputs.tag }}
           name: Seadrawing ${{ needs.build.outputs.tag }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
-            dist/seadrawing-linux-x86_64
-            dist/seadrawing-linux-x86_64.AppImage
-            dist/seadrawing-linux-x86_64.deb
-            dist/seadrawing-linux-x86_64.tar.gz
-            dist/seadrawing-windows-x64.exe
-            dist/seadrawing-windows-x64.zip
-            dist/seadrawing-android-arm64.apk
-            dist/Seadrawing-v*
-            dist/SHA256SUMS.txt
+            release-files/Seadrawing-v*
+            release-files/SHA256SUMS.txt
