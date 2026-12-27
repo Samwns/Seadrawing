@@ -614,39 +614,41 @@ const I18N = {
     nav_previews: "Capturas",
     nav_features: "Recursos",
     nav_downloads: "Downloads",
-    nav_history: "Roadmap e Changelogs",
+    nav_history: "Roadmap",
     nav_roadmap: "Roadmap",
     nav_support: "Apoie",
     nav_changelogs: "Changelogs",
-    hero_pill: "Android v0.4.3.8 — Linux / Windows v0.4.3.7",
-    hero_title_1: "Estúdio de ",
-    hero_title_2: "desenho e pintura",
-    hero_desc: "Para quem faz esboços rápidos, pixel art, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.",
+    hero_title_1: "Desenho e",
+    hero_title_2: "pintura digital",
+    hero_desc: "Crie esboços, ilustrações e pixel art no computador, no celular ou no tablet Android.",
     cta_download: "Baixar Alpha",
-    demo_caption: "Desenho no Linux · 4× · Ver em tempo real",
+    demo_caption: "Desenho no Linux em 4×. Ver em tempo real ↗",
     m_bin: "Binário nativo",
     m_comp: "Composição 1080p",
     m_tools: "Ferramentas",
     m_langs: "Idiomas no app",
     prev_title: "Capturas",
-    prev_sub: "Estúdio, filtros ao vivo, pincéis personalizáveis, exportação e tutorial no Linux, Windows e Android.",
-    tab_all: "PC & Android",
-    tab_export: "Exportar & Pastas",
+    tab_all: "Estúdio",
+    tab_export: "Exportação",
     tab_tutorial: "Tutorial",
     tab_windows: "Windows",
     demo_title: "Prévia de Filtros",
-    demo_sub: "Arraste o divisor para testar a prévia Antes | Depois usada na tela de filtros do Seadrawing.",
+    demo_sub: "Escolha um filtro e arraste a linha para comparar o antes e o depois.",
     before: "Antes",
     after: "Depois",
+    brush_title: "Pincéis",
+    brush_desc: "Ajuste a suavização do traço e a resposta à pressão da caneta.",
+    layers_title: "Camadas",
+    layers_desc: "Separe o esboço, as cores e o texto para editar cada parte do desenho.",
+    time_desc: "Reveja o processo de criação e compartilhe o resultado em MP4 ou GIF.",
     feat_title: "Recursos",
     dl_title: "Downloads",
-    dl_sub: "Linux, Windows e Android com verificação SHA-256.",
     dl_rec: "Seu sistema",
     compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
-    road_alt: "Roadmap do Seadrawing",
     road_sub: "Android v0.4.3.8 · Linux / Windows v0.4.3.7 · Animação 2D para Ilustração e Pixel Art prevista para a v0.5.",
+    road_alt: "Roadmap do Seadrawing",
     road_done: "Concluído",
     road_now: "Atual",
     gallery: "Galeria", gallery_title: "Galeria · Seadrawing",
@@ -688,39 +690,41 @@ const I18N = {
     nav_previews: "Screenshots",
     nav_features: "Features",
     nav_downloads: "Downloads",
-    nav_history: "Roadmap & Changelogs",
+    nav_history: "Roadmap",
     nav_roadmap: "Roadmap",
     nav_support: "Support",
     nav_changelogs: "Changelogs",
-    hero_pill: "Android v0.4.3.8 — Linux / Windows v0.4.3.7",
-    hero_title_1: "A studio for ",
-    hero_title_2: "sketching and painting",
-    hero_desc: "For quick sketches, pixel art, digital illustration and layered photo retouching. Draw with a mouse, pen or touch.",
+    hero_title_1: "Digital drawing",
+    hero_title_2: "and painting",
+    hero_desc: "Sketch, paint and create pixel art on your computer, Android phone or tablet.",
     cta_download: "Download Alpha",
-    demo_caption: "Sketch on Linux · 4× · Watch in real time",
+    demo_caption: "Sketch on Linux at 4× speed. Watch in real time ↗",
     m_bin: "Native binary",
     m_comp: "1080p compositing",
     m_tools: "Creative tools",
     m_langs: "In-app languages",
     prev_title: "Screenshots",
-    prev_sub: "Studio, live filters, custom brushes, dedicated export screen and interactive tutorial on Linux, Windows & Android.",
-    tab_all: "PC & Android",
-    tab_export: "Export & Folders",
+    tab_all: "Studio",
+    tab_export: "Export",
     tab_tutorial: "Tutorial",
     tab_windows: "Windows",
     demo_title: "Filter Preview",
-    demo_sub: "Drag the divider to test the exact Before | After live preview built into Seadrawing filters.",
+    demo_sub: "Choose a filter and drag the line to compare the result with the original.",
     before: "Before",
     after: "After",
+    brush_title: "Brushes",
+    brush_desc: "Fine-tune stroke smoothing and pen pressure response.",
+    layers_title: "Layers",
+    layers_desc: "Keep sketches, colors and text on separate layers for easy editing.",
+    time_desc: "Replay your creative process and share it as an MP4 or GIF.",
     feat_title: "Features",
     dl_title: "Downloads",
-    dl_sub: "Linux, Windows and Android with SHA-256 checksums.",
     dl_rec: "Your OS",
     compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
-    road_alt: "Seadrawing roadmap",
     road_sub: "Android v0.4.3.8 · Linux / Windows v0.4.3.7 · 2D animation for Illustration and Pixel Art is planned for v0.5.",
+    road_alt: "Seadrawing roadmap",
     road_done: "Completed",
     road_now: "Current",
     gallery: "Gallery", gallery_title: "Gallery · Seadrawing",
@@ -762,39 +766,41 @@ const I18N = {
     nav_previews: "Capturas",
     nav_features: "Funciones",
     nav_downloads: "Descargas",
-    nav_history: "Roadmap y Changelogs",
+    nav_history: "Roadmap",
     nav_roadmap: "Roadmap",
     nav_support: "Apoyar",
     nav_changelogs: "Changelogs",
-    hero_pill: "Android v0.4.3.8 — Linux / Windows v0.4.3.7",
-    hero_title_1: "Estudio de ",
-    hero_title_2: "dibujo y pintura",
-    hero_desc: "Para bocetos rápidos, pixel art, ilustración digital y retoque por capas. Dibuja con ratón, lápiz o pantalla táctil.",
+    hero_title_1: "Dibujo y",
+    hero_title_2: "pintura digital",
+    hero_desc: "Crea bocetos, ilustraciones y pixel art en tu ordenador, móvil o tableta Android.",
     cta_download: "Descargar Alpha",
-    demo_caption: "Dibujo en Linux · 4× · Ver en tiempo real",
+    demo_caption: "Dibujo en Linux a 4×. Ver en tiempo real ↗",
     m_bin: "Binario nativo",
     m_comp: "Composición 1080p",
     m_tools: "Herramientas",
     m_langs: "Idiomas",
     prev_title: "Capturas",
-    prev_sub: "Estudio, filtros en vivo, pinceles personalizables, exportación y tutorial en Linux, Windows y Android.",
-    tab_all: "PC y Android",
-    tab_export: "Exportar y Carpetas",
+    tab_all: "Estudio",
+    tab_export: "Exportar",
     tab_tutorial: "Tutorial",
     tab_windows: "Windows",
     demo_title: "Vista de Filtros",
-    demo_sub: "Arrastra el divisor para probar la vista previa Antes | Después de los filtros de Seadrawing.",
+    demo_sub: "Elige un filtro y arrastra la línea para comparar el antes y el después.",
     before: "Antes",
     after: "Después",
+    brush_title: "Pinceles",
+    brush_desc: "Ajusta el suavizado del trazo y la respuesta a la presión del lápiz.",
+    layers_title: "Capas",
+    layers_desc: "Separa el boceto, los colores y el texto para editar cada parte del dibujo.",
+    time_desc: "Revive tu proceso creativo y compártelo en MP4 o GIF.",
     feat_title: "Funciones",
     dl_title: "Descargas",
-    dl_sub: "Linux, Windows y Android con verificación SHA-256.",
     dl_rec: "Tu sistema",
     compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
-    road_alt: "Hoja de ruta de Seadrawing",
     road_sub: "Android v0.4.3.8 · Linux / Windows v0.4.3.7 · Animación 2D para Ilustración y Pixel Art prevista para la v0.5.",
+    road_alt: "Hoja de ruta de Seadrawing",
     road_done: "Completado",
     road_now: "Actual",
     gallery: "Galería", gallery_title: "Galería · Seadrawing",
@@ -835,23 +841,25 @@ const I18N = {
 
 const PREVIEWS = {
   all: [
-    { src: "assets/screens/pc_v34_sel2.png", title: { pt: "PC — Estúdio Híbrido + Seleções e Formigas Marchantes", en: "PC — Hybrid Studio + Marching Ants Selection", es: "PC — Estudio Híbrido + Selecciones" }, badge: "Linux / PC", phone: false },
-    { src: "assets/screens/pc_v40_fx.png", title: { pt: "PC — Prévia ao Vivo de Filtros (Antes | Depois)", en: "PC — Live Before | After Filter Preview", es: "PC — Filtros en Vivo" }, badge: "Live FX", phone: false },
-    { src: "assets/screens/mob_v40_studio.png", title: { pt: "Android — Pincel com suavização e barra lateral", en: "Android — Studio with Anti-Aliased Brush & Side Dock", es: "Android — Estudio con Pincel Suavizado" }, badge: "Android APK", phone: true },
-    { src: "assets/screens/mob_pinceis.png", title: { pt: "Android — Prévia dos pincéis personalizados (.sbrush)", en: "Android — Brush Preview & Custom (.sbrush)", es: "Android — Pinceles Personalizables" }, badge: "Android APK", phone: true }
+    { src: "assets/screens/studio-linux.png", title: { pt: "Estúdio no Linux", en: "Studio on Linux", es: "Estudio en Linux" } },
+    { src: "assets/sketch-4x.gif", still: "assets/sketch.png", full: "assets/sketch.gif" }
+  ],
+  android: [
+    { src: "assets/screens/mob_v40_studio.png", title: { pt: "Android — Pincel com suavização e barra lateral", en: "Android — Studio with Anti-Aliased Brush & Side Dock", es: "Android — Estudio con Pincel Suavizado" } },
+    { src: "assets/screens/mob_pinceis.png", title: { pt: "Android — Prévia dos pincéis personalizados (.sbrush)", en: "Android — Brush Preview & Custom (.sbrush)", es: "Android — Pinceles Personalizables" } }
   ],
   export: [
-    { src: "assets/screens/pc_exportar.png", title: { pt: "PC — Tela de Exportação (Formato, Pasta, Qualidade, Escala)", en: "PC — Export Screen (Format, Folder, Quality, Scale)", es: "PC — Pantalla Exportar" }, badge: "Exportar", phone: false },
-    { src: "assets/screens/mob_exportar.png", title: { pt: "Android — Exportação Dedicada (Imagem & Timelapse)", en: "Android — Dedicated Export (Image & Timelapse)", es: "Android — Exportación Dedicada" }, badge: "Android APK", phone: true },
-    { src: "assets/screens/mob_arquivos.png", title: { pt: "Android — Gerenciador de Pastas (/storage/emulated/0)", en: "Android — Folder Manager (/storage/emulated/0)", es: "Android — Gestor de Carpetas" }, badge: "Pastas", phone: true }
+    { src: "assets/screens/pc_exportar.png", title: { pt: "PC — Tela de Exportação (Formato, Pasta, Qualidade, Escala)", en: "PC — Export Screen (Format, Folder, Quality, Scale)", es: "PC — Pantalla Exportar" } },
+    { src: "assets/screens/mob_exportar.png", title: { pt: "Android — Exportação Dedicada (Imagem & Timelapse)", en: "Android — Dedicated Export (Image & Timelapse)", es: "Android — Exportación Dedicada" } },
+    { src: "assets/screens/mob_arquivos.png", title: { pt: "Android — Gerenciador de Pastas (/storage/emulated/0)", en: "Android — Folder Manager (/storage/emulated/0)", es: "Android — Gestor de Carpetas" } }
   ],
   tutorial: [
-    { src: "assets/screens/pc_tut_studio.png", title: { pt: "PC — Tutorial de desenho com opção de pular", en: "PC — Live Drawing Studio Tutorial (with Skip)", es: "PC — Tutorial en el Estudio" }, badge: "v0.4.2", phone: false },
-    { src: "assets/screens/mob_tut_studio.png", title: { pt: "Android — Tutorial no Estúdio de Desenho (com Pular)", en: "Android — Drawing Studio Tutorial (with Skip)", es: "Android — Tutorial de Dibujo" }, badge: "Android APK", phone: true }
+    { src: "assets/screens/pc_tut_studio.png", title: { pt: "PC — Tutorial de desenho com opção de pular", en: "PC — Live Drawing Studio Tutorial (with Skip)", es: "PC — Tutorial en el Estudio" } },
+    { src: "assets/screens/mob_tut_studio.png", title: { pt: "Android — Tutorial no Estúdio de Desenho (com Pular)", en: "Android — Drawing Studio Tutorial (with Skip)", es: "Android — Tutorial de Dibujo" } }
   ],
   windows: [
-    { src: "assets/screens/win_v40_config.png", title: { pt: "Windows x64 — Backend Win32 Pointer (Windows Ink)", en: "Windows x64 — Win32 Pointer (Windows Ink)", es: "Windows x64 — Win32 Pointer" }, badge: "Windows x64", phone: false },
-    { src: "assets/screens/pc_config_projdir.png", title: { pt: "Configurações — Pasta de Projetos & Caneta Real", en: "Settings — Projects Folder & Hardware Stylus", es: "Ajustes — Carpeta de Proyectos y Lápiz" }, badge: "Config", phone: false }
+    { src: "assets/screens/win_v40_config.png", title: { pt: "Windows x64 — Backend Win32 Pointer (Windows Ink)", en: "Windows x64 — Win32 Pointer (Windows Ink)", es: "Windows x64 — Win32 Pointer" } },
+    { src: "assets/screens/pc_config_projdir.png", title: { pt: "Configurações — Pasta de Projetos & Caneta Real", en: "Settings — Projects Folder & Hardware Stylus", es: "Ajustes — Carpeta de Proyectos y Lápiz" } }
   ]
 };
 
@@ -923,17 +931,20 @@ function renderPreviews() {
   const grid = document.getElementById("preview-grid");
   if (!grid) return;
   const list = PREVIEWS[state.prevTab] || PREVIEWS.all;
-  grid.innerHTML = list.map((item) => `
-    <figure class="shot-card ${item.phone ? "phone-shot" : ""}" style="margin:0">
-      <img src="${item.src}" alt="${item.title[state.lang] || item.title.pt}" loading="lazy">
-      <figcaption class="shot-meta">
-        <strong>${item.title[state.lang] || item.title.pt}</strong>
-        <span>${item.badge}</span>
-      </figcaption>
-    </figure>
-  `).join("");
+  grid.innerHTML = list.map((item) => {
+    const title = item.still ? t("demo_caption") : item.title[state.lang] || item.title.pt;
+    return `<a class="shot-card" href="${item.full || item.src}">
+      <picture>
+        ${item.still ? `<source media="(prefers-reduced-motion: reduce)" srcset="${item.still}">` : ""}
+        <img src="${item.src}" alt="" loading="lazy">
+      </picture>
+      <span>${title}</span>
+    </a>`;
+  }).join("");
   document.querySelectorAll("[data-prev-tab]").forEach((b) => {
-    b.classList.toggle("active", b.dataset.prevTab === state.prevTab);
+    const active = b.dataset.prevTab === state.prevTab;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", active);
   });
 }
 

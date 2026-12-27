@@ -6,30 +6,27 @@
   <title>Seadrawing — Estúdio Digital para Arte, Retoque e Desenho</title>
   <meta name="description" content="Seadrawing v0.4.3.8 para Android e v0.4.3.7 para PC, estúdio digital de pintura e desenho em OFS - 3.0 para Linux, Windows e Android — Kubelka-Munk, tutorial interativo, pincéis .sbrush, tela de exportação, pressão real e Timelapse HD.">
   <link rel="icon" type="image/png" href="assets/icon_512.png">
-  <link rel="stylesheet" href="styles.css?v=gallery">
+  <link rel="stylesheet" href="styles.css?v=clean438">
 </head>
 <body>
-  <div class="aurora" aria-hidden="true"></div>
 
   <header class="site-header">
     <div class="container nav-row">
       <a class="brand" href="index.html">
         <img src="assets/icon_512.png" alt="Seadrawing">
         <span>Seadrawing</span>
-        <span class="brand-ver">v0.4.3.8</span>
       </a>
       <nav class="nav-links" aria-label="Navegação principal">
         <a href="#previews" data-i18n="nav_previews">Capturas</a>
         <a href="#features" data-i18n="nav_features">Recursos</a>
         <a href="#downloads" data-i18n="nav_downloads">Downloads</a>
         <a href="gallery.html" data-i18n="gallery">Galeria</a>
-        <a href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
+        <a href="marcos.html" data-i18n="nav_history">Roadmap</a>
         <a href="report.html" data-i18n="report">Reportar problema</a>
       </nav>
       <div class="nav-actions">
         <button id="lang-toggle" class="lang-btn" type="button" title="Idioma / Language">PT</button>
         <button id="theme-toggle" class="icon-btn" type="button" title="Alternar tema">☀</button>
-        <a class="btn btn-primary btn-sm nav-dl-btn" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar Alpha</a>
         <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobile-nav">☰</button>
       </div>
     </div>
@@ -38,73 +35,50 @@
       <a href="#features" data-i18n="nav_features">Recursos</a>
       <a href="#downloads" data-i18n="nav_downloads">Downloads</a>
       <a href="gallery.html" data-i18n="gallery">Galeria</a>
-      <a href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
+      <a href="marcos.html" data-i18n="nav_history">Roadmap</a>
       <a href="report.html" data-i18n="report">Reportar problema</a>
-      <a class="btn btn-primary mobile-dl-cta" href="https://github.com/Samwns/Seadrawing/releases/latest" target="_blank" rel="noopener" data-i18n="cta_download">Baixar Alpha</a>
     </nav>
   </header>
 
   <main>
-    <!-- Hero -->
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <div class="pill-tag">
-            <span data-i18n="hero_pill">Android v0.4.3.8 — Linux / Windows v0.4.3.7</span>
-          </div>
           <h1>
-            <span data-i18n="hero_title_1">Estúdio de </span>
-            <span class="grad-text" data-i18n="hero_title_2">desenho e pintura</span>
+            <span data-i18n="hero_title_1">Desenho e</span>
+            <span data-i18n="hero_title_2">pintura digital</span>
           </h1>
-          <p class="hero-desc" data-i18n="hero_desc">Para quem faz esboços rápidos, pixel art, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.</p>
-          <div class="alpha-links">
-            <strong data-i18n="cta_download">Baixar Alpha</strong>
-            <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz">Linux x64</a>
-            <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip">Windows x64</a>
-            <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk">Android ARM64</a>
-          </div>
+          <p class="hero-desc" data-i18n="hero_desc">Crie esboços, ilustrações e pixel art no computador, no celular ou no tablet Android.</p>
           <div class="hero-cta">
-            <a class="btn" href="report.html" data-i18n="report">Reportar problema</a>
-            <a class="btn history-link" href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
-            <a class="btn source-link" href="https://github.com/Samwns/Seadrawing" target="_blank" rel="noopener noreferrer" aria-label="Source · GitHub">
-              <svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+            <a class="btn btn-primary" href="#downloads">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
               </svg>
-              Source
+              <span data-i18n="cta_download">Baixar Alpha</span>
             </a>
+            <a class="source-link" href="https://github.com/Samwns/Seadrawing" target="_blank" rel="noopener">GitHub ↗</a>
           </div>
         </div>
-        <div class="hero-visual">
-          <a href="assets/sketch.gif">
-            <picture>
-              <source media="(prefers-reduced-motion: reduce)" srcset="assets/sketch.png">
-              <img width="780" height="520" class="brush-demo" fetchpriority="high" src="assets/sketch-4x.gif" alt="Seadrawing · Linux">
-            </picture>
-          </a>
-          <p class="icon-credit"><a href="assets/sketch.gif" data-i18n="demo_caption">Desenho no Linux · 4× · Ver em tempo real</a></p>
-          <p class="icon-credit"><img src="assets/icon_512.png" alt="" width="24" height="24"> Icon Art: <a href="https://www.facebook.com/profile.php?id=61596680639616&amp;locale=pt_BR"><b>Nakimushi</b></a></p>
-        </div>
+        <a class="hero-art" href="gallery.html">
+          <img width="1024" height="1024" fetchpriority="high" src="assets/sea.webp" alt="Sea">
+          <span>© Nakimushi Art</span>
+        </a>
       </div>
     </section>
 
-    <!-- Capturas Reais do Estúdio (PC & Android — sem prints de Roadmap/Changelogs!) -->
     <section class="section" id="previews">
       <div class="container">
         <div class="section-head">
-          <div>
-            <h2 data-i18n="prev_title">Capturas</h2>
-            <p class="section-sub" data-i18n="prev_sub">Estúdio, filtros ao vivo, pincéis personalizáveis, exportação e tutorial no Linux, Windows e Android.</p>
-          </div>
-          <div class="tab-bar" role="tablist">
-            <button class="tab-pill active" type="button" data-prev-tab="all" data-i18n="tab_all">PC &amp; Android</button>
-            <button class="tab-pill" type="button" data-prev-tab="export" data-i18n="tab_export">Exportar &amp; Pastas</button>
+          <h2 data-i18n="prev_title">Capturas</h2>
+          <div class="tab-bar">
+            <button class="tab-pill active" type="button" data-prev-tab="all" data-i18n="tab_all">Estúdio</button>
+            <button class="tab-pill" type="button" data-prev-tab="android">Android</button>
+            <button class="tab-pill" type="button" data-prev-tab="export" data-i18n="tab_export">Exportação</button>
             <button class="tab-pill" type="button" data-prev-tab="tutorial" data-i18n="tab_tutorial">Tutorial</button>
             <button class="tab-pill" type="button" data-prev-tab="windows" data-i18n="tab_windows">Windows</button>
           </div>
         </div>
-        <div class="preview-frame">
-          <div id="preview-grid" class="preview-grid"></div>
-        </div>
+        <div id="preview-grid" class="preview-grid"></div>
       </div>
     </section>
 
@@ -121,7 +95,7 @@
           <div>
             <h2 style="margin:0 0 10px" data-i18n="demo_title">Prévia de Filtros</h2>
             <p class="section-sub" style="margin-bottom:20px" data-i18n="demo_sub">
-              Arraste o divisor para testar a prévia Antes | Depois usada na tela de filtros do Seadrawing.
+              Escolha um filtro e arraste a linha para comparar o antes e o depois.
             </p>
             <div class="tab-bar">
               <button class="tab-pill active" type="button" data-demo-fx="hsv">HSV +125°</button>
@@ -135,44 +109,21 @@
       </div>
     </section>
 
-    <!-- Features Bento -->
     <section class="section" id="features">
       <div class="container">
-        <div class="section-head">
+        <h2 data-i18n="feat_title">Recursos</h2>
+        <div class="feature-list">
           <div>
-            <h2 data-i18n="feat_title">Recursos</h2>
+            <h3 data-i18n="brush_title">Pincéis</h3>
+            <p data-i18n="brush_desc">Ajuste a suavização do traço e a resposta à pressão da caneta.</p>
           </div>
-        </div>
-        <div class="bento">
-          <div class="feat-card">
-            <div class="feat-icon">✒</div>
-            <h3>Pressão, Tilt &amp; Borracha Real</h3>
-            <p>Leitura direta de hardware via <strong>Win32 WM_POINTER</strong> (Windows Ink), <strong>X11 XInput2 + evdev</strong> (Linux) e <strong>Android NDK AMotionEvent</strong> (S-Pen / tablets) com curva de pressão e rejeição de palma.</p>
+          <div>
+            <h3 data-i18n="layers_title">Camadas</h3>
+            <p data-i18n="layers_desc">Separe o esboço, as cores e o texto para editar cada parte do desenho.</p>
           </div>
-          <div class="feat-card">
-            <div class="feat-icon">🎨</div>
-            <h3>Pincéis Kubelka-Munk &amp; .sbrush</h3>
-            <p>Mistura física de pigmentos, anti-aliasing subpixel, 11 presets (incluindo <em>Pincel Mistura</em>), prévia ao toque + segurar para confirmar no Android e exportação/importação de <code>.sbrush</code>, <code>.gbr</code> e <code>.png</code>.</p>
-          </div>
-          <div class="feat-card">
-            <div class="feat-icon">⚡</div>
-            <h3>Composição Multithread (plume)</h3>
-            <p>14 modos de mesclagem, trava alfa e composição paralela em 4 faixas: full-canvas 1080p renderizado em <strong>2 ms</strong>, com viewport fluido durante pan e zoom.</p>
-          </div>
-          <div class="feat-card">
-            <div class="feat-icon">📁</div>
-            <h3>Exportação Dedicada &amp; Pastas</h3>
-            <p>Tela própria para escolher <strong>pasta</strong>, <strong>nome</strong>, <strong>formato</strong> (<code>PNG</code>, <code>WebP</code>, <code>JPEG</code>, <code>PSD</code>, <code>GIF</code>, <code>MP4</code>), <strong>qualidade</strong> e <strong>escala</strong>, com gerenciador visual no Android (<code>/storage/emulated/0/Seadrawing</code>).</p>
-          </div>
-          <div class="feat-card">
-            <div class="feat-icon">✨</div>
-            <h3>Tutorial Interativo &amp; Seleções</h3>
-            <p>Guia passo a passo com botão <strong>Pular</strong> na tela inicial e na área de desenho, além de Seleções (Retângulo, Elipse, Laço, Varinha, Formigas Marchantes) e <strong>Smart Patch</strong> content-aware.</p>
-          </div>
-          <div class="feat-card">
-            <div class="feat-icon">🎬</div>
-            <h3>Timelapse HD, CFF2 &amp; Color Emoji</h3>
-            <p>Gravação quadro-a-quadro QOI (<code>.sdtl</code>) com exportação <strong>MP4</strong> e <strong>GIF89a</strong>, abertura nativa de <code>.clip</code>, <code>.psd</code>, <code>.ora</code>, fontes variáveis <strong>CFF2</strong> e <strong>Emojis Coloridos</strong>.</p>
+          <div>
+            <h3>Timelapse</h3>
+            <p data-i18n="time_desc">Reveja o processo de criação e compartilhe o resultado em MP4 ou GIF.</p>
           </div>
         </div>
       </div>
@@ -184,7 +135,6 @@
         <div class="section-head">
           <div>
             <h2 data-i18n="dl_title">Downloads</h2>
-            <p class="section-sub" data-i18n="dl_sub">Linux, Windows e Android com verificação SHA-256.</p>
             <p class="dl-total"><strong id="downloads-total" aria-live="polite">…</strong> <span data-i18n="total">Downloads acumulados</span></p>
           </div>
           <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt</a>
@@ -193,38 +143,38 @@
         <div class="dl-grid">
           <div class="dl-card" data-os="linux">
             <span class="rec-badge" style="display:none">Seu sistema</span>
-            <h3>Linux Desktop (x86_64) · glibc 2.38+</h3>
-            <p>Binário nativo Wayland &amp; X11 frameless, XInput2 + evdev para mesas digitalizadoras, clipboard <code>wl-copy</code>/<code>xclip</code> e composição 4-thread <code>plume</code>.</p>
+            <h3>Linux</h3>
+            <p>v0.4.3.7 — x64, glibc 2.38+</p>
             <div class="dl-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz" target="_blank" rel="noopener">Linux (.tar.gz)</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz" target="_blank" rel="noopener">tar.gz</a>
               <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage">AppImage</a>
-              <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb">Debian / Ubuntu</a>
+              <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.deb">DEB</a>
             </div>
           </div>
 
           <div class="dl-card" data-os="windows">
             <span class="rec-badge" style="display:none">Seu sistema</span>
-            <h3>Windows x64 (.exe / .zip)</h3>
-            <p>Executável Win32 nativo com Windows Ink (<code>WM_POINTER</code>), área de transferência <code>CF_DIB</code>, ocultação nativa do cursor e pacote portátil com <code>assets/</code>.</p>
+            <h3>Windows</h3>
+            <p>v0.4.3.7 — x64</p>
             <div class="dl-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip" target="_blank" rel="noopener">Baixar .zip</a>
-              <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.exe" target="_blank" rel="noopener">.exe</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip" target="_blank" rel="noopener">ZIP</a>
+              <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.exe" target="_blank" rel="noopener">EXE</a>
             </div>
           </div>
 
           <div class="dl-card" data-os="android">
             <span class="rec-badge" style="display:none">Seu sistema</span>
-            <h3>Android (ARM64 APK)</h3>
-            <p>APK nativo para celulares e tablets, S-Pen NDK pressão/tilt, gerenciador de pastas em <code>/storage/emulated/0/Seadrawing</code>, prévia de pincéis e rotação 360°.</p>
+            <h3>Android</h3>
+            <p>v0.4.3.8 — ARM64</p>
             <div class="dl-actions">
-              <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk" target="_blank" rel="noopener">Baixar APK ARM64</a>
+              <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-android-arm64.apk" target="_blank" rel="noopener">APK</a>
             </div>
           </div>
         </div>
 
-        <div class="compile-card">
+        <details class="compile-card">
+          <summary data-i18n="compile_head">Compilar o código-fonte com OFS 3.0</summary>
           <div class="code-head">
-            <span data-i18n="compile_head">Compilar o código-fonte com OFS 3.0</span>
             <a class="ofs-link" href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener" data-i18n="ofs_site_link">Site oficial da OFS ↗</a>
           </div>
           <pre class="code-box"><span class="cm"># Instale a OFS - 3.0 em https://samwns.github.io/Obsidian-Fault-Script/docs/</span>
@@ -232,23 +182,14 @@ ofs run main.ofs                                                  <span class="c
 ofs build main.ofs -o seadrawing                                  <span class="cm"># compila binário Linux x86_64</span>
 ofs build --target windows seadrawing.oal -o seadrawing.exe       <span class="cm"># compila executável Windows x64</span>
 ./tools/build-android.sh debug       <span class="cm"># compila APK Android ARM64</span></pre>
-        </div>
+        </details>
       </div>
     </section>
 
-    <!-- Roadmap (link direto para página dedicada) -> Apoie -->
     <section class="section" id="roadmap">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <h2 data-i18n="road_title">Roadmap</h2>
-            <p class="section-sub" data-i18n="road_sub">Android v0.4.3.8 · Linux / Windows v0.4.3.7 · Animação 2D para Ilustração e Pixel Art prevista para a v0.5.</p>
-          </div>
-          <a class="btn btn-sm" href="marcos.html" data-i18n="road_more">Ver roadmap completo →</a>
-        </div>
-        <a href="marcos.html" class="preview-frame roadmap-frame" style="display:block">
-          <img data-roadmap-image src="assets/roadmap_octopus.svg" alt="Roadmap do Seadrawing">
-        </a>
+      <div class="container roadmap-link">
+        <h2 data-i18n="road_title">Roadmap</h2>
+        <a href="marcos.html" data-i18n="road_more">Ver roadmap completo →</a>
       </div>
     </section>
 
@@ -261,20 +202,14 @@ ofs build --target windows seadrawing.oal -o seadrawing.exe       <span class="c
             Seu apoio ajuda a manter o desenvolvimento independente do Seadrawing.
           </p>
           <div class="support-links">
-            <a class="btn sup-btn sup-livepix" href="https://livepix.gg/samnws" target="_blank" rel="noopener">
-              <svg class="sup-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.4 21.6 12 12 21.6 2.4 12 12 2.4zm0 3.7L6.1 12l5.9 5.9 5.9-5.9L12 6.1zm0 2.7 3.2 3.2-3.2 3.2-3.2-3.2L12 8.8z"/></svg>
+            <a class="sup-livepix" href="https://livepix.gg/samnws" target="_blank" rel="noopener">
               <span>LivePix</span>
-              <small>livepix.gg/samnws</small>
             </a>
-            <a class="btn sup-btn sup-kofi" href="https://ko-fi.com/samwns" target="_blank" rel="noopener">
-              <svg class="sup-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 6h12a4 4 0 0 1 0 8h-1v2a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V6zm12 6a2 2 0 1 0 0-4h-1v4h1zm-7.5-1.4c-.9 0-1.6.7-1.6 1.5 0 1.4 2.4 2.8 2.6 2.9.2-.1 2.6-1.5 2.6-2.9 0-.8-.7-1.5-1.6-1.5-.5 0-.8.2-1 .6-.2-.4-.5-.6-1-.6z"/></svg>
+            <a class="sup-kofi" href="https://ko-fi.com/samwns" target="_blank" rel="noopener">
               <span>Ko-fi</span>
-              <small>ko-fi.com/samwns</small>
             </a>
-            <a class="btn sup-btn sup-patreon" href="https://www.patreon.com/cw/Samwns" target="_blank" rel="noopener">
-              <svg class="sup-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="3.6" height="16" rx="1.2" fill="currentColor"/><circle cx="15" cy="10" r="5.5" fill="currentColor"/></svg>
+            <a class="sup-patreon" href="https://www.patreon.com/cw/Samwns" target="_blank" rel="noopener">
               <span>Patreon</span>
-              <small>patreon.com/cw/Samwns</small>
             </a>
           </div>
         </div>
@@ -284,18 +219,16 @@ ofs build --target windows seadrawing.oal -o seadrawing.exe       <span class="c
 
   <footer>
     <div class="container footer-row">
-      <span><strong>Seadrawing v0.4.3.8</strong> · Criado por <a href="https://github.com/Samwns" target="_blank" rel="noopener" style="text-decoration:underline">Samwns</a> em <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener" style="text-decoration:underline">OFS - 3.0</a></span>
+      <span><strong>Seadrawing</strong> — <a href="https://github.com/Samwns" target="_blank" rel="noopener" style="text-decoration:underline">Samwns</a> em <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener" style="text-decoration:underline">OFS - 3.0</a></span>
       <div class="footer-links">
         <a href="report.html" data-i18n="report">Reportar problema</a>
-        <a href="https://github.com/Samwns/Seadrawing/issues" target="_blank" rel="noopener">GitHub Issues</a>
         <a href="https://github.com/Samwns/Seadrawing" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/Samwns/Seadrawing/releases" target="_blank" rel="noopener">Releases</a>
         <a href="https://samwns.github.io/Obsidian-Fault-Script/docs/" target="_blank" rel="noopener">OFS</a>
-        <a href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
       </div>
     </div>
   </footer>
 
-  <script src="app.js?v=0436"></script>
+  <script src="app.js?v=clean438"></script>
 </body>
 </html>

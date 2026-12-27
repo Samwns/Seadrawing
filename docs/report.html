@@ -6,48 +6,42 @@
   <title>Reportar Bug · Seadrawing</title>
   <meta name="description" content="Reporte bugs, travamentos ou problemas de caneta/mesa do Seadrawing diretamente pelo sistema oficial de Issues do GitHub.">
   <link rel="icon" href="assets/icon_512.png">
-  <link rel="stylesheet" href="styles.css?v=0437">
+  <link rel="stylesheet" href="styles.css?v=clean438">
 </head>
 <body>
-  <div class="aurora" aria-hidden="true"></div>
 
   <header class="site-header">
     <div class="container nav-row">
       <a class="brand" href="index.html">
         <img src="assets/icon_512.png" alt="Seadrawing">
         <span>Seadrawing</span>
-        <span class="brand-ver">v0.4.3.8</span>
       </a>
       <nav class="nav-links" aria-label="Navegação principal">
         <a href="index.html#previews" data-i18n="nav_previews">Capturas</a>
         <a href="index.html#downloads" data-i18n="nav_downloads">Downloads</a>
         <a href="gallery.html" data-i18n="gallery">Galeria</a>
-        <a href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
+        <a href="marcos.html" data-i18n="nav_history">Roadmap</a>
         <a href="report.html" aria-current="page" data-i18n="nav_report">Reportar Bug</a>
       </nav>
       <div class="nav-actions">
         <button id="lang-toggle" class="lang-btn" type="button" title="Idioma / Language">PT</button>
         <button id="theme-toggle" class="icon-btn" type="button" title="Alternar tema">☀</button>
-        <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/issues" target="_blank" rel="noopener noreferrer" data-i18n="open_issues">Ver Issues ↗</a>
       </div>
     </div>
   </header>
 
   <main class="container report">
-    <div class="pill-tag">
-      <span data-i18n="pill">GitHub Issues</span>
-    </div>
     <h1 data-i18n="title">Reportar Bug</h1>
     <p class="section-sub" data-i18n="subtitle">
-      Preencha o relato abaixo. Ao enviar, você será levado para a página oficial do <strong>GitHub Issues</strong> já preenchida para revisar, anexar prints/vídeos e publicar com sua conta GitHub.
+      Descreva o problema e revise o relato no GitHub antes de publicar. Você pode anexar imagens e vídeos lá.
     </p>
 
     <div class="report-links">
-      <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/issues" target="_blank" rel="noopener noreferrer" data-i18n="check_existing">Pesquisar issues abertas no GitHub ↗</a>
-      <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/issues/new/choose" target="_blank" rel="noopener noreferrer" data-i18n="direct_gh">Abrir formulário direto no GitHub ↗</a>
+      <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/issues" target="_blank" rel="noopener noreferrer" data-i18n="check_existing">Ver problemas abertos ↗</a>
+      <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/issues/new/choose" target="_blank" rel="noopener noreferrer" data-i18n="direct_gh">Abrir no GitHub ↗</a>
     </div>
 
-    <form id="report" class="feat-card">
+    <form id="report">
       <div class="report-grid">
         <label>
           <span data-i18n="lbl_platform">Plataforma</span>
@@ -115,11 +109,11 @@
     const I18N = {
       pt: {
         nav_previews: "Capturas", nav_downloads: "Downloads", gallery: "Galeria",
-        nav_history: "Roadmap e Changelogs", nav_report: "Reportar Bug", open_issues: "Ver Issues ↗",
-        pill: "GitHub Issues", title: "Reportar Bug",
-        subtitle: "Preencha o relato abaixo. Ao enviar, você será levado para a página oficial do GitHub Issues já preenchida para revisar, anexar prints/vídeos e publicar com sua conta GitHub.",
-        check_existing: "Pesquisar issues abertas no GitHub ↗",
-        direct_gh: "Abrir formulário direto no GitHub ↗",
+        nav_history: "Roadmap", nav_report: "Reportar Bug",
+        title: "Reportar Bug",
+        subtitle: "Descreva o problema e revise o relato no GitHub antes de publicar. Você pode anexar imagens e vídeos lá.",
+        check_existing: "Ver problemas abertos ↗",
+        direct_gh: "Abrir no GitHub ↗",
         lbl_platform: "Plataforma", lbl_category: "Categoria",
         lbl_summary: "Título curto do problema", lbl_device: "Dispositivo, sistema e mesa (se usar)",
         lbl_version: "Versão do Seadrawing", lbl_steps: "Como reproduzir passo a passo",
@@ -129,11 +123,11 @@
       },
       en: {
         nav_previews: "Screenshots", nav_downloads: "Downloads", gallery: "Gallery",
-        nav_history: "Roadmap & Changelogs", nav_report: "Report Bug", open_issues: "View Issues ↗",
-        pill: "GitHub Issues", title: "Report a Bug",
-        subtitle: "Fill in the details below. Submitting opens the official GitHub Issues page pre-filled so you can review, attach screenshots/videos, and publish with your GitHub account.",
-        check_existing: "Browse open GitHub Issues ↗",
-        direct_gh: "Open GitHub Issue template directly ↗",
+        nav_history: "Roadmap", nav_report: "Report Bug",
+        title: "Report a Bug",
+        subtitle: "Describe the issue, then review it on GitHub before publishing. You can attach images and videos there.",
+        check_existing: "View open issues ↗",
+        direct_gh: "Open on GitHub ↗",
         lbl_platform: "Platform", lbl_category: "Category",
         lbl_summary: "Short issue title", lbl_device: "Device, OS & tablet/stylus (if any)",
         lbl_version: "Seadrawing version", lbl_steps: "Steps to reproduce",
@@ -143,11 +137,11 @@
       },
       es: {
         nav_previews: "Capturas", nav_downloads: "Descargas", gallery: "Galería",
-        nav_history: "Roadmap y Cambios", nav_report: "Reportar Bug", open_issues: "Ver Issues ↗",
-        pill: "GitHub Issues", title: "Reportar un Problema",
-        subtitle: "Completa los datos abajo. Al enviar, se abrirá la página oficial de GitHub Issues ya rellenada para revisar, adjuntar capturas y publicar con tu cuenta de GitHub.",
-        check_existing: "Buscar issues abiertas en GitHub ↗",
-        direct_gh: "Abrir formulario directo en GitHub ↗",
+        nav_history: "Roadmap", nav_report: "Reportar Bug",
+        title: "Reportar un Problema",
+        subtitle: "Describe el problema y revísalo en GitHub antes de publicarlo. Allí puedes adjuntar imágenes y vídeos.",
+        check_existing: "Ver problemas abiertos ↗",
+        direct_gh: "Abrir en GitHub ↗",
         lbl_platform: "Plataforma", lbl_category: "Categoría",
         lbl_summary: "Título breve del problema", lbl_device: "Dispositivo, sistema y tableta",
         lbl_version: "Versión de Seadrawing", lbl_steps: "Cómo reproducir paso a paso",
