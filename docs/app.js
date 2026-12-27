@@ -1189,6 +1189,25 @@ function renderDownloadCount() {
   }
 }
 
+// Atualize todos os links juntos somente quando os pacotes estiverem disponíveis.
+function syncDownloadLinks(releases) {
+  const current = document.querySelector("[data-release]")?.textContent;
+  const release = releases.find(r => !r.draft && !r.prerelease && /^v\d+(?:\.\d+){2,3}$/.test(r.tag_name));
+  if (!current || !release || release.tag_name.localeCompare(current, "en", {numeric: true}) <= 0) return;
+  const tag = release.tag_name;
+  const files = new Set(release.assets.map(asset => asset.name));
+  const links = [...document.querySelectorAll("[data-package]")];
+  const filename = link => "Seadrawing-" + tag + "-" + link.dataset.package;
+  if (!files.has("SHA256SUMS.txt") || !links.every(link => files.has(filename(link)))) return;
+  const base = "https://github.com/Samwns/Seadrawing/releases/download/" + tag + "/";
+  for (const link of links) {
+    link.title = filename(link);
+    link.href = base + link.title;
+  }
+  document.querySelector("[data-checksums]").href = base + "SHA256SUMS.txt";
+  document.querySelectorAll("[data-release]").forEach(el => el.textContent = tag);
+}
+
 async function showDownloads(el) {
   const cached = localStorage.getItem("sd_download_count");
   if (cached && /^\d+$/.test(cached)) {
@@ -1201,6 +1220,7 @@ async function showDownloads(el) {
       const response = await fetch("https://api.github.com/repos/Samwns/Seadrawing/releases?per_page=100&page=" + page);
       if (!response.ok) throw new Error("GitHub");
       const releases = await response.json();
+      if (page === 1) syncDownloadLinks(releases);
       for (const release of releases) {
         for (const asset of release.assets) {
           if (!/sha256|checksum|\.txt$/i.test(asset.name)) count += asset.download_count;

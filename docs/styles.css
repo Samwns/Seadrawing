@@ -708,6 +708,7 @@ footer {
   .hero h1 { font-size: clamp(2.15rem, 10vw, 3.6rem); }
   .hero-desc { margin: 18px auto 22px; max-width: 35ch; }
   .hero-cta { justify-content: center; }
+  .hero-cta .btn { flex-wrap: wrap; padding-inline: 12px; font-size: .88rem; }
   .hero-art { width: min(80vw, 320px); }
   .feature-list { grid-template-columns: 1fr; gap: 20px; }
   .shot-card img { height: auto; max-height: 420px; }
@@ -744,6 +745,10 @@ footer {
   .sup-btn small { margin-left: auto; }
   .cl-item { grid-template-columns: 1fr; gap: 5px; }
   .footer-row { flex-direction: column; align-items: flex-start; }
+}
+
+@media (max-width: 359px) {
+  .hero-cta .download-count { width: 100%; border: 0; margin: 0; padding: 0; }
 }
 
 @media (max-width: 400px) {
