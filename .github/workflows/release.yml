@@ -110,7 +110,7 @@ jobs:
 
       - name: Build Windows x64 (.exe)
         run: |
-          ofs build --target windows seadrawing.oal -o dist/seadrawing-windows-x64.exe
+          tools/build-windows.sh dist/seadrawing-windows-x64.exe
           mkdir -p win-pkg/Seadrawing
           cp dist/seadrawing-windows-x64.exe win-pkg/Seadrawing/seadrawing.exe
           cp -r assets CHANGELOG.md win-pkg/Seadrawing/
@@ -162,6 +162,12 @@ jobs:
           tools/sign-android.sh dist/intermediate-debug.apk "$apk"
           unlink dist/intermediate-debug.apk
           chmod +x dist/seadrawing-linux-x86_64
+      - name: Add versioned packages and preserve stable download URLs
+        env:
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          test "$RELEASE_TAG" = "v$(cat VERSION)"
+          tools/version-packages.sh dist dist
       - name: Generate checksums
         run: |
           cd dist
@@ -181,4 +187,5 @@ jobs:
             dist/seadrawing-windows-x64.exe
             dist/seadrawing-windows-x64.zip
             dist/seadrawing-android-arm64.apk
+            dist/Seadrawing-v*
             dist/SHA256SUMS.txt

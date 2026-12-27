@@ -2,6 +2,7 @@
 // Carrega imagens PNG embutidas na pasta assets/ e expoe utilitarios de pastas/arquivos.
 
 attach {F:fs.ofs}
+attach {F:splash_resource.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
@@ -18,7 +19,8 @@ namespace asset_io {
     vein load_png(name: obsidian) -> stone {
         w = 0;
         h = 0;
-        forge buf = image.load("assets/" + name);
+        forge buf = splash_resource.load(name);
+        if (buf == 0) { buf = image.load("assets/" + name); }
         if (buf == 0) { buf = image.load(name); }
         if (buf != 0) {
             w = image.width;

@@ -4,6 +4,7 @@ const FALLBACK_CHANGELOGS = [
     "date": "2026-12-26",
     "latest": true,
     "platforms": [
+      "Windows",
       "Android"
     ],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.8",
@@ -13,6 +14,12 @@ const FALLBACK_CHANGELOGS = [
       "es": "Capas y modo enfoque"
     },
     "items": [
+      {
+        "kind": "fix",
+        "pt": "No Windows, a Sea aparece na abertura mesmo quando você usa apenas o executável.",
+        "en": "On Windows, Sea now appears on the splash screen even when you run the standalone executable.",
+        "es": "En Windows, Sea aparece al iniciar incluso si usas el ejecutable sin la carpeta de recursos."
+      },
       {
         "kind": "new",
         "pt": "No painel de camadas, toque em + para criar uma camada vazia ou importar uma imagem de até 16 MP e 32 MB.",
@@ -647,7 +654,7 @@ const I18N = {
     compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Android v0.4.3.8 · Linux / Windows v0.4.3.7 · Animação 2D para Ilustração e Pixel Art prevista para a v0.5.",
+    road_sub: "Windows / Android v0.4.3.8 · Linux v0.4.3.7 · Animação 2D para Ilustração e Pixel Art prevista para a v0.5.",
     road_alt: "Roadmap do Seadrawing",
     road_done: "Concluído",
     road_now: "Atual",
@@ -723,7 +730,7 @@ const I18N = {
     compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
-    road_sub: "Android v0.4.3.8 · Linux / Windows v0.4.3.7 · 2D animation for Illustration and Pixel Art is planned for v0.5.",
+    road_sub: "Windows / Android v0.4.3.8 · Linux v0.4.3.7 · 2D animation for Illustration and Pixel Art is planned for v0.5.",
     road_alt: "Seadrawing roadmap",
     road_done: "Completed",
     road_now: "Current",
@@ -799,7 +806,7 @@ const I18N = {
     compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Android v0.4.3.8 · Linux / Windows v0.4.3.7 · Animación 2D para Ilustración y Pixel Art prevista para la v0.5.",
+    road_sub: "Windows / Android v0.4.3.8 · Linux v0.4.3.7 · Animación 2D para Ilustración y Pixel Art prevista para la v0.5.",
     road_alt: "Hoja de ruta de Seadrawing",
     road_done: "Completado",
     road_now: "Actual",

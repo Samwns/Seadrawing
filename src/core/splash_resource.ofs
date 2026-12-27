@@ -1,0 +1,4 @@
+// Linux mantém a arte no diretório assets do pacote.
+namespace splash_resource {
+    vein load(name: obsidian) -> stone { return 0; }
+}
