@@ -96,9 +96,7 @@ namespace brush {
         if (buf == 0) { buf = doc.cur(); }
         else { w = preview_w; h = preview_h; }
         forge d = sys.maxf(radius * 0.55, 1.5);
-        forge oxs: Array<crystal> = [0.0, d, 0.0 - d, 0.0, 0.0];
-        forge oys: Array<crystal> = [0.0, 0.0, 0.0, d, 0.0 - d];
-        forge wts: Array<crystal> = [2.0, 1.0, 1.0, 1.0, 1.0];
+        // Cinco amostras fixas sem três arrays temporários por carimbo.
         forge sr = 0.0;
         forge sg = 0.0;
         forge sb = 0.0;
@@ -107,11 +105,16 @@ namespace brush {
         forge tw = 0.0;
         forge i = 0;
         while (i < 5) {
-            forge sx = sys.clampi(sys.roundi(x + oxs[i]), 0, w - 1);
-            forge sy = sys.clampi(sys.roundi(y + oys[i]), 0, h - 1);
+            forge fx=x; forge fy=y; forge wt=1.0;
+            if (i==0) { wt=2.0; }
+            else if (i==1) { fx=x+d; }
+            else if (i==2) { fx=x-d; }
+            else if (i==3) { fy=y+d; }
+            else { fy=y-d; }
+            forge sx = sys.clampi(sys.roundi(fx), 0, w - 1);
+            forge sy = sys.clampi(sys.roundi(fy), 0, h - 1);
             forge px = sys.rd32(buf, sy * w + sx);
             forge a = ((px >> 24) & 255) / 255.0;
-            forge wt = wts[i];
             tw = tw + wt;
             if (a > 0.02) {
                 sr = sr + ((px >> 16) & 255) * a * wt;
@@ -285,10 +288,25 @@ namespace brush {
                     forge rx0 = sys.maxi(sys.floori(x - half_x - 0.5), x0);
                     forge rx1 = sys.mini(sys.ceili(x + half_x + 0.5), x1);
                     forge row_off = py * w;
+                    // Emitir o miolo opaco em uma faixa contígua. Conservar
+                    // o cálculo subpixel original nas duas bordas.
+                    forge first=-1; forge last=-1;
+                    if (full_solid && inner2-dy2>=64.0) {
+                        forge span=sys.sqrt(inner2-dy2);
+                        first=sys.maxi(rx0,sys.ceili(x-0.5-span)+1);
+                        last=sys.mini(rx1,sys.floori(x-0.5+span)-1);
+                    }
                     fracture {
                         forge row_p: *u32 = (buf as *u32);
                         forge px = rx0;
                         while (px <= rx1) {
+                            if (px==first && last>=first) {
+                                while (px<=last) {
+                                    *fault_step(row_p,row_off+px)=solid_px;
+                                    px++;
+                                }
+                                continue;
+                            }
                             forge dx = (px + 0.5) - x;
                             forge d2 = dx * dx + dy2;
                             if (d2 <= r2) {
@@ -359,7 +377,7 @@ namespace brush {
                 }
                 py++;
             }
-            if (preview_buf == 0) { doc.touch(x0, y0, x1 + 1, y1 + 1); }
+            if (preview_buf == 0) { doc.touch_ink(x0, y0, x1 + 1, y1 + 1); }
             return;
         }
 
@@ -467,7 +485,7 @@ namespace brush {
             }
             py++;
         }
-        if (preview_buf == 0) { doc.touch(x0, y0, x1 + 1, y1 + 1); }
+        if (preview_buf == 0) { doc.touch_ink(x0, y0, x1 + 1, y1 + 1); }
     }
 
     vein line(x0: crystal, y0: crystal, x1: crystal, y1: crystal, p0: crystal, p1: crystal) -> void {

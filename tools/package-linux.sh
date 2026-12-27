@@ -52,7 +52,7 @@ Section: graphics
 Priority: optional
 Maintainer: Samwns <Samwns@users.noreply.github.com>
 Depends: libc6 (>= 2.38), libx11-6
-Recommends: libxi6, libwayland-client0, xclip, wl-clipboard
+Recommends: libxi6, libwayland-client0, xclip, wl-clipboard, curl, libnotify-bin, packagekit-tools
 Description: Digital painting and pixel art with layers and timelapse
 CONTROL
 dpkg-deb --root-owner-group --build "$deb" "$out/$name.deb"

@@ -17,6 +17,12 @@ vein start(w: stone,h: stone,title: obsidian) -> void {
 }
 core main() {
     _oal_app_aberta=true; oal.screen=sd.S_ESTUDIO;
+    verify("limite removido volta para automático",sd._gesture_limit(300)==0 && sd._gesture_limit(0)==0);
+    verify("mantém os limites de gestos válidos",sd._gesture_limit(30)==30 && sd._gesture_limit(60)==60 && sd._gesture_limit(90)==90 && sd._gesture_limit(120)==120);
+    sd._low_ram=true;
+    verify("economia padrão em pouca memória, respeita escolha",sd._default_perf()==1 && sd._pref_num("perf=2\n","perf",sd._default_perf(),0,2)==2 && sd._pref_num("perf=0\n","perf",sd._default_perf(),0,2)==0);
+    sd._low_ram=false;
+    verify("perfil automático nos demais aparelhos",sd._default_perf()==0);
     start(320,240,"A");
     forge a=doc.cur();
     sys.wr32(a,40*320+40,4294901760);
@@ -374,7 +380,86 @@ core main() {
         sd.cur_path=tmp+"/teste.sdraw";
         sd.save_and_exit();
         verify("salvar e sair libera a obra para a galeria",fs.exists(tmp+"/teste.sdraw") && sd._project_find(tmp+"/teste.sdraw")==-1 && ofs_array_len(sd.projects)==prev_tabs);
+        start(1080,1920,"Centro");
+        sd.hud_visible=true; sd.focus_mode=false; sd.dock_pos=0;
+        sd.vp_w=oal.dp(360); sd.vp_h=oal.dp(728);
+        sd.fit_view(); sd._fit_if_needed(); sd._update_origin();
+        verify("folha centralizada sem sobrepor a barra lateral",sd.pan_x==0.0 && sd.pan_y==0.0 && sd.ox+doc.width*sd.zoom<sd._rail_x());
+        forge phone_zoom=sd.zoom;
+        sd.focus_mode=true; sd._fit_if_needed();
+        forge was_auto=sd.focus_auto;
+        sd.focus_auto=false; sd.focus_x=500; sd.focus_y=500;
+        forge bx=sd._ball_x(); forge by=sd._ball_y();
+        verify("pincel respeita a bolinha visível",!sd._ink_clear(bx-2,by-2,bx+2,by+2));
+        sd.focus_auto=true;
+        verify("bolinha oculta permite atualização parcial",sd._ink_clear(bx-2,by-2,bx+2,by+2));
+        sd.focus_auto=was_auto;
+        verify("foco aproveita as margens",sd.pan_x==0.0 && sd.pan_y==0.0 && sd.zoom>phone_zoom);
+        sd.pan_x=17.0; sd.zoom=1.75; sd.focus_mode=false; sd._fit_if_needed();
+        verify("mudança de modo preserva zoom e pan manuais",sd.zoom==1.75 && sd.pan_x==17.0);
+        sd.vp_w=oal.dp(1200); sd.vp_h=oal.dp(800); sd.tablet_mode=1;
+        sd.fit_view(); sd._fit_if_needed();
+        verify("folha no centro entre painéis do tablet",sd._cx_s()*2.0==sd.vp_w+sd._desk_left_w()-sd._desk_right_w() && sd._cy_s()*2.0==sd.vp_h+sd._desk_top_h()-sd._desk_bot_h());
+        oal.mobile_ui=false; sd._tl_clear(); sd._tl_capture(true);
+        doc.begin_capture_region();
+        sys.fill32(doc.cur()+4*43210,137,4294901760);
+        doc.touch(10,40,147,41); doc.render();
+        sys.fill32(doc.cur()+4*216040,26,4282558720);
+        doc.touch(40,200,66,201);
+        forge previous=sd._tl_patch_base();
+        forge patch=sd._render_tl_frame_q(sd._tl_fw,sd._tl_fh,true,previous);
+        forge entire=sd._render_tl_frame(sd._tl_fw,sd._tl_fh);
+        forge identical=false;
+        fracture { identical=memcmp(patch as *stone,entire as *stone,sd._tl_fw*sd._tl_fh*4)==0; }
+        verify("timelapse incremental idêntico ao quadro inteiro",previous!=0 && identical);
+        sys.free(patch); sys.free(entire); doc.touch_all();
+        verify("alteração global invalida a captura incremental",sd._tl_patch_base()==0);
+        sd._tl_clear();
+        sd._project_dispose(); sd.projects=[]; sd.project_idx=-1;
+        oal.mobile_ui=true; sd._low_ram=true; sd._session_init();
+        start(63,51,"Pequena");
+        sys.wr32(doc.L_px[1],63*51-1,12345); doc.touch_all();
+        start(80,24,"Maior");
+        forge cold: ProjectTab=sd.projects[0];
+        verify("pouca RAM descarrega uma aba pequena",sys.len(cold.swap_dir)>0 && cold.doc_L_px[0]==0 && cold.doc_L_px[1]==0);
+        verify("distingue zeros de RGB sob alfa zero",ofs_array_len(cold.swap_spans)==4 && cold.swap_spans[1]==0 && cold.swap_spans[3]==63*51*4);
+        sd._project_switch(0);
+        verify("aba restaurada com dimensões e pixels próprios",doc.width==63 && doc.height==51 && sys.solid32(doc.L_px[0],doc.bytes()) && sys.rd32(doc.L_px[0],0)==0 && sys.rd32(doc.L_px[1],63*51-1)==12345);
+        start(601,503,"Blocos");
+        while (doc.count()<12) { doc.add_layer("Vazia"); }
+        sys.wr32(doc.cur(),doc.npix()-1,123456);
+        sys.wr32(doc.L_px[3],40003,4290100112);
+        doc.touch_all();
+        verify("rascunho parcial precede troca de aba",sd._draft_step(false) && !sd._draft_done);
+        forge idx=sd.project_idx;
+        start(17,8,"Outra");
+        forge big: ProjectTab=sd.projects[idx];
+        verify("índice guarda só a faixa com tinta",ofs_array_len(big.swap_spans)==24 && big.swap_spans[22]>=1048576 && big.swap_spans[6]>0 && big.swap_spans[7]<1048576);
+        sd._project_switch(idx);
+        verify("restaura faixa intermediária e pixel final",doc.width==601 && doc.count()==12 && sys.rd32(doc.L_px[3],40003)==4290100112 && sys.rd32(doc.cur(),doc.npix()-1)==123456);
+        sd._project_switch(0); sd._project_switch(idx);
+        verify("reutiliza índice da geração correta",doc.width==601 && sys.rd32(doc.cur(),doc.npix()-1)==123456);
         fs.remove_all(tmp);
+    }
+    {
+        forge digest="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        forge asset="\"assets\":[{\"name\":\"Seadrawing-v1.2.3-windows-x64.exe\",\"state\":\"uploaded\",\"size\":3,\"digest\":\"sha256:";
+        json.parse("{"+asset+digest+"\"}]}");
+        verify("não usa pacote de outra plataforma",!sd._release_asset("v1.2.3","linux-x86_64"));
+        verify("recusa tag inválida",!sd._release_asset("v1.2.3/other","windows-x64.exe"));
+        verify("seleciona a versão e o pacote exatos",sd._release_asset("v1.2.3","windows-x64.exe") && sd.update_size==3);
+        sd.update_file="qa-pacote-"+sys.itos(sys.now_ms())+".tmp";
+        sys.write_text(sd.update_file,"abc");
+        verify("aceita conteúdo íntegro",sd._valid_package());
+        sys.write_text(sd.update_file,"abcd");
+        verify("recusa tamanho errado",!sd._valid_package());
+        sys.write_text(sd.update_file,"abd");
+        verify("recusa alteração do mesmo tamanho",!sd._valid_package());
+        fs.remove(sd.update_file);
+        json.parse("{\"prerelease\":true,"+asset+digest+"\"}]}");
+        verify("ignora pré-lançamento",!sd._release_asset("v1.2.3","windows-x64.exe"));
+        json.parse("{"+asset+"x"+sys.sub(digest,1,63)+"\"}]}");
+        verify("bloqueia hash inválido",!sd._release_asset("v1.2.3","windows-x64.exe") && sd.update_size==0);
     }
     echo("Falhas: "+failures);
 }

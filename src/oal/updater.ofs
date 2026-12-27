@@ -1,0 +1,136 @@
+// Download iniciado pelo usuário, sempre da release oficial e para a arquitetura
+// desta distribuição. O campo browser_download_url nunca vira um comando.
+namespace sd {
+    forge update_name="";
+    forge update_hash="";
+    forge update_size=0;
+    forge update_file="";
+    forge update_received=0;
+    forge downloading=false;
+    forge installing=false;
+    forge update_validated=false;
+    forge notice_deadline=0;
+    forge notice_due=0;
+    forge notice_open=false;
+
+    vein _release_asset(tag: obsidian,suffix: obsidian) -> bool {
+        update_hash=""; update_size=0; update_name="";
+        if (!json.ok || !updates.valid(tag,true) || sys.len(suffix)==0) { return false; }
+        if (json.get_bool(0,"draft",false) || json.get_bool(0,"prerelease",false)) { return false; }
+        forge expected="Seadrawing-"+tag+"-"+suffix;
+        forge assets=json.child(0,"assets");
+        if (assets<0) { return false; }
+        forge i=0;
+        while (i<json.arr_len(assets)) {
+            forge item=json.arr_at(assets,i);
+            if (sys.eq(json.get_str(item,"name",""),expected) && sys.eq(json.get_str(item,"state",""),"uploaded")) {
+                forge digest=json.get_str(item,"digest","");
+                forge bytes=json.get_num(item,"size",0.0);
+                if (bytes<1.0 || bytes>134217728.0 || sys.len(digest)!=71 || !sys.starts_with(digest,"sha256:")) { return false; }
+                forge j=7;
+                while (j<71) {
+                    forge c=sys.ch(digest,j);
+                    if (!((c>=48 && c<=57) || (c>=97 && c<=102))) { return false; }
+                    j++;
+                }
+                update_name=expected; update_hash=sys.sub(digest,7,64); update_size=bytes as stone;
+                return true;
+            }
+            i++;
+        }
+        return false;
+    }
+    vein _valid_package() -> bool {
+        return update_size>0 && sys.len(update_hash)==64 && fs.size(update_file)==update_size && sys.eq(sha256.file(update_file),update_hash);
+    }
+    vein _update_idle() -> void {
+        forge delay=0;
+        if (automatic_updates) { delay=60000; }
+        if (sys.now_ms()<notice_deadline) { delay=350; }
+        if (update_running || installing) { delay=120; }
+        oal.set_idle_frame_interval(delay);
+    }
+    vein _check_notice() -> void {
+        forge now=sys.now_ms();
+        if (notice_deadline!=0 && now>=notice_due) {
+            notice_due=now+300;
+            if (desktop_updates.clicked()) { notice_open=true; notice_deadline=0; }
+            else if (now>=notice_deadline) { notice_deadline=0; }
+            if (notice_deadline==0) { _update_idle(); }
+        }
+        if (notice_open && !_news_open && !stroke_active && !job_active && oal.screen!=S_SPLASH && oal.screen!=S_TUTORIAL && !tut_studio_on) {
+            notice_open=false;
+            set_cfg_tab(16);
+        }
+    }
+    vein has_update() -> bool { return upd_avail && !update_running && !installing; }
+    vein update_bar() -> bool { return downloading || installing || update_validated; }
+    vein update_action_label() -> obsidian {
+        if (update_validated) { return tr("Instalar e reiniciar","Install and restart","Instalar y reiniciar","Installer et redémarrer","Installieren und neu starten","Installa e riavvia"); }
+        if (update_size<=0) { return tr("Abrir release","View release","Ver versión","Voir la version","Version anzeigen","Apri versione"); }
+        return tr("Baixar atualização","Download update","Descargar actualización","Télécharger la mise à jour","Update herunterladen","Scarica aggiornamento");
+    }
+    vein paint_update(x: stone,y: stone,w: stone,h: stone) -> void {
+        canvas.fill_rect(oal.cv(),x,y,w,h,_c_card_hi());
+        canvas.fill_rect(oal.cv(),x,y,w*update_received/sys.maxi(update_size,1),h,_c_accent());
+    }
+    vein _download_progress() -> void {
+        forge n=sys.clampi(fs.size(update_file),0,update_size);
+        if (n==update_received) { return; }
+        update_received=n;
+        upd_status="Seadrawing "+upd_latest+"   ·   "+sys.itos(n*100/update_size)+"%   ·   "+sys.itos(n/1024)+" / "+sys.itos(update_size/1024)+" KiB";
+        if (oal.screen==S_CATEGORY && cfg_tab==16) { oal.refresh(); }
+    }
+    vein _download_result(ok: bool) -> void {
+        downloading=false;
+        update_validated=ok && _valid_package();
+        if (update_validated) {
+            update_received=update_size;
+            upd_status="Seadrawing "+upd_latest+"   ·   100%   ·   SHA-256 OK";
+        } else {
+            fs.remove(update_file);
+            upd_status="Falha no download ou na verificação do pacote. Tente novamente.";
+        }
+        oal.refresh(); oal.toast(upd_status);
+    }
+    vein _install_result(ok: bool) -> void {
+        installing=false;
+        if (ok) { fs.remove(update_file); oal.quit(); return; }
+        _update_idle();
+        upd_status="Falha ao instalar. Confira a permissão da pasta ou abra a página de versões.";
+        oal.refresh(); oal.toast(upd_status);
+    }
+    vein _poll_install() -> void {
+        forge now=sys.now_ms();
+        if (now<update_poll) { return; }
+        update_poll=now+250;
+        forge state=sys.trim(sys.read_text(update_ready));
+        if (sys.len(state)==0 && now<update_deadline) { return; }
+        fs.remove(update_ready); _install_result(sys.eq(state,"ok"));
+    }
+    vein apply_update() -> void {
+        if (update_running || installing || web_host) { return; }
+        if (oal.mobile_ui || !upd_avail) { open_releases(); return; }
+        if (update_size<=0 || !updates.valid(upd_latest,true)) { _open_url(upd_url); return; }
+        if (update_validated) {
+            if (has_doc() || ofs_array_len(projects)>0 || job_active) {
+                upd_status=tr("Salve e feche os projetos antes de reiniciar.","Save and close projects before restarting.","Guarda y cierra tus proyectos antes de reiniciar.","Enregistrez et fermez les projets avant de redémarrer.","Projekte vor dem Neustart speichern und schließen.","Salva e chiudi i progetti prima del riavvio.");
+                oal.toast(upd_status); oal.refresh(); return;
+            }
+            if (!_valid_package()) { _download_result(false); return; }
+            update_ready=update_file+".installed";
+            fs.remove(update_ready);
+            installing=true; upd_status="Instalando "+upd_latest+"…"; oal.refresh();
+            forge result=desktop_updates.install(update_file,update_hash,update_ready);
+            if (result==2) { update_poll=sys.now_ms()+300; update_deadline=sys.now_ms()+300000; _update_idle(); return; }
+            _install_result(result==1); return;
+        }
+        update_file=prefs_dir+"/download-"+sys.itos(sys.now_ms())+"-"+update_name;
+        forge url="https://github.com/"+REPO_SLUG+"/releases/download/"+upd_latest+"/"+update_name;
+        forge cmd="-q -fsSL --proto =https --proto-redir =https --connect-timeout 12 --max-time 240 --max-filesize "+sys.itos(update_size)+" "+url;
+        if (!desktop_updates.windows) { cmd="curl "+cmd+" -o "+sys.shell_quote(update_file); }
+        update_received=0; downloading=true;
+        _queue_update(cmd,update_file,245000);
+        upd_status="Seadrawing "+upd_latest+"   ·   0%"; oal.refresh();
+    }
+}

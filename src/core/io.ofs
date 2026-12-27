@@ -169,18 +169,22 @@ namespace io {
         }
         s = s + "  \"width\": " + doc.width + ",\n  \"height\": " + doc.height + ",\n";
         s = s + "  \"active_layer\": " + doc.active + ",\n  \"layers\": [";
+        forge part="";
         forge i = 0;
         while (i < doc.count()) {
-            if (i > 0) { s = s + ","; }
-            s = s + "\n    {\n      \"name\": " + json.str(doc.L_name[i]) + ",\n";
-            s = s + "      \"visible\": " + json.bool_s(doc.L_vis[i] != 0) + ",\n";
-            s = s + "      \"opacity\": " + doc.L_op[i] + ",\n";
-            s = s + "      \"blend_mode\": " + json.str(color.blend_key(doc.L_blend[i])) + ",\n";
-            s = s + "      \"alpha_locked\": " + json.bool_s(doc.L_lock[i] != 0) + ",\n";
-            if (doc.L_fx[i] != 0) { s = s + "      \"fx_mask\": " + sys.itos(doc.L_fx[i]) + ",\n"; }
-            s = s + "      \"filename\": \"layer_" + i + ".png\"\n    }";
+            if (i > 0) { part = part + ","; }
+            part = part + "\n    {\n      \"name\": " + json.str(doc.L_name[i]) + ",\n";
+            part = part + "      \"visible\": " + json.bool_s(doc.L_vis[i] != 0) + ",\n";
+            part = part + "      \"opacity\": " + doc.L_op[i] + ",\n";
+            part = part + "      \"blend_mode\": " + json.str(color.blend_key(doc.L_blend[i])) + ",\n";
+            part = part + "      \"alpha_locked\": " + json.bool_s(doc.L_lock[i] != 0) + ",\n";
+            if (doc.L_fx[i] != 0) { part = part + "      \"fx_mask\": " + sys.itos(doc.L_fx[i]) + ",\n"; }
+            part = part + "      \"filename\": \"layer_" + i + ".png\"\n    }";
+            // Evitar copiar o manifesto inteiro para cada campo de cada camada.
+            if (i%8==7) { s=s+part; part=""; }
             i++;
         }
+        s=s+part;
         s = s + "\n  ],\n  \"text_objects\": [";
         forge t = 0;
         while (t < doc.text_count()) {
@@ -234,6 +238,39 @@ namespace io {
             return false;
         }
         return true;
+    }
+
+    // Rascunhos continuam sendo RGBA cru. Ler por blocos evita
+    // comprometer páginas inteiras de RAM com regiões sem conteúdo.
+    forge _draft_buf=0;
+    vein read_draft(file: obsidian,n: stone,begin: stone=0,end: stone=-1) -> stone {
+        if (fs.size(file)!=n || n<=0) { return 0; }
+        if (end<0) { end=n; }
+        if (begin<0 || begin>end || end>n || begin%4!=0 || end%4!=0) { return 0; }
+        if (begin==end) { return doc.empty_buffer(n); }
+        forge f=fopen(file,"rb");
+        if (f==null) { return 0; }
+        if (begin>0 && fseek(f,begin,0 as i32)!=0) { fclose(f); return 0; }
+        if (_draft_buf==0) { _draft_buf=sys.alloc(65536); }
+        forge buf=doc.empty_buffer(n); forge pos=begin;
+        if (buf==0 || _draft_buf==0) { fclose(f); sys.free(buf); return 0; }
+        while (pos<end) {
+            forge len=sys.mini(end-pos,65536); forge got=0;
+            fracture { got=fread(_draft_buf as *stone,1,len,f); }
+            if (got!=len) { fclose(f); sys.free(buf); return 0; }
+            if (sys.rd32(_draft_buf,0)!=0 || !sys.solid32(_draft_buf,len)) {
+                forge off=0;
+                while (off<len) {
+                    forge page=sys.mini(4096,len-off);
+                    if (sys.rd32(_draft_buf+off,0)!=0 || !sys.solid32(_draft_buf+off,page)) {
+                        sys.copy(buf+pos+off,_draft_buf+off,page);
+                    }
+                    off=off+page;
+                }
+            }
+            pos=pos+len;
+        }
+        fclose(f); return buf;
     }
 
     vein load_project(path: obsidian,checkpoint: bool = false) -> bool {
@@ -317,8 +354,8 @@ namespace io {
         i=0;
         while (i<nl) {
             if (checkpoint) {
-                forge raw=sys.read_limited(path+"/"+sys.itos(i)+".rgba",w*h*4);
-                if (raw==0 || sys.last_len!=w*h*4) {
+                forge raw=read_draft(path+"/"+sys.itos(i)+".rgba",w*h*4);
+                if (raw==0) {
                     sys.free(raw);
                     while (i>0) { i--; sys.free(decoded[i]); }
                     timeline.discard_pending(); return false;

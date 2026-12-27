@@ -12,6 +12,9 @@ namespace sd {
     forge _draft_offset=0;
     forge _draft_next: obsidian="";
     forge _draft_done=false;
+    // Um par de offsets por camada, válido somente para a geração concluída.
+    // O RGBA em disco continua completo, inclusive após reiniciar o aplicativo.
+    forge _draft_spans: Array<stone> = [];
 
     vein _generation(dir: obsidian) -> obsidian {
         forge v=sys.trim(sys.read_text(dir+"/current"));
@@ -34,6 +37,7 @@ namespace sd {
         }
     }
     vein _draft_new() -> void {
+        _draft_spans=[];
         _draft=""; _draft_next=""; _draft_due=-1; _draft_version=-1; _draft_done=false;
         if (!oal.mobile_ui || sys.len(_draft_root)==0) { return; }
         while (sys.len(_draft)==0 || fs.exists(_draft)) {
@@ -54,6 +58,7 @@ namespace sd {
     vein _draft_step(flush: bool) -> bool {
         if (sys.len(_draft)==0 || !has_doc() || timeline.count()>0) { return false; }
         if (sys.len(_draft_next)==0 || _draft_version!=doc.version) {
+            _draft_spans=[];
             _draft_done=false; _draft_version=doc.version; _draft_next="a"; _draft_row=0; _draft_offset=0;
             if (sys.eq(_generation(_draft),"a")) { _draft_next="b"; }
             _mkdir_p(_draft+"/"+_draft_next);
@@ -62,13 +67,37 @@ namespace sd {
         while (_draft_row<doc.count()) {
             forge path=dir+"/"+sys.itos(_draft_row)+".rgba";
             forge n=sys.mini(doc.bytes()-_draft_offset,1048576);
-            forge mode="ab"; if (_draft_offset==0) { mode="wb"; }
+            if (flush && doc.count()>=12) { n=doc.bytes()-_draft_offset; }
+            forge mode="r+b";
+            if (_draft_offset==0) {
+                mode="wb";
+                ofs_array_push(_draft_spans,doc.bytes());
+                ofs_array_push(_draft_spans,0);
+            }
             forge f=fopen(path,mode);
             if (f==null) { return _draft_failure(); }
             forge ptr=doc.L_px[_draft_row]+_draft_offset;
-            forge wrote=0;
-            fracture { wrote=fwrite(ptr as *stone,1,n,f); }
-            if (fclose(f)!=0 || wrote!=n) { return _draft_failure(); }
+            // Pular páginas zeradas em pilhas grandes. O arquivo ainda
+            // tem o comprimento original e é lido por versões anteriores.
+            forge off=0; forge next=0; forge ok=true;
+            while (off<n && ok) {
+                forge len=n-off;
+                if (doc.count()>=12) { len=sys.mini(16384,len); }
+                if (sys.rd32(ptr+off,0)!=0 || !sys.solid32(ptr+off,len)) {
+                    forge base=_draft_row*2;
+                    if (_draft_spans[base+1]==0) { _draft_spans[base]=_draft_offset+off; }
+                    _draft_spans[base+1]=_draft_offset+off+len;
+                    if (next!=_draft_offset+off) { ok=fseek(f,_draft_offset+off,0 as i32)==0; }
+                    if (ok) { fracture { ok=fwrite((ptr+off) as *stone,1,len,f)==len; } }
+                    next=_draft_offset+off+len;
+                }
+                off=off+len;
+            }
+            if (ok && _draft_offset+n==doc.bytes() && next<doc.bytes()) {
+                ok=fseek(f,_draft_offset+n-4,0 as i32)==0;
+                if (ok) { fracture { ok=fwrite((ptr+n-4) as *stone,1,4,f)==4; } }
+            }
+            if (fclose(f)!=0 || !ok) { return _draft_failure(); }
             _draft_offset=_draft_offset+n;
             if (_draft_offset==doc.bytes()) {
                 if (fs.size(path)!=doc.bytes()) { return _draft_failure(); }
@@ -107,7 +136,9 @@ namespace sd {
         if (sys.len(_draft)==0 || timeline.count()>0) { return ""; }
         // Em segundo plano, reaproveitar o rascunho verificado também para
         // folhas de 1080 × 1080 com duas camadas. O histórico fica na aba.
-        forge spill=doc.bytes()*doc.count()>=8388608 || ofs_array_len(projects)>=3;
+        // Em pouca RAM, descarregue também as abas pequenas. Sem um
+        // checkpoint válido, a aba continua residente com todo o histórico.
+        forge spill=_low_ram || doc.bytes()*doc.count()>=8388608 || ofs_array_len(projects)>=3;
         if (!_draft_done || _draft_version!=doc.version || (spill && sys.len(_generation(_draft))==0)) {
             _draft_done=false; _draft_step(true);
         }
@@ -154,7 +185,7 @@ namespace sd {
             forge dir=_drafts[i]; forge g=_generation(dir);
             _project_suspend();
             if (sys.len(g)>0 && io.load_project(dir+"/"+g,true)) {
-                _project_added(); _studio_defaults(); _draft=dir; doc_open=true;
+                _project_added(); _studio_defaults(); _draft_spans=[]; _draft=dir; doc_open=true;
                 cur_id=""; cur_path=""; proj_name=io.loaded_title; history.clear();
                 _tl_clear(); replay_active=false; fit_view();
                 _draft_done=true; _draft_version=doc.version; restored++;

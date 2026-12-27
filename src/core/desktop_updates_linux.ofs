@@ -1,11 +1,63 @@
+claim rift
+rift vein _sd_link(path: obsidian, buf: *stone, n: stone) -> stone bind "readlink" abi c
 namespace desktop_updates {
     forge windows=false;
+    forge click_file="";
     vein start(cmd: obsidian,path: obsidian) -> bool { return false; }
     vein result(expired: bool) -> stone { return -1; }
-    vein notify(title: obsidian,body: obsidian) -> bool {
-        forge icon = "applications-graphics";
-        if (sys.exists("assets/icon_64.png")) { icon = "$(realpath assets/icon_64.png)"; }
-        forge cmd = "notify-send -a Seadrawing -i \""+icon+"\" "+sys.shell_quote(title)+" "+sys.shell_quote(body);
-        return system("command -v notify-send >/dev/null && ( "+cmd+" >/dev/null 2>&1 & )")==0;
+    vein notify(title: obsidian,body: obsidian,marker: obsidian) -> bool {
+        click_file=marker;
+        forge cmd="notify-send -a Seadrawing -i applications-graphics -t 30000 ";
+        forge text=sys.shell_quote(title)+" "+sys.shell_quote(body);
+        // Servidores sem ações continuam recebendo a notificação normal.
+        forge task="if notify-send --help | grep -q -- --action; then a=$("+cmd+"-A default=Abrir "+text+"); if [ \"$a\" = default ]; then printf open > "+sys.shell_quote(marker)+"; fi; else "+cmd+text+"; fi";
+        return system("command -v notify-send >/dev/null && ( "+task+" ) >/dev/null 2>&1 &")==0;
+    }
+    vein clicked() -> bool {
+        if (sys.len(click_file)==0 || !sys.exists(click_file)) { return false; }
+        forge opened=sys.eq(sys.read_text(click_file),"open");
+        if (opened) { fs.remove(click_file); click_file=""; }
+        return opened;
+    }
+    vein target() -> obsidian {
+        forge app=sys.env("APPIMAGE");
+        if (sys.starts_with(app,"/") && sys.len(sys.env("APPDIR"))>0) { return app; }
+        fracture {
+            forge buf: *stone=ofs_alloc(4104);
+            forge n=_sd_link("/proc/self/exe",buf,4096);
+            if (n<=0 || n>=4096) { ofs_free(buf); return ""; }
+            sys.wr8(buf as stone,n,0);
+            return buf as obsidian;
+        }
+    }
+    vein suffix() -> obsidian {
+        if (sys.eq(target(),"/usr/lib/seadrawing/seadrawing")) { return "linux-x86_64.deb"; }
+        if (sys.len(sys.env("APPIMAGE"))>0 && sys.len(sys.env("APPDIR"))>0) { return "linux-x86_64.AppImage"; }
+        return "linux-x86_64";
+    }
+    vein install(file: obsidian,digest: obsidian,marker: obsidian) -> stone {
+        forge path=target();
+        if (!sys.starts_with(path,"/") || !sys.exists(path)) { return 0; }
+        forge exe=sys.shell_quote(path);
+        forge pkg=sys.shell_quote(file);
+        forge check="test \"$(/usr/bin/sha256sum < "+pkg+" | cut -d ' ' -f1)\" = "+sys.shell_quote(digest);
+        if (sys.eq(suffix(),"linux-x86_64.deb")) {
+            // A instalação de sistema usa o agente de autorização do desktop.
+            if (!sys.exists("/usr/bin/pkcon")) { return 0; }
+            forge mark=sys.shell_quote(marker);
+            forge cmd="( if "+check+" && /usr/bin/pkcon -y install-local "+pkg+"; then /usr/bin/seadrawing >/dev/null 2>&1 & echo ok > "+mark+"; else echo error > "+mark+"; fi ) >/dev/null 2>&1 &";
+            if (system(cmd)==0) { return 2; }
+            return 0;
+        }
+        // Preparar no mesmo sistema de arquivos. O rename final é atômico.
+        // O binário em uso fica disponível até confirmar a nova inicialização.
+        forge cmd="set -e; dst="+exe+"; tmp=$(mktemp -d -- \"$dst.update.XXXXXXXX\"); ";
+        cmd=cmd+"trap 'rm -f -- \"$tmp/new\"; rmdir -- \"$tmp\" 2>/dev/null || :' EXIT; ";
+        cmd=cmd+"cp -- "+pkg+" \"$tmp/new\"; test \"$(/usr/bin/sha256sum < \"$tmp/new\" | cut -d ' ' -f1)\" = "+sys.shell_quote(digest)+"; ";
+        cmd=cmd+"chmod 755 \"$tmp/new\"; ln -- \"$dst\" \"$tmp/old\"; mv -fT -- \"$tmp/new\" \"$dst\"; ";
+        cmd=cmd+"( unset APPIMAGE APPDIR ARGV0; cd \"$(dirname -- \"$dst\")\" || exit 1; exec \"$dst\" ) </dev/null >/dev/null 2>&1 & pid=$!; ";
+        cmd=cmd+"sleep 0.7; if kill -0 \"$pid\" 2>/dev/null; then rm -f -- \"$tmp/old\"; else mv -fT -- \"$tmp/old\" \"$dst\"; exit 1; fi";
+        if (system(cmd)==0) { return 1; }
+        return 0;
     }
 }

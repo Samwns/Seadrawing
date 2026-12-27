@@ -1,0 +1,66 @@
+// Teste opcional, fora da inicialização normal. Execute com uma pasta HOME temporária.
+// ofs build tests/oal/stress.ofs -o build/stress
+// WIDTH=1920 build/stress    (ou 3840, 6144, 7680). DENSE=1 WIDTH=256 para camadas cheias.
+// Tempos do motor, sem apresentação no monitor. Use um limite de memória para o processo.
+claim rift, abyss
+attach {F:../../seadrawing.oal}
+core main() {
+    _oal_app_aberta=true; oal.set_density(160);
+    forge font=sys.env("BENCH_FONT");
+    if (sys.len(font)==0) { font="docs/web/DejaVuSans.ttf"; }
+    if (!sys.exists(font)) { echo("Defina BENCH_FONT com o caminho de uma fonte TTF"); return; }
+    oal.start(font,font,font);
+    sd._auto_active=true; presets.load_defaults(); sd.opacity=presets.apply(0);
+    forge w=sys.to_int(sys.env("WIDTH")); forge h=w*9/16;
+    forge dense=sys.eq(sys.env("DENSE"),"1");
+    if (w<256 || w>7680 || (dense && w>256)) {
+        echo("WIDTH entre 256 e 7680. Use WIDTH=256 com DENSE=1.");
+        return;
+    }
+    forge layers=500; forge n=0;
+    oal.resize(1920,1080);
+    forge t0=sys.now_ms();
+    while (n<10) {
+        sd._start_doc(w,h,0,"Tela "+sys.itos(n));
+        forge j=0;
+        while (j<layers) {
+            if (j>=2) { doc.push_layer("Ink "+sys.itos(j),doc.new_buffer()); }
+            forge idx=(7+(j*23+n*19)%(h-16))*w+((j*31+n*13)%(w-72));
+            forge rgba=1426063360+(j*12387+n*10031)%16777216;
+            if (dense) { sys.fill32(doc.L_px[j],doc.npix(),rgba); }
+            else { sys.fill32(doc.L_px[j]+idx*4,64,rgba); sys.fill32(doc.L_px[j]+(idx+w)*4,64,rgba); }
+            j++;
+        }
+        doc.select_layer(layers-1,false); doc.touch_all();
+        n++;
+    }
+    forge ready=sys.now_ms();
+    sd._project_switch(0); sd._project_switch(9);
+    sd._tl_clear(); sd._tl_capture(true); sd.tool=sd.T_BRUSH; brush.size=16.0; brush.col=4278190080; sd.fg=4278190080;
+    sd.fit_view(); oal.screen=sd.S_ESTUDIO; oal._tr_on=false;
+    oal.refresh(); oal.frame(oal._clock_ms()); oal.render();
+    forge cx=sys.roundi(sd._cx_s()); forge cy=sys.roundi(sd._cy_s());
+    sd.cur_mx=cx-190; sd.cur_my=cy; sd.cur_hover_on=true;
+    forge t1=sys.now_ms(); oal.touch_down(cx-190,cy);
+    forge i=0; forge sum=0; forge frames=0; forge peak=0;
+    while (i<112) {
+        forge x=cx-190+i*3; forge y=cy+sys.roundi(sin(i*0.11)*37.0);
+        forge t=oal._pr_now(); sd.cur_mx=x; sd.cur_my=y;
+        oal.touch_move(x,y); oal.frame(oal._clock_ms());
+        if (oal.render() && i>=12) {
+            forge us=oal._pr_now()-t; peak=sys.maxi(peak,us); sum=sum+us; frames++;
+        }
+        i++;
+    }
+    forge tend=oal._pr_now(); oal.touch_up(sd.cur_mx,sd.cur_my); oal.frame(oal._clock_ms()); oal.render();
+    forge up=oal._pr_now()-tend;
+    echo("canvas "+w+"x"+h+" projects "+ofs_array_len(sd.projects)+" layers "+doc.count()+" init_ms "+(ready-t0)+" restore+render_ms "+(t1-ready)+" frames "+frames+" mean_us "+sum/sys.maxi(frames,1)+" max_us "+peak+" up_us "+up+" history "+history._total());
+    forge last=ofs_array_len(sd.TL_ptr)-1;
+    if (last>=0) {
+        forge decoded=imgfmt.decode_qoi(sd.TL_ptr[last],sd.TL_len[last]);
+        forge full=sd._render_tl_frame(sd._tl_fw,sd._tl_fh);
+        fracture { if (decoded==0 || full==0 || memcmp(decoded as *stone,full as *stone,sd._tl_fw*sd._tl_fh*4)!=0) { echo("MISMATCH"); } else { echo("TL exact"); } }
+        sys.free(decoded); sys.free(full);
+    }
+    if (history.undo() && history.redo()) { echo("Undo/redo OK"); }
+}

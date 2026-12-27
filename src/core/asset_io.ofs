@@ -6,6 +6,10 @@ attach {F:splash_resource.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
+    vein low_ram_device() -> bool { return false; }
+    vein has_gallery() -> bool { return false; }
+    vein publish_image(name: obsidian,mime: obsidian,downloads: bool,buf: stone,n: stone) -> obsidian { return ""; }
+    vein show_image(address: obsidian,mime: obsidian,share: bool) -> bool { return false; }
     vein pick_layer() -> obsidian { return ""; }
     vein bars(top: bool,bottom: bool) -> void { }
     vein palette(dark: bool,base: Array<stone>) -> Array<stone> { return stylus_hw.desktop_palette(dark,base); }

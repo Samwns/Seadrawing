@@ -4,6 +4,19 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.9] — 2026-12-27 · Linux, Windows e Android
+
+- O pincel e a borracha atualizam a região do traço quando a interface permite. A composição completa continua disponível para seleções, textos, painéis e outras sobreposições.
+- O histórico compacta os pixels modificados de forma reversível. Camadas transparentes evitam escritas desnecessárias. No PC, o timelapse pode reaproveitar o último quadro ao registrar um traço.
+- O Android centraliza a folha na área de desenho. Toque no zoom para centralizar novamente.
+- Exporte PNG, JPEG ou WebP para a galeria no Android e abra ou compartilhe o resultado. A integração com o MediaStore foi escrita em OFS.
+- Em aparelhos que o Android identifica como de pouca memória, o padrão é Economia. O app preserva o perfil escolhido e pode guardar abas inativas menores em disco após verificar o rascunho.
+- O limite experimental de 300 FPS saiu das configurações. A escolha antiga volta para Automático. Os limites de 30, 60, 90 e 120 continuam disponíveis.
+- Em projetos grandes, o pincel pode reutilizar a composição abaixo da camada superior. Adicionar camadas vazias exige menos memória no histórico. Os rascunhos evitam gravar blocos transparentes.
+- A partir desta versão no Windows e no Linux, clique na notificação, baixe a atualização e acompanhe o progresso. O aplicativo confere o tamanho e o SHA-256. Salve e feche os projetos para instalar e reiniciar. No Linux, o pacote Debian usa o PackageKit e pode pedir autorização.
+- No Android, a atualização continua por notificação, sem instalador automático.
+- A verificação de atualizações reconhece a versão estável correspondente a uma candidata instalada.
+
 ## [v0.4.3.8] — 2026-12-26 · Linux, Windows e Android
 
 - Linux e Windows incluem a arte da Sea no executável.

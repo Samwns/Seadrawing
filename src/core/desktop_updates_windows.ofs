@@ -43,7 +43,91 @@ namespace desktop_updates {
             sys.free(tray); tray=0;
         }
     }
-    abyss vein notify(title: obsidian,body: obsidian) -> bool {
+    forge _prev_proc=0;
+    abyss vein _call3(f: stone,a: stone,b: stone,c: stone) -> stone {
+        forge invoke3=f as vein(stone,stone,stone) -> stone;
+        return invoke3(a,b,c);
+    }
+    forge _clicked=false;
+    vein _notice_proc(hwnd: stone,msg: u32,wp: stone,lp: stone) -> stone {
+        abyss {
+            if ((msg as stone)==32810 && wp==42) {
+                if (lp==1029 || lp==514) {
+                    _clicked=true;
+                    win32win._c2(win32win._fn(win32win._u32,"ShowWindow"),hwnd,9);
+                    win32win._c1(win32win._fn(win32win._u32,"SetForegroundWindow"),hwnd);
+                }
+                return 0;
+            }
+            return win32win._c5(win32win._fn(win32win._u32,"CallWindowProcW"),_prev_proc,hwnd,msg as stone,wp,lp);
+        }
+    }
+    vein clicked() -> bool {
+        if (!_clicked) { return false; }
+        _clicked=false;
+        abyss { remove_icon(); }
+        return true;
+    }
+    vein suffix() -> obsidian { return "windows-x64.exe"; }
+    abyss vein _copy_w(s: obsidian) -> stone {
+        forge n=(sys.len(s)+1)*2;
+        forge p=sys.zalloc(n);
+        sys.copy(p,win32win._wide(s),n);
+        return p;
+    }
+    abyss vein _move(a: stone,b: stone) -> bool {
+        return _call3(win32win._fn(win32win._k32,"MoveFileExW"),a,b,8)!=0;
+    }
+    vein install(file: obsidian,digest: obsidian,marker: obsidian) -> stone {
+        abyss {
+            forge k=win32win._k32;
+            if (k==0) { return 0; }
+            forge exe=sys.zalloc(2056);
+            forge count=_call3(win32win._fn(k,"GetModuleFileNameW"),0,exe,1024);
+            if (count<=0 || count>=940) { sys.free(exe); return 0; }
+            forge conv=win32win._fn(k,"WideCharToMultiByte");
+            forge buf=sys.zalloc(4104);
+            forge need=win32win._c12(conv,65001,0,exe,0-1,buf,4096,0,0,0,0,0,0);
+            if (need<=1) { sys.free(buf); sys.free(exe); return 0; }
+            forge path=buf as obsidian;
+            forge prefix=path+"."+sys.itos(sys.now_ms());
+            forge new_path=prefix+".new.exe";
+            forge staged=_copy_w(new_path); forge old=_copy_w(prefix+".previous");
+            forge ok=_call3(win32win._fn(k,"CopyFileW"),win32win._wide(file),staged,1)!=0;
+            forge del=win32win._fn(k,"DeleteFileW");
+            if (ok) {
+                ok=sys.eq(sha256.file(new_path),digest) && _move(exe,old);
+                if (ok) {
+                    ok=_move(staged,exe);
+                    if (ok) {
+                        forge data=sys.zalloc(128); sys.wr32(data,0,104);
+                        forge launch=win32win._fn(k,"CreateProcessW") as vein(stone,stone,stone,stone,stone,stone,stone,stone,stone,stone) -> stone;
+                        ok=launch(exe,win32win._wide("\""+path+"\""),0,0,0,0,0,0,data,data+104)!=0;
+                        if (ok) {
+                            forge proc=sys.rd64(data,13);
+                            ok=win32win._c2(win32win._fn(k,"WaitForSingleObject"),proc,700)==258;
+                            win32win._c1(win32win._fn(k,"CloseHandle"),proc);
+                            win32win._c1(win32win._fn(k,"CloseHandle"),sys.rd64(data,14));
+                        }
+                        sys.free(data);
+                        if (!ok) { _move(exe,staged); }
+                    }
+                    if (!ok) { _move(old,exe); }
+                }
+                if (!ok) { win32win._c1(del,staged); }
+            }
+            sys.free(old); sys.free(staged); sys.free(buf); sys.free(exe);
+            if (ok) { remove_icon(); return 1; }
+            return 0;
+        }
+    }
+
+    abyss vein notify(title: obsidian,body: obsidian,marker: obsidian) -> bool {
+        if (win32win._hwnd==0) { return false; }
+        if (_prev_proc==0) {
+            _prev_proc=_call3(win32win._fn(win32win._u32,"SetWindowLongPtrW"),win32win._hwnd,0-4,fault_addr(_notice_proc));
+            if (_prev_proc==0) { return false; }
+        }
         if (shell==0) { shell=LoadLibraryA("shell32.dll"); }
         if (shell==0 || win32win._hwnd==0) { return false; }
         forge send=win32win._fn(shell,"Shell_NotifyIconW");

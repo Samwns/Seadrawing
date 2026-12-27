@@ -1,0 +1,57 @@
+// Android images have their own destination. A project folder, including one
+// restored from old preferences, must never redirect a gallery export.
+namespace sd {
+    forge image_dest=0; // 0 gallery, 1 downloads, 2 custom folder
+    forge _image_uri="";
+    forge _image_mime="";
+    forge _image_message="";
+
+    vein image_destinations() -> bool { return asset_io.has_gallery() && exp_tab==0 && exp_fmt>=0 && exp_fmt<=2; }
+    vein show_export_folders() -> bool { return !image_destinations() || image_dest==2; }
+    vein image_dest_is(i: stone) -> bool { return i==image_dest; }
+    vein image_ready() -> bool { return sys.len(_image_uri)>0; }
+    vein gallery_title() -> obsidian { return tr("Galeria","Gallery","Galería","Galerie","Galerie","Galleria"); }
+    vein folder_title() -> obsidian { return tr("Pasta","Folder","Carpeta","Dossier","Ordner","Cartella"); }
+    vein open_image_title() -> obsidian { return tr("Abrir","Open","Abrir","Ouvrir","Öffnen","Apri"); }
+    vein share_image_title() -> obsidian { return tr("Compartilhar","Share","Compartir","Partager","Teilen","Condividi"); }
+    vein image_location() -> obsidian {
+        if (image_dest==1) { return "Download/"; }
+        return "Pictures/Seadrawing/";
+    }
+    vein _image_reset() -> void { _image_uri=""; _image_mime=""; _image_message=""; }
+    vein set_image_dest(i: stone) -> void { image_dest=i; _image_reset(); oal.refresh(); }
+    vein view_image(i: stone) -> void {
+        if (image_ready() && !asset_io.show_image(_image_uri,_image_mime,i==1)) {
+            oal.toast(tr("Nenhum aplicativo disponível","No app available","Sin aplicación disponible","Aucune application disponible","Keine App verfügbar","Nessuna app disponibile"));
+        }
+    }
+    vein _publish_image(base: obsidian,ext: obsidian,buf: stone,w: stone,h: stone,quality: stone) -> bool {
+        _image_reset();
+        if (buf==0 || w<1 || h<1) { return false; }
+        forge data=0; forge bytes=0;
+        if (sys.eq(ext,"png")) {
+            _image_mime="image/png";
+            pngw.encode(buf,w,h); data=pngw.ob; bytes=pngw.ob_len; pngw.ob=0; pngw.ob_len=0;
+        } else if (sys.eq(ext,"jpg")) {
+            _image_mime="image/jpeg";
+            jpeg.encode(buf,w,h,quality); data=jpeg.ob; bytes=jpeg.ob_len; jpeg.ob=0; jpeg.ob_len=0;
+        } else if (sys.eq(ext,"webp") && webp.encode(buf,w,h)) {
+            _image_mime="image/webp";
+            data=webp.ob; bytes=webp.ob_len; webp.ob=0; webp.ob_len=0;
+        }
+        forge result="";
+        if (data!=0 && bytes>0) { result=asset_io.publish_image(base+"."+ext,_image_mime,image_dest==1,data,bytes); }
+        if (data!=0) { mem.free(data); }
+        if (sys.starts_with(result,"content://")) {
+            _image_uri=result;
+            _image_message=tr("Salvo em ","Saved to ","Guardado en ","Enregistré dans ","Gespeichert in ","Salvato in ")+image_location();
+        } else if (sys.eq(result,"permission")) {
+            _image_message=tr("Permita a gravação e tente novamente","Allow storage and retry","Permite el acceso y reintenta","Autorisez puis réessayez","Zugriff erlauben und wiederholen","Consenti e riprova");
+        } else {
+            _image_message=tr("Falha ao salvar em ","Could not save to ","Error al guardar en ","Échec dans ","Fehler beim Speichern in ","Errore in ")+image_location();
+        }
+        oal.refresh();
+        oal.toast(_image_message);
+        return image_ready();
+    }
+}

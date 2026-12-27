@@ -1,0 +1,98 @@
+claim abyss, rift
+attach {F:jni.ofs}
+
+// The resolver owns the destination. Keep only the URI text between UI events.
+// No second bitmap, temporary file or JNI byte[] for the encoded image.
+namespace gallery {
+    vein uri_for(e: stone,address: obsidian) -> stone {
+        return nj.method(e,"android/net/Uri","parse","(Ljava/lang/String;)Landroid/net/Uri;",nj.str(e,address),0,0,0);
+    }
+    vein set_string(e: stone,values: stone,key: obsidian,value: obsidian) -> bool {
+        return nj.call(e,values,"put","(Ljava/lang/String;Ljava/lang/String;)V",nj.str(e,key),nj.str(e,value))!=0;
+    }
+    vein pending(e: stone,values: stone,v: stone) -> bool {
+        forge number=nj.method(e,"java/lang/Integer","valueOf","(I)Ljava/lang/Integer;",v,0,0,0);
+        return number!=0 && nj.call(e,values,"put","(Ljava/lang/String;Ljava/lang/Integer;)V",nj.str(e,"is_pending"),number)!=0;
+    }
+    vein write_image(e: stone,resolver: stone,uri: stone,buf: stone,n: stone) -> bool {
+        forge file=nj.call(e,resolver,"openFileDescriptor","(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;",uri,nj.str(e,"w"));
+        if (file==0) { return false; }
+        forge fd=nj.call(e,file,"getFd","()I",0,0);
+        forge pos=0;
+        while (fd>0 && pos<n) {
+            forge wrote=0;
+            fracture { wrote=xen_write(fd,(buf+pos) as *stone,n-pos); }
+            if (wrote<=0) { break; }
+            pos=pos+wrote;
+        }
+        forge size=nj.call(e,file,"getStatSize","()J",0,0);
+        forge closed=nj.call(e,file,"close","()V",0,0);
+        return closed!=0 && pos==n && (size==n || size== -1);
+    }
+    // Android 8 and 9 require the legacy permission declared by the APK.
+    abyss vein legacy_allowed(e: stone,act: stone) -> bool {
+        forge perm=nj.str(e,"android.permission.WRITE_EXTERNAL_STORAGE");
+        if (nj.call(e,act,"checkSelfPermission","(Ljava/lang/String;)I",perm,0)==0) { return true; }
+        forge cls=nj.cls(e,"java/lang/String");
+        if (cls!=0) {
+            forge items=fault_call(nj.fn_at(e,172),e,1,cls,perm);
+            if (!nj.failed(e) && items!=0) { nj.call(e,act,"requestPermissions","([Ljava/lang/String;I)V",items,43); }
+        }
+        return false;
+    }
+    vein publish(e: stone,act: stone,name: obsidian,mime: obsidian,downloads: bool,buf: stone,n: stone) -> obsidian {
+        forge sdk=nj.sdk(e);
+        if (sdk<26 || act==0 || buf==0 || n<=0) { return ""; }
+        forge resolver=nj.call(e,act,"getContentResolver","()Landroid/content/ContentResolver;",0,0);
+        forge values=nj.make(e,"android/content/ContentValues","()V",0,0,0);
+        if (resolver==0 || values==0 || !set_string(e,values,"_display_name",name) || !set_string(e,values,"mime_type",mime)) { return ""; }
+        forge root="content://media/external/images/media";
+        forge dir="Pictures/Seadrawing";
+        if (downloads) { dir="Download"; }
+        if (sdk>=29) {
+            root="content://media/external_primary/images/media";
+            if (downloads) { root="content://media/external_primary/downloads"; }
+            if (!set_string(e,values,"relative_path",dir+"/") || !pending(e,values,1)) { return ""; }
+        } else {
+            if (!legacy_allowed(e,act)) { return "permission"; }
+            forge path="/storage/emulated/0/"+dir;
+            fs.mkdir_all(path);
+            forge dest=path+"/"+name;
+            if (fs.exists(dest)) { dest=path+"/"+sys.itos(sys.now_ms())+"_"+name; }
+            if (fs.exists(dest) || !set_string(e,values,"_data",dest)) { return ""; }
+        }
+        forge collection=uri_for(e,root);
+        if (collection==0) { return ""; }
+        forge uri=nj.call(e,resolver,"insert","(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;",collection,values);
+        if (uri==0) { return ""; }
+        forge address=android.jni_to_text(nj.call(e,uri,"toString","()Ljava/lang/String;",0,0));
+        forge ok=sys.len(address)>0 && write_image(e,resolver,uri,buf,n);
+        if (ok && sdk>=29) {
+            forge ready=nj.make(e,"android/content/ContentValues","()V",0,0,0);
+            ok=pending(e,ready,0) && nj.invoke(e,0,resolver,"update","(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I",uri,ready,0,0)==1;
+        }
+        if (!ok) {
+            nj.invoke(e,0,resolver,"delete","(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I",uri,0,0,0);
+            return "";
+        }
+        return address;
+    }
+    vein launch(e: stone,act: stone,address: obsidian,mime: obsidian,share: bool) -> bool {
+        forge uri=uri_for(e,address);
+        if (uri==0) { return false; }
+        forge action="android.intent.action.VIEW";
+        if (share) { action="android.intent.action.SEND"; }
+        forge launch_intent=nj.make(e,"android/content/Intent","(Ljava/lang/String;)V",nj.str(e,action),0,0);
+        if (share) {
+            if (nj.call(e,launch_intent,"setType","(Ljava/lang/String;)Landroid/content/Intent;",nj.str(e,mime),0)==0) { return false; }
+            if (nj.call(e,launch_intent,"putExtra","(Ljava/lang/String;Landroid/os/Parcelable;)Landroid/content/Intent;",nj.str(e,"android.intent.extra.STREAM"),uri)==0) { return false; }
+        } else {
+            if (nj.call(e,launch_intent,"setDataAndType","(Landroid/net/Uri;Ljava/lang/String;)Landroid/content/Intent;",uri,nj.str(e,mime))==0) { return false; }
+        }
+        if (nj.call(e,launch_intent,"addFlags","(I)Landroid/content/Intent;",1,0)==0) { return false; }
+        if (share) {
+            launch_intent=nj.method(e,"android/content/Intent","createChooser","(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",launch_intent,0,0,0);
+        }
+        return launch_intent!=0 && nj.call(e,act,"startActivity","(Landroid/content/Intent;)V",launch_intent,0)!=0;
+    }
+}

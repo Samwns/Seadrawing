@@ -29,12 +29,13 @@ namespace sd {
     }
     vein _news_title(i: stone) -> obsidian {
         if (oal.mobile_ui) {
-            if (i==0) { return tr("Camada ou imagem","Layer or image","Capa o imagen","Calque ou image","Ebene oder Bild","Livello o immagine"); }
-            if (i==1) { return tr("Ordem das camadas","Layer order","Orden de capas","Ordre des calques","Ebenenreihenfolge","Ordine dei livelli"); }
-            if (i==2) { return tr("Fechar abas","Close tabs","Cerrar pestañas","Fermer les onglets","Tabs schließen","Chiudere le schede"); }
-            return tr("Botão do modo foco","Focus button","Botón de enfoque","Bouton de focus","Fokustaste","Pulsante focus");
+            if (i==0) { return tr("Galeria do Android","Android gallery","Galería de Android","Galerie Android","Android-Galerie","Galleria Android"); }
+            if (i==1) { return tr("Compartilhamento","Sharing","Compartir","Partage","Teilen","Condivisione"); }
+            if (i==2) { return tr("Pincel e memória","Brush and memory","Pincel y memoria","Pinceau et mémoire","Pinsel und Speicher","Pennello e memoria"); }
+            return tr("Tela centralizada","Centered canvas","Lienzo centrado","Toile centrée","Zentrierte Leinwand","Tela centrata");
         }
-        if (i==0) { return tr("Prévia das fontes","Font previews","Vista previa de fuentes","Aperçu des polices","Schriftvorschau","Anteprima dei caratteri"); }
+        if (i==0) { return tr("Pincel e histórico","Brush and undo","Pincel e historial","Pinceau et historique","Pinsel und Verlauf","Pennello e cronologia"); }
+        if (i==1 && !web_host) { return tr("Atualizações no PC","Desktop updates","Actualizaciones en PC","Mises à jour sur PC","Desktop-Updates","Aggiornamenti su PC"); }
         if (i==1) { return tr("Camadas de texto editáveis","Editable text layers","Capas de texto editables","Calques de texte modifiables","Bearbeitbare Textebenen","Livelli di testo modificabili"); }
         if (i==2) { return tr("Vários desenhos em abas","Project tabs","Proyectos en pestañas","Projets en onglets","Projekte in Tabs","Progetti in schede"); }
         if (i==3) { return tr("Mais espaço para desenhar","More room to draw","Más espacio para dibujar","Plus de place pour dessiner","Mehr Platz zum Zeichnen","Più spazio per disegnare"); }
@@ -42,12 +43,13 @@ namespace sd {
     }
     vein _news_detail(i: stone) -> obsidian {
         if (oal.mobile_ui) {
-            if (i==0) { return tr("Toque em + no painel de camadas.","Tap + in the Layers panel.","Pulsa + en el panel de capas.","Touchez + dans les calques.","Tippe auf + im Ebenenfenster.","Tocca + nel pannello livelli."); }
-            if (i==1) { return tr("Use as setas para subir ou descer.","Use the arrows to move layers.","Usa las flechas para moverlas.","Déplacez-les avec les flèches.","Mit den Pfeilen verschieben.","Usa le frecce per spostarli."); }
-            if (i==2) { return tr("O × libera o desenho na galeria.","× releases the gallery item.","× libera el dibujo en la galería.","× libère le dessin dans la galerie.","× gibt das Bild in der Galerie frei.","× libera il disegno nella galleria."); }
-            return tr("Arraste para onde preferir.","Drag it anywhere on screen.","Arrástralo donde quieras.","Déplacez-le où vous voulez.","An die gewünschte Stelle ziehen.","Trascinalo dove preferisci.");
+            if (i==0) { return tr("Salve em PNG, JPEG ou WebP.","Save as PNG, JPEG or WebP.","Guarda PNG, JPEG o WebP.","Enregistrez en PNG, JPEG ou WebP.","Als PNG, JPEG oder WebP sichern.","Salva in PNG, JPEG o WebP."); }
+            if (i==1) { return tr("Abra ou compartilhe ao exportar.","Open or share after export.","Abre o comparte al exportar.","Ouvrez ou partagez après export.","Nach Export öffnen oder teilen.","Apri o condividi dopo l’esportazione."); }
+            if (i==2) { return tr("Traços com histórico mais leve.","Strokes use less undo memory.","Menos memoria para deshacer.","Historique plus léger.","Kompakterer Verlauf.","Cronologia più leggera."); }
+            return tr("Toque no zoom para centralizar.","Tap zoom to center the canvas.","Toca el zoom para centrar.","Touchez le zoom pour centrer.","Zum Zentrieren auf Zoom tippen.","Tocca lo zoom per centrare.");
         }
-        if (i==0) { return tr("Veja o estilo na lista e use + Fonte para importar outras fontes.","See each style in the list. Use + Fonte to import more fonts.","Ve cada estilo en la lista e importa fuentes con + Fonte.","Comparez les polices et importez-en avec + Fonte.","Sieh den Stil in der Liste und importiere Schriften mit + Fonte.","Vedi gli stili e importa altri caratteri con + Fonte."); }
+        if (i==0) { return tr("O pincel atualiza a área do traço e compacta o histórico.","The brush redraws the stroke area and compresses undo data.","El pincel actualiza la zona del trazo y comprime el historial.","Le pinceau rafraîchit la zone du trait et compresse l’historique.","Der Pinsel zeichnet lokal und komprimiert den Verlauf.","Il pennello aggiorna la zona del tratto e comprime la cronologia."); }
+        if (i==1 && !web_host) { return tr("Baixe e instale pela tela de atualizações.","Download and install from the Updates screen.","Descarga e instala desde Actualizaciones.","Installez depuis les mises à jour.","Updates direkt in der App installieren.","Scarica e installa da Aggiornamenti."); }
         if (i==1) { return tr("Clique na camada T para editar o texto até rasterizá-lo.","Click a T layer to edit its text until you rasterize it.","Haz clic en la capa T para editar hasta rasterizarla.","Cliquez sur le calque T pour le modifier avant pixellisation.","Klicke zum Bearbeiten vor dem Rastern auf die T-Ebene.","Fai clic sul livello T per modificarlo prima di rasterizzarlo."); }
         if (i==2) { return tr("Alterne com Ctrl+Tab. Cada projeto mantém seu histórico.","Switch with Ctrl+Tab. Each project keeps its own history.","Cambia con Ctrl+Tab. Cada proyecto conserva su historial.","Ctrl+Tab change de projet. Chacun garde son historique.","Wechsle mit Strg+Tab. Jedes Projekt hat seinen eigenen Verlauf.","Passa da un progetto all’altro con Ctrl+Tab. Ognuno ha la sua cronologia."); }
         if (i==3) { return tr("Seleção, texto e transformação ficam na barra superior.","Selection, type and transform controls are in the top bar.","Selección, texto y transformación están en la barra superior.","Sélection, texte et transformation sont dans la barre du haut.","Auswahl, Text und Transformation findest du in der oberen Leiste.","Selezione, testo e trasformazione sono nella barra superiore."); }

@@ -44,6 +44,8 @@ core main() {
     check("atualizações: versões estáveis",updates.newer("v0.4.3","0.4.2") && updates.newer("0.4.10","0.4.2") && updates.newer("v0.5.0","0.4.2") && updates.newer("v1.0.0","0.4.2"));
     check("atualizações: versão local ou anterior",!updates.newer("v0.4.2","0.4.2") && !updates.newer("0.4.1","0.4.2") && !updates.newer("v0.3.99","0.4.2"));
     check("atualizações: tags inválidas",!updates.newer("v1.0.0-beta","0.4.2") && !updates.newer("v5","0.4.2") && !updates.newer("","0.4.2") && !updates.newer("v9999999999.0.0","0.4.2") && !updates.newer("v1..0","0.4.2"));
+    check("RC local recebe a estável correspondente",updates.decision("v0.4.3.9","0.4.3.9-rc2","",false)==2 && updates.decision("0.4.3.9","0.4.3.9-rc2","",true)==2 && updates.decision("v0.4.3.8","0.4.3.9-rc2","",true)==0);
+    check("RC inválida e tag remota de teste",updates.decision("v0.4.3.9","0.4.3.9-rc","",false)==-1 && updates.decision("v0.4.3.9-rc2","0.4.3.8","",false)==-1);
     check("avisos: automática, repetida e manual",updates.decision("v1.0.0","0.4.2","",false)==2 && updates.decision("v1.0.0","0.4.2","v1.0.0",false)==1 && updates.decision("v1.0.0","0.4.2","v1.0.0",true)==2);
     check("avisos: atual e desconhecida",updates.decision("v0.4.2","0.4.2","",true)==0 && updates.decision("v1.0.0-rc","0.4.2","",true)==-1);
     check("avisos: permissão, consulta inicial e intervalo",updates.schedule(false,0,1000)==0 && updates.schedule(true,0,1000)==2 && updates.schedule(true,1000,86400999)==1 && updates.schedule(true,1000,86401000)==2 && updates.schedule(true,2000,1000)==2);
@@ -825,7 +827,7 @@ core main() {
         history.before_stamp(30,33,34,64);
         sys.wr32(doc.cur(),64*66+33,4294901760);
         check("quatro blocos parciais sem duplicar",history.pending_bytes==40+9*8+64*33*4 && history.finish_stroke());
-        check("um pixel ocupa um único segmento de 52 bytes",history._total()==52);
+        check("um pixel ocupa um único segmento de 48 bytes",history._total()==48);
         check("desfazer e refazer borda do bloco",history.undo() && sys.rd32(doc.cur(),64*66+33)==0 && history.redo() && sys.rd32(doc.cur(),64*66+33)==4294901760);
         history.clear();
         doc.create(128,128,0);
@@ -840,12 +842,36 @@ core main() {
 
     {
         history.clear();
+        // 29 pixels de uma mesma cor com cobertura variável, incluindo alfa
+        // zero. A linha seguinte usa cores diferentes e precisa continuar RGBA.
+        doc.create(32,32,0);
+        history.begin_stroke(); history.before_stamp(0,0,31,1);
+        forge edge=0;
+        while (edge<29) {
+            sys.wr32(doc.cur(),edge,((edge*9)<<24)|1193046);
+            sys.wr32(doc.cur(),32+edge,4278190081+edge);
+            edge++;
+        }
+        check("alfa variável cabe em 40 bytes e mantém o segmento seguinte alinhado",history.finish_stroke() && history._total()==40+40+4+29*4);
+        forge exact=true;
+        forge roundtrip=0;
+        while (roundtrip<3) {
+            if (!history.undo() || !sys.solid32(doc.cur(),doc.bytes()) || px_at(0,0)!=0 || !history.redo()) { exact=false; }
+            edge=0;
+            while (edge<29) {
+                if (px_at(edge,0)!=(((edge*9)<<24)|1193046) || px_at(edge,1)!=4278190081+edge) { exact=false; }
+                edge++;
+            }
+            roundtrip++;
+        }
+        check("três ciclos de desfazer e refazer preservam alfa e RGB oculto",exact);
+        history.clear();
         doc.create(97,70,0);
         history.begin_stroke(); history.before_stamp(0,0,96,69);
         check("blocos vazios compartilham a mesma reserva",history._transparent_tile!=0 && sys.rd64(history.pending,5)==sys.rd64(history.pending,16));
         sys.fill32(doc.cur(),32,2147548928);
         sys.wr32(doc.cur(),doc.npix()-1,1);
-        check("faixa sólida e ponto de borda em 64 bytes",history.finish_stroke() && history._total()==64);
+        check("faixa sólida e ponto de borda em 56 bytes",history.finish_stroke() && history._total()==56);
         history.begin_stroke(); history.before_stamp(0,0,96,69);
         sys.fill32(doc.cur(),32,4278190335);
         sys.wr32(doc.cur(),98,33554431); sys.wr32(doc.cur(),99,299985);
@@ -885,6 +911,40 @@ core main() {
         check("o descarte preserva as últimas etapas",px_at(12,13)==40-history.max_steps);
         while (history.redo()) { }
         check("refazer após descarte recupera o último traço",px_at(1,1)==40);
+        history.clear();
+    }
+
+    {
+        history.clear();
+        doc.create(77,65,0);
+        while (doc.count()<25) { doc.add_layer("Tinta"); }
+        forge layer=0;
+        while (layer<25) {
+            sys.wr32(doc.L_px[layer],layer*137,2147483648+layer);
+            sys.wr32(doc.L_px[layer],5004,1426063360+layer*5011);
+            layer++;
+        }
+        doc.touch_all();
+        forge direct=doc.new_buffer();
+        forge pass=0;
+        while (pass<3) {
+            if (pass==1) { sys.wr32(doc.cur(),5004,3049211122); doc.touch_ink(76,64,77,65); }
+            if (pass==2) { sys.wr32(doc.L_px[1],20,4294967295); doc.touch_all(); }
+            forge composed=doc.render();
+            doc.compose_into(direct,0,25,0,0,77,65);
+            forge pos=0;
+            while (pos<doc.npix() && sys.rd32(direct,pos)==sys.rd32(composed,pos)) { pos++; }
+            check("cache de 25 camadas confere com a composição direta",doc._underlay!=0 && pos==doc.npix());
+            pass++;
+        }
+        sys.free(direct);
+        doc.select_layer(4,true);
+        history.push_blank_layer();
+        doc.add_layer("Traço");
+        sys.wr32(doc.cur(),3,2147511333);
+        check("inclusão usa só metadados",history._total()<512 && doc.active==25);
+        check("desfazer inclusão restaura seleção e pixels",history.undo() && doc.count()==25 && doc.active==4 && doc.layer_selected(24) && sys.rd32(doc.L_px[1],20)==4294967295);
+        check("refazer inclusão restaura nome e camada",history.redo() && doc.count()==26 && doc.active==25 && sys.eq(doc.L_name[25],"Traço") && sys.rd32(doc.cur(),3)==2147511333);
         history.clear();
     }
 

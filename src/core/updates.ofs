@@ -34,10 +34,30 @@ namespace updates {
         return false;
     }
 
+    // Só a versão instalada pode ser candidata. A origem remota continua
+    // exigindo uma tag estável. Uma estável de mesmo número substitui a RC.
+    vein installed_base(v: obsidian) -> obsidian {
+        if (valid(v,false)) { return v; }
+        forge n=sys.len(v);
+        if (n<9 || n>40) { return ""; }
+        forge i=n;
+        while (i>0 && sys.ch(v,i-1)>=48 && sys.ch(v,i-1)<=57) { i--; }
+        if (i==n || i<8 || sys.ch(v,i)==48 || sys.ch(v,i-3)!=45 || sys.ch(v,i-2)!=114 || sys.ch(v,i-1)!=99) { return ""; }
+        forge base=sys.sub(v,0,i-3);
+        if (valid(base,false)) { return base; }
+        return "";
+    }
+
     // -1 inválida, 0 atual, 1 disponível já avisada, 2 publicar aviso.
     vein decision(tag: obsidian, installed: obsidian, seen: obsidian, manual: bool) -> stone {
-        if (!valid(tag,true) || !valid(installed,false)) { return -1; }
-        if (!newer(tag,installed)) { return 0; }
+        forge base=installed_base(installed);
+        if (!valid(tag,true) || sys.len(base)==0) { return -1; }
+        if (!newer(tag,base)) {
+            if (sys.len(base)==sys.len(installed)) { return 0; }
+            forge stable=tag;
+            if (sys.ch(tag,0)==118) { stable=sys.sub(tag,1,sys.len(tag)-1); }
+            if (!sys.eq(stable,base)) { return 0; }
+        }
         if (!manual && sys.eq(tag,seen)) { return 1; }
         return 2;
     }

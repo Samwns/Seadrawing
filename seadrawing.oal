@@ -12,8 +12,8 @@
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.4.3.8"
-  code "40308"
+  version "0.4.3.9"
+  code "40311"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
@@ -1049,18 +1049,26 @@ screen exportar pad=0 gap=0
 
     frame.painel
       title sd.lbl_exp_dest_title()
-      if sd.needs_storage_perm()
-        button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
       if sd.android_ui()
         button sd.field_caption(6) -> sd.open_field(6)
       else
         input value=sd.exp_name hint="Nome do arquivo (sem extensão)" -> sd.set_exp_name(item)
-      text sd.export_dir_label()
-      button.primario sd.lbl_pick_dir() icon="folder" -> sd.browse_export_dir
-      button "Seadrawing" -> sd.exp_quick_dir(0)
-      row
-        button "Download" -> sd.exp_quick_dir(1)
-        button "Pictures" -> sd.exp_quick_dir(2)
+      if sd.image_destinations()
+        tabs
+          tab sd.gallery_title() selected=sd.image_dest_is(0) -> sd.set_image_dest(0)
+          tab "Download" selected=sd.image_dest_is(1) -> sd.set_image_dest(1)
+          tab sd.folder_title() selected=sd.image_dest_is(2) -> sd.set_image_dest(2)
+      if sd.show_export_folders()
+        if sd.needs_storage_perm()
+          button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
+        text sd.export_dir_label()
+        button.primario sd.lbl_pick_dir() icon="folder" -> sd.browse_export_dir
+        button "Seadrawing" -> sd.exp_quick_dir(0)
+        row
+          button "Download" -> sd.exp_quick_dir(1)
+          button "Pictures" -> sd.exp_quick_dir(2)
+      else
+        text sd.image_location()
 
     if sd.exp_tab_is(0)
       frame.painel
@@ -1094,6 +1102,11 @@ screen exportar pad=0 gap=0
           if sd.can_hide_background()
             toggle "Fundo transparente" value=sd.exp_transp -> sd.set_exp_transp(item)
         button.primario sd.lbl_exp_run_img() icon="download" -> sd.run_export_image
+        if sd.image_ready()
+          text sd._image_message
+          row
+            button sd.open_image_title() -> sd.view_image(0)
+            button sd.share_image_title() -> sd.view_image(1)
 
     if sd.exp_tab_is(1)
       frame.painel
@@ -1186,7 +1199,8 @@ screen config_page pad=0 gap=0
           frame.pc_pref
             text sd.lbl_cl_header()
             tabs
-              tab "v0.4.3.8" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.9" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.8" selected=sd.cl_ver_is(10) -> sd.set_cl_ver(10)
               tab "v0.4.3.7" selected=sd.cl_ver_is(9) -> sd.set_cl_ver(9)
               tab "v0.4.3.6" selected=sd.cl_ver_is(8) -> sd.set_cl_ver(8)
               tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
@@ -1423,13 +1437,15 @@ screen config_page pad=0 gap=0
 
         if sd.cfg_tab_is(16)
           frame.pc_pref
-            text "Atualizações · Seadrawing v0.4.3.8"
+            text "Atualizações · Seadrawing v0.4.3.9"
             text sd.upd_status_text()
+            if sd.update_bar()
+              canvas draw=sd.paint_update height=10
             toggle "Avisar automaticamente sobre novas versões" value=sd.automatic_updates -> sd.set_automatic_updates(item)
             row
               button.pc_pri "Verificar atualizações" -> sd.check_updates
               if sd.has_update()
-                button.pc_pri "Baixar / Atualizar" -> sd.apply_update
+                button.pc_pri sd.update_action_label() -> sd.apply_update
               button.pc_btn "Changelogs" -> sd.set_cfg_tab(1)
               button.pc_btn "Marcos" -> sd.set_cfg_tab(2)
           frame.pc_pref
@@ -1445,11 +1461,12 @@ screen config_page pad=0 gap=0
           frame.painel
             title sd.lbl_cl_header()
             tabs
-              tab "v0.4.3.8" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.9" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.8" selected=sd.cl_ver_is(10) -> sd.set_cl_ver(10)
               tab "v0.4.3.7" selected=sd.cl_ver_is(9) -> sd.set_cl_ver(9)
               tab "v0.4.3.6" selected=sd.cl_ver_is(8) -> sd.set_cl_ver(8)
-              tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
             tabs
+              tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
               tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
               tab "v0.4.1" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
               tab "v0.4.0" selected=sd.cl_ver_is(3) -> sd.set_cl_ver(3)
@@ -1797,6 +1814,8 @@ screen config_page pad=0 gap=0
           frame.painel
             title sd.lbl_updates_title()
             text sd.upd_status_text()
+            if sd.update_bar()
+              canvas draw=sd.paint_update height=10
             if sd.android_ui()
               button "Notificações de atualização" -> sd.notification_settings
             if !sd.android_ui()
@@ -1804,10 +1823,10 @@ screen config_page pad=0 gap=0
             button.primario "Verificar Atualizações" icon="reload" -> sd.check_updates
             button sd.lbl_changelogs() icon="star" -> sd.set_cfg_tab(1)
             if sd.has_update()
-              button "Baixar / Atualizar" icon="download" -> sd.apply_update
+              button sd.update_action_label() icon="download" -> sd.apply_update
 
           frame.painel
-            title "Seadrawing v0.4.3.8"
+            title "Seadrawing v0.4.3.9"
             button "Reportar problema · GitHub" -> sd.open_bug_report
             button "Arte do ícone · Nakimushi" -> sd.open_artist
             button sd.lbl_restore_def() icon="reload" -> sd.reset_settings

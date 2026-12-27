@@ -7,10 +7,40 @@ attach {F:android.ofs}
 attach {F:updates_android.ofs}
 attach {F:../android/appearance.ofs}
 attach {F:../android/layer_picker.ofs}
+attach {F:../android/gallery.ofs}
 attach {F:fs.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
+    // Consultar uma vez na inicialização, fora do caminho do pincel.
+    vein low_ram_device() -> bool {
+        abyss {
+            forge e=android.jni_env();
+            if (e==0) { return false; }
+            if (fault_call(nj.fn_at(e,19),e,16)!=0) { nj.failed(e); return false; }
+            forge manager=nj.call(e,android.jni_activity(),"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;",nj.str(e,"activity"),0);
+            forge low=manager!=0 && nj.call(e,manager,"isLowRamDevice","()Z",0,0)!=0;
+            fault_call(nj.fn_at(e,20),e,0);
+            return low;
+        }
+    }
+    vein has_gallery() -> bool { return true; }
+    abyss vein publish_image(name: obsidian,mime: obsidian,downloads: bool,buf: stone,n: stone) -> obsidian {
+        forge e=android.jni_env();
+        if (e==0) { return ""; }
+        if (fault_call(nj.fn_at(e,19),e,64)!=0) { nj.failed(e); return ""; }
+        forge result=gallery.publish(e,android.jni_activity(),name,mime,downloads,buf,n);
+        fault_call(nj.fn_at(e,20),e,0);
+        return result;
+    }
+    abyss vein show_image(address: obsidian,mime: obsidian,share: bool) -> bool {
+        forge e=android.jni_env();
+        if (e==0) { return false; }
+        if (fault_call(nj.fn_at(e,19),e,32)!=0) { nj.failed(e); return false; }
+        forge ok=gallery.launch(e,android.jni_activity(),address,mime,share);
+        fault_call(nj.fn_at(e,20),e,0);
+        return ok;
+    }
     vein pick_layer() -> obsidian {
         abyss {
             forge e=android.jni_env();
@@ -46,9 +76,11 @@ namespace asset_io {
         w = 0;
         h = 0;
         forge raw = android.asset_read(name);
-        if (raw == null || android.asset_len <= 0) { return 0; }
+        if (raw == null) { return 0; }
+        if (android.asset_len < 4) { ofs_free(raw); return 0; }
         forge buf = 0;
         fracture { buf = image.decode(raw as stone, android.asset_len, name); }
+        ofs_free(raw);
         if (buf != 0) {
             w = image.width;
             h = image.height;

@@ -103,6 +103,14 @@ namespace doc {
     forge dx1: stone = 0;
     forge dy1: stone = 0;
     forge version: stone = 0;           // muda a cada alteracao (a UI usa para redesenhar)
+    // O visor consome dirty a cada quadro. A captura de timelapse precisa
+    // da união das alterações desde a última captura de alta qualidade.
+    forge track_capture=false;
+    forge cap_x0=0; forge cap_y0=0; forge cap_x1=0; forge cap_y1=0;
+    vein begin_capture_region() -> void {
+        cap_x0=width; cap_y0=height; cap_x1=0; cap_y1=0;
+        track_capture=true;
+    }
 
     vein count() -> stone { return ofs_array_len(L_px); }
     vein px(i: stone) -> stone { return L_px[i]; }
@@ -111,7 +119,17 @@ namespace doc {
     vein bytes() -> stone { return width * height * 4; }
 
     // ── sujeira ──────────────────────────────────────────────────────────
+    // Uma base por documento ativo. Só pinceladas na camada superior
+    // preservam a composição das demais camadas.
+    forge base_limit=128*1024*1024;
+    forge _underlay=0; forge _base_top=0; forge _base_count=0;
+    vein drop_underlay() -> void {
+        if (_underlay!=0) { sys.free(_underlay); _underlay=0; }
+        _base_count=0; _base_top=0;
+    }
     vein touch_all() -> void {
+        drop_underlay();
+        track_capture=false;
         dirty = true;
         dx0 = 0;
         dy0 = 0;
@@ -121,11 +139,20 @@ namespace doc {
     }
 
     vein touch(x0: stone, y0: stone, x1: stone, y1: stone) -> void {
+        drop_underlay();
+        touch_ink(x0,y0,x1,y1);
+    }
+    vein touch_ink(x0: stone, y0: stone, x1: stone, y1: stone) -> void {
+        if (_underlay!=0 && (active!=_base_count-1 || count()!=_base_count || cur()!=_base_top)) { drop_underlay(); }
         forge a = sys.clampi(x0, 0, width);
         forge b = sys.clampi(y0, 0, height);
         forge c = sys.clampi(x1, 0, width);
         forge d = sys.clampi(y1, 0, height);
         if (c <= a || d <= b) { return; }
+        if (track_capture) {
+            cap_x0=sys.mini(cap_x0,a); cap_y0=sys.mini(cap_y0,b);
+            cap_x1=sys.maxi(cap_x1,c); cap_y1=sys.maxi(cap_y1,d);
+        }
         if (!dirty) {
             dx0 = a;
             dy0 = b;
@@ -143,6 +170,7 @@ namespace doc {
 
     // ── criacao ──────────────────────────────────────────────────────────
     vein _clear_layers() -> void {
+        drop_underlay();
         move_end();
         float_commit();
         forge i = 0;
@@ -182,6 +210,7 @@ namespace doc {
     }
 
     vein push_layer(name: obsidian, buf: stone) -> void {
+        drop_underlay();
         ofs_array_push(L_name, name);
         ofs_array_push(L_px, buf);
         ofs_array_push(L_mark, 0);
@@ -192,14 +221,13 @@ namespace doc {
         ofs_array_push(L_fx, 0);
     }
 
-    vein new_buffer() -> stone {
-        // Uma alocação grande já zerada pode usar páginas compartilhadas do SO.
-        // Escrever em cada página vazia comprometeria a camada inteira na RAM.
-        forge n=bytes();
-        forge buf=sys.alloc(n);
-        if (n>0 && (sys.rd32(buf,0)!=0 || !sys.solid32(buf,n))) { sys.zero(buf,n); }
-        return buf;
+    vein empty_buffer(n: stone) -> stone {
+        // ofs_alloc entrega memória zerada (reservoir.ofs). Percorrer
+        // todo o bloco aqui criaria tabelas de páginas até para áreas vazias.
+        return sys.alloc(n);
     }
+
+    vein new_buffer() -> stone { return empty_buffer(bytes()); }
 
     // documento vazio (sem camadas) do tamanho pedido
     vein reset(w: stone, h: stone) -> void {
@@ -221,8 +249,11 @@ namespace doc {
     // igual ao Canvas::new: fundo com a cor dada + "Layer 1" transparente
     vein create(w: stone, h: stone, bg: stone) -> void {
         reset(w, h);
-        forge b = new_buffer();
-        sys.fill32(b, npix(), bg);
+        // O fundo opaco é sobrescrito por completo. O transparente pode
+        // continuar nas páginas zeradas do sistema até a primeira pincelada.
+        forge b=0;
+        if (bg==0) { b=new_buffer(); }
+        else { b=sys.alloc(bytes()); sys.fill32(b,npix(),bg); }
         push_layer("Background", b);
         push_layer("Layer 1", new_buffer());
         active = 1;
@@ -330,6 +361,10 @@ namespace doc {
             forge v_px: Array<stone> = [];
             forge v_op: Array<stone> = [];
             forge li = from;
+            if (out==comp && _underlay!=0 && from==0 && to==_base_count) {
+                ofs_array_push(v_px,_underlay); ofs_array_push(v_op,255);
+                li=to-1;
+            }
             while (li < to) {
                 if (L_vis[li] != 0) {
                     forge opi = sys.clampi(sys.roundi(L_op[li] * 255.0), 0, 255);
@@ -406,9 +441,30 @@ namespace doc {
                 }
                 return;
             }
+            // Em pilhas grandes o acesso por pixel a centenas de buffers
+            // expulsa a linha anterior do cache. Filtre linhas vazias uma
+            // vez por faixa, sem alterar a ordem ou o arredondamento.
+            forge rows: Array<stone> = [];
+            if (nv>=12) {
+                forge slot=0;
+                while (slot<nv) { ofs_array_push(rows,0); slot++; }
+            }
             forge y = y0;
             while (y < y1) {
                 forge row = y * w;
+                forge used=nv;
+                if (nv>=12) {
+                    used=0;
+                    forge slot=0;
+                    while (slot<nv) {
+                        forge src=v_px[slot]+(row+x0)*4;
+                        if (sys.rd32(src,0)!=0 || !sys.solid32(src,(x1-x0)*4)) {
+                            rows[used]=slot; used++;
+                        }
+                        slot++;
+                    }
+                }
+                if (used==0) { sys.zero(out+(row+x0)*4,(x1-x0)*4); y++; continue; }
                 fracture {
                     forge p_out: *u32 = out as *u32;
                     forge x = x0;
@@ -416,12 +472,14 @@ namespace doc {
                         forge i = row + x;
                         forge acc = 0;
                         forge l = 0;
-                        while (l < nv) {
-                            forge pb: *u32 = v_px[l] as *u32;
+                        while (l < used) {
+                            forge slot=l;
+                            if (nv>=12) { slot=rows[l]; }
+                            forge pb: *u32 = v_px[slot] as *u32;
                             forge s = (*fault_step(pb, i)) as stone;
                             forge sa = (s >> 24) & 255;
                             if (sa != 0) {
-                                forge opi = v_op[l];
+                                forge opi = v_op[slot];
                                 if (opi < 255) { sa = (sa * opi) / 255; }
                                 if (sa >= 255) {
                                     acc = s;
@@ -494,6 +552,7 @@ namespace doc {
     // compoe as camadas visiveis [from, to) no retangulo dado, em 'out'
     // usa composicao multithread (4 faixas via plume) em areas grandes no Desktop!
     vein compose_into(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone) -> void {
+        if (x0>=x1 || y0>=y1) { return; }
         forge simple = true;
         forge li = from;
         while (li < to) {
@@ -542,9 +601,27 @@ namespace doc {
         return color.argb(sys.roundi(a / total), sys.roundi(r / a), sys.roundi(g / a), sys.roundi(b / a));
     }
 
+    vein _prepare_underlay() -> void {
+        if (_underlay!=0 && (count()!=_base_count || active!=count()-1 || cur()!=_base_top)) { drop_underlay(); }
+        if (_underlay!=0 || count()<24 || active!=count()-1 || bytes()>base_limit) { return; }
+        forge visible=0; forge i=0;
+        while (i<count()) {
+            if (L_vis[i]!=0) {
+                if (L_blend[i]!=0) { return; }
+                if (sys.roundi(L_op[i]*255.0)>0) { visible++; }
+            }
+            i++;
+        }
+        if (visible<4) { return; }
+        forge base=sys.alloc(bytes());
+        compose_into(base,0,active,0,0,width,height);
+        _underlay=base; _base_top=cur(); _base_count=count();
+    }
+
     // atualiza o cache e devolve o endereco da imagem composta
     vein render() -> stone {
         if (dirty) {
+            _prepare_underlay();
             compose_into(comp, 0, count(), dx0, dy0, dx1, dy1);
             dirty = false;
         }

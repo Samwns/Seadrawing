@@ -1,0 +1,103 @@
+// No traço comum o OAL conserva o quadro anterior. Copiar do cache do papel
+// apenas os pixels alterados e apagar o cursor anterior. Se houver sobreposição,
+// deixar o caminho normal redesenhar os controles e o conteúdo completo.
+namespace sd {
+    forge _ink_dst: *stone=null;
+    forge _ink_rx=0; forge _ink_ry=0; forge _ink_stride=0;
+    forge _ink_x=0; forge _ink_y=0; forge _ink_r=0;
+    forge _ink_thumb_x=0; forge _ink_thumb_y=0; forge _ink_thumb_sz=0;
+    // O backend X11 pode enviar à janela o mesmo recorte já atualizado.
+    forge _ink_update=false;
+    forge _ink_l=0; forge _ink_t=0; forge _ink_right=0; forge _ink_bottom=0;
+    forge _ink_layer=0; forge _ink_size=0.0; forge _ink_color=0;
+    forge _ink_refresh=0; forge _ink_focus=false;
+    vein _ink_plain() -> bool {
+        if (!stroke_active || (tool!=T_BRUSH && tool!=T_ERASER) || tool!=stroke_tool || doc.pixel_art) { return false; }
+        if (!hud_visible || map_open || tut_studio_on || replay_active || doc.sel!=0 || doc.text_count()>0 || ref_buf!=0 || tile_preview) { return false; }
+        if (ui_drag!=0 || lp_active || pinch_on || hold_z || hold_space || _tf_on || _td_open || _fonts_open || pc_menu_open>=0 || pc_fx_open || pop!=0 || bal_vis!=0 || blend_open || blend_progress>0.0) { return false; }
+        if (oal._tr_on || oal._tip_on || sys.len(oal._toast_text)>0) { return false; }
+        if (focus_mode) { return oal.mobile_ui && focus_owner<0 && focus_drag==0; }
+        if (is_pc_studio()) {
+            if (!cur_hover_on || pc_p_vis[0]!=0) { return false; }
+            forge i=1;
+            while (i<4) { if (pc_p_vis[i]!=0 && pc_p_flt[i]!=0) { return false; } i++; }
+            return true;
+        }
+        return oal.mobile_ui && sliders_dir==0 && tip_t<=0.02;
+    }
+    vein _ink_clear(x0: stone,y0: stone,x1: stone,y1: stone) -> bool {
+        if (x0>=x1 || y0>=y1) { return true; }
+        forge gap=oal.dp(4);
+        if (x0<_map_tab_x()+_map_tab_w()+gap && x1>_map_tab_x()-gap && y1>_map_tab_y()-gap && y0<_map_tab_y()+oal.dp(42)+gap) { return false; }
+        if (focus_mode) {
+            if (y0<_tabs_y()+_tabs_h()+gap) { return false; }
+            if (focus_auto) { return true; }
+            forge r=_ball_r()+gap;
+            return x1<=_ball_x()-r || x0>=_ball_x()+r || y1<=_ball_y()-r || y0>=_ball_y()+r;
+        }
+        if (is_desktop_ui()) {
+            return x0>=_desk_left_w()+gap && x1<=vp_w-_desk_right_w()-gap && y0>=_desk_top_h()+gap && y1<=vp_h-_desk_bot_h()-gap;
+        }
+        forge top=_top_y()+_top_sz()+gap;
+        if (guide_open) { top=top+oal.dp(34); }
+        if (y0<top || (sliders_t>0.02 && y1>_qsl_y()-gap)) { return false; }
+        if (!_is_side_dock()) { return y1<=_dock_y()-oal.dp(12); }
+        return x1<=_rail_x()-gap || x0>=_rail_x()+_rail_w()+gap || y1<=_rail_y()-gap || y0>=_rail_y()+_rail_h()+gap;
+    }
+    vein _ink_cursor_r() -> stone {
+        if (oal.mobile_ui) { return 0; }
+        return sys.ceili(sys.clampf(brush.size*zoom/2.0,3.0,260.0))+oal.dp(10)+5;
+    }
+    vein _ink_keep(cv: Canvas,rx: stone,ry: stone) -> void {
+        _ink_dst=null;
+        if (!_ink_plain() || !_vp_valid || rx<0 || ry<0 || rx+vp_w>cv.width || ry+vp_h>cv.height) { return; }
+        _ink_r=_ink_cursor_r(); _ink_x=cur_mx-rx; _ink_y=cur_my-ry;
+        if (!_ink_clear(_ink_x-_ink_r,_ink_y-_ink_r,_ink_x+_ink_r,_ink_y+_ink_r)) { return; }
+        _ink_dst=cv.buffer; _ink_rx=rx; _ink_ry=ry; _ink_stride=cv.width;
+        _ink_size=brush.size; _ink_layer=doc.active; _ink_color=fg;
+        _ink_focus=focus_mode;
+        _ink_refresh=sys.now_ms()+120;
+        // No celular sem cursor nem miniatura ao vivo, basta atualizar o
+        // restante da interface ao soltar ou ao cruzar algum controle.
+        if (oal.mobile_ui && !is_desktop_ui()) { _ink_refresh=sys.now_ms()+500; }
+    }
+    vein _ink_copy(cv: Canvas,x0: stone,y0: stone,x1: stone,y1: stone) -> void {
+        if (x0>=x1 || y0>=y1) { return; }
+        forge y=y0;
+        while (y<y1) {
+            fracture {
+                forge dst=(canvas.px_ptr(cv.buffer,(y+vp_y)*cv.width+x0+vp_x)) as *stone;
+                forge src=(canvas.px_ptr(_vp_buf,y*vp_w+x0)) as *stone;
+                memcpy(dst,src,(x1-x0)*4);
+            }
+            y++;
+        }
+    }
+    vein _ink_present(cv: Canvas,x0: stone,y0: stone,x1: stone,y1: stone) -> bool {
+        if (_ink_dst==null || _ink_dst!=cv.buffer || _ink_stride!=cv.width || _ink_rx!=vp_x || _ink_ry!=vp_y) { return false; }
+        if (sys.now_ms()>=_ink_refresh || _ink_focus!=focus_mode || doc.active!=_ink_layer || brush.size!=_ink_size || fg!=_ink_color || !_ink_plain()) { return false; }
+        if (!_ink_clear(x0,y0,x1,y1)) { return false; }
+        forge x=cur_mx-vp_x; forge y=cur_my-vp_y; forge r=_ink_cursor_r();
+        if (r!=_ink_r || !_ink_clear(x-r,y-r,x+r,y+r)) { return false; }
+        if (r>0) { _ink_copy(cv,_ink_x-r,_ink_y-r,_ink_x+r,_ink_y+r); }
+        _ink_copy(cv,x0,y0,x1,y1);
+        if (_ink_thumb_sz>0) {
+            canvas.push_clip(cv,_ink_thumb_x,_ink_thumb_y,_ink_thumb_sz,_ink_thumb_sz);
+            _paint_layer_thumb(cv,doc.active,_ink_thumb_x,_ink_thumb_y,_ink_thumb_sz,_ink_thumb_sz);
+            canvas.pop_clip(cv);
+        }
+        if (r>0) {
+            _ink_l=sys.mini(x,_ink_x)-r; _ink_t=sys.mini(y,_ink_y)-r;
+            _ink_right=sys.maxi(x,_ink_x)+r; _ink_bottom=sys.maxi(y,_ink_y)+r;
+            if (x0<x1 && y0<y1) {
+                _ink_l=sys.mini(_ink_l,x0); _ink_t=sys.mini(_ink_t,y0);
+                _ink_right=sys.maxi(_ink_right,x1); _ink_bottom=sys.maxi(_ink_bottom,y1);
+            }
+            _ink_update=true;
+            _ink_x=x; _ink_y=y;
+            _pc_position(cv,vp_x,vp_y+vp_h-_desk_bot_h(),x,y);
+            _paint_pc_cursor(cv,vp_x,vp_y);
+        }
+        return true;
+    }
+}

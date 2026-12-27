@@ -4,6 +4,7 @@ monolith ProjectTab {
     draft_dir: obsidian
     draft_current: bool
     swap_dir: obsidian
+    swap_spans: Array<stone>
     doc_L_name: Array<obsidian>
     doc_L_px: Array<stone>
     doc_L_vis: Array<stone>
@@ -117,10 +118,14 @@ namespace sd {
         forge p: ProjectTab;
         p.swap_dir=_session_suspend(); p.draft_dir=_draft;
         p.draft_current=_draft_done && _draft_version==doc.version;
+        if (p.draft_current) { p.swap_spans=_draft_spans; }
         if (sys.len(p.swap_dir)>0) {
             forge li=0;
-            while (li<doc.count()) { sys.free(doc.L_px[li]); doc.L_px[li]=0; li++; }
+            while (li<doc.count()) {
+                sys.free(doc.L_px[li]); doc.L_px[li]=0; li++;
+            }
         }
+        _draft_spans=[];
         _draft=""; _draft_next=""; _draft_due=-1;
         p.doc_L_name = doc.L_name;
         p.doc_L_px = doc.L_px;
@@ -208,7 +213,7 @@ namespace sd {
         p.brush_saved_size = brush_saved_size;
         p._art_size = _art_size;
         p._art_opacity = _art_opacity;
-        p.fitted = fitted;
+        p.fitted = fitted && !_at_mobile_fit();
         p._size_is_eraser = _size_is_eraser;
         p._pixel_active = _pixel_active;
         p.tile_preview = tile_preview;
@@ -237,7 +242,7 @@ namespace sd {
         R_lines = [];
         doc._clear_texts();
         doc.sel=0; doc.sel_kind=0; ref_buf=0; ref_w=0; ref_h=0;
-        sys.free(doc.comp); doc.comp=0;
+        doc.drop_underlay(); sys.free(doc.comp); doc.comp=0;
         doc.width=0; doc.height=0; doc_open=false;
         _tl_clear();
         PX=[]; PY=[]; LAS_X=[]; LAS_Y=[];
@@ -249,7 +254,7 @@ namespace sd {
     vein _project_dispose() -> void {
         history.clear(); timeline.clear();
         doc._clear_layers(); doc._clear_texts(); doc.clear_selection();
-        sys.free(doc.comp); doc.comp=0; doc.width=0; doc.height=0;
+        doc.drop_underlay(); sys.free(doc.comp); doc.comp=0; doc.width=0; doc.height=0;
         sys.free(ref_buf); ref_buf=0; ref_w=0; ref_h=0;
         _tl_clear(); R_lines=[]; doc_open=false; cur_id=""; cur_path="";
     }
@@ -260,9 +265,14 @@ namespace sd {
         if (sys.len(p.swap_dir)>0) {
             forge li=0; forge bytes=p.doc_width*p.doc_height*4;
             while (li<ofs_array_len(p.doc_L_px)) {
-                forge ptr=sys.read_limited(p.swap_dir+"/"+sys.itos(li)+".rgba",bytes);
-                if (ptr==0 || sys.last_len!=bytes) {
-                    sys.free(ptr);
+                forge file=p.swap_dir+"/"+sys.itos(li)+".rgba";
+                forge begin=0; forge end=bytes;
+                if (ofs_array_len(p.swap_spans)==2*ofs_array_len(p.doc_L_px)) {
+                    begin=p.swap_spans[li*2]; end=p.swap_spans[li*2+1];
+                    if (end==0) { begin=0; }
+                }
+                forge ptr=io.read_draft(file,bytes,begin,end);
+                if (ptr==0) {
                     while (li>0) { li--; sys.free(p.doc_L_px[li]); p.doc_L_px[li]=0; }
                     oal.toast("Não foi possível restaurar a aba. O rascunho foi mantido.");
                     if (project_idx>=0 && idx!=project_idx) { _project_restore(project_idx); }
@@ -271,6 +281,7 @@ namespace sd {
                 p.doc_L_px[li]=ptr; li++;
             }
         }
+        _draft_spans=p.swap_spans;
         _draft=p.draft_dir; _draft_next=""; _draft_due=-1;
         project_idx=idx;
         doc.L_name = p.doc_L_name;
@@ -360,6 +371,7 @@ namespace sd {
         _art_size = p._art_size;
         _art_opacity = p._art_opacity;
         fitted = p.fitted;
+        _fit_zoom=0.0;
         _size_is_eraser = p._size_is_eraser;
         _pixel_active = p._pixel_active;
         tile_preview = p.tile_preview;

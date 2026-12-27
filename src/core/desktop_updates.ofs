@@ -3,5 +3,8 @@ namespace desktop_updates {
     forge windows=false;
     vein start(cmd: obsidian,path: obsidian) -> bool { return false; }
     vein result(expired: bool) -> stone { return -1; }
-    vein notify(title: obsidian,body: obsidian) -> bool { return false; }
+    vein suffix() -> obsidian { return ""; }
+    vein clicked() -> bool { return false; }
+    vein install(file: obsidian,digest: obsidian,marker: obsidian) -> stone { return 0; }
+    vein notify(title: obsidian,body: obsidian,marker: obsidian) -> bool { return false; }
 }

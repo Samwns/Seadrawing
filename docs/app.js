@@ -1,8 +1,68 @@
 const FALLBACK_CHANGELOGS = [
   {
+    "version": "v0.4.3.9",
+    "date": "2026-12-27",
+    "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "title": {
+      "pt": "Pincel, memória e atualizações",
+      "en": "Brush, memory and updates",
+      "es": "Pincel, memoria y actualizaciones"
+    },
+    "items": [
+      {
+        "kind": "improved",
+        "pt": "O pincel redesenha a região do traço quando possível. O histórico compacta os pixels alterados sem perda.",
+        "en": "The brush redraws the stroke area when possible. Undo data uses lossless compression.",
+        "es": "El pincel redibuja la zona del trazo cuando es posible. El historial usa compresión sin pérdida."
+      },
+      {
+        "kind": "new",
+        "pt": "No Windows e no Linux, abra a notificação para baixar e verificar a atualização. Salve e feche os projetos para instalar e reiniciar.",
+        "en": "On Windows and Linux, open the notification to download and verify the update. Save and close projects to install and restart.",
+        "es": "En Windows y Linux, abre la notificación para descargar y verificar la actualización. Guarda y cierra los proyectos para instalar y reiniciar."
+      },
+      {
+        "kind": "improved",
+        "pt": "Em desenhos com muitas camadas, o pincel pode reutilizar a composição abaixo da camada superior. Adicionar camadas vazias usa menos memória.",
+        "en": "On large layer stacks, the brush can reuse the composite below the top layer. Adding blank layers uses less memory.",
+        "es": "En dibujos con muchas capas, el pincel puede reutilizar la composición bajo la capa superior. Añadir capas vacías consume menos memoria."
+      },
+      {
+        "kind": "fix",
+        "pt": "No Android, salve PNG, JPEG e WebP na galeria e abra ou compartilhe a imagem exportada.",
+        "en": "On Android, save PNG, JPEG and WebP to the gallery, then open or share the image.",
+        "es": "En Android, guarda PNG, JPEG y WebP en la galería y abre o comparte la imagen."
+      },
+      {
+        "kind": "improved",
+        "pt": "No celular e no tablet, a folha fica centralizada. Toque no zoom para centralizá-la de novo.",
+        "en": "On phones and tablets, the canvas starts centered. Tap zoom to center it again.",
+        "es": "En teléfonos y tabletas, el lienzo se abre centrado. Toca el zoom para volver a centrarlo."
+      },
+      {
+        "kind": "improved",
+        "pt": "Aparelhos com pouca RAM começam em Economia e respeitam o perfil escolhido. O app pode guardar abas inativas em disco.",
+        "en": "Low-memory Android devices default to Economy and keep your chosen profile. Inactive tabs can use disk storage.",
+        "es": "Los dispositivos Android con poca RAM empiezan en Ahorro y conservan tu elección. Las pestañas inactivas pueden guardarse en disco."
+      },
+      {
+        "kind": "fix",
+        "pt": "O limite de teste de 300 FPS volta para Automático. Os demais limites continuam disponíveis.",
+        "en": "The experimental 300 FPS setting resets to Auto. Other limits remain available.",
+        "es": "El ajuste experimental de 300 FPS vuelve a Automático. Los demás límites siguen disponibles."
+      }
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9"
+  },
+  {
     "version": "v0.4.3.8",
     "date": "2026-12-26",
-    "latest": true,
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -653,7 +713,7 @@ const I18N = {
     compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.8 · Animação 2D para Ilustração e Pixel Art prevista para a v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9 · Animação 2D prevista para a v0.5.",
     road_alt: "Roadmap do Seadrawing",
     road_done: "Concluído",
     road_now: "Atual",
@@ -672,6 +732,8 @@ const I18N = {
     road_d4: "Gire a roda do mouse sobre o botão flutuante para escolher um atalho. No restante da tela, a roda controla o zoom.",
     road_t5: "Pixel Art, abas e camadas",
     road_d5: "A série 0.4.3 trouxe Pixel Art, projetos em abas e texto editável. No Android, toque em + para importar uma imagem como camada. Use as setas para reordenar camadas, arraste o botão do modo foco e feche abas sem bloquear o desenho na galeria.",
+    road_t539: "Pincel, memória e atualizações",
+    road_d539: "O pincel reaproveita as camadas sob o traço. Exporte para a galeria no Android e instale atualizações pelo aplicativo no PC.",
     road_t6: "Animação 2D",
     road_d6: "Ilustração e Pixel Art vão compartilhar a linha do tempo, a prévia dos quadros vizinhos e a exportação de animações em GIF e MP4.",
     road_t7: "Vetores e extensões",
@@ -727,7 +789,7 @@ const I18N = {
     compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.8 · 2D animation for Illustration and Pixel Art is planned for v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9 · 2D animation is planned for v0.5.",
     road_alt: "Seadrawing roadmap",
     road_done: "Completed",
     road_now: "Current",
@@ -746,6 +808,8 @@ const I18N = {
     road_d4: "Scroll over the floating button to choose a shortcut. Scroll over the canvas to zoom.",
     road_t5: "Pixel Art, tabs and layers",
     road_d5: "The 0.4.3 releases added Pixel Art, project tabs and editable text. On Android, tap + to import an image as a layer. Use matching arrows to reorder layers, drag the focus button and close tabs without locking drawings in the gallery.",
+    road_t539: "Brush, memory and updates",
+    road_d539: "The brush reuses layers beneath the stroke. Export to the Android gallery and install desktop updates from the app.",
     road_t6: "2D animation",
     road_d6: "Illustration and Pixel Art will share a timeline, onion skinning and GIF and MP4 animation export.",
     road_t7: "Vectors and extensions",
@@ -801,7 +865,7 @@ const I18N = {
     compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.8 · Animación 2D para Ilustración y Pixel Art prevista para la v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9 · Animación 2D prevista para la v0.5.",
     road_alt: "Hoja de ruta de Seadrawing",
     road_done: "Completado",
     road_now: "Actual",
@@ -820,6 +884,8 @@ const I18N = {
     road_d4: "Gira la rueda del ratón sobre el botón flotante para elegir un atajo. Sobre el lienzo, la rueda controla el zoom.",
     road_t5: "Pixel Art, pestañas y capas",
     road_d5: "La serie 0.4.3 incorporó Pixel Art, proyectos en pestañas y texto editable. En Android, pulsa + para importar una imagen como capa. Usa las flechas para reordenar las capas, arrastra el botón de enfoque y cierra pestañas sin bloquear los dibujos en la galería.",
+    road_t539: "Pincel, memoria y actualizaciones",
+    road_d539: "El pincel reutiliza las capas bajo el trazo. Exporta a la galería de Android e instala actualizaciones desde la aplicación de escritorio.",
     road_t6: "Animación 2D",
     road_d6: "Ilustración y Pixel Art compartirán la línea de tiempo, la vista de fotogramas adyacentes y la exportación de animaciones en GIF y MP4.",
     road_t7: "Vectores y extensiones",
@@ -969,7 +1035,7 @@ function renderChangelogs() {
           </div>
           <div class="cl-plats">
             ${rel.platforms.map((p) => `<span class="plat-chip">${p}</span>`).join("")}
-            <a class="btn btn-sm" href="${rel.releaseUrl}" target="_blank" rel="noopener">${t("view_release")}</a>
+            ${rel.releaseUrl ? `<a class="btn btn-sm" href="${rel.releaseUrl}" target="_blank" rel="noopener">${t("view_release")}</a>` : ""}
           </div>
         </div>
         <h3 class="cl-title">${rel.title[state.lang] || rel.title.pt}</h3>
