@@ -256,13 +256,6 @@ img { max-width: 100%; display: block; }
   font-weight: 700;
   margin-bottom: 16px;
 }
-.pill-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--emerald);
-  box-shadow: 0 0 10px var(--emerald);
-}
 .hero h1 {
   margin: 0 0 14px;
   font-size: clamp(2.05rem, 4.4vw, 3.4rem);

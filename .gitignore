@@ -11,3 +11,6 @@ FALTA.md
 *.p12
 *.pass
 *.idsig
+
+# Materiais locais de divulgação e pacotes de teste
+/utilitarios/

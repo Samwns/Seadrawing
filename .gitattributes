@@ -1,1 +1,6 @@
 *.sh linguist-vendored
+
+# O site do GitHub Pages é mantido aqui, em docs/.
+docs/*.html -linguist-documentation
+docs/styles.css -linguist-documentation
+docs/app.js -linguist-documentation
