@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seadrawing Web</title>
+<link rel="icon" href="icon_crop.png">
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;background:#0b0d13;color:#f6f3ff;font:14px system-ui;display:flex;flex-direction:column;overflow:hidden;color-scheme:dark}
+header,button,a,label{display:flex;align-items:center;gap:8px}
+header{background:#161927;padding:5px 8px;border-bottom:1px solid #38374b;overflow-x:auto;flex:none;white-space:nowrap;scrollbar-width:none}
+strong{margin:0 auto 0 4px}span{color:#b898ff}
+button,a{border:none;border-radius:8px;padding:8px 12px;background:#282c40;font:600 13px system-ui;color:inherit;text-decoration:none;cursor:pointer;justify-content:center}
+button:hover,a:hover{background:#433866}button:disabled{opacity:.45;cursor:default}
+.primary{background:#a482ff;color:#141024}.primary:hover{background:#bfacff}
+canvas{width:100%;min-height:0;flex:1;touch-action:none;outline:none}
+dialog{width:min(410px,93vw);background:#191c2c;border:1px solid #47415c;border-radius:20px;color:inherit;padding:25px;box-shadow:0 25px 80px #0008}
+dialog::backdrop{background:#060711aa}dialog img{border-radius:15px;float:left;margin-right:14px}
+h2{margin:9px 0 24px;font-size:21px}p{line-height:1.6;color:#d1cee0;clear:both}dialog a,dialog button{width:100%;margin-top:9px;padding:12px}
+label{font-size:13px;margin:18px 0;accent-color:#ac86ff}
+output{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#27233e;pointer-events:none;max-width:95vw}output:empty{display:none}
+#kbd{position:fixed;left:-10px;top:0;width:1px;height:1px;opacity:0}
+@media(max-width:760px){strong{display:none}header{gap:4px}header>*{flex:1}header button,header a{padding:10px 7px;font-size:12px}}
+</style>
+<header>
+<strong>Seadrawing <span>Web</span></strong>
+<button id="open" disabled>Open</button>
+<button id="layer" disabled>+ Image</button>
+<button id="save" class="primary" disabled>Save .sdraw</button>
+<button id="png" disabled>PNG</button>
+<a id="download" target="_blank" rel="noopener" href="https://samwns.github.io/Seadrawing/#downloads">Download ↗</a>
+</header>
+<canvas tabindex="0" aria-label="Seadrawing"></canvas>
+<input id="file" type="file" hidden>
+<input id="kbd" autocomplete="off" autocapitalize="off" aria-label="Text">
+<output role="status">Loading Seadrawing…</output>
+<dialog>
+<img src="icon_crop.png" width="46" height="46" alt="">
+<h2>Seadrawing <span>Web</span></h2>
+<p>Draw right here in your browser. For the full experience with large projects and offline work, download the app for Windows, Linux or Android.</p>
+<p>Save a .sdraw file to keep an editable copy. Browser storage can be cleared.</p>
+<label><input type="checkbox" id="hide">Don't show again</label>
+<button class="primary" id="continue">Continue in browser</button>
+<a target="_blank" rel="noopener" href="https://samwns.github.io/Seadrawing/#downloads">Download for free ↗</a>
+</dialog>
+<script src="host.js"></script><script src="studio.js"></script>
+</html>

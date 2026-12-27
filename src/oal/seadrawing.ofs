@@ -81,6 +81,7 @@ namespace sd {
         "Zoom (Segurar Z)", "Referência", "Laço Livre"
     ];
 
+    forge web_host = false;
     forge APP_VERSION: obsidian = "0.4.3.8";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
@@ -2714,7 +2715,7 @@ namespace sd {
         splash_done = true;
         splash_freeze = false;
         if (is_desktop()) {
-            oal.win_frameless = true;
+            oal.win_frameless = !web_host;
             oal.window_transparent(false);
             stylus_hw.set_window_box(oal.dp(1200), oal.dp(800));
         }
@@ -4743,7 +4744,7 @@ namespace sd {
             oal.screen_modal(S_BUG, 660, "Reportar Bug · GitHub");
             oal.screen_modal_height(S_BUG, 520);
         }
-        if (!oal.mobile_ui) {
+        if (!oal.mobile_ui && !web_host) {
             automatic_updates=!sys.eq(sys.trim(sys.read_text(prefs_dir+"/update-enabled.txt")),"0");
             if (automatic_updates) { _begin_check(false); }
         }
@@ -4997,7 +4998,7 @@ namespace sd {
         forge wbw = oal.dp(34);
         forge wbh = oal.dp(28);
         forge wy0 = ry + (rh - wbh) / 2;
-        forge wx_x = rx + rw - oal.dp(10) - wbw;
+        forge wx_x = _window_close_x(rx + rw, wbw);
         forge wx_m = wx_x - wbw - oal.dp(4);
         forge wx_n = wx_m - wbw - oal.dp(4);
         forge wx_thm = wx_n - wbw - oal.dp(10);
@@ -5028,7 +5029,7 @@ namespace sd {
     vein touch_desk_subbar(kind: stone, finger: stone, tx: stone, ty: stone) -> void {
         forge rw = _sub_w;
         forge wbw = oal.dp(34);
-        forge wx_x = rw - oal.dp(10) - wbw;
+        forge wx_x = _window_close_x(rw, wbw);
         forge wx_m = wx_x - wbw - oal.dp(4);
         forge wx_n = wx_m - wbw - oal.dp(4);
         forge wx_thm = wx_n - wbw - oal.dp(10);
@@ -5147,7 +5148,13 @@ namespace sd {
     vein _home_img_width(w: stone) -> stone {
         return sys.maxi(oal.dp(80),sys.mini(w-oal.dp(382),sys.mini(w/3+oal.dp(30),oal.dp(300))));
     }
+    // The browser owns the window. Keep the same positions for painting and hit tests.
+    vein _window_close_x(right: stone, button: stone) -> stone {
+        if (web_host) { return right + 2 * (button + oal.dp(4)); }
+        return right - oal.dp(10) - button;
+    }
     vein _home_menu_end(w: stone) -> stone {
+        if (web_host) { return w-oal.dp(10)-2*oal.dp(34)-oal.dp(4); }
         return w-oal.dp(10)-5*oal.dp(34)-4*oal.dp(4)-oal.dp(10);
     }
     vein _support_top(y: stone) -> stone { return y+oal.dp(52)+oal.dp(224)+oal.dp(18); }
@@ -5228,7 +5235,7 @@ namespace sd {
         forge wbw = oal.dp(34);
         forge wbh = oal.dp(28);
         forge wy0 = ry + (tbh - wbh) / 2;
-        forge wx_x = rx + rw - oal.dp(10) - wbw;
+        forge wx_x = _window_close_x(rx + rw, wbw);
         forge wx_m = wx_x - wbw - oal.dp(4);
         forge wx_n = wx_m - wbw - oal.dp(4);
         forge wx_cfg = wx_n - wbw - oal.dp(10);
@@ -5705,7 +5712,7 @@ namespace sd {
         // 1. Barra superior frameless
         if (ty < tbh) {
             forge wbw = oal.dp(34);
-            forge wx_x = rw - oal.dp(10) - wbw;
+            forge wx_x = _window_close_x(rw, wbw);
             forge wx_m = wx_x - wbw - oal.dp(4);
             forge wx_n = wx_m - wbw - oal.dp(4);
             forge wx_cfg = wx_n - wbw - oal.dp(10);
