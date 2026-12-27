@@ -4,6 +4,23 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.7] — 2026-12-26 · Traços e camadas
+
+- Use **+** ou **Abrir** para trabalhar em várias abas. Cada projeto mantém sua seleção, visualização e histórico. **Ctrl+Tab** alterna os desenhos e **Ctrl+W** abre as opções de fechamento.
+- Na seleção, **Shift** soma, **Alt** subtrai e **Shift+Alt** cria uma interseção. No celular, alterne o modo no menu de seleção.
+- **Ctrl+T** transforma a seleção, as camadas marcadas ou o texto ativo. Os cantos mantêm a proporção e o canto oposto fica fixo. Use **Alt** para ampliar pelo centro. **Enter** aplica e **Esc** cancela. No celular, comece o gesto dentro da caixa e use dois dedos para mover, girar e ampliar.
+- Com **T**, clique para editar, arraste sobre o texto em edição para selecionar e use **Ctrl+Enter** para concluir. No celular, toque no texto para editar ou arraste para mover.
+- No celular e no tablet, arraste o interior da moldura para mover, os quadrados para redimensionar e o círculo para girar. A gaveta de **Transformar** permite fixar o centro, manter a proporção e girar em passos de 15°. O texto continua editável até você escolher **Rasterizar**.
+- No PC, os comandos de seleção e texto ficam na barra superior. Clique na camada **T** para voltar a digitar, mesmo depois de reabrir o `.sdraw`. **Rasterizar** converte só o texto escolhido em uma camada de pixels própria.
+- O título da janela acompanha o nome da aba ativa. O arquivo `.sdraw` guarda o nome escolhido em **Nova Tela**.
+- Com **T** no PC, abra a lista de fontes e digite para pesquisar. A lista mostra os nomes visíveis na própria fonte. Se faltarem caracteres, usa a fonte da interface. Use **+ Fonte** ou arraste um arquivo TTF, OTF ou TTC (primeira face) para o aplicativo. A fonte fica na biblioteca local. Para editar o projeto em outro computador, instale ou importe a mesma fonte.
+- No PC, a tela inicial mostra as novidades. Marque **Não mostrar mais** e clique em **OK** para ocultar o aviso nesta versão.
+- O menu lateral da tela inicial do PC destaca a seção ativa pela cor. Para exibir também o traço vertical, abra **Configurações → Aparência → Acabamento da Interface PC**.
+- O pincel suaviza as curvas e guarda apenas os blocos tocados por cada traço no histórico.
+- No PC, use **Shift + clique** para selecionar camadas. Ajuste opacidade, visibilidade e mesclagem em conjunto. Clique sem Shift para voltar a uma camada.
+- Na barra da seleção, **Contorno** arrasta só a máscara. **Mover** leva também os pixels. Use Esc para cancelar o arraste.
+- As oito amostras sob o anel de cores no PC guardam as cores anteriores. O texto mantém sua cor ao ser reeditado.
+
 ## [v0.4.3.6] — 2026-12-25 · Gaveta de mesclagem
 
 - A gaveta sobe a partir do botão **Mesclagem** e acompanha a largura dele no PC e no Android.

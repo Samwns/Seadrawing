@@ -11,9 +11,9 @@ attach {F:../../lib/image.ofs}
 namespace asset_io {
     vein bars(top: bool,bottom: bool) -> void { mobile_ui.bars(top,bottom); }
     vein palette(dark: bool,base: Array<stone>) -> Array<stone> { return mobile_ui.palette(dark,base); }
-    vein place_field(x: stone,y: stone,w: stone,h: stone,v: obsidian,ink: stone,bg: stone,num: bool) -> bool {
+    vein place_field(x: stone,y: stone,w: stone,h: stone,v: obsidian,ink: stone,bg: stone,num: bool,multi: bool=false) -> bool {
         forge scale=android.win_w; forge width=oal.width;
-        return mobile_ui.place(x*scale/width,y*scale/width,w*scale/width,h*scale/width,v,ink,bg,num);
+        return mobile_ui.place(x*scale/width,y*scale/width,w*scale/width,h*scale/width,v,ink,bg,num,multi);
     }
     vein cancel_field() -> bool { return mobile_ui.cancel_pending; }
     vein finish_field(v: obsidian,accept: bool) -> obsidian { return mobile_ui.finish(v,accept); }

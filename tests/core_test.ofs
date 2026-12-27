@@ -14,6 +14,30 @@ vein check(nome: obsidian, ok: bool) -> void {
 vein px_at(x: stone, y: stone) -> stone { return sys.rd32(doc.cur(), y * doc.width + x); }
 
 core main() {
+    forge effects_buf = sys.zalloc(7*7*4);
+    forge effects_mask = sys.zalloc(49);
+    forge neutral = color.argb(140,64,128,192);
+    sys.wr32(effects_buf,24,neutral);
+    sys.wr32(effects_buf,23,neutral);
+    sys.wr8(effects_mask,24,1);
+    filters.tone_buf(effects_buf,49,8,64,192,128,0);
+    check("curvas padrão preservam tons e alfa",sys.rd32(effects_buf,24)==neutral);
+    filters.tone_buf(effects_buf,49,7,64,192,128,effects_mask);
+    check("níveis respeitam seleção e alfa",sys.rd32(effects_buf,24)==color.argb(140,0,127,255) && sys.rd32(effects_buf,23)==neutral);
+    sys.zero(effects_buf,49*4);
+    sys.wr32(effects_buf,24,4294967295);
+    filters.layer_effect_buf(effects_buf,7,7,9,1,0,0,16711680,100,0);
+    check("contorno preserva o centro e expande um pixel",sys.rd32(effects_buf,24)==4294967295 && sys.rd32(effects_buf,25)==4294901760 && sys.rd32(effects_buf,26)==0);
+    sys.zero(effects_buf,49*4);
+    sys.wr32(effects_buf,24,4294967295);
+    filters.layer_effect_buf(effects_buf,7,7,10,0,2,1,0,100,0);
+    check("sombra acompanha o deslocamento",sys.rd32(effects_buf,24)==4294967295 && sys.rd32(effects_buf,33)==4278190080 && sys.rd32(effects_buf,25)==0);
+    sys.zero(effects_buf,49*4);
+    sys.wr32(effects_buf,24,4294967295);
+    filters.layer_effect_buf(effects_buf,7,7,11,1,0,0,16776960,100,0);
+    check("brilho externo é suave e preserva o centro",sys.rd32(effects_buf,24)==4294967295 && color.a(sys.rd32(effects_buf,25))==28 && color.rgb(sys.rd32(effects_buf,25))==16776960);
+    sys.free(effects_mask);
+    sys.free(effects_buf);
     check("revisão de quatro componentes",updates.newer("v0.4.2.1","0.4.2") && updates.newer("v0.4.3","0.4.2.1") && !updates.newer("v0.4.2","0.4.2.1") && !updates.newer("v0.4.2.1.1","0.4.2.1"));
     check("cores do KDE",system_palette.parse("255,0,128")==16711808 && system_palette.parse("#ff0080")==16711808 && system_palette.parse("255,256,0")==-1);
     check("cores do GNOME",system_palette.gnome("'teal'")==system_palette.parse("#2190a4") && system_palette.gnome("")==-1);
@@ -657,6 +681,211 @@ core main() {
         forge k_imp = presets.import_json("t_custom_v41.sbrush");
         check("Pincel personalizavel salva, exporta e importa (.sbrush)",
             exp_ok && k_imp >= 0 && sys.eq(presets.P_name[k_imp], "Pincel Custom Teste") && presets.P_size[k_imp] > 32.0 && presets.P_mix[k_imp] > 0.40);
+    }
+
+    // Persistencia de indicadores FX na camada (L_fx) em .sdraw e bounds inline do Laco
+    {
+        doc.create(64, 64, color.argb(255, 255, 255, 255));
+        doc.L_fx[1] = 5; // Contorno (1) + Brilho (4)
+        doc.duplicate_active();
+        forge fx_dup = doc.L_fx[doc.active];
+        forge sv_ok = io.save_project("t_fx_badge.sdraw");
+        doc.create(16, 16, 0);
+        forge ld_ok = io.load_project("t_fx_badge.sdraw");
+        check("Indicador FX da camada duplica e persiste no .sdraw",
+            fx_dup == 5 && sv_ok && ld_ok && doc.count() == 3 && doc.L_fx[1] == 5 && doc.L_fx[2] == 5);
+        forge pxs: Array<crystal> = [12.0, 50.0, 44.0, 18.0];
+        forge pys: Array<crystal> = [14.0, 16.0, 48.0, 46.0];
+        doc.select_lasso(pxs, pys);
+        check("Laço rápido calcula bounds exatos da seleção inline",
+            doc.sel != 0 && doc.sel_x0 >= 12 && doc.sel_x1 <= 51 && doc.sel_y0 >= 14 && doc.sel_y1 <= 49 && sys.rd8(doc.sel, 30 * 64 + 30) != 0);
+    }
+
+    // Contraste automatico de icones na mesma matiz do fundo (claro -> escuro da mesma cor | escuro -> claro da mesma cor)
+    {
+        forge light_pink = color.rgb(color.argb(255, 255, 224, 236));
+        forge ic_on_pink = studio_theme.derive_icon(light_pink, light_pink);
+        forge dark_navy = color.rgb(color.argb(255, 16, 34, 61));
+        forge ic_on_navy = studio_theme.derive_icon(dark_navy, dark_navy);
+        forge l_pink = studio_theme._luma(light_pink) + 0.05;
+        forge l_ic_pink = studio_theme._luma(ic_on_pink) + 0.05;
+        forge l_navy = studio_theme._luma(dark_navy) + 0.05;
+        forge l_ic_navy = studio_theme._luma(ic_on_navy) + 0.05;
+        check("Fundo claro gera icone escuro da mesma cor com contraste >= 4.5",
+            !studio_theme.is_light(ic_on_pink) && l_pink >= 4.5 * l_ic_pink && color.r(ic_on_pink) > color.g(ic_on_pink));
+        check("Fundo escuro gera icone claro da mesma cor com contraste >= 4.5",
+            studio_theme.is_light(ic_on_navy) && l_ic_navy >= 4.5 * l_navy && color.b(ic_on_navy) > color.r(ic_on_navy));
+        forge ic_on_white_blue = studio_theme.derive_icon(16777215, color.rgb(color.argb(255, 53, 132, 228)));
+        check("Fundo branco herda matiz escura do tema com alto contraste",
+            !studio_theme.is_light(ic_on_white_blue) && color.b(ic_on_white_blue) > color.r(ic_on_white_blue));
+    }
+
+    {
+        history.clear();
+        doc.create(130,129,0);
+        forge old_budget = history.budget;
+        history.budget = 256*1024;
+        presets.apply(0);
+        brush.col = 4294901760;
+        brush.size = 4.0;
+        brush.eraser = false;
+        forge n = 0;
+        while (n < 12) {
+            history.begin_stroke();
+            brush.stroke_begin(false,0);
+            brush.stroke_add(5.0+n*4,8.0);
+            brush.stroke_end();
+            history.finish_stroke();
+            n++;
+        }
+        check("12 traços com orçamento para apenas três camadas",history.undo_count()==12);
+        while (n>0 && history.undo()) { n--; }
+        check("desfazer 12 traços preserva a origem",n==0 && px_at(5,8)==0 && px_at(49,8)==0);
+        while (n<12 && history.redo()) { n++; }
+        check("refazer 12 traços recupera as pontas",n==12 && px_at(5,8)!=0 && px_at(49,8)!=0);
+        history.begin_stroke();
+        brush.stroke_begin(true,brush.SYM_H);
+        brush.stroke_add(64.0,64.0);
+        brush.stroke_add(129.0,128.0);
+        brush.stroke_end();
+        history.finish_stroke();
+        check("blocos parciais e simetria desfazem e refazem",px_at(129,128)!=0 && history.undo() && px_at(129,128)==0 && px_at(64,64)==0 && history.redo() && px_at(129,128)!=0);
+        history.clear();
+        history.budget = old_budget;
+
+        doc.create(16,12,0);
+        doc.add_layer("Meio");
+        doc.add_layer("Topo");
+        doc.select_layer(1,true);
+        check("Shift alterna camadas separadas",doc.selected_count()==2 && doc.layer_selected(1) && doc.layer_selected(3) && !doc.layer_selected(2));
+        doc.select_layer(1,true);
+        check("Shift retira a ativa",doc.selected_count()==1 && doc.active==3);
+        doc.select_layer(1,true);
+        sys.wr32(doc.L_px[1],34,4294901760);
+        sys.wr32(doc.L_px[2],34,4294967295);
+        sys.wr32(doc.L_px[3],35,4278190335);
+        doc.L_fx[1] = 2;
+        doc.move_begin(false);
+        doc.move_to(300,-120);
+        check("não recorta o grupo na borda",sys.rd32(doc.L_px[3],15)==4278190335);
+        doc.move_to(0,0);
+        check("voltar da borda preserva originais",px_at(2,2)==4294901760 && sys.rd32(doc.L_px[3],35)==4278190335);
+        doc.move_to(4,1);
+        history.commit_move();
+        check("arraste conjunto não altera camada intermediária",px_at(6,3)==4294901760 && sys.rd32(doc.L_px[3],55)==4278190335 && sys.rd32(doc.L_px[2],34)==4294967295);
+        check("desfazer grupo restaura FX e seleção",history.undo() && doc.L_fx[1]==2 && doc.selected_count()==2 && px_at(2,2)==4294901760);
+        doc.select_layer(1,false);
+        doc.select_rect(2,2,3,3);
+        doc.move_begin(true); doc.move_to(5,0); history.commit_move();
+        check("arrastar contorno sem tocar nos pixels",doc.selected(7,2) && !doc.selected(2,2) && px_at(2,2)==4294901760 && px_at(7,2)==0);
+        check("histórico restaura máscara",history.undo() && doc.selected(2,2) && !doc.selected(7,2));
+        doc.move_begin(false); doc.move_to(5,0); history.commit_move();
+        check("mover conteúdo e máscara juntos",doc.selected(7,2) && px_at(2,2)==0 && px_at(7,2)==4294901760 && history.undo() && px_at(2,2)==4294901760);
+        history.clear();
+    }
+
+    {
+        doc.create(32,32,0);
+        history.push_text();
+        forge tx = doc.add_text("Olá\nmundo",3.5,4.25,-1.0,-1.0);
+        doc.T_color[tx] = 4282956889;
+        doc.T_bold[tx] = 1;
+        check("desfazer e refazer texto editável",history.undo() && doc.text_count()==0 && history.redo() && doc.active_text==0 && sys.eq(doc.T_text[0],"Olá\nmundo") && doc.T_x[0]==3.5 && doc.T_color[0]==4282956889 && doc.T_bold[0]==1);
+        history.push();
+        doc.remove_text(0);
+        check("histórico completo mantém texto vetorial",history.undo() && doc.text_count()==1 && sys.eq(doc.T_text[0],"Olá\nmundo"));
+        history.clear();
+    }
+
+    {
+        history.clear();
+        doc.create(513,257,4294967295);
+        while (doc.count()<20) { doc.add_layer("vazia"); }
+        history.push();
+        check("20 camadas uniformes usam menos de 2 KiB no histórico",history._total()<2048);
+        sys.wr32(doc.cur(),132,4278255360);
+        sys.wr32(doc.cur(),doc.npix()-1,11259375);
+        doc.select_rect(21,7,129,43);
+        sys.wr8(doc.sel,doc.npix()-1,1);
+        history.push();
+        check("blocos uniformes dispensam cópias de tela",history._total()<45000);
+        doc.add_layer("ruído");
+        forge k=0;
+        while (k<doc.npix()) { sys.wr32(doc.cur(),k,(k*61357)&4294967295); k++; }
+        check("blocos mistos, último pixel e máscara",history.undo() && doc.count()==20 && sys.rd32(doc.cur(),132)==4278255360 && sys.rd32(doc.cur(),doc.npix()-1)==11259375 && doc.selected(55,33) && doc.selected(512,256));
+        check("histórico recupera camadas transparentes e opacas",history.undo() && doc.sel==0 && sys.rd32(doc.cur(),132)==0 && sys.rd32(doc.L_px[0],3)==4294967295);
+        forge exact=history.redo() && history.redo() && doc.count()==21;
+        k=0;
+        while (exact && k<doc.npix()) { exact=sys.rd32(doc.cur(),k)==((k*61357)&4294967295); k++; }
+        check("restauração exata de camada densa",exact);
+        history.clear();
+        doc.create(66,65,0);
+        history.begin_stroke();
+        history.before_stamp(29,32,33,64);
+        history.before_stamp(30,33,34,64);
+        sys.wr32(doc.cur(),64*66+33,4294901760);
+        check("quatro blocos parciais sem duplicar",history.pending_bytes==40+9*8+64*33*4 && history.finish_stroke());
+        check("um pixel ocupa um único segmento de 52 bytes",history._total()==52);
+        check("desfazer e refazer borda do bloco",history.undo() && sys.rd32(doc.cur(),64*66+33)==0 && history.redo() && sys.rd32(doc.cur(),64*66+33)==4294901760);
+        history.clear();
+        doc.create(128,128,0);
+        history.begin_stroke(); history.before_stamp(0,0,127,127);
+        sys.fill32(doc.cur(),doc.npix(),4278233600);
+        history.finish_stroke();
+        check("traço sólido tem segmentos reversíveis",history.undo() && px_at(127,127)==0 && history.redo() && px_at(127,127)==4278233600);
+        history.begin_stroke(); history.before_stamp(0,0,127,127);
+        check("traço sem alterações não custa histórico",!history.finish_stroke() && history.undo_count()==1);
+        history.clear();
+    }
+
+    {
+        history.clear();
+        doc.create(97,70,0);
+        history.begin_stroke(); history.before_stamp(0,0,96,69);
+        check("blocos vazios compartilham a mesma reserva",history._transparent_tile!=0 && sys.rd64(history.pending,5)==sys.rd64(history.pending,16));
+        sys.fill32(doc.cur(),32,2147548928);
+        sys.wr32(doc.cur(),doc.npix()-1,1);
+        check("faixa sólida e ponto de borda em 64 bytes",history.finish_stroke() && history._total()==64);
+        history.begin_stroke(); history.before_stamp(0,0,96,69);
+        sys.fill32(doc.cur(),32,4278190335);
+        sys.wr32(doc.cur(),98,33554431); sys.wr32(doc.cur(),99,299985);
+        history.finish_stroke();
+        check("sobreposição de faixa com alfa e textura",history.undo() && px_at(31,0)==2147548928 && px_at(1,1)==0 && history.undo() && px_at(0,0)==0 && px_at(96,69)==0);
+        check("refazer duas vezes mantém os bytes RGBA",history.redo() && history.redo() && px_at(31,0)==4278190335 && px_at(1,1)==33554431 && px_at(2,1)==299985 && px_at(96,69)==1);
+        history.clear();
+        doc.create(320,256,0);
+        history.begin_stroke(); history.before_stamp(0,0,319,255);
+        forge off=0;
+        while (off<320*128) { sys.wr32(doc.cur(),off,off+1); off++; }
+        check("textura maior que a área temporária conserva os segmentos",history.finish_stroke() && history._total()>65536 && history._total()<doc.bytes());
+        check("voltar e refazer textura grande",history.undo() && px_at(319,127)==0 && history.redo() && px_at(319,127)==40960);
+        history.clear();
+        doc.create(320,256,0);
+        history.begin_stroke(); history.before_stamp(0,0,319,255);
+        off=0;
+        while (off<doc.npix()) { sys.wr32(doc.cur(),off,off+1); off++; }
+        check("textura densa abandona compactação sem perda",history.finish_stroke() && history.undo() && px_at(319,255)==0 && history.redo() && px_at(319,255)==81920);
+        history.clear();
+        doc.create(513,513,0);
+        history.begin_stroke(); history.before_stamp(0,0,512,512);
+        sys.wr32(doc.cur(),0,4289501031);
+        sys.wr32(doc.cur(),doc.npix()-1,4123456789);
+        history.finish_stroke();
+        check("desfazer blocos vazios acima de um MiB",history.undo() && px_at(0,0)==0 && px_at(512,512)==0 && sys.rd32(history._transparent_tile,0)==0);
+        check("refazer bloco parcial sem alterar a reserva",history.redo() && px_at(0,0)==4289501031 && px_at(512,512)==4123456789 && sys.rd32(history._transparent_tile,0)==0);
+        history.clear();
+        doc.create(64,64,0);
+        forge seq=1;
+        while (seq<=40) {
+            history.begin_stroke(); history.before_stamp(0,0,63,63);
+            sys.fill32(doc.cur(),doc.npix(),seq); history.finish_stroke(); seq++;
+        }
+        check("fila de desfazer respeita o limite",history.undo_count()==history.max_steps);
+        while (history.undo()) { }
+        check("o descarte preserva as últimas etapas",px_at(12,13)==40-history.max_steps);
+        while (history.redo()) { }
+        check("refazer após descarte recupera o último traço",px_at(1,1)==40);
+        history.clear();
     }
 
     if (falhas > 0) {

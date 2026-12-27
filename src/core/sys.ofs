@@ -18,6 +18,7 @@ extern vein ofs_getenv(name: obsidian) -> obsidian
 extern vein ofs_sqrt(value: crystal) -> crystal
 extern vein ofs_array_len(a: Array) -> stone
 
+extern vein memcmp(a: *stone, b: *stone, size: stone) -> i32
 extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
 extern vein memset(dst: *stone, c: i32, size: stone) -> *stone
 extern vein floor(x: crystal) -> crystal
@@ -63,6 +64,13 @@ namespace sys {
     vein copy(dst: stone, src: stone, n: stone) -> void {
         if (n <= 0) { return; }
         fracture { memcpy(dst as *stone, src as *stone, n); }
+    }
+
+    // Comparar a sequência com ela mesma deslocada de um pixel preserva
+    // inclusive os canais RGB de pixels com alfa zero.
+    vein solid32(src: stone, bytes: stone) -> bool {
+        if (bytes<=4) { return true; }
+        fracture { return memcmp(src as *stone,(src+4) as *stone,bytes-4)==0; }
     }
 
     vein zero(dst: stone, n: stone) -> void {

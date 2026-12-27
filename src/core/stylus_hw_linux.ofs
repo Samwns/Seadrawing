@@ -11,6 +11,17 @@ attach {tablet}
 attach {F:../../lib/mem.ofs}
 
 namespace stylus_hw {
+    vein window_title(title: obsidian) -> void {
+        ofswin.set_title(title);
+        if (ofswin._kind==1 && x11win._disp!=null && x11win._win!=0) {
+            fracture {
+                forge prop=XInternAtom(x11win._disp,"_NET_WM_NAME",0);
+                forge utf=XInternAtom(x11win._disp,"UTF8_STRING",0);
+                XChangeProperty(x11win._disp,x11win._win,prop,utf,8,0,title as *u8,sys.len(title));
+                XFlush(x11win._disp);
+            }
+        }
+    }
     vein haptic_tick() -> void {}
     vein kde_config() -> obsidian {
         forge dir=sys.env("XDG_CONFIG_HOME");
@@ -231,8 +242,14 @@ namespace stylus_hw {
         tablet.open();
     }
 
+    forge _last_poll_ms: stone = 0;
+    forge _last_xi_ms: stone = 0;
+
     vein poll() -> void {
         if (!_inited) { init(); }
+        forge now = sys.now_ms();
+        if (now - _last_poll_ms < 2) { return; }
+        _last_poll_ms = now;
         tablet.sync_window(ofswin.tablet_in(),ofswin.tablet_pressure(),ofswin.tablet_tilt_x(),ofswin.tablet_tilt_y());
         tablet.poll();
         if (tablet.connected()) {
@@ -243,7 +260,8 @@ namespace stylus_hw {
                 return;
             }
         }
-        if (_xi_ok) {
+        if (_xi_ok && (now - _last_xi_ms >= 5)) {
+            _last_xi_ms = now;
             if (!_poll_xi_dev(_xi_dev, 2) && _xi_eraser_dev >= 0) {
                 _poll_xi_dev(_xi_eraser_dev, 3);
             }
@@ -251,6 +269,8 @@ namespace stylus_hw {
     }
 
     vein set_hide_cursor(hide: bool) -> void {}
+    vein set_window_box(w: stone, h: stone) -> void {}
+    vein native_keys() -> bool { return false; }
     vein hold_z() -> bool { return false; }
     vein hold_space() -> bool { return false; }
     vein mid_down() -> bool { return false; }

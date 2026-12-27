@@ -1,0 +1,211 @@
+// Estilo de texto no próprio estúdio Android. Os valores txt_* são o rascunho.
+// Só Aplicar ou Rasterizar gravam o conteúdo e criam uma etapa no histórico.
+namespace sd {
+    forge _td_open=false; forge _td_fold=false; forge _td_side=false;
+    forge _td_x=0; forge _td_y=0; forge _td_w=0; forge _td_h=0; forge _td_row=0;
+    forge _td_owner: stone = -1;
+    forge _td_down_x=0; forge _td_down_y=0; forge _td_track: stone = -1;
+    forge _td_panx=0; forge _td_pany=0;
+    forge _td_remove=false;
+    forge _td_labels: Array<obsidian> = ["Negrito","Itálico","Sombra","Esquerda","Centro","Direita","Remover","Rasterizar","Aplicar"];
+
+    vein _td_layout() -> void {
+        _td_side=is_tablet_ui() || (vp_w>vp_h && vp_w>=oal.dp(480));
+        forge gap=oal.dp(6);
+        _td_w=sys.mini(vp_w-gap*2,oal.dp(424));
+        _td_row=sys.mini(oal.dp(46),(vp_h*3/5-gap*4)/8);
+        if (_td_side) {
+            _td_w=sys.clampi(vp_w*2/5,oal.dp(256),oal.dp(352));
+            _td_row=sys.mini(oal.dp(48),(vp_h-gap*4)/8);
+        }
+        _td_row=sys.maxi(1,_td_row);
+        _td_h=_td_row*8+gap*2;
+        if (_td_fold) { _td_h=_td_row+gap*2; }
+        _td_x=(vp_w-_td_w)/2; _td_y=vp_h-gap-_td_h;
+        if (_td_side) { _td_x=vp_w-gap-_td_w; _td_y=(vp_h-_td_h)/2; }
+    }
+    vein _td_begin() -> void {
+        _td_open=true; _td_fold=false; _td_remove=false; _mob_fonts=false;
+        _td_owner=-1; _td_panx=0; _td_pany=0;
+        if (doc.active_text<0 && !_text_new) {
+            _text_new=true; _text_x=doc.width*0.25; _text_y=doc.height*0.4;
+        }
+        if (doc.active_text>=0 && doc.active_text<doc.text_count()) {
+            _text_x=doc.T_x[doc.active_text]; _text_y=doc.T_y[doc.active_text];
+        }
+        _td_ax=_text_x; _td_ay=_text_y; _td_gesture=0; _mf_w=0.0;
+        _td_layout(); oal.redraw();
+    }
+    vein _td_close() -> void {
+        _td_open=false; _td_owner=-1; _mob_fonts=false; _preview_due=-1;
+        _td_remove=false; _td_fold=false; oal.redraw();
+    }
+    vein _td_back() -> void {
+        if (_mob_fonts) { _mob_fonts=false; _preview_due=-1; oal.redraw(); return; }
+        _td_close(); _text_new=false;
+        if (doc.active_text>=0) { _txt_sync_from_doc(doc.active_text); }
+        else { txt_content=""; }
+    }
+    vein _td_apply(bake: bool) -> void {
+        if (sys.len(sys.trim(txt_content))==0) { oal.toast("Digite o texto antes de aplicar"); return; }
+        _td_close(); _apply_text(bake,true);
+    }
+    // Deslocamento somente para exibição. A posição do objeto e a vista original
+    // continuam intactas ao cancelar, recolher ou girar o aparelho.
+    vein _td_frame() -> void {
+        _td_layout();
+        forge dx=_td_ax; forge dy=_td_ay;
+        forge w=vp_w; forge h=vp_h;
+        if (!_td_fold) { if (_td_side) { w=_td_x; } else { h=_td_y; } }
+        forge x=_to_loc_xy_x(dx,dy); forge y=_to_loc_xy_y(dx,dy);
+        // Manter a folha dentro da área de edição, inclusive ao trocar a orientação.
+        forge tx=x+(w-vp_w)/2; forge ty=y+(h-vp_h)/2;
+        pan_x=pan_x+sys.clampi(tx,w/8,w/2)-x+_td_panx;
+        pan_y=pan_y+sys.clampi(ty,sys.maxi(h/6,oal.dp(60)),h/2)-y+_td_pany;
+        _update_origin();
+    }
+    // Um objeto temporário usa a mesma renderização vetorial da camada final.
+    // Ele existe somente durante esta chamada, sem copiar o bitmap do projeto.
+    vein _td_preview(cv: Canvas,rx: stone,ry: stone,rw: stone,rh: stone) -> void {
+        if (sys.len(txt_content)==0) { return; }
+        forge saved=doc.active_text; forge ver=doc.version;
+        forge at=doc.add_text(txt_content,_text_x,_text_y,-1.0,-1.0);
+        if (saved>=0 && saved<at) {
+            doc.T_w[at]=doc.T_w[saved]; doc.T_h[at]=doc.T_h[saved];
+            doc.T_lineh[at]=doc.T_lineh[saved]; doc.T_spacing[at]=doc.T_spacing[saved];
+            doc.T_opacity[at]=doc.T_opacity[saved];
+        }
+        _write_text_style(at);
+        _paint_type_layer(cv,at,rx,ry,rw,rh);
+        forge right=vp_w; forge bottom=vp_h;
+        if (!_td_fold && _td_side) { right=_td_x; }
+        if (!_td_side) { bottom=_td_y; }
+        _mf_set(_text_x+text.box_w*0.5,_text_y+text.box_h*0.5,text.box_w,text.box_h,doc.T_rot[at],right,bottom);
+        doc.remove_text(at); doc.active_text=saved; doc.version=ver;
+    }
+    vein _td_cell(cv: Canvas,x: stone,y: stone,w: stone,label: obsidian,state: stone) -> void {
+        forge g=oal.dp(3); forge h=_td_row;
+        forge bg=_c_card_hi(); forge ink=_c_ink();
+        if (state==1) { bg=_c_accent_bg(); ink=_c_accent_on(bg); }
+        if (state==2) { bg=_c_accent(); ink=_c_accent_fg(); }
+        if (state==3) { ink=_c_danger(); }
+        if (state==4) { bg=_c_card(); }
+        forge fs=sys.clampi(h/3,oal.dp(11),oal.dp(14));
+        raster.fill_round_rect(cv,(x+g) as crystal,(y+g) as crystal,(w-2*g) as crystal,(h-2*g) as crystal,oal.dp(9) as crystal,bg);
+        ttf.draw_centered(cv,oal.font_bold(),fs,x,w,y+h/2+fs/3,ttf.ellipsize(oal.font_bold(),fs,label,w-4*g),ink);
+    }
+    vein _td_paint(cv: Canvas,rx: stone,ry: stone) -> void {
+        forge x=rx+_td_x; forge y=ry+_td_y; forge w=_td_w; forge h=_td_h;
+        forge r=oal.dp(16); forge g=oal.dp(6); forge row=_td_row;
+        raster.fill_round_rect(cv,(x-2) as crystal,(y-2) as crystal,(w+4) as crystal,(h+5) as crystal,r as crystal,_argb(48,0));
+        raster.fill_round_rect(cv,x as crystal,y as crystal,w as crystal,h as crystal,r as crystal,_c_card());
+        x=x+g; y=y+g; w=w-2*g;
+        raster.fill_round_rect(cv,(x+w/2-oal.dp(18)) as crystal,y as crystal,oal.dp(36) as crystal,oal.dp(3) as crystal,oal.dp(2) as crystal,_c_track());
+        forge title="Texto vetorial"; forge action="Recolher";
+        if (_mob_fonts) { title="Fontes"; action="Voltar"; }
+        if (_td_fold) { action="Expandir"; }
+        ttf.draw(cv,oal.font_bold(),oal.dp(15),x+g,y+row/2+g,title,_c_ink());
+        _td_cell(cv,x+w-row-oal.dp(84),y,oal.dp(84),action,4);
+        _draw_ic(cv,"close",x+w-row,y,row,row,oal.dp(16),_c_muted());
+        if (_td_fold) { return; }
+        y=y+row;
+        if (_mob_fonts) {
+            _td_cell(cv,x,y,w*2/3,field_caption(15),0);
+            _td_cell(cv,x+w*2/3,y,w/3,"Limpar",0);
+            paint_mobile_fonts(x+g,y+row,w-2*g,5*row);
+            _td_cell(cv,x,y+row*6,w/2,"Anterior",0);
+            _td_cell(cv,x+w/2,y+row*6,w/2,"Próxima",0);
+            return;
+        }
+        _td_cell(cv,x,y,w,field_caption(5),0);
+        _td_cell(cv,x,y+row,w*2/3,mobile_font_label(),0);
+        _td_cell(cv,x+w*2/3,y+row,w/3,"+ Fonte",1);
+        forge i=0;
+        while (i<2) {
+            forge cy=y+(2+i)*row+row/2;
+            forge label="Tamanho"; forge val=sys.itos(txt_size)+" px"; forge t=(txt_size-8)/136.0;
+            if (i==1) { label="Rotação"; val=sys.itos(txt_rot)+"°"; t=(txt_rot+180)/360.0; }
+            forge left=x+oal.dp(75); forge right=x+w-oal.dp(60);
+            forge thumb=left+sys.roundi(t*(right-left));
+            ttf.draw(cv,oal.font(),oal.dp(13),x+g,cy+oal.dp(4),label,_c_ink());
+            canvas.fill_rect(cv,left,cy-2,right-left,4,_c_track());
+            canvas.fill_rect(cv,left,cy-2,thumb-left,4,_c_accent());
+            raster.fill_circle(cv,thumb as crystal,cy as crystal,oal.dp(6) as crystal,_c_accent());
+            ttf.draw_centered(cv,oal.font_bold(),oal.dp(12),right+g,oal.dp(54),cy+oal.dp(4),val,_c_accent_on(_c_card()));
+            i++;
+        }
+        i=0;
+        while (i<9) {
+            forge state=0; forge label=_td_labels[i];
+            if ((i==0 && txt_bold) || (i==1 && txt_italic) || (i==2 && txt_shadow) || i==3+txt_align) { state=1; }
+            if (i==6) { state=3; if (_td_remove) { label="Confirmar"; } if (doc.active_text<0) { label="Cancelar"; } }
+            if (i==8) { state=2; }
+            _td_cell(cv,x+w*(i%3)/3,y+(4+i/3)*row,w/3,label,state);
+            i++;
+        }
+    }
+    vein _td_tap(row: stone,x: stone,w: stone) -> void {
+        forge col=sys.clampi(x*3/w,0,2);
+        if (row!=7 || col!=0) { _td_remove=false; }
+        if (row==0) {
+            if (x>=w-_td_row || _mob_fonts) { _td_back(); }
+            else { _td_fold=!_td_fold; _td_layout(); }
+        } else if (_mob_fonts) {
+            if (row==1) { if (col==2) { mobile_clear_query(); } else { open_field(15); } }
+            else if (row==7) { if (x<w/2) { mobile_font_page(-1); } else { mobile_font_page(1); } }
+            else {
+                forge i=_font_top+row-2;
+                if (i>=0 && i<ofs_array_len(_font_matches)) { _mob_fonts=false; _font_apply(_font_matches[i]); }
+            }
+        } else if (row==1) { _me_begin(); }
+        else if (row==2) { if (col==2) { mobile_import_font(); } else { mobile_font_toggle(); } }
+        else if (row==5) {
+            if (col==0) { txt_bold=!txt_bold; }
+            if (col==1) { txt_italic=!txt_italic; }
+            if (col==2) { txt_shadow=!txt_shadow; }
+        } else if (row==6) { txt_align=col; }
+        else if (row==7) {
+            if (col!=0) { _td_apply(col==1); }
+            else if (doc.active_text<0) { _td_back(); }
+            else if (!_td_remove) { _td_remove=true; }
+            else { _td_close(); _type_action(3); }
+        }
+        oal.redraw();
+    }
+    vein _td_touch(kind: stone,fid: stone,tx: stone,ty: stone) -> void {
+        forge g=oal.dp(6); forge w=_td_w-2*g;
+        forge x=tx-_td_x-g; forge y=ty-_td_y-g;
+        forge row=sys.clampi(y/_td_row,0,7);
+        if (tx<_td_x || ty<_td_y || tx>=_td_x+_td_w || ty>=_td_y+_td_h) { row=-1; }
+        if (kind==0 && _td_owner<0) {
+            _td_owner=fid; _td_down_x=tx; _td_down_y=ty; _td_track=row;
+            if (_td_fold && row>=0) { _td_track=0; }
+            if (row<0) { _td_grab(tx,ty); }
+        }
+        if (_td_owner!=fid) { return; }
+        if (kind>=2) { _td_owner=-1; }
+        if (kind>2 || tx<0 || ty<0) { return; }
+        forge dx=tx-_td_down_x; forge dy=ty-_td_down_y;
+        if (_td_track<0) {
+            if (_td_gesture>0) {
+                _td_drag(dx,dy); oal.redraw(); return;
+            }
+            _td_panx=_td_panx+dx; _td_pany=_td_pany+dy;
+            _td_down_x=tx; _td_down_y=ty;
+        } else if (!_mob_fonts && (_td_track==3 || _td_track==4)) {
+            forge t=sys.clampf((x-oal.dp(75))*1.0/sys.maxi(1,w-oal.dp(135)),0.0,1.0);
+            if (_td_track==3) { txt_size=8+sys.roundi(136.0*t); }
+            else { txt_rot=sys.roundi(t*360.0)-180; }
+            _td_remove=false;
+        } else if (kind==2) {
+            if (_td_track==0 && sys.absi(dy)>oal.dp(14)) {
+                _td_fold=dy>0; _mob_fonts=false; _td_layout();
+            } else if (_mob_fonts && _td_track>=2 && _td_track<=6 && sys.absi(dy)>oal.dp(16)) {
+                _font_scroll(_font_top-sys.roundi(dy*1.0/_td_row));
+            } else if (_td_track==row && sys.absi(dy)<oal.dp(12) && sys.absi(dx)<oal.dp(12)) {
+                _td_tap(row,sys.clampi(x,0,w-1),w);
+            }
+        }
+        oal.redraw();
+    }
+}

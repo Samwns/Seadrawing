@@ -22,6 +22,35 @@ namespace doc {
     forge L_op: Array<crystal> = [];
     forge L_blend: Array<stone> = [];
     forge L_lock: Array<stone> = [];
+    forge L_fx: Array<stone> = [];      // bitmask de efeitos aplicados: 1 contorno, 2 sombra, 4 brilho
+
+    // A camada ativa sempre participa. Shift alterna as demais individualmente.
+    forge L_mark: Array<stone> = [];
+    vein layer_selected(i: stone) -> bool {
+        return i >= 0 && i < count() && (i == active || L_mark[i] != 0);
+    }
+
+    vein select_layer(i: stone, extend: bool) -> void {
+        if (i < 0 || i >= count()) { return; }
+        if (!extend) {
+            forge j = 0;
+            while (j < count()) { L_mark[j] = 0; j++; }
+            active = i;
+        } else if (i == active) {
+            forge j = 0;
+            while (j < count()) {
+                if (j != i && L_mark[j] != 0) { active = j; L_mark[j] = 0; return; }
+                j++;
+            }
+        } else if (L_mark[i] != 0) { L_mark[i] = 0; }
+        else { L_mark[active] = 1; active = i; }
+    }
+
+    vein selected_count() -> stone {
+        forge i = 0; forge n = 0;
+        while (i < count()) { if (layer_selected(i)) { n++; } i++; }
+        return n;
+    }
 
     // selecao: mascara u8 (1 = selecionado) ou 0 = sem selecao
     forge sel: stone = 0;
@@ -114,6 +143,7 @@ namespace doc {
 
     // ── criacao ──────────────────────────────────────────────────────────
     vein _clear_layers() -> void {
+        move_end();
         float_commit();
         forge i = 0;
         while (i < count()) {
@@ -122,10 +152,12 @@ namespace doc {
         }
         L_name = [];
         L_px = [];
+        L_mark = [];
         L_vis = [];
         L_op = [];
         L_blend = [];
         L_lock = [];
+        L_fx = [];
     }
 
     vein _clear_texts() -> void {
@@ -152,13 +184,22 @@ namespace doc {
     vein push_layer(name: obsidian, buf: stone) -> void {
         ofs_array_push(L_name, name);
         ofs_array_push(L_px, buf);
+        ofs_array_push(L_mark, 0);
         ofs_array_push(L_vis, 1);
         ofs_array_push(L_op, 1.0);
         ofs_array_push(L_blend, 0);
         ofs_array_push(L_lock, 0);
+        ofs_array_push(L_fx, 0);
     }
 
-    vein new_buffer() -> stone { return sys.zalloc(bytes()); }
+    vein new_buffer() -> stone {
+        // Uma alocação grande já zerada pode usar páginas compartilhadas do SO.
+        // Escrever em cada página vazia comprometeria a camada inteira na RAM.
+        forge n=bytes();
+        forge buf=sys.alloc(n);
+        if (n>0 && (sys.rd32(buf,0)!=0 || !sys.solid32(buf,n))) { sys.zero(buf,n); }
+        return buf;
+    }
 
     // documento vazio (sem camadas) do tamanho pedido
     vein reset(w: stone, h: stone) -> void {
@@ -190,6 +231,7 @@ namespace doc {
 
     // ── camadas ─────────────────────────────────────────────────────────
     vein _swap(i: stone, j: stone) -> void {
+        forge mark = L_mark[i]; L_mark[i] = L_mark[j]; L_mark[j] = mark;
         forge n = L_name[i];
         L_name[i] = L_name[j];
         L_name[j] = n;
@@ -208,6 +250,9 @@ namespace doc {
         forge lk = L_lock[i];
         L_lock[i] = L_lock[j];
         L_lock[j] = lk;
+        forge fx = L_fx[i];
+        L_fx[i] = L_fx[j];
+        L_fx[j] = fx;
     }
 
     // insere a camada no indice 'at' (move a ultima ate la)
@@ -223,7 +268,7 @@ namespace doc {
 
     vein add_layer(name: obsidian) -> void {
         push_layer(name, new_buffer());
-        active = count() - 1;
+        select_layer(count()-1,false);
         touch_all();
     }
 
@@ -234,6 +279,7 @@ namespace doc {
         L_op[active + 1] = L_op[active];
         L_blend[active + 1] = L_blend[active];
         L_lock[active + 1] = L_lock[active];
+        L_fx[active + 1] = L_fx[active];
         active = active + 1;
     }
 
@@ -247,10 +293,12 @@ namespace doc {
         sys.free(L_px[count() - 1]);
         ofs_array_pop(L_name);
         ofs_array_pop(L_px);
+        ofs_array_pop(L_mark);
         ofs_array_pop(L_vis);
         ofs_array_pop(L_op);
         ofs_array_pop(L_blend);
         ofs_array_pop(L_lock);
+        ofs_array_pop(L_fx);
         if (active>idx) { active--; }
         if (active >= count()) { active = count() - 1; }
         touch_all();
@@ -277,68 +325,167 @@ namespace doc {
     // ── composicao ──────────────────────────────────────────────────────
     // trabalhador puro de uma faixa horizontal [y0, y1) (seguro para threads plume)
     vein _compose_band(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone, simple: bool) -> void {
+        if (simple) {
+            // Pre-coleta camadas visiveis e opacidades inteiras (0..255) uma unica vez por faixa
+            forge v_px: Array<stone> = [];
+            forge v_op: Array<stone> = [];
+            forge li = from;
+            while (li < to) {
+                if (L_vis[li] != 0) {
+                    forge opi = sys.clampi(sys.roundi(L_op[li] * 255.0), 0, 255);
+                    if (opi > 0) {
+                        ofs_array_push(v_px, L_px[li]);
+                        ofs_array_push(v_op, opi);
+                    }
+                }
+                li++;
+            }
+            forge nv = ofs_array_len(v_px);
+            forge w = width;
+            if (nv == 0) {
+                forge y = y0;
+                while (y < y1) {
+                    sys.zero(out + (y * w + x0) * 4, (x1 - x0) * 4);
+                    y++;
+                }
+                return;
+            }
+            if (nv == 1 && v_op[0] >= 255) {
+                forge b0 = v_px[0];
+                forge y = y0;
+                while (y < y1) {
+                    forge off = (y * w + x0) * 4;
+                    sys.copy(out + off, b0 + off, (x1 - x0) * 4);
+                    y++;
+                }
+                return;
+            }
+            if (nv == 2 && v_op[0] >= 255) {
+                // Caminho ultrarrapido para o caso mais comum (Background + Layer 1)
+                forge b0 = v_px[0];
+                forge b1 = v_px[1];
+                forge op1 = v_op[1];
+                forge y = y0;
+                while (y < y1) {
+                    forge row = y * w;
+                    fracture {
+                        forge p_out: *u32 = out as *u32;
+                        forge p_b0: *u32 = b0 as *u32;
+                        forge p_b1: *u32 = b1 as *u32;
+                        forge x = x0;
+                        while (x < x1) {
+                            forge idx = row + x;
+                            forge s1 = (*fault_step(p_b1, idx)) as stone;
+                            forge sa = (s1 >> 24) & 255;
+                            if (sa == 0) {
+                                *fault_step(p_out, idx) = *fault_step(p_b0, idx);
+                            } else {
+                                if (op1 < 255) { sa = (sa * op1) / 255; }
+                                if (sa >= 255) {
+                                    *fault_step(p_out, idx) = s1 as u32;
+                                } else if (sa == 0) {
+                                    *fault_step(p_out, idx) = *fault_step(p_b0, idx);
+                                } else {
+                                    forge dst = (*fault_step(p_b0, idx)) as stone;
+                                    forge da = (dst >> 24) & 255;
+                                    if (da >= 255) {
+                                        forge inv = 255 - sa;
+                                        forge r = (((s1 >> 16) & 255) * sa + ((dst >> 16) & 255) * inv) / 255;
+                                        forge g = (((s1 >> 8) & 255) * sa + ((dst >> 8) & 255) * inv) / 255;
+                                        forge b = ((s1 & 255) * sa + (dst & 255) * inv) / 255;
+                                        *fault_step(p_out, idx) = (4278190080 | (r << 16) | (g << 8) | b) as u32;
+                                    } else {
+                                        *fault_step(p_out, idx) = (color.over(dst, (s1 & 16777215) | (sa << 24))) as u32;
+                                    }
+                                }
+                            }
+                            x++;
+                        }
+                    }
+                    y++;
+                }
+                return;
+            }
+            forge y = y0;
+            while (y < y1) {
+                forge row = y * w;
+                fracture {
+                    forge p_out: *u32 = out as *u32;
+                    forge x = x0;
+                    while (x < x1) {
+                        forge i = row + x;
+                        forge acc = 0;
+                        forge l = 0;
+                        while (l < nv) {
+                            forge pb: *u32 = v_px[l] as *u32;
+                            forge s = (*fault_step(pb, i)) as stone;
+                            forge sa = (s >> 24) & 255;
+                            if (sa != 0) {
+                                forge opi = v_op[l];
+                                if (opi < 255) { sa = (sa * opi) / 255; }
+                                if (sa >= 255) {
+                                    acc = s;
+                                } else if (sa > 0) {
+                                    forge da = (acc >> 24) & 255;
+                                    if (da == 0) {
+                                        acc = (s & 16777215) | (sa << 24);
+                                    } else if (da >= 255) {
+                                        forge inv = 255 - sa;
+                                        forge r = (((s >> 16) & 255) * sa + ((acc >> 16) & 255) * inv) / 255;
+                                        forge g = (((s >> 8) & 255) * sa + ((acc >> 8) & 255) * inv) / 255;
+                                        forge b = ((s & 255) * sa + (acc & 255) * inv) / 255;
+                                        acc = 4278190080 | (r << 16) | (g << 8) | b;
+                                    } else {
+                                        acc = color.over(acc, (s & 16777215) | (sa << 24));
+                                    }
+                                }
+                            }
+                            l++;
+                        }
+                        *fault_step(p_out, i) = acc as u32;
+                        x++;
+                    }
+                }
+                y++;
+            }
+            return;
+        }
         forge y = y0;
         while (y < y1) {
             forge row = y * width;
             forge x = x0;
-            if (simple) {
-                while (x < x1) {
-                    forge i = row + x;
-                    forge acc = 0;
-                    forge l = from;
-                    while (l < to) {
-                        if (L_vis[l] != 0) {
-                            forge s = sys.rd32(L_px[l], i);
-                            forge sa = (s >> 24) & 255;
-                            if (sa != 0) {
-                                forge opf = L_op[l];
-                                if (opf < 1.0) { sa = (sa * opf) as stone; }
-                                if (sa >= 255 && (acc >> 24) == 0) {
-                                    acc = s;
-                                } else if (sa > 0) {
-                                    acc = color.over(acc, (s & 16777215) | (sa << 24));
-                                }
+            while (x < x1) {
+                forge i = row + x;
+                forge dr = 0.0;
+                forge dg = 0.0;
+                forge db = 0.0;
+                forge da = 0.0;
+                forge l = from;
+                while (l < to) {
+                    if (L_vis[l] != 0) {
+                        forge s = sys.rd32(L_px[l], i);
+                        forge sa = (((s >> 24) & 255) / 255.0) * L_op[l];
+                        if (sa > 0.0) {
+                            forge m = L_blend[l];
+                            forge sr = ((s >> 16) & 255) / 255.0;
+                            forge sg = ((s >> 8) & 255) / 255.0;
+                            forge sb = (s & 255) / 255.0;
+                            forge oa = sa + da * (1.0 - sa);
+                            if (oa > 0.0) {
+                                forge k1 = sa * (1.0 - da);
+                                forge k2 = sa * da;
+                                forge k3 = da * (1.0 - sa);
+                                dr = sys.clampf((k1 * sr + k2 * color.blend_channel(m, sr, dr) + k3 * dr) / oa, 0.0, 1.0);
+                                dg = sys.clampf((k1 * sg + k2 * color.blend_channel(m, sg, dg) + k3 * dg) / oa, 0.0, 1.0);
+                                db = sys.clampf((k1 * sb + k2 * color.blend_channel(m, sb, db) + k3 * db) / oa, 0.0, 1.0);
+                                da = sys.clampf(oa, 0.0, 1.0);
                             }
                         }
-                        l++;
                     }
-                    sys.wr32(out, i, acc);
-                    x++;
+                    l++;
                 }
-            } else {
-                while (x < x1) {
-                    forge i = row + x;
-                    forge dr = 0.0;
-                    forge dg = 0.0;
-                    forge db = 0.0;
-                    forge da = 0.0;
-                    forge l = from;
-                    while (l < to) {
-                        if (L_vis[l] != 0) {
-                            forge s = sys.rd32(L_px[l], i);
-                            forge sa = (((s >> 24) & 255) / 255.0) * L_op[l];
-                            if (sa > 0.0) {
-                                forge m = L_blend[l];
-                                forge sr = ((s >> 16) & 255) / 255.0;
-                                forge sg = ((s >> 8) & 255) / 255.0;
-                                forge sb = (s & 255) / 255.0;
-                                forge oa = sa + da * (1.0 - sa);
-                                if (oa > 0.0) {
-                                    forge k1 = sa * (1.0 - da);
-                                    forge k2 = sa * da;
-                                    forge k3 = da * (1.0 - sa);
-                                    dr = sys.clampf((k1 * sr + k2 * color.blend_channel(m, sr, dr) + k3 * dr) / oa, 0.0, 1.0);
-                                    dg = sys.clampf((k1 * sg + k2 * color.blend_channel(m, sg, dg) + k3 * dg) / oa, 0.0, 1.0);
-                                    db = sys.clampf((k1 * sb + k2 * color.blend_channel(m, sb, db) + k3 * db) / oa, 0.0, 1.0);
-                                    da = sys.clampf(oa, 0.0, 1.0);
-                                }
-                            }
-                        }
-                        l++;
-                    }
-                    sys.wr32(out, i, color.argb((da * 255.0) as stone, (dr * 255.0) as stone, (dg * 255.0) as stone, (db * 255.0) as stone));
-                    x++;
-                }
+                sys.wr32(out, i, color.argb((da * 255.0) as stone, (dr * 255.0) as stone, (dg * 255.0) as stone, (db * 255.0) as stone));
+                x++;
             }
             y++;
         }
@@ -578,30 +725,131 @@ namespace doc {
         touch_all();
     }
 
-    vein translate_active(ddx: stone, ddy: stone) -> void {
-        if (ddx == 0 && ddy == 0) { return; }
-        forge b = cur();
-        forge orig = sys.clone(b, bytes());
-        forge y = 0;
-        while (y < height) {
-            forge sy = y - ddy;
-            forge x = 0;
-            while (x < width) {
-                forge sx = x - ddx;
-                if (sx >= 0 && sx < width && sy >= 0 && sy < height) {
-                    sys.wr32(b, y * width + x, sys.rd32(orig, sy * width + sx));
-                } else {
-                    sys.wr32(b, y * width + x, 0);
-                }
-                x++;
-            }
-            y++;
-        }
-        sys.free(orig);
-        touch_all();
+    // Arraste absoluto. As origens ficam intactas até soltar ou cancelar.
+    forge move_src: Array<stone> = [];
+    forge move_mask = 0;
+    forge move_only_mask = false;
+    forge move_x0 = 0; forge move_x1 = 0;
+    forge move_y0 = 0; forge move_y1 = 0;
+    forge move_dx = 0; forge move_dy = 0;
+
+    vein move_end() -> void {
+        forge i = 0;
+        while (i < ofs_array_len(move_src)) { sys.free(move_src[i]); i++; }
+        move_src = [];
+        sys.free(move_mask); move_mask = 0;
+        move_dx = 0; move_dy = 0;
     }
 
-    // ── laco livre (scanline par-impar), copiar/cortar/colar e mover selecao ──
+    vein move_begin(mask_only: bool) -> void {
+        move_end();
+        move_only_mask = mask_only && sel != 0;
+        move_x0 = width; move_y0 = height; move_x1 = 0; move_y1 = 0;
+        if (sel != 0) {
+            move_mask = sys.clone(sel,npix());
+            move_x0 = sel_x0; move_x1 = sel_x1;
+            move_y0 = sel_y0; move_y1 = sel_y1;
+        }
+        forge i = 0;
+        while (i < count()) {
+            forge src = 0;
+            if (layer_selected(i) && !move_only_mask) {
+                src = sys.clone(L_px[i],bytes());
+                if (sel == 0) {
+                    // Limita o deslocamento ao conteúdo visível de todo o grupo.
+                    forge y = 0;
+                    while (y < height) {
+                        forge x = 0;
+                        while (x < width && (sys.rd32(src,y*width+x) >> 24) == 0) { x++; }
+                        if (x < width) {
+                            move_x0 = sys.mini(move_x0,x);
+                            move_y0 = sys.mini(move_y0,y);
+                            move_y1 = y+1;
+                            x = width-1;
+                            while ((sys.rd32(src,y*width+x) >> 24) == 0) { x--; }
+                            move_x1 = sys.maxi(move_x1,x+1);
+                        }
+                        y++;
+                    }
+                }
+            }
+            ofs_array_push(move_src,src);
+            i++;
+        }
+    }
+
+    vein move_to(dx: stone, dy: stone) -> void {
+        if (ofs_array_len(move_src) != count() || move_x1 <= move_x0 || move_y1 <= move_y0) { return; }
+        dx = sys.clampi(dx,-move_x0,width-move_x1);
+        dy = sys.clampi(dy,-move_y0,height-move_y1);
+        if (dx == move_dx && dy == move_dy) { return; }
+        move_dx = dx; move_dy = dy;
+        forge offset = dy*width+dx;
+        forge span = move_x1-move_x0;
+        if (move_mask != 0) {
+            if (sel == 0) { return; }
+            sys.zero(sel,npix());
+            forge y = move_y0;
+            while (y < move_y1) {
+                forge row = y*width+move_x0;
+                sys.copy(sel+row+offset,move_mask+row,span);
+                y++;
+            }
+            sel_x0 = move_x0+dx; sel_x1 = move_x1+dx;
+            sel_y0 = move_y0+dy; sel_y1 = move_y1+dy;
+        }
+        forge i = 0;
+        while (i < count()) {
+            forge src = move_src[i];
+            if (src != 0) {
+                forge dst = L_px[i];
+                if (offset == 0) { sys.copy(dst,src,bytes()); }
+                else if (move_mask == 0) {
+                    sys.zero(dst,bytes());
+                    forge y = move_y0;
+                    while (y < move_y1) {
+                        forge row = y*width+move_x0;
+                        sys.copy(dst+(row+offset)*4,src+row*4,span*4);
+                        y++;
+                    }
+                } else {
+                    sys.copy(dst,src,bytes());
+                    forge y = move_y0;
+                    while (y < move_y1) {
+                        forge j = y*width+move_x0;
+                        forge end = j+span;
+                        while (j < end) {
+                            if (sys.rd8(move_mask,j) != 0) { sys.wr32(dst,j,0); }
+                            j++;
+                        }
+                        y++;
+                    }
+                    y = move_y0;
+                    while (y < move_y1) {
+                        forge j = y*width+move_x0;
+                        forge end = j+span;
+                        while (j < end) {
+                            if (sys.rd8(move_mask,j) != 0) {
+                                sys.wr32(dst,j+offset,color.over(sys.rd32(dst,j+offset),sys.rd32(src,j)));
+                            }
+                            j++;
+                        }
+                        y++;
+                    }
+                }
+            }
+            i++;
+        }
+        if (!move_only_mask) { touch_all(); }
+    }
+
+    vein translate_active(ddx: stone, ddy: stone) -> void {
+        move_begin(false);
+        move_to(ddx,ddy);
+        move_end();
+    }
+
+    // ── laco livre (scanline par-impar otimizado sem varredura da tela inteira) ──
     vein select_lasso(xs: Array<crystal>, ys: Array<crystal>) -> void {
         forge np = ofs_array_len(xs);
         if (np < 3) { return; }
@@ -610,33 +858,56 @@ namespace doc {
         sel_kind = 3;
         forge mny = height;
         forge mxy = 0;
+        // Pre-computa arestas nao-horizontais (y0 < y1, x0, slope) para evitar divisao no laco interno
+        forge ey0: Array<crystal> = [];
+        forge ey1: Array<crystal> = [];
+        forge ex0: Array<crystal> = [];
+        forge esl: Array<crystal> = [];
+        forge j = np - 1;
         forge i = 0;
         while (i < np) {
             forge iy = sys.floori(ys[i]);
             if (iy < mny) { mny = iy; }
             if (iy > mxy) { mxy = iy; }
+            forge ya = ys[i];
+            forge yb = ys[j];
+            if (sys.absf(yb - ya) > 0.0001) {
+                if (ya < yb) {
+                    ofs_array_push(ey0, ya);
+                    ofs_array_push(ey1, yb);
+                    ofs_array_push(ex0, xs[i]);
+                    ofs_array_push(esl, (xs[j] - xs[i]) / (yb - ya));
+                } else {
+                    ofs_array_push(ey0, yb);
+                    ofs_array_push(ey1, ya);
+                    ofs_array_push(ex0, xs[j]);
+                    ofs_array_push(esl, (xs[i] - xs[j]) / (ya - yb));
+                }
+            }
+            j = i;
             i++;
         }
         mny = sys.clampi(mny, 0, height - 1);
         mxy = sys.clampi(mxy, 0, height - 1);
+        forge ne = ofs_array_len(ey0);
+        forge b_mnx = width;
+        forge b_mny = height;
+        forge b_mxx = -1;
+        forge b_mxy = -1;
+        forge nodes: Array<stone> = [];
         forge y = mny;
         while (y <= mxy) {
             forge fy = y + 0.5;
-            forge nodes: Array<stone> = [];
-            forge j = np - 1;
+            nodes = [];
             forge k = 0;
-            while (k < np) {
-                forge yk = ys[k];
-                forge yj = ys[j];
-                if ((yk < fy && yj >= fy) || (yj < fy && yk >= fy)) {
-                    forge ix = sys.roundi(xs[k] + (fy - yk) / (yj - yk) * (xs[j] - xs[k]));
-                    ofs_array_push(nodes, ix);
+            while (k < ne) {
+                forge a0 = ey0[k];
+                if (a0 < fy && ey1[k] >= fy) {
+                    ofs_array_push(nodes, sys.roundi(ex0[k] + (fy - a0) * esl[k]));
                 }
-                j = k;
                 k++;
             }
             forge nn = ofs_array_len(nodes);
-            // ordena cruzamentos da linha por insercao
             forge a = 1;
             while (a < nn) {
                 forge key = nodes[a];
@@ -654,12 +925,21 @@ namespace doc {
                 forge x1 = sys.clampi(nodes[p + 1], 0, width - 1);
                 if (x1 >= x0) {
                     sys.fill_bytes(sel + y * width + x0, x1 - x0 + 1, 1);
+                    if (x0 < b_mnx) { b_mnx = x0; }
+                    if (x1 > b_mxx) { b_mxx = x1; }
+                    if (y < b_mny) { b_mny = y; }
+                    if (y > b_mxy) { b_mxy = y; }
                 }
                 p = p + 2;
             }
             y++;
         }
-        update_sel_bounds();
+        if (b_mxx < 0) {
+            sel_x0 = 0; sel_y0 = 0; sel_x1 = 0; sel_y1 = 0;
+        } else {
+            sel_x0 = b_mnx; sel_y0 = b_mny; sel_x1 = b_mxx + 1; sel_y1 = b_mxy + 1;
+        }
+        version++;
     }
 
     vein copy_selection() -> bool {
@@ -1050,6 +1330,47 @@ namespace doc {
         active_text = text_count() - 1;
         version++;
         return active_text;
+    }
+
+    // Objetos de texto formam uma pilha vetorial independente dos buffers RGBA.
+    vein swap_text(i: stone,j: stone) -> void {
+        if (i<0 || j<0 || i>=text_count() || j>=text_count() || i==j) { return; }
+        forge vT_text=T_text[i]; T_text[i]=T_text[j]; T_text[j]=vT_text;
+        forge vT_x=T_x[i]; T_x[i]=T_x[j]; T_x[j]=vT_x;
+        forge vT_y=T_y[i]; T_y[i]=T_y[j]; T_y[j]=vT_y;
+        forge vT_w=T_w[i]; T_w[i]=T_w[j]; T_w[j]=vT_w;
+        forge vT_h=T_h[i]; T_h[i]=T_h[j]; T_h[j]=vT_h;
+        forge vT_family=T_family[i]; T_family[i]=T_family[j]; T_family[j]=vT_family;
+        forge vT_size=T_size[i]; T_size[i]=T_size[j]; T_size[j]=vT_size;
+        forge vT_color=T_color[i]; T_color[i]=T_color[j]; T_color[j]=vT_color;
+        forge vT_bold=T_bold[i]; T_bold[i]=T_bold[j]; T_bold[j]=vT_bold;
+        forge vT_italic=T_italic[i]; T_italic[i]=T_italic[j]; T_italic[j]=vT_italic;
+        forge vT_align=T_align[i]; T_align[i]=T_align[j]; T_align[j]=vT_align;
+        forge vT_spacing=T_spacing[i]; T_spacing[i]=T_spacing[j]; T_spacing[j]=vT_spacing;
+        forge vT_lineh=T_lineh[i]; T_lineh[i]=T_lineh[j]; T_lineh[j]=vT_lineh;
+        forge vT_shadow=T_shadow[i]; T_shadow[i]=T_shadow[j]; T_shadow[j]=vT_shadow;
+        forge vT_opacity=T_opacity[i]; T_opacity[i]=T_opacity[j]; T_opacity[j]=vT_opacity;
+        forge vT_visible=T_visible[i]; T_visible[i]=T_visible[j]; T_visible[j]=vT_visible;
+        forge vT_rot=T_rot[i]; T_rot[i]=T_rot[j]; T_rot[j]=vT_rot;
+        if (active_text==i) { active_text=j; } else if (active_text==j) { active_text=i; }
+        version++;
+    }
+
+    vein duplicate_text(i: stone) -> void {
+        if (i<0 || i>=text_count()) { return; }
+        forge j=add_text(T_text[i],T_x[i]+18.0,T_y[i]+18.0,T_w[i],T_h[i]);
+        T_family[j]=T_family[i];
+        T_size[j]=T_size[i];
+        T_color[j]=T_color[i];
+        T_bold[j]=T_bold[i];
+        T_italic[j]=T_italic[i];
+        T_align[j]=T_align[i];
+        T_spacing[j]=T_spacing[i];
+        T_lineh[j]=T_lineh[i];
+        T_shadow[j]=T_shadow[i];
+        T_opacity[j]=T_opacity[i];
+        T_visible[j]=T_visible[i];
+        T_rot[j]=T_rot[i];
     }
 
     vein remove_text(idx: stone) -> void {

@@ -2,6 +2,8 @@
 // RGBA (com antialiasing do ttf.ofs, sombra, espacamento, alinhamento e
 // rotacao) usado na sobreposicao da tela e em "Rasterizar".
 
+attach {F:fontbook.ofs}
+
 namespace text {
     forge FAMILY_NAMES: Array<obsidian> = ["Inter / Sans-Serif", "Editorial / Serif", "Monospace / Code", "Bold Display / Impact",
         "Pixel Art / 8-Bit", "Modern Tech / Cyber", "Cursive / Calligraphy"];
@@ -12,9 +14,13 @@ namespace text {
     forge ALIGN_KEYS: Array<obsidian> = ["Left", "Center", "Right"];
     forge PIXEL: stone = 4;
 
-    vein family_key(f: stone) -> obsidian { return FAMILY_KEYS[sys.clampi(f, 0, 6)]; }
+    vein family_key(f: stone) -> obsidian {
+        if (f>=fontbook.first && f<fontbook.count()) { return "File:"+fontbook.files[f-fontbook.first]; }
+        return FAMILY_KEYS[sys.clampi(f,0,6)];
+    }
     vein align_key(a: stone) -> obsidian { return ALIGN_KEYS[sys.clampi(a, 0, 2)]; }
     vein family_from_key(k: obsidian) -> stone {
+        if (sys.starts_with(k,"File:")) { return fontbook.resolve(sys.sub(k,5,sys.len(k)-5)); }
         forge i = 0;
         while (i < 7) { if (sys.eq(FAMILY_KEYS[i], k)) { return i; } i++; }
         return 0;
@@ -91,6 +97,11 @@ namespace text {
     }
 
     vein font(fam: stone, bold: bool, it: bool) -> stone {
+        if (fam>=fontbook.first) {
+            forge id=fontbook.styled(fam,bold,it);
+            if (id>=0) { return id; }
+            fam=0;
+        }
         if (ofs_array_len(_font_ids) == 0) {
             forge k = 0;
             while (k < 28) { ofs_array_push(_font_ids, -2); k++; }
@@ -186,6 +197,28 @@ namespace text {
     forge out_w: stone = 0;
     forge out_h: stone = 0;
 
+    vein pixel_line(cv: Canvas,s: obsidian,x: stone,top: stone,sc: stone) -> void {
+        forge i = 0;
+        while (i < sys.len(s)) {
+            forge code = sys.ch(s, i);
+            forge gi = 0;
+            if (code >= 32 && code < 123) { gi = code - 32; }
+            forge col = 0;
+            while (col < 5) {
+                forge bits = shapes.FONT[gi * 5 + col];
+                forge row = 0;
+                while (row < 7) {
+                    if ((bits & (1 << row)) != 0) {
+                        canvas.fill_rect(cv, x + i * 6 * sc + col * sc, top + row * sc, sc, sc, 16777215);
+                    }
+                    row++;
+                }
+                col++;
+            }
+            i++;
+        }
+    }
+
     // desenha as linhas num Canvas de cobertura (preto, texto branco)
     vein _cover(t: stone, cv: Canvas, ox: crystal, oy: crystal) -> void {
         forge sz = sys.maxi(doc.T_size[t] as stone, 4);
@@ -204,25 +237,7 @@ namespace text {
             if (fam == 4 || f < 0) {
                 // pixel art: fonte bitmap 5x7 do original
                 forge sc = sys.maxi(sz / 8, 1);
-                forge i = 0;
-                while (i < sys.len(s)) {
-                    forge code = sys.ch(s, i);
-                    forge gi = 0;
-                    if (code >= 32 && code < 123) { gi = code - 32; }
-                    forge col = 0;
-                    while (col < 5) {
-                        forge bits = shapes.FONT[gi * 5 + col];
-                        forge row = 0;
-                        while (row < 7) {
-                            if ((bits & (1 << row)) != 0) {
-                                canvas.fill_rect(cv, (x as stone) + i * 6 * sc + col * sc, (top as stone) + row * sc, sc, sc, 16777215);
-                            }
-                            row++;
-                        }
-                        col++;
-                    }
-                    i++;
-                }
+                pixel_line(cv,s,x as stone,top as stone,sc);
             } else {
                 forge base = top + ttf.ascent(f, sz) + (lh - sz) / 2.0;
                 forge sp = doc.T_spacing[t];
@@ -367,6 +382,54 @@ namespace text {
         out_h = rh;
     }
 
+    // Copia apenas os pixels visíveis do texto. A seleção de pintura não recorta objetos.
+    vein composite_into(t: stone, dst: stone) -> void {
+        render(t);
+        forge y=sys.maxi(0,-out_y);
+        forge x0=sys.maxi(0,-out_x);
+        forge x1=sys.mini(out_w,doc.width-out_x);
+        forge y1=sys.mini(out_h,doc.height-out_y);
+        while (y<y1) {
+            forge x=x0;
+            while (x<x1) {
+                forge pixel=sys.rd32(out_buf,y*out_w+x);
+                if (color.a(pixel)>0) {
+                    forge idx=(y+out_y)*doc.width+x+out_x;
+                    sys.wr32(dst,idx,color.over(sys.rd32(dst,idx),pixel));
+                }
+                x++;
+            }
+            y++;
+        }
+        sys.free(out_buf); out_buf=0;
+    }
+
+    // Saída emprestada sem texto, cópia temporária quando há objetos editáveis.
+    vein composite() -> stone {
+        forge result=doc.render();
+        forge i=0;
+        while (i<doc.text_count()) {
+            if (doc.T_visible[i]!=0 && doc.T_opacity[i]>0.0) {
+                if (result==doc.comp) { result=sys.clone(doc.comp,doc.bytes()); }
+                composite_into(i,result);
+            }
+            i++;
+        }
+        return result;
+    }
+    vein release_composite(buf: stone) -> void { if (buf!=doc.comp) { sys.free(buf); } }
+
+    vein raster_layer(t: stone) -> void {
+        if (t<0 || t>=doc.text_count()) { return; }
+        forge title=sys.split_lines(doc.T_text[t]);
+        doc.add_layer("Texto · "+title[0]);
+        composite_into(t,doc.cur());
+        doc.L_vis[doc.active]=doc.T_visible[t];
+        doc.remove_text(t);
+        doc.active_text=-1;
+        doc.touch_all();
+    }
+
     // grava o texto na camada ativa e remove o objeto (como "Rasterizar" do original)
     vein rasterize(t: stone) -> void {
         if (t < 0 || t >= doc.text_count()) { return; }
@@ -389,12 +452,22 @@ namespace text {
     }
 
     // indice do texto sob (x, y) no documento, ou -1 (com margem de 10 px, como o original)
+    // Inversa da rotacao usada em render(). Chame measure() antes.
+    vein local_x(i: stone,x: crystal,y: crystal) -> crystal {
+        forge u=x-doc.T_x[i]-box_w*0.5; forge v=y-doc.T_y[i]-box_h*0.5;
+        return box_w*0.5+u*cos(doc.T_rot[i])+v*sin(doc.T_rot[i]);
+    }
+    vein local_y(i: stone,x: crystal,y: crystal) -> crystal {
+        forge u=x-doc.T_x[i]-box_w*0.5; forge v=y-doc.T_y[i]-box_h*0.5;
+        return box_h*0.5+v*cos(doc.T_rot[i])-u*sin(doc.T_rot[i]);
+    }
     vein hit(x: crystal, y: crystal) -> stone {
         forge i = doc.text_count() - 1;
         while (i >= 0) {
             if (doc.T_visible[i] != 0) {
                 measure(i);
-                if (x >= doc.T_x[i] - 10.0 && y >= doc.T_y[i] - 10.0 && x <= doc.T_x[i] + box_w + 10.0 && y <= doc.T_y[i] + box_h + 10.0) { return i; }
+                forge u=local_x(i,x,y); forge v=local_y(i,x,y);
+                if (u>=-10.0 && u<=box_w+10.0 && v>=-10.0 && v<=box_h+10.0) { return i; }
             }
             i--;
         }

@@ -1,6 +1,6 @@
 // Seadrawing — history: desfazer/refazer por instantaneos do documento.
 // Cada instantaneo e um bloco: [w, h, active, count] + por camada
-// [vis, blend, lock, opacidade*1e6] + pixels. Diferente do original,
+// [vis, blend, lock, opacidade*1e6, FX] + pixels. Diferente do original,
 // guarda tambem largura/altura (desfazer um recorte/rotacao funciona).
 
 namespace history {
@@ -14,28 +14,149 @@ namespace history {
     forge R_size: Array<stone> = [];
     forge R_names: Array<obsidian> = [];
 
-    vein _snap() -> stone {
+    // dst=0 mede o tamanho exato antes da alocação. Uma camada uniforme
+    // ocupa 8 bytes. Nas demais, cada bloco de até 128 pixels guarda uma
+    // cor ou os bytes originais. O formato é privado do histórico em RAM.
+    vein _pack_pixels(src: stone,dst: stone,bytes: stone) -> stone {
+        if (bytes==0) { return 0; }
+        if (sys.solid32(src,bytes)) {
+            if (dst!=0) { sys.wr32(dst,0,1); sys.wr32(dst,1,sys.rd32(src,0)); }
+            return 8;
+        }
+        if (dst!=0) { sys.wr32(dst,0,0); }
+        forge pos=4; forge off=0;
+        while (off<bytes) {
+            forge n=sys.mini(512,bytes-off);
+            if (sys.solid32(src+off,n)) {
+                if (dst!=0) { sys.wr32(dst+pos,0,1); sys.wr32(dst+pos,1,sys.rd32(src+off,0)); }
+                pos=pos+8;
+            } else {
+                if (dst!=0) { sys.wr32(dst+pos,0,0); sys.copy(dst+pos+4,src+off,n); }
+                pos=pos+4+n;
+            }
+            off=off+n;
+        }
+        return pos;
+    }
+
+    vein _unpack_pixels(src: stone,dst: stone,bytes: stone) -> stone {
+        if (bytes==0) { return 0; }
+        if (sys.rd32(src,0)==1) {
+            forge c=sys.rd32(src,1);
+            if (c!=0) { sys.fill32(dst,bytes/4,c); }
+            return 8;
+        }
+        forge pos=4; forge off=0;
+        while (off<bytes) {
+            forge n=sys.mini(512,bytes-off);
+            if (sys.rd32(src+pos,0)==1) {
+                forge c=sys.rd32(src+pos,1);
+                if (c!=0) { sys.fill32(dst+off,n/4,c); }
+                pos=pos+8;
+            } else {
+                sys.copy(dst+off,src+pos+4,n);
+                pos=pos+4+n;
+            }
+            off=off+n;
+        }
+        return pos;
+    }
+
+    vein _snap(size: stone) -> stone {
         forge n = doc.count();
         forge bytes = doc.bytes();
-        forge hdr = 32 + n * 32;
-        forge blob = sys.alloc(hdr + n * bytes);
+        forge hdr = 40 + n * 48;
+        forge blob = sys.alloc(size);
+        sys.wr64(blob,4+n*6,0);
+        if (doc.sel != 0) { sys.wr64(blob,4+n*6,sys.maxi(1,doc.sel_kind)); }
+        forge cursor=blob+hdr;
         sys.wr64(blob, 0, doc.width);
         sys.wr64(blob, 1, doc.height);
         sys.wr64(blob, 2, doc.active);
         sys.wr64(blob, 3, n);
         forge i = 0;
         while (i < n) {
-            sys.wr64(blob, 4 + i * 4, doc.L_vis[i]);
-            sys.wr64(blob, 5 + i * 4, doc.L_blend[i]);
-            sys.wr64(blob, 6 + i * 4, doc.L_lock[i]);
-            sys.wr64(blob, 7 + i * 4, (doc.L_op[i] * 1000000.0) as stone);
-            sys.copy(blob + hdr + i * bytes, doc.L_px[i], bytes);
+            sys.wr64(blob, 4 + i * 6, doc.L_vis[i]);
+            sys.wr64(blob, 5 + i * 6, doc.L_blend[i]);
+            sys.wr64(blob, 6 + i * 6, doc.L_lock[i]);
+            sys.wr64(blob, 7 + i * 6, (doc.L_op[i] * 1000000.0) as stone);
+            sys.wr64(blob, 8 + i * 6, doc.L_fx[i]);
+            sys.wr64(blob, 9 + i * 6, doc.L_mark[i]);
+            cursor=cursor+_pack_pixels(doc.L_px[i],cursor,bytes);
             i++;
+        }
+        if (doc.sel!=0) {
+            // A máscara tem um byte por pixel. Guardar a cauda sem ler além do buffer.
+            forge tail=doc.npix()%4; forge aligned=doc.npix()-tail;
+            forge packed=_pack_pixels(doc.sel,cursor,aligned);
+            sys.copy(cursor+packed,doc.sel+aligned,tail);
         }
         return blob;
     }
 
-    vein _snap_size() -> stone { return 32 + doc.count() * (32 + doc.bytes()); }
+    vein _snap_size() -> stone {
+        forge size = 40 + doc.count() * 48;
+        forge i=0;
+        while (i<doc.count()) { size=size+_pack_pixels(doc.L_px[i],0,doc.bytes()); i++; }
+        if (doc.sel!=0) {
+            forge tail=doc.npix()%4;
+            size=size+_pack_pixels(doc.sel,0,doc.npix()-tail)+tail;
+        }
+        return size;
+    }
+
+    // Texto permanece vetorial ao desfazer uma edição ou rasterização.
+    vein _text_state() -> obsidian {
+        forge state = "["+sys.itos(doc.active_text);
+        forge i = 0;
+        while (i < doc.text_count()) {
+            state = state+",["+json.str(doc.T_text[i])+","+sys.ftos(doc.T_x[i],6)+","+sys.ftos(doc.T_y[i],6)
+                +","+sys.ftos(doc.T_w[i],6)+","+sys.ftos(doc.T_h[i],6)+","+sys.itos(doc.T_family[i])
+                +","+sys.ftos(doc.T_size[i],6)+","+sys.itos(doc.T_color[i])+","+sys.itos(doc.T_bold[i])
+                +","+sys.itos(doc.T_italic[i])+","+sys.itos(doc.T_align[i])+","+sys.ftos(doc.T_spacing[i],6)
+                +","+sys.ftos(doc.T_lineh[i],6)+","+sys.itos(doc.T_shadow[i])+","+sys.ftos(doc.T_opacity[i],6)
+                +","+sys.itos(doc.T_visible[i])+","+sys.ftos(doc.T_rot[i],9)+"]";
+            i++;
+        }
+        return state+"]";
+    }
+
+    vein _restore_text(state: obsidian) -> void {
+        json.parse(state);
+        doc._clear_texts();
+        forge n = json.arr_len(0);
+        forge i = 1;
+        while (i < n) {
+            forge t = json.arr_at(0,i);
+            forge k = doc.add_text(json.N_str[json.arr_at(t,0)],json.num_at(t,1,0.0),json.num_at(t,2,0.0),json.num_at(t,3,-1.0),json.num_at(t,4,-1.0));
+            doc.T_family[k] = json.num_at(t,5,0.0) as stone;
+            doc.T_size[k] = json.num_at(t,6,24.0);
+            doc.T_color[k] = json.num_at(t,7,0.0) as stone;
+            doc.T_bold[k] = json.num_at(t,8,0.0) as stone;
+            doc.T_italic[k] = json.num_at(t,9,0.0) as stone;
+            doc.T_align[k] = json.num_at(t,10,0.0) as stone;
+            doc.T_spacing[k] = json.num_at(t,11,0.0);
+            doc.T_lineh[k] = json.num_at(t,12,1.2);
+            doc.T_shadow[k] = json.num_at(t,13,0.0) as stone;
+            doc.T_opacity[k] = json.num_at(t,14,1.0);
+            doc.T_visible[k] = json.num_at(t,15,1.0) as stone;
+            doc.T_rot[k] = json.num_at(t,16,0.0);
+            i++;
+        }
+        doc.active_text = json.num_at(0,0,-1.0) as stone;
+        doc.version++;
+    }
+
+    vein push_text() -> void {
+        finish_stroke();
+        _clear_redo();
+        forge state = _text_state();
+        forge sz = 32+sys.len(state);
+        while (ofs_array_len(U_blob)>0 && (ofs_array_len(U_blob)>=max_steps || _total()+sz>budget)) { _drop_oldest(); }
+        forge b = sys.zalloc(32);
+        sys.wr64(b,3,-2);
+        ofs_array_push(U_blob,b); ofs_array_push(U_size,sz); ofs_array_push(U_names,state);
+    }
 
     vein _names() -> obsidian {
         forge s = "";
@@ -45,7 +166,7 @@ namespace history {
             s = s + doc.L_name[i];
             i++;
         }
-        return s;
+        return s+"\n"+_text_state();
     }
 
     vein _restore(blob: stone, names: obsidian) -> void {
@@ -63,18 +184,32 @@ namespace history {
             doc.comp = sys.zalloc(w * h * 4);
         }
         forge bytes = w * h * 4;
-        forge hdr = 32 + n * 32;
+        forge cursor = blob + 40 + n * 48;
         forge i = 0;
         while (i < n) {
             forge nm = "Layer";
             if (i < ofs_array_len(nl)) { nm = nl[i]; }
-            doc.push_layer(nm, sys.clone(blob + hdr + i * bytes, bytes));
-            doc.L_vis[i] = sys.rd64(blob, 4 + i * 4);
-            doc.L_blend[i] = sys.rd64(blob, 5 + i * 4);
-            doc.L_lock[i] = sys.rd64(blob, 6 + i * 4);
-            doc.L_op[i] = sys.rd64(blob, 7 + i * 4) / 1000000.0;
+            forge pixels=doc.new_buffer();
+            cursor=cursor+_unpack_pixels(cursor,pixels,bytes);
+            doc.push_layer(nm,pixels);
+            doc.L_mark[i] = sys.rd64(blob, 9 + i * 6);
+            doc.L_fx[i] = sys.rd64(blob, 8 + i * 6);
+            doc.L_vis[i] = sys.rd64(blob, 4 + i * 6);
+            doc.L_blend[i] = sys.rd64(blob, 5 + i * 6);
+            doc.L_lock[i] = sys.rd64(blob, 6 + i * 6);
+            doc.L_op[i] = sys.rd64(blob, 7 + i * 6) / 1000000.0;
             i++;
         }
+        doc.clear_selection();
+        doc.sel_kind = sys.rd64(blob,4+n*6);
+        if (doc.sel_kind != 0) {
+            doc.sel=sys.zalloc(doc.npix());
+            forge tail=doc.npix()%4; forge aligned=doc.npix()-tail;
+            forge packed=_unpack_pixels(cursor,doc.sel,aligned);
+            sys.copy(doc.sel+aligned,cursor+packed,tail);
+            doc.update_sel_bounds();
+        }
+        _restore_text(nl[ofs_array_len(nl)-1]);
         doc.active = sys.clampi(act, 0, n - 1);
         doc.touch_all();
     }
@@ -88,62 +223,252 @@ namespace history {
         return t;
     }
 
+    // Contagem -1: mapa de blocos 32x32. Cada bloco é copiado uma única
+    // vez, antes do primeiro carimbo, inclusive nos traços simétricos.
+    forge pending: stone = 0;
+    forge pending_bytes: stone = 0;
+    forge _last_tx0: stone = -1; forge _last_ty0: stone = -1;
+    forge _last_tx1: stone = -1; forge _last_ty1: stone = -1;
+
+    // Blocos transparentes só precisam de uma cópia compartilhada, somente
+    // para leitura. pending_bytes reserva o pior caso para o refazer denso.
+    forge _transparent_tile: stone = 0;
+    vein _blank_tile(src: stone, stride: stone, row: stone, h: stone) -> bool {
+        while (h>0) {
+            if (sys.rd32(src,0)!=0 || !sys.solid32(src,row)) { return false; }
+            src=src+stride; h--;
+        }
+        return true;
+    }
+
+    vein _dispose(b: stone) -> void {
+        if (b == 0) { return; }
+        if (sys.rd64(b,3) == -1) {
+            forge i = 0;
+            while (i < sys.rd64(b,4)) {
+                forge ptr=sys.rd64(b,5+i);
+                if (ptr!=_transparent_tile) { sys.free(ptr); }
+                i++;
+            }
+        }
+        sys.free(b);
+    }
+
+    vein begin_stroke() -> void {
+        finish_stroke();
+        forge n = ((doc.width+31)/32) * ((doc.height+31)/32);
+        _last_tx0=-1;
+        pending_bytes = 40+n*8;
+        pending = sys.zalloc(pending_bytes);
+        sys.wr64(pending,0,doc.width);
+        sys.wr64(pending,1,doc.height);
+        sys.wr64(pending,2,doc.active);
+        sys.wr64(pending,3,-1);
+        sys.wr64(pending,4,n);
+    }
+
+    vein _tile(i: stone, saved: stone, tmp: stone) -> stone {
+        forge cols = (doc.width+31)/32;
+        forge x = (i%cols)*32;
+        forge y = (i/cols)*32;
+        forge row = sys.mini(32,doc.width-x)*4;
+        forge h = sys.mini(32,doc.height-y);
+        forge src = doc.cur()+(y*doc.width+x)*4;
+        if (saved == 0) {
+            pending_bytes = pending_bytes+row*h;
+            if (_blank_tile(src,doc.width*4,row,h)) {
+                if (_transparent_tile==0) { _transparent_tile=sys.zalloc(32*32*4); }
+                return _transparent_tile;
+            }
+            saved=sys.alloc(row*h);
+        } else if (saved==_transparent_tile) {
+            // No primeiro desfazer, guardar os pixels que serão refeitos.
+            saved=sys.zalloc(row*h);
+        }
+        forge dst = saved;
+        while (h > 0) {
+            if (tmp != 0) { sys.copy(tmp,src,row); sys.copy(src,dst,row); sys.copy(dst,tmp,row); }
+            else { sys.copy(dst,src,row); }
+            src = src+doc.width*4;
+            dst = dst+row;
+            h--;
+        }
+        return saved;
+    }
+
+    vein before_stamp(x0: stone,y0: stone,x1: stone,y1: stone) -> void {
+        if (pending == 0 || sys.rd64(pending,0) != doc.width || sys.rd64(pending,1) != doc.height || sys.rd64(pending,2) != doc.active) { return; }
+        forge ax=x0/32; forge ay=y0/32; forge bx=x1/32; forge by=y1/32;
+        if (ax==_last_tx0 && ay==_last_ty0 && bx==_last_tx1 && by==_last_ty1) { return; }
+        _last_tx0=ax; _last_ty0=ay; _last_tx1=bx; _last_ty1=by;
+        forge cols=(doc.width+31)/32;
+        forge ty = ay;
+        while (ty <= by) {
+            forge tx = ax;
+            while (tx <= bx) {
+                forge i = ty*cols+tx;
+                if (sys.rd64(pending,5+i) == 0) { sys.wr64(pending,5+i,_tile(i,0,0)); }
+                tx++;
+            }
+            ty++;
+        }
+    }
+
+    // Área de trabalho única para a compactação dos traços comuns.
+    // Somente o bloco final, sem capacidade sobrando, pertence ao histórico.
+    forge _stroke_work: stone = 0;
+    forge _work_limit = 65536;
+
+    // Uma vez no UP, comprimir traços pequenos em segmentos horizontais.
+    // O bloco -3 alterna os mesmos bytes no desfazer e no refazer. Para áreas
+    // grandes ou densas fica o mapa original, limitando o trabalho ao soltar.
+    vein _stroke_segments(b: stone) -> stone {
+        if (pending_bytes>1048576 || sys.rd64(b,0)!=doc.width || sys.rd64(b,1)!=doc.height || sys.rd64(b,2)!=doc.active) { return b; }
+        if (_stroke_work==0) { _stroke_work=sys.alloc(_work_limit); }
+        forge tmp=_stroke_work;
+        sys.copy(tmp,b,32); sys.wr64(tmp,3,-3);
+        forge pos=40; forge cols=(doc.width+31)/32; forge i=0;
+        forge pixels=doc.cur();
+        while (i<sys.rd64(b,4)) {
+            forge old=sys.rd64(b,5+i);
+            if (old!=0) {
+                forge x=(i%cols)*32; forge y=(i/cols)*32;
+                forge w=sys.mini(32,doc.width-x); forge end=sys.mini(doc.height,y+32);
+                while (y<end) {
+                    forge index=y*doc.width+x;
+                    forge left=0; forge right=w;
+                    while (left<w && sys.rd32(pixels,index+left)==sys.rd32(old,left)) { left++; }
+                    if (left<w) {
+                        while (right>left && sys.rd32(pixels,index+right-1)==sys.rd32(old,right-1)) { right--; }
+                        forge bytes=(right-left)*4;
+                        // Nas faixas de cor lisa, guardar a diferença reversível
+                        // em uma única palavra. Bordas e texturas continuam RGBA.
+                        forge prev=old+left*4; forge cur=pixels+(index+left)*4;
+                        forge solid=bytes>4 && sys.solid32(prev,bytes) && sys.solid32(cur,bytes);
+                        forge stored=bytes;
+                        if (solid) { stored=4; }
+                        if (pos+8+stored>=pending_bytes) {
+                            if (tmp!=_stroke_work) { sys.free(tmp); }
+                            return b;
+                        }
+                        if (tmp==_stroke_work && pos+8+stored>_work_limit) {
+                            tmp=sys.alloc(pending_bytes);
+                            sys.copy(tmp,_stroke_work,pos);
+                        }
+                        sys.wr32(tmp+pos,0,index+left);
+                        if (solid) {
+                            sys.wr32(tmp+pos,1,bytes|256);
+                            sys.wr32(tmp+pos,2,sys.rd32(prev,0)^sys.rd32(cur,0));
+                        } else {
+                            sys.wr32(tmp+pos,1,bytes);
+                            sys.copy(tmp+pos+8,prev,bytes);
+                        }
+                        pos=pos+8+stored;
+                    }
+                    old=old+w*4; y++;
+                }
+            }
+            i++;
+        }
+        sys.wr64(tmp,4,pos);
+        forge compact=sys.clone(tmp,pos);
+        if (tmp!=_stroke_work) { sys.free(tmp); }
+        _dispose(b); pending_bytes=pos;
+        return compact;
+    }
+
+    vein finish_stroke() -> bool {
+        if (pending == 0) { return false; }
+        forge b = pending;
+        pending = 0;
+        if (pending_bytes == 40+sys.rd64(b,4)*8) { _dispose(b); return false; }
+        b=_stroke_segments(b);
+        if (pending_bytes==40) { _dispose(b); return false; }
+        _clear_redo();
+        while (ofs_array_len(U_blob)>0 && (ofs_array_len(U_blob)>=max_steps || _total()+pending_bytes>budget)) { _drop_oldest(); }
+        ofs_array_push(U_blob,b);
+        ofs_array_push(U_size,pending_bytes);
+        ofs_array_push(U_names,"");
+        return true;
+    }
+
     vein _drop_oldest() -> void {
         forge n = ofs_array_len(U_blob);
         if (n == 0) { return; }
-        sys.free(U_blob[0]);
-        forge nb: Array<stone> = [];
-        forge ns: Array<stone> = [];
-        forge nn: Array<obsidian> = [];
-        forge i = 1;
-        while (i < n) {
-            ofs_array_push(nb, U_blob[i]);
-            ofs_array_push(ns, U_size[i]);
-            ofs_array_push(nn, U_names[i]);
+        _dispose(U_blob[0]);
+        // Reutilizar a fila quando o limite é atingido durante uma pincelada.
+        forge i=1;
+        while (i<n) {
+            U_blob[i-1]=U_blob[i]; U_size[i-1]=U_size[i]; U_names[i-1]=U_names[i];
             i++;
         }
-        U_blob = nb;
-        U_size = ns;
-        U_names = nn;
+        ofs_array_pop(U_blob); ofs_array_pop(U_size); ofs_array_pop(U_names);
     }
 
     vein _clear_redo() -> void {
+        if (ofs_array_len(R_blob)==0) { return; }
         forge i = 0;
-        while (i < ofs_array_len(R_blob)) { sys.free(R_blob[i]); i++; }
+        while (i < ofs_array_len(R_blob)) { _dispose(R_blob[i]); i++; }
         R_blob = [];
         R_size = [];
         R_names = [];
     }
 
     vein clear() -> void {
+        _dispose(pending); pending = 0;
         _clear_redo();
         forge i = 0;
-        while (i < ofs_array_len(U_blob)) { sys.free(U_blob[i]); i++; }
+        while (i < ofs_array_len(U_blob)) { _dispose(U_blob[i]); i++; }
         U_blob = [];
         U_size = [];
         U_names = [];
     }
 
+    vein commit_move() -> void {
+        if (doc.move_dx != 0 || doc.move_dy != 0) {
+            _swap_preview();
+            push();
+            _swap_preview();
+        }
+        doc.move_end();
+    }
+
+    vein _swap_preview() -> void {
+        forge i = 0;
+        while (i < ofs_array_len(doc.move_src)) {
+            if (doc.move_src[i] != 0) {
+                forge b = doc.move_src[i]; doc.move_src[i] = doc.L_px[i]; doc.L_px[i] = b;
+            }
+            i++;
+        }
+        if (doc.move_mask != 0) {
+            forge m = doc.sel; doc.sel = doc.move_mask; doc.move_mask = m;
+        }
+    }
+
     // grava o estado atual antes de uma alteracao
     vein push() -> void {
+        finish_stroke();
         _clear_redo();
         while (ofs_array_len(U_blob) >= max_steps) { _drop_oldest(); }
         forge sz = _snap_size();
         while (ofs_array_len(U_blob) > 0 && _total() + sz > budget) { _drop_oldest(); }
-        ofs_array_push(U_blob, _snap());
+        ofs_array_push(U_blob, _snap(sz));
         ofs_array_push(U_size, sz);
         ofs_array_push(U_names, _names());
     }
 
     // O pincel só altera uma camada. Contagem zero distingue o bloco de tinta.
     vein push_paint() -> void {
+        finish_stroke();
         _clear_redo();
-        forge sz=32+doc.bytes();
+        forge sz=40+doc.bytes();
         while (ofs_array_len(U_blob)>0 && (ofs_array_len(U_blob)>=max_steps || _total()+sz>budget)) { _drop_oldest(); }
         forge b=sys.alloc(sz);
         sys.wr64(b,0,doc.width); sys.wr64(b,1,doc.height);
         sys.wr64(b,2,doc.active); sys.wr64(b,3,0);
-        sys.copy(b+32,doc.cur(),doc.bytes());
+        sys.wr64(b,4,doc.L_fx[doc.active]);
+        sys.copy(b+40,doc.cur(),doc.bytes());
         ofs_array_push(U_blob,b); ofs_array_push(U_size,sz); ofs_array_push(U_names,"");
     }
 
@@ -152,30 +477,77 @@ namespace history {
         forge i=sys.rd64(b,2);
         if (sys.rd64(b,0)!=doc.width || sys.rd64(b,1)!=doc.height || i<0 || i>=doc.count()) { return false; }
         doc.active=i;
+        if (sys.rd64(b,3)==-3) {
+            forge pos=40; forge tmp=sys.alloc(128); forge pixels=doc.cur();
+            forge ax=doc.width; forge ay=doc.height; forge bx=0; forge by=0;
+            while (pos<sys.rd64(b,4)) {
+                forge index=sys.rd32(b+pos,0); forge code=sys.rd32(b+pos,1);
+                forge n=code&255; forge dst=pixels+index*4;
+                if ((code&256)!=0) {
+                    forge delta=sys.rd32(b+pos,2); forge k=0;
+                    while (k<n/4) { sys.wr32(dst,k,sys.rd32(dst,k)^delta); k++; }
+                    pos=pos+12;
+                } else {
+                    sys.copy(tmp,dst,n); sys.copy(dst,b+pos+8,n); sys.copy(b+pos+8,tmp,n);
+                    pos=pos+8+n;
+                }
+                forge x=index%doc.width; forge y=index/doc.width;
+                ax=sys.mini(ax,x); ay=sys.mini(ay,y); bx=sys.maxi(bx,x+n/4); by=sys.maxi(by,y+1);
+            }
+            sys.free(tmp); doc.touch(ax,ay,bx,by); return true;
+        }
+        if (sys.rd64(b,3) == -1) {
+            forge row = sys.alloc(128);
+            forge j = 0;
+            while (j < sys.rd64(b,4)) {
+                forge saved = sys.rd64(b,5+j);
+                if (saved != 0) {
+                    sys.wr64(b,5+j,_tile(j,saved,row));
+                    forge cols=(doc.width+31)/32;
+                    forge x=(j%cols)*32; forge y=(j/cols)*32;
+                    doc.touch(x,y,x+32,y+32);
+                }
+                j++;
+            }
+            sys.free(row);
+            return true;
+        }
+        forge fx = doc.L_fx[i]; doc.L_fx[i] = sys.rd64(b,4); sys.wr64(b,4,fx);
         forge tmp=sys.alloc(65536);
         forge offset=0;
         while (offset<doc.bytes()) {
             forge len=sys.mini(65536,doc.bytes()-offset);
             sys.copy(tmp,doc.cur()+offset,len);
-            sys.copy(doc.cur()+offset,b+32+offset,len);
-            sys.copy(b+32+offset,tmp,len);
+            sys.copy(doc.cur()+offset,b+40+offset,len);
+            sys.copy(b+40+offset,tmp,len);
             offset=offset+len;
         }
         sys.free(tmp); doc.touch_all(); return true;
     }
 
     vein undo() -> bool {
+        finish_stroke();
         forge n = ofs_array_len(U_blob);
         if (n == 0) { return false; }
-        if (sys.rd64(U_blob[n-1],3)==0) {
-            if (!_swap_paint(U_blob[n-1])) { return false; }
-            forge paint: stone=ofs_array_pop(U_blob);
-            ofs_array_pop(U_size); ofs_array_pop(U_names);
-            ofs_array_push(R_blob,paint); ofs_array_push(R_size,32+doc.bytes()); ofs_array_push(R_names,"");
+        if (sys.rd64(U_blob[n-1],3)==-2) {
+            forge text_blob: stone = ofs_array_pop(U_blob);
+            forge state: obsidian = ofs_array_pop(U_names);
+            ofs_array_pop(U_size);
+            forge current = _text_state();
+            ofs_array_push(R_blob,text_blob); ofs_array_push(R_names,current); ofs_array_push(R_size,32+sys.len(current));
+            _restore_text(state);
             return true;
         }
-        ofs_array_push(R_blob, _snap());
-        ofs_array_push(R_size, _snap_size());
+        if (sys.rd64(U_blob[n-1],3)<=0) {
+            if (!_swap_paint(U_blob[n-1])) { return false; }
+            forge paint: stone=ofs_array_pop(U_blob);
+            forge sz: stone=ofs_array_pop(U_size); ofs_array_pop(U_names);
+            ofs_array_push(R_blob,paint); ofs_array_push(R_size,sz); ofs_array_push(R_names,"");
+            return true;
+        }
+        forge snapshot_size=_snap_size();
+        ofs_array_push(R_blob, _snap(snapshot_size));
+        ofs_array_push(R_size, snapshot_size);
         ofs_array_push(R_names, _names());
         forge b: stone = ofs_array_pop(U_blob);
         ofs_array_pop(U_size);
@@ -186,17 +558,28 @@ namespace history {
     }
 
     vein redo() -> bool {
+        finish_stroke();
         forge n = ofs_array_len(R_blob);
         if (n == 0) { return false; }
-        if (sys.rd64(R_blob[n-1],3)==0) {
-            if (!_swap_paint(R_blob[n-1])) { return false; }
-            forge paint: stone=ofs_array_pop(R_blob);
-            ofs_array_pop(R_size); ofs_array_pop(R_names);
-            ofs_array_push(U_blob,paint); ofs_array_push(U_size,32+doc.bytes()); ofs_array_push(U_names,"");
+        if (sys.rd64(R_blob[n-1],3)==-2) {
+            forge text_blob: stone = ofs_array_pop(R_blob);
+            forge state: obsidian = ofs_array_pop(R_names);
+            ofs_array_pop(R_size);
+            forge current = _text_state();
+            ofs_array_push(U_blob,text_blob); ofs_array_push(U_names,current); ofs_array_push(U_size,32+sys.len(current));
+            _restore_text(state);
             return true;
         }
-        ofs_array_push(U_blob, _snap());
-        ofs_array_push(U_size, _snap_size());
+        if (sys.rd64(R_blob[n-1],3)<=0) {
+            if (!_swap_paint(R_blob[n-1])) { return false; }
+            forge paint: stone=ofs_array_pop(R_blob);
+            forge sz: stone=ofs_array_pop(R_size); ofs_array_pop(R_names);
+            ofs_array_push(U_blob,paint); ofs_array_push(U_size,sz); ofs_array_push(U_names,"");
+            return true;
+        }
+        forge snapshot_size=_snap_size();
+        ofs_array_push(U_blob, _snap(snapshot_size));
+        ofs_array_push(U_size, snapshot_size);
         ofs_array_push(U_names, _names());
         forge b: stone = ofs_array_pop(R_blob);
         ofs_array_pop(R_size);

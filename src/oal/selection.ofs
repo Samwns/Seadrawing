@@ -1,0 +1,78 @@
+// Modos da selecao. A mascara antiga fica separada apenas durante a operacao.
+namespace sd {
+    forge selection_mode = 0;
+    forge _selection_op = 0;
+    forge _selection_old = 0;
+    forge _selection_kind = 0;
+
+    vein _selection_tool() -> bool {
+        return tool==T_RECTSEL || tool==T_ELLSEL || tool==T_LASSO || tool==T_WAND;
+    }
+    vein _selection_actions() -> bool {
+        return (_selection_tool() || tool==T_MOVE) && doc.sel!=0 && doc.sel_x1>doc.sel_x0 && !_tf_on;
+    }
+    vein _selection_label() -> obsidian {
+        if (selection_mode==1) { return "+ Somar"; }
+        if (selection_mode==2) { return "− Subtrair"; }
+        if (selection_mode==3) { return "Interseção"; }
+        return "Substituir";
+    }
+    vein _selection_cycle() -> void {
+        selection_mode=(selection_mode+1)%4;
+        oal.toast("Seleção · "+_selection_label()); oal.redraw();
+    }
+    vein _selection_begin(dx: crystal,dy: crystal) -> bool {
+        if (doc.sel==0) { return false; }
+        _selection_op=selection_mode;
+        if ((oal.key_mods & 1)!=0) { _selection_op=1; }
+        if ((oal.key_mods & 8)!=0) { _selection_op=2; }
+        if ((oal.key_mods & 9)==9) { _selection_op=3; }
+        if (_selection_op==0) {
+            if (tool!=T_WAND && doc.selected(sys.floori(dx),sys.floori(dy))) {
+                stroke_tool=T_MOVE;
+                doc.move_begin((oal.key_mods & 4)==0);
+                return true;
+            }
+            return false;
+        }
+        _selection_old=doc.sel; _selection_kind=doc.sel_kind;
+        doc.sel=0; doc.sel_kind=0;
+        return false;
+    }
+    vein _selection_finish(cancelled: bool) -> void {
+        if (_selection_old==0) { return; }
+        if (cancelled || doc.sel==0) {
+            doc.clear_selection(); doc.sel=_selection_old; doc.sel_kind=_selection_kind;
+        } else {
+            forge i=0;
+            while (i<doc.npix()) {
+                forge a=sys.rd8(_selection_old,i)!=0;
+                forge b=sys.rd8(doc.sel,i)!=0;
+                forge hit=a || b;
+                if (_selection_op==2) { hit=a && !b; }
+                if (_selection_op==3) { hit=a && b; }
+                sys.wr8(doc.sel,i,hit as stone);
+                i++;
+            }
+            doc.sel_kind=3; sys.free(_selection_old);
+        }
+        _selection_old=0; doc.update_sel_bounds();
+        if (doc.sel_x1<=doc.sel_x0) { doc.clear_selection(); }
+        oal.redraw();
+    }
+
+    vein nudge(dir: stone) -> void {
+        if (stroke_active || project_closing || !has_doc()) { return; }
+        forge step=1; if ((oal.key_mods & 1)!=0) { step=10; }
+        forge dx=0; forge dy=0;
+        if (dir==0) { dx=-step; } else if (dir==1) { dx=step; }
+        else if (dir==2) { dy=-step; } else { dy=step; }
+        if (_tf_on) {
+            _tf_tx=_tf_tx+dx; _tf_ty=_tf_ty+dy; _tf_keep_visible(); _tf_render_live(false);
+        } else if (tool==T_MOVE || (_selection_tool() && doc.sel!=0)) {
+            doc.move_begin(_selection_tool() || move_outline);
+            doc.move_to(dx,dy); history.commit_move();
+        }
+        oal.redraw();
+    }
+}

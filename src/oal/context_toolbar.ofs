@@ -1,0 +1,126 @@
+// A faixa contextual usa a mesma geometria para desenhar e tratar o clique.
+// Em janelas estreitas, as ações ocupam uma segunda linha acima das abas.
+namespace sd {
+    forge _sel_tools: Array<obsidian> = ["Retâng.","Elipse","Laço","Varinha"];
+    forge _sel_commands: Array<obsidian> = ["Mover","Transformar","+ Camada","Recortar","Copiar","Colar","Inverter","Limpar","Contorno","Desmarcar","Tudo"];
+    forge _sel_order: Array<stone> = [10,0,8,1,2,3,4,5,6,7,9];
+    forge _sel_width: Array<stone> = [50,77,66,60,50,46,55,49,65,74,43];
+    forge _type_commands: Array<obsidian> = ["Editar","Transformar","Duplicar","Excluir","Concluir","Rasterizar"];
+    forge _type_order: Array<stone> = [0,1,2,3,5,4];
+    forge _type_width: Array<stone> = [52,80,65,54,70,72];
+    forge _type_fonts: Array<obsidian> = ["Inter","Serif","Mono","Impact","Pixel","Cyber","Script"];
+    forge _type_styles: Array<obsidian> = ["B","I","S","Esq","Cen","Dir"];
+
+    vein _context_active() -> bool {
+        return !_tf_on && (tool==T_TEXT || _selection_tool() || _selection_actions());
+    }
+    vein _context_wrap() -> bool {
+        if (_tf_on) { return vp_w<oal.dp(820); }
+        if (!_context_active()) { return false; }
+        if (tool==T_TEXT) { return vp_w<oal.dp(1200); }
+        if (tool==T_WAND) { return vp_w<oal.dp(1280); }
+        return vp_w<oal.dp(1160);
+    }
+    vein _option(cv: Canvas, draw: bool, x: stone, y: stone, w: stone, mx: stone, my: stone,
+                 label: obsidian, state: stone) -> bool {
+        forge over=mx>=x && mx<x+w && my>=y && my<y+oal.dp(32);
+        if (!draw) { return over && state>=0; }
+        forge bgc=_c_bar(); forge ink=_c_ink();
+        if (state<0) { ink=_c_muted(); }
+        else if (over) { bgc=_c_card_hi(); }
+        if (state==1) { bgc=_c_accent_bg(); ink=_c_accent_on(bgc); }
+        if (state==2) { bgc=_c_accent(); ink=_c_accent_fg(); }
+        if (state==3) { ink=_c_danger(); }
+        if (state==4) { ink=_c_amber(); }
+        raster.fill_round_rect(cv,x as crystal,(y+oal.dp(4)) as crystal,w as crystal,oal.dp(24) as crystal,oal.dp(6) as crystal,bgc);
+        ttf.draw_centered(cv,oal.font_bold(),oal.dp(10),x,w,y+oal.dp(20),label,ink);
+        return false;
+    }
+
+    vein _context_toolbar(cv: Canvas,draw: bool,rx: stone,y: stone,mx: stone,my: stone,fid: stone) -> void {
+        forge x=rx+oal.dp(160);
+        forge gap=oal.dp(3);
+        forge i=0;
+        if (tool==T_TEXT) {
+            forge font_w=sys.clampi(vp_w-oal.dp(650),oal.dp(70),oal.dp(132));
+            forge label=ttf.ellipsize(oal.font_bold(),oal.dp(10),_font_label(txt_family),font_w-oal.dp(24))+" ▼";
+            if (_option(cv,draw,x,y,font_w,mx,my,label,0)) { _font_begin(); return; }
+            x=x+font_w+oal.dp(4);
+            if (_option(cv,draw,x,y,oal.dp(68),mx,my,"+ Fonte",1)) { _font_dialog(); return; }
+            x=x+oal.dp(72);
+            _pc_sl1_x=x-rx; _pc_sl1_w=oal.dp(108);
+            if (draw) { _pc_paint_slider(cv,x,y,_pc_sl1_w,oal.dp(32),(txt_size-8)/136.0,_c_accent(),"Tam",sys.itos(txt_size)+" px"); }
+            else if (my<y+oal.dp(32) && mx>=x && mx<x+_pc_sl1_w) {
+                ui_drag=44; ui_fid=fid; _pc_apply_drag(mx,my); return;
+            }
+            x=x+oal.dp(112);
+            _pc_sl2_x=x-rx; _pc_sl2_w=oal.dp(98);
+            if (draw) { _pc_paint_slider(cv,x,y,_pc_sl2_w,oal.dp(32),(txt_rot+180)/360.0,_c_accent(),"Giro",sys.itos(txt_rot)+"°"); }
+            else if (my<y+oal.dp(32) && mx>=x && mx<x+_pc_sl2_w) {
+                ui_drag=45; ui_fid=fid; _pc_apply_drag(mx,my); return;
+            }
+            x=x+oal.dp(106);
+            while (i<6) {
+                forge w=oal.dp(24);
+                if (i==3) { x=x+oal.dp(5); }
+                if (i>=3) { w=oal.dp(30); }
+                forge state=0;
+                if ((i==0 && txt_bold) || (i==1 && txt_italic) || (i==2 && txt_shadow) || i==txt_align+3) { state=1; }
+                if (_option(cv,draw,x,y,w,mx,my,_type_styles[i],state)) {
+                    if (i==0) { txt_bold=!txt_bold; }
+                    else if (i==1) { txt_italic=!txt_italic; }
+                    else if (i==2) { txt_shadow=!txt_shadow; }
+                    else { txt_align=i-3; }
+                    _txt_sync_to_doc(); oal.redraw(); return;
+                }
+                i++; x=x+w+gap;
+            }
+        } else if (_selection_tool()) {
+            forge ids: Array<stone> = [T_RECTSEL,T_ELLSEL,T_LASSO,T_WAND];
+            while (i<4) {
+                forge state=0; if (tool==ids[i]) { state=2; }
+                if (_option(cv,draw,x,y,oal.dp(52),mx,my,_sel_tools[i],state)) { pick_tool_stay(ids[i]); return; }
+                i++; x=x+oal.dp(52)+gap;
+            }
+            if (tool==T_WAND) {
+                _pc_sl1_x=x-rx; _pc_sl1_w=oal.dp(106);
+                if (draw) { _pc_paint_slider(cv,x,y,_pc_sl1_w,oal.dp(32),tolerance/100.0,_c_accent(),"Toler.",sys.itos(tolerance)); }
+                else if (my<y+oal.dp(32) && mx>=x && mx<x+_pc_sl1_w) {
+                    ui_drag=44; ui_fid=fid; _pc_apply_drag(mx,my); return;
+                }
+                x=x+oal.dp(110);
+            }
+            if (_option(cv,draw,x,y,oal.dp(76),mx,my,_selection_label(),1)) { _selection_cycle(); return; }
+            x=x+oal.dp(80);
+        }
+        if (_context_wrap()) {
+            y=y+oal.dp(32);
+            x=rx+oal.dp(8);
+        } else {
+            if (draw) { canvas.fill_rect(cv,x+oal.dp(4),y+oal.dp(7),1,oal.dp(18),_c_bar_bd()); }
+            x=x+oal.dp(12);
+        }
+        i=0;
+        if (tool==T_TEXT) {
+            while (i<6) {
+                forge k=_type_order[i]; forge w=oal.dp(_type_width[k]); forge state=0;
+                if (k==3) { state=3; }
+                if (k==5) { state=4; }
+                if (k==4) { state=2; }
+                if (!_type_selected() || (k!=0 && k!=4 && sys.len(sys.trim(txt_content))==0)) { state=-1; }
+                if (_option(cv,draw,x,y,w,mx,my,_type_commands[k],state)) { _type_action(k); return; }
+                x=x+w+gap; i++;
+            }
+        } else {
+            while (i<11) {
+                forge k=_sel_order[i]; forge w=oal.dp(_sel_width[k]); forge state=0;
+                if (k==1 || k==2) { state=1; }
+                if (k==7) { state=4; }
+                if (tool==T_MOVE && ((k==0 && !move_outline) || (k==8 && move_outline))) { state=2; }
+                if (!_selection_actions() && k!=10 && k!=5) { state=-1; }
+                if (_option(cv,draw,x,y,w,mx,my,_sel_commands[k],state)) { _selection_action(k); return; }
+                x=x+w+gap; i++;
+            }
+        }
+    }
+}

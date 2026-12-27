@@ -109,7 +109,7 @@ namespace sd_desk {
     }
 
     vein sync_hold_keys() -> void {
-        if (oal.screen != sd.S_ESTUDIO || !sd.has_doc() || sd.replay_active) {
+        if (oal.screen != sd.S_ESTUDIO || !sd.has_doc() || sd.replay_active || sd.txt_inline_on || sd._fonts_open || sd.pc_fx_open) {
             sd.set_hold_z(false);
             sd.set_hold_space(false);
             return;
@@ -135,8 +135,15 @@ namespace sd_desk {
 
     abyss vein run(title: obsidian) -> void {
         forge mob_sim = ofs_str_eq(oal_desk_env("SEADRAWING_MOBILE"), "1");
-        forge init_w = 1200;
-        forge init_h = 800;
+        forge auto_env = oal_desk_env("SEADRAWING_AUTO");
+        if (ofs_str_len(auto_env) == 0) { auto_env = oal_desk_env("OAL_AUTO"); }
+        forge splash_win = !mob_sim && (ofs_str_len(auto_env) == 0 || ofs_str_eq(auto_env, "splash") || ofs_str_eq(auto_env, "splash_light"));
+        forge main_w = 1200;
+        forge main_h = 800;
+        forge spl_w = 780;
+        forge spl_h = 450;
+        forge init_w = main_w;
+        forge init_h = main_h;
         if (mob_sim) {
             init_w = 420;
             init_h = 840;
@@ -145,10 +152,19 @@ namespace sd_desk {
             oal.win_frameless = false;
         } else {
             ofswin.set_frameless(true);
-            oal.win_frameless = true;
+            if (splash_win) {
+                init_w = spl_w;
+                init_h = spl_h;
+                oal.win_frameless = false;
+                wlwin.set_alpha(true);
+            } else {
+                oal.win_frameless = true;
+            }
         }
         oal.desk_title(title);
-        oal.desk_set(init_w, init_h, 380, 520, true);
+        if (mob_sim) { oal.desk_set(init_w, init_h, 380, 640, true); }
+        else if (splash_win) { oal.desk_set(spl_w, spl_h, 0, 0, false); }
+        else { oal.desk_set(main_w, main_h, 720, 520, true); }
         ofswin.set_app_id("com.samwns.seadrawing");
         if (!ofswin.open(title, init_w, init_h)) {
             echo("seadrawing: nao abriu a janela (Wayland e X11 indisponiveis)");
@@ -225,7 +241,12 @@ namespace sd_desk {
             f_reg
         ));
         oal.resize(ofswin.width() * s, ofswin.height() * s);
-        ofswin.set_min_size((720 * kd) / 100, (520 * kd) / 100);
+        if (splash_win) {
+            oal.win_frameless = false;
+            if (oal.win_alpha) { oal.window_transparent(true); ofswin.set_alpha(true); }
+        } else if (!mob_sim) {
+            ofswin.set_min_size((720 * kd) / 100, (520 * kd) / 100);
+        }
         forge shot = getenv("OAL_SHOT");
         forge shot_frames = 0;
         if (shot != null && ofs_str_len(shot) > 0) {
@@ -234,6 +255,54 @@ namespace sd_desk {
         }
         forge mid_dn = false;
         while (ofswin.is_open() && !oal.desk_quit) {
+            // Transicao suave 780x450 (somente cartao da Splash) <-> 1200x800 (janela principal) sem fechar/reabrir no Wayland
+            if (!mob_sim) {
+                forge want_spl = (oal.screen == sd.S_SPLASH);
+                if (splash_win && !want_spl) {
+                    splash_win = false;
+                    oal.win_frameless = true;
+                    oal.window_transparent(false);
+                    ofswin.set_alpha(false);
+                    forge tw = (main_w * kd) / 100;
+                    forge th = (main_h * kd) / 100;
+                    if (ofswin._kind == 2) {
+                        wlwin._w = tw;
+                        wlwin._h = th;
+                        ofswin.set_min_size((720 * kd) / 100, (520 * kd) / 100);
+                    } else if (ofswin._kind == 1) {
+                        ofswin.close();
+                        ofswin.set_frameless(true);
+                        if (!ofswin.open(title, tw, th)) { break; }
+                        if (ofs_str_len(ic_path) > 0) { ofswin.set_icon(oal.icon_canvas(ic_path, 128)); }
+                        ofswin.set_min_size((720 * kd) / 100, (520 * kd) / 100);
+                    }
+                    oal.desk_set(main_w, main_h, 720, 520, true);
+                    oal.resize(tw * s, th * s);
+                    oal._tr_on = false;
+                    oal.refresh();
+                } else if (!splash_win && want_spl) {
+                    splash_win = true;
+                    oal.win_frameless = false;
+                    if (ofswin.is_maximized()) { ofswin.toggle_maximize(); }
+                    if (oal.win_alpha) { oal.window_transparent(true); ofswin.set_alpha(true); }
+                    forge tw = (spl_w * kd) / 100;
+                    forge th = (spl_h * kd) / 100;
+                    if (ofswin._kind == 2) {
+                        ofswin.set_min_size(0, 0);
+                        wlwin._w = tw;
+                        wlwin._h = th;
+                    } else if (ofswin._kind == 1) {
+                        ofswin.close();
+                        ofswin.set_frameless(true);
+                        if (!ofswin.open(title, tw, th)) { break; }
+                    }
+                    oal.desk_set(spl_w, spl_h, 0, 0, false);
+                    oal.resize(tw * s, th * s);
+                    oal._tr_on = false;
+                    oal.refresh();
+                }
+                if (splash_win && oal.win_frameless) { oal.win_frameless = false; }
+            }
             forge s2 = ofswin.scale();
             if (s2 >= 1 && s2 != s) {
                 s = s2;
@@ -245,7 +314,7 @@ namespace sd_desk {
             oal.frame(oal._clock_ms());
             forge ev = ofswin.poll();
             while (ev != 0) {
-                if (ev == ofswin.EV_CLOSE) { oal.quit(); }
+                if (ev == ofswin.EV_CLOSE) { sd.request_quit(); }
                 if (ev == ofswin.EV_RESIZE || ev == ofswin.EV_EXPOSE) {
                     if (oal.desk_resizable) { oal.resize(ofswin.width() * s, ofswin.height() * s); }
                     oal.redraw();
@@ -258,6 +327,8 @@ namespace sd_desk {
                     oal.redraw();
                 }
                 if (ev == ofswin.EV_MOUSE_DOWN) {
+                    oal.set_mods(ofswin.ev_mods);
+                    sync_hold_keys();
                     forge mx = ofswin.ev_x * s;
                     forge my = ofswin.ev_y * s;
                     sd.cur_mx = mx;
@@ -290,11 +361,11 @@ namespace sd_desk {
                         oal.wheel(ofswin.ev_button * oal.dp(48));
                     }
                 }
-                oal.set_mods(ofswin.ev_mods);
                 if (ev == ofswin.EV_KEY) {
+                    oal.set_mods(ofswin.ev_mods);
                     forge k = ofswin.ev_key;
-                    // No estudio com deteccao fisica de tecla segurada, Z e Espaco funcionam ao segurar
-                    forge hold_key = has_hw_hold() && oal.screen == sd.S_ESTUDIO && !sd.replay_active
+                    // No estudio com deteccao fisica de tecla segurada, Z e Espaco funcionam ao segurar (exceto digitando texto na folha!)
+                    forge hold_key = has_hw_hold() && oal.screen == sd.S_ESTUDIO && !sd.replay_active && !sd.txt_inline_on && !sd._fonts_open
                         && (ofswin.ev_mods & 12) == 0 && (k == 122 || k == 90 || k == 32);
                     if (!hold_key) {
                         if (!oal.key_event(k, ofswin.ev_mods, ofswin.ev_text)) {

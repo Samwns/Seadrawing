@@ -15,6 +15,7 @@ claim rift, abyss
 attach {F:win32win.ofs}
 
 namespace stylus_hw {
+    vein window_title(title: obsidian) -> void { win32win.set_title(title); }
     vein haptic_tick() -> void {}
     forge _reg_lib = 0;
     abyss vein registry_dword(path: obsidian,key: obsidian,fallback: stone) -> stone {
@@ -169,6 +170,7 @@ namespace stylus_hw {
         return (win32win._c1(_p_async_key, vk) & 32768) != 0;
     }
 
+    vein native_keys() -> bool { return true; }
     vein hold_z() -> bool {
         // VK_Z = 0x5A (90), VK_CONTROL = 0x11 (17), VK_MENU = 0x12 (18)
         return _vk_down(90) && !_vk_down(17) && !_vk_down(18);
@@ -187,5 +189,31 @@ namespace stylus_hw {
     vein right_down() -> bool {
         // VK_RBUTTON = 0x02 (2)
         return _vk_down(2);
+    }
+
+    // Redimensiona e centraliza a janela Win32 (usado pela splash quadrada compacta no PC)
+    abyss vein set_window_box(w: stone, h: stone) -> void {
+        if (win32win._hwnd == 0 || w < 200 || h < 200) { return; }
+        forge f_sm = win32win._fn(win32win._u32, "GetSystemMetrics");
+        forge f_sp = win32win._fn(win32win._u32, "SetWindowPos");
+        if (f_sp == 0) { return; }
+        forge sw = 1920;
+        forge sh = 1080;
+        if (f_sm != 0) {
+            forge gsm = f_sm as vein(stone) -> stone;
+            sw = gsm(0) & 65535;
+            sh = gsm(1) & 65535;
+            if (sw < 400) { sw = 1920; }
+            if (sh < 300) { sh = 1080; }
+        }
+        forge x = (sw - w) / 2;
+        forge y = (sh - h) / 2;
+        if (x < 0) { x = 0; }
+        if (y < 0) { y = 0; }
+        forge swp = f_sp as vein(stone, stone, stone, stone, stone, stone, stone) -> stone;
+        // SWP_NOZORDER (0x0004) | SWP_SHOWWINDOW (0x0040) = 68
+        swp(win32win._hwnd, 0, x, y, w, h, 68);
+        win32win._w = w;
+        win32win._h = h;
     }
 }

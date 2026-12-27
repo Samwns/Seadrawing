@@ -1,0 +1,32 @@
+name: Sugestão de Recurso
+description: Proponha uma melhoria de ferramenta, pincel, atalho ou interface para o Seadrawing.
+title: "[Sugestão]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Estúdio PC (Linux / Windows)
+        - Estúdio Mobile / Tablet (Android)
+        - Motor de Pincéis & Pintura
+        - Camadas, Filtros & Efeitos
+        - Animação / Timelapse
+        - Outro
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: O que você gostaria de ver no Seadrawing?
+      placeholder: Descreva claramente o recurso ou melhoria.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Como isso ajuda no seu fluxo de desenho?
+      placeholder: Referências visuais ou exemplos de uso ajudam muito.

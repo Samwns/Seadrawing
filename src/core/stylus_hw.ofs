@@ -5,6 +5,7 @@
 //   stylus_hw_android.ofs (Android NDK AMotionEvent)
 
 namespace stylus_hw {
+    vein window_title(title: obsidian) -> void {}
     vein haptic_tick() -> void {}
     vein desktop_palette(dark: bool,base: Array<stone>) -> Array<stone> { return system_palette.tint(base,dark,-1); }
     vein system_dark(fallback: bool) -> bool { return fallback; }
@@ -12,6 +13,7 @@ namespace stylus_hw {
     vein init() -> void {}
     vein poll() -> void {}
     vein set_hide_cursor(hide: bool) -> void {}
+    vein native_keys() -> bool { return false; }
     vein hold_z() -> bool { return false; }
     vein hold_space() -> bool { return false; }
     vein mid_down() -> bool { return false; }

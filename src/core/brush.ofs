@@ -193,6 +193,7 @@ namespace brush {
         forge buf = preview_buf;
         forge selm = 0;
         if (buf == 0) {
+            if (history.pending != 0) { history.before_stamp(x0,y0,x1,y1); }
             locked = doc.L_lock[doc.active] != 0;
             buf = doc.cur();
             selm = doc.sel;
@@ -254,9 +255,6 @@ namespace brush {
         forge use_wet_edge = !eraser && wet_edge > 0.005;
         forge rnd = sys.clampf(roundness, 0.05, 1.0);
         forge elliptic = rnd < 0.999;
-        forge ar = angle * sys.PI / 180.0;
-        forge cs = cos(ar);
-        forge sn = sin(ar);
         forge r2 = outer * outer;
         forge inner2 = inner * inner;
         forge inv_feather = 0.0;
@@ -271,6 +269,103 @@ namespace brush {
         forge cr_i = sys.clampi(sys.roundi(cr), 0, 255);
         forge cg_i = sys.clampi(sys.roundi(cg), 0, 255);
         forge cb_i = sys.clampi(sys.roundi(cb), 0, 255);
+        forge solid_px: u32 = (4278190080 | (cr_i << 16) | (cg_i << 8) | cb_i) as u32;
+
+        // Caminho rapido direto por ponteiro *u32 (pincel/borracha redondo comum, sem mascara nem trava)
+        if (tip == 0 && !elliptic && !use_grain && !use_wet_edge && selm == 0 && !locked) {
+            forge ca_eff = ca_p;
+            if (eraser) { ca_eff = ca * p; }
+            forge full_solid = !eraser && ca_eff >= 0.996;
+            forge py = y0;
+            while (py <= y1) {
+                forge dy = (py + 0.5) - y;
+                forge dy2 = dy * dy;
+                if (dy2 <= r2) {
+                    forge half_x = sys.sqrt(r2 - dy2);
+                    forge rx0 = sys.maxi(sys.floori(x - half_x - 0.5), x0);
+                    forge rx1 = sys.mini(sys.ceili(x + half_x + 0.5), x1);
+                    forge row_off = py * w;
+                    fracture {
+                        forge row_p: *u32 = (buf as *u32);
+                        forge px = rx0;
+                        while (px <= rx1) {
+                            forge dx = (px + 0.5) - x;
+                            forge d2 = dx * dx + dy2;
+                            if (d2 <= r2) {
+                                forge dp: *u32 = fault_step(row_p, row_off + px);
+                                if (d2 <= inner2) {
+                                    if (full_solid) {
+                                        *dp = solid_px;
+                                    } else if (eraser) {
+                                        forge o = (*dp) as stone;
+                                        forge oa_i = (o >> 24) & 255;
+                                        forge na_i = oa_i - ((ca_eff * 255.0) as stone);
+                                        if (na_i < 0) { na_i = 0; }
+                                        *dp = ((o & 16777215) | (na_i << 24)) as u32;
+                                    } else {
+                                        forge o = (*dp) as stone;
+                                        forge oa_i = (o >> 24) & 255;
+                                        forge sa = ca_eff;
+                                        if (oa_i == 0) {
+                                            forge out_a = sys.clampi((sa * 255.0) as stone, 0, 255);
+                                            *dp = ((out_a << 24) | (cr_i << 16) | (cg_i << 8) | cb_i) as u32;
+                                        } else {
+                                            forge oa = oa_i / 255.0;
+                                            forge k = oa * (1.0 - sa);
+                                            forge outa = sa + k;
+                                            forge inv_den = 1.0 / outa;
+                                            forge nr = (cr * sa + ((o >> 16) & 255) * k) * inv_den;
+                                            forge ng = (cg * sa + ((o >> 8) & 255) * k) * inv_den;
+                                            forge nb = (cb * sa + (o & 255) * k) * inv_den;
+                                            *dp = (color.argb((sys.clampf(outa, 0.0, 1.0) * 255.0) as stone,
+                                                sys.clampi(nr as stone, 0, 255), sys.clampi(ng as stone, 0, 255), sys.clampi(nb as stone, 0, 255))) as u32;
+                                        }
+                                    }
+                                } else {
+                                    forge dist = sys.sqrt(d2);
+                                    forge u = (dist - inner) * inv_feather;
+                                    forge alpha = 1.0 - u * u * (3.0 - 2.0 * u);
+                                    if (alpha > 0.0) {
+                                        forge o = (*dp) as stone;
+                                        forge oa_i = (o >> 24) & 255;
+                                        if (eraser) {
+                                            forge na = sys.maxf((oa_i / 255.0) - ca_eff * alpha, 0.0);
+                                            *dp = ((o & 16777215) | (((na * 255.0) as stone) << 24)) as u32;
+                                        } else {
+                                            forge sa = ca_eff * alpha;
+                                            if (sa >= 0.996) {
+                                                *dp = solid_px;
+                                            } else if (oa_i == 0) {
+                                                forge out_a = sys.clampi((sa * 255.0) as stone, 0, 255);
+                                                *dp = ((out_a << 24) | (cr_i << 16) | (cg_i << 8) | cb_i) as u32;
+                                            } else {
+                                                forge oa = oa_i / 255.0;
+                                                forge k = oa * (1.0 - sa);
+                                                forge outa = sa + k;
+                                                forge inv_den = 1.0 / outa;
+                                                forge nr = (cr * sa + ((o >> 16) & 255) * k) * inv_den;
+                                                forge ng = (cg * sa + ((o >> 8) & 255) * k) * inv_den;
+                                                forge nb = (cb * sa + (o & 255) * k) * inv_den;
+                                                *dp = (color.argb((sys.clampf(outa, 0.0, 1.0) * 255.0) as stone,
+                                                    sys.clampi(nr as stone, 0, 255), sys.clampi(ng as stone, 0, 255), sys.clampi(nb as stone, 0, 255))) as u32;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            px++;
+                        }
+                    }
+                }
+                py++;
+            }
+            if (preview_buf == 0) { doc.touch(x0, y0, x1 + 1, y1 + 1); }
+            return;
+        }
+
+        forge ar = angle * sys.PI / 180.0;
+        forge cs = cos(ar);
+        forge sn = sin(ar);
         forge py = y0;
         while (py <= y1) {
             forge dy = (py + 0.5) - y;
@@ -397,14 +492,23 @@ namespace brush {
         forge avg = sys.maxf(size, 1.0);
         if (pressure_on && pressure_size) { avg = avg * (p0 + p1) * 0.5; }
         forge sp = sys.maxf(avg * spacing, 0.45);
-        forge steps = sys.maxi(sys.ceili(dist / sp * 1.8), 4);
-        forge i = 0;
+        // Tangentes ponderadas pela distância. Uma amostra muito distante
+        // não deve criar uma volta no trecho curto seguinte.
+        forge ab = sys.sqrt((bx-ax)*(bx-ax)+(by-ay)*(by-ay));
+        forge ce = sys.sqrt((ex-cx)*(ex-cx)+(ey-cy)*(ey-cy));
+        forge k0 = dist/sys.maxf(ab+dist,0.0001);
+        forge k1 = dist/sys.maxf(ce+dist,0.0001);
+        forge mx = (cx-ax)*k0; forge my = (cy-ay)*k0;
+        forge nx = (ex-bx)*k1; forge ny = (ey-by)*k1;
+        forge steps = sys.clampi(sys.ceili(dist / sp * 1.15), 1, 32768);
+        forge i = 1;
+        if (ofs_array_len(SX) == 0) { i = 0; }
         while (i <= steps) {
             forge t = (i * 1.0) / steps;
-            forge t2 = t * t;
-            forge t3 = t2 * t;
-            forge x = 0.5 * ((2.0 * bx) + (0.0 - ax + cx) * t + (2.0 * ax - 5.0 * bx + 4.0 * cx - ex) * t2 + (0.0 - ax + 3.0 * bx - 3.0 * cx + ex) * t3);
-            forge y = 0.5 * ((2.0 * by) + (0.0 - ay + cy) * t + (2.0 * ay - 5.0 * by + 4.0 * cy - ey) * t2 + (0.0 - ay + 3.0 * by - 3.0 * cy + ey) * t3);
+            forge u = 1.0-t;
+            forge blend = t*t*(3.0-2.0*t);
+            forge x = bx+dx*blend+t*u*(u*mx-t*nx);
+            forge y = by+dy*blend+t*u*(u*my-t*ny);
             stamp(x, y, p0 + (p1 - p0) * t);
             i++;
         }
@@ -478,9 +582,13 @@ namespace brush {
         return min_p + (1.0 - min_p) * u;
     }
 
+    // O runtime mantém a capacidade ao retirar pontos do fim.
+    vein _reset_points() -> void {
+        while (ofs_array_len(SX)>0) { ofs_array_pop(SX); ofs_array_pop(SY); }
+    }
+
     vein stroke_begin(sym: bool, mode: stone) -> void {
-        SX = [];
-        SY = [];
+        _reset_points();
         sym_on = sym;
         sym_mode = mode;
         _wet_init = false;
@@ -511,9 +619,13 @@ namespace brush {
             if (d2 < 0.25) { return; }
             seg = sys.sqrt(d2);
         }
-        ofs_array_push(SX, x);
-        ofs_array_push(SY, y);
-        n = n + 1;
+        // A curva usa apenas os quatro pontos mais recentes, inclusive no UP.
+        if (n==4) {
+            SX[0]=SX[1]; SX[1]=SX[2]; SX[2]=SX[3]; SX[3]=x;
+            SY[0]=SY[1]; SY[1]=SY[2]; SY[2]=SY[3]; SY[3]=y;
+        } else {
+            ofs_array_push(SX,x); ofs_array_push(SY,y); n++;
+        }
         forge p0 = _last_p;
         forge prior = _prev_p;
         _prev_p = p0;
@@ -522,10 +634,10 @@ namespace brush {
         _last_p = p1;
         if (n == 1) {
             if (sym_on) { stamp_sym_p(x, y, p1, sym_mode); } else { stamp(x, y, p1); }
-        } else if (n == 2) {
-            _l(0, 1, p0, p1);
+        } else if (n == 3) {
+            // Usa a terceira amostra para curvar o início sem formar uma quina.
+            _s(0,0,1,2,prior,p0);
         } else if (n >= 4) {
-            // O primeiro trecho já foi desenhado. A spline pinta B→C, D só guia a tangente.
             _s(n - 4, n - 3, n - 2, n - 1, prior, p0);
         }
     }
@@ -536,14 +648,13 @@ namespace brush {
 
     vein stroke_end() -> void {
         forge n = ofs_array_len(SX);
-        if (n >= 3) {
+        if (n >= 2) {
             // Afilamento relativo à última amostra, nunca à pressão máxima.
             forge pend = _last_p;
             if (taper > 0.05) { pend = _last_p * (1.0 - taper * 0.72); }
-            _s(n - 3, n - 2, n - 1, n - 1, _prev_p, pend);
+            _s(sys.maxi(0,n-3), n-2, n-1, n-1, _prev_p, pend);
         }
-        SX = [];
-        SY = [];
+        _reset_points();
         _wet_init = false;
     }
 }

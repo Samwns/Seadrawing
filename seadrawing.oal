@@ -12,8 +12,8 @@
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.4.3.6"
-  code "40306"
+  version "0.4.3.7"
+  code "40307"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
@@ -125,19 +125,19 @@ style frame.corpo
   gap 12
 
 style frame.sidebar
-  fill @surface
-  pad 10 12
-  gap 3
+  fill @bar
+  pad 8 8
+  gap 2
   curve 0
   border 0
 
 style button.section
-  fill @surface
+  fill @bar
   ink @fg
   align left
-  size 14
-  pad 12 7
-  curve 6
+  size 13
+  pad 10 6
+  curve 7
   border 0
   pressed fill @surface_hi
 
@@ -145,10 +145,63 @@ style button.current
   fill @accent
   ink @accent_fg
   align left
-  size 14
-  pad 12 7
-  curve 6
+  size 13
+  pad 10 6
+  curve 7
   border 0
+
+style frame.pc_pref
+  fill @surface
+  curve 10
+  border 1 @divider
+  pad 10 8
+  gap 6
+
+style frame.pc_corpo
+  fill @bg
+  curve 0
+  border 0
+  pad 12 10
+  gap 8
+
+style button.pc_btn
+  fill @button
+  ink @button_fg
+  size 12
+  pad 10 5
+  curve 7
+  border 1 @divider
+  pressed fill @button_hi
+
+style button.pc_pri
+  fill @accent
+  ink @accent_fg
+  size 12
+  pad 10 5
+  curve 7
+  border 0
+
+style button.pc_on
+  fill @badge
+  ink @accent
+  size 12
+  pad 10 5
+  curve 7
+  border 1 @accent
+
+style frame.effect_panel
+  fill @surface
+  curve 6
+  border 1 @divider
+  pad 12 12
+  gap 10
+
+style frame.effect_preview
+  fill @surface
+  curve 6
+  border 1 @divider
+  pad 10 10
+  gap 10
 
 style frame.topbar
   fill @bar
@@ -178,12 +231,13 @@ on back -> sd.on_back
 on rotate -> sd.on_rotate
 on frame -> sd.tick
 on drop -> sd.open_external(item)
+on key -> sd.on_studio_key
 
 // ── 0: tela inicial (Desktop: Welcome Hub; Mobile: 4 botoes + previa) ──
 screen inicio
   key "F2" -> sd.toggle_theme
 
-  if sd.is_desktop()
+  if sd.home_overlay()
     canvas full draw=sd.paint_desk_home touch=sd.touch_desk_home
   else
     bar "Seadrawing"
@@ -194,6 +248,8 @@ screen inicio
 
     // Banner da mascote + resumo rapido (sem borda dupla externa)
     canvas draw=sd.paint_home_hero touch=sd.touch_home_hero height=92
+    if sd.has_drafts()
+      button.primario sd.draft_label() -> sd.recover_tabs
     if sd.can_continue()
       row
         button.primario sd.lbl_continue() icon="assets/brush.svg" -> sd.resume_latest
@@ -216,7 +272,7 @@ screen inicio
         card title=item.nome sub=item.sub image=item.thumb icon="assets/brush.svg" badge=item.badge long=sd.open_obra_pop(item) -> sd.open_obra_pop(item)
         empty sd.lbl_empty_recent()
 
-  if sd.pop_is(2)
+  if sd.mob_pop_is(2)
     popup sheet blur title=sd.pop_obra_title() -> sd.close_pop
       item title=sd.lbl_continue_draw() icon="assets/brush.svg" -> sd.pop_obra_open
       item title=sd.lbl_play_tl() icon="play" -> sd.pop_obra_play
@@ -253,7 +309,7 @@ screen galeria pad=0 gap=0
 
   fab.novo.icon "plus" corner=bottom_right -> sd.nav(2)
 
-  if sd.pop_is(2)
+  if sd.mob_pop_is(2)
     popup sheet blur title=sd.pop_obra_title() -> sd.close_pop
       item title=sd.lbl_continue_draw() icon="assets/brush.svg" -> sd.pop_obra_open
       item title=sd.lbl_play_tl() icon="play" -> sd.pop_obra_play
@@ -347,6 +403,11 @@ screen estudio
   key "Ctrl+Z" -> sd.undo
   key "Ctrl+Shift+Z" -> sd.redo
   key "Ctrl+Y" -> sd.redo
+  key "Ctrl+N" -> sd.menu_new
+  key "Ctrl+O" -> sd.menu_open
+  key "Ctrl+Tab" -> sd.cycle_project(1)
+  key "Ctrl+Shift+Tab" -> sd.cycle_project(-1)
+  key "Ctrl+W" -> sd.close_project
   key "Ctrl+S" -> sd.quick_save
   key "Ctrl+E" -> sd.quick_export_png
   key "Ctrl+A" -> sd.sel_all
@@ -355,6 +416,18 @@ screen estudio
   key "Ctrl+C" -> sd.sel_copy
   key "Ctrl+X" -> sd.sel_cut
   key "Ctrl+V" -> sd.sel_paste
+  key "Ctrl+J" -> sd.sel_copy_to_layer
+  key "Ctrl+Shift+J" -> sd.sel_cut_to_layer
+  key "Ctrl+T" -> sd.start_transform
+  key "Left" -> sd.nudge(0)
+  key "Right" -> sd.nudge(1)
+  key "Up" -> sd.nudge(2)
+  key "Down" -> sd.nudge(3)
+  key "Shift+Left" -> sd.nudge(0)
+  key "Shift+Right" -> sd.nudge(1)
+  key "Shift+Up" -> sd.nudge(2)
+  key "Shift+Down" -> sd.nudge(3)
+  key "Return" -> sd.confirm_studio_action
   key "Delete" -> sd.sel_delete
   key "Ctrl+0" -> sd.fit_view
   key "Ctrl+1" -> sd.zoom_100
@@ -392,7 +465,7 @@ screen estudio
   compact
     spacer
 
-  if sd.pop_is(4)
+  if sd.mob_pop_is(4)
     popup sheet blur title=sd.lbl_exit_studio() -> sd.close_pop
       item title=sd.lbl_save_exit() icon="save" -> sd.save_and_exit
       item title=sd.lbl_exit_nosave() icon="home" -> sd.exit_no_save
@@ -494,6 +567,7 @@ screen config pad=0 gap=0
             button "Tutoriais" icon="play" -> sd.set_cfg_tab(15)
           if sd.visible_cfg(16)
             button "Sobre e atualizações" icon="assets/sdraw_settings.svg" -> sd.set_cfg_tab(16)
+        button.primario "Reportar Bug · GitHub" icon="star" -> sd.open_bug_report
 // ── 5: todas as 25 ferramentas (tambem embute todos os SVGs dos baloes) ──
 screen ferramentas pad=0 gap=0
   if sd.is_frameless()
@@ -526,16 +600,22 @@ screen ferramentas pad=0 gap=0
           button "Copiar" -> sd.sel_copy
           button "Colar" -> sd.sel_paste
           button.ambar "Limpar" -> sd.sel_delete
+        row
+          button.primario "+ Camada (Copiar)" -> sd.sel_copy_to_layer
+          button "Recortar p/ Camada" -> sd.sel_cut_to_layer
       if sd.tool_is_transform()
         slider "Escala (%)" value=sd.tf_scale_pct min=10 max=400 -> sd.set_tf_scale(item)
         slider "Rotação (°)" value=sd.tf_rot_deg min=-180 max=180 -> sd.set_tf_rot(item)
         row
           button.primario "Aplicar Transformação" icon="check" -> sd.apply_transform
+          button "+ Nova Camada" -> sd.tf_to_new_layer
           button "Redefinir" icon="reload" -> sd.reset_transform
       if sd.tool_is_text()
-        button.primario "Abrir Editor de Texto..." icon="assets/draw-text.svg" -> sd.nav(10)
+        button.primario "Abrir Editor de Texto..." icon="assets/draw-text.svg" -> sd.edit_text
+      if sd.android_ui()
+        button "Colar imagem" -> sd.mobile_paste
       if sd.tool_is_ref()
-        button "Carregar Referência (PC / Galeria)" icon="assets/sdraw_tool_reference_images.svg" -> sd.load_ref_dialog
+        button "Carregar referência" icon="assets/sdraw_tool_reference_images.svg" -> sd.load_ref_dialog
 
     frame.sutil
       title "Pintura & Borrachas"
@@ -607,8 +687,18 @@ screen pinceis pad=0 gap=0
         tab "Meus" selected=sd.brush_tab_is(2) -> sd.set_brush_tab(2)
 
     if sd.brush_tab_is(0)
-      list pinceis_lista from sd.pinceis
-        item title=item.nome sub=item.sub icon="assets/brush.svg" badge=item.badge long=sd.confirm_preset(item) -> sd.tap_preset(item)
+      if sd.android_ui()
+        frame.painel
+          row
+            select value=sd.pc_br_cat from sd.mobile_categories -> sd.mobile_cat(item)
+            button sd.mobile_layout() -> sd.swap_layout
+          canvas draw=sd.paint_mobile_brushes touch=sd.touch_mobile_brushes height=300
+          row
+            button "Anterior" -> sd.mobile_br_page(-1)
+            button "Próxima" -> sd.mobile_br_page(1)
+      else
+        list pinceis_lista from sd.pinceis
+          item title=item.nome sub=item.sub icon="assets/brush.svg" badge=item.badge long=sd.confirm_preset(item) -> sd.tap_preset(item)
     if sd.brush_tab_is(1)
       frame.painel
         slider "Tamanho (px)" value=sd.brush_size_i() min=1 max=250 -> sd.set_brush_size(item)
@@ -679,7 +769,7 @@ screen camadas pad=0 gap=0
         button "Descer" icon="download" -> sd.layer_down
         button "Duplicar" icon="tabs" -> sd.layer_dup
       row
-        button "Mesclar" icon="check" -> sd.layer_merge
+        button "Mesclar" icon="assets/merge-layers.svg" -> sd.layer_merge
         button.ambar "Limpar" icon="assets/eraser.svg" -> sd.layer_clear
         button.perigo "Apagar" icon="trash" -> sd.layer_del
 
@@ -688,12 +778,12 @@ screen camadas pad=0 gap=0
       list camadas_lista from sd.camadas
         item title=item.nome sub=item.sub icon=item.icone badge=item.badge long=sd.open_layer_pop(item) -> sd.select_layer(item)
 
-  if sd.pop_is(5)
+  if sd.mob_pop_is(5)
     popup sheet blur title=sd.pop_layer_title() -> sd.close_pop
       item title="Alternar Visibilidade" icon="eye" -> sd.pop_layer_vis
       item title="Alternar Trava de Alfa" icon="lock" -> sd.pop_layer_lock
       item title="Duplicar Camada" icon="tabs" -> sd.pop_layer_dup
-      item title="Mesclar para Baixo" icon="check" -> sd.pop_layer_merge
+      item title="Mesclar para Baixo" icon="assets/merge-layers.svg" -> sd.pop_layer_merge
       item title="Achatar Tudo (Flatten)" icon="image" -> sd.pop_layer_flatten
       item.perigo title="Excluir Camada" icon="trash" -> sd.pop_layer_del
       item title="Cancelar" icon="close" -> sd.close_pop
@@ -709,6 +799,7 @@ screen filtros pad=0 gap=0
   frame.corpo
     tabs
       tab "Filtros" selected=sd.fx_tab_is(0) -> sd.set_fx_tab(0)
+      tab "Efeitos" selected=sd.fx_tab_is(3) -> sd.set_fx_tab(3)
       tab "Tela" selected=sd.fx_tab_is(1) -> sd.set_fx_tab(1)
       tab "Exportar" selected=sd.fx_tab_is(2) -> sd.set_fx_tab(2)
 
@@ -761,6 +852,77 @@ screen filtros pad=0 gap=0
         slider "Limiar (Threshold)" value=sd.fx_thresh min=0 max=255 -> sd.set_fx_thresh(item)
         button "Aplicar Limiar" -> sd.apply_fx_thresh
 
+    if sd.fx_tab_is(3)
+      if sd.effects_desktop()
+        row top gap=10
+          frame.effect_panel width=164
+            title "Efeitos"
+            canvas draw=sd.paint_effect_choices touch=sd.touch_effect_choices height=290
+
+          frame.effect_preview width=sd.effects_center_width()
+            title sd.fx_prev_title()
+            toggle "Comparar antes/depois" value=sd.fx_compare -> sd.set_fx_compare(item)
+            canvas draw=sd.paint_fx_preview touch=sd.touch_fx_preview height=sd.effects_preview_height()
+            tabs
+              tab "Ajustar" selected=sd.fx_zoom_is(1) -> sd.set_fx_zoom(1)
+              tab "2x" selected=sd.fx_zoom_is(2) -> sd.set_fx_zoom(2)
+              tab "4x" selected=sd.fx_zoom_is(4) -> sd.set_fx_zoom(4)
+
+          frame.effect_panel width=240
+            title "Parâmetros"
+            if sd.extra_fx_is(7)
+              slider "Ponto preto" value=sd.fx_low min=0 max=127 -> sd.set_extra_value(0,item)
+              slider "Ponto branco" value=sd.fx_high min=128 max=255 -> sd.set_extra_value(1,item)
+              slider "Meios-tons" value=sd.fx_mid min=32 max=224 -> sd.set_extra_value(2,item)
+            if sd.extra_fx_is(8)
+              slider "Sombras" value=sd.fx_curve_dark min=0 max=128 -> sd.set_extra_value(3,item)
+              slider "Meios-tons" value=sd.fx_curve_mid min=0 max=255 -> sd.set_extra_value(4,item)
+              slider "Luzes" value=sd.fx_curve_light min=127 max=255 -> sd.set_extra_value(5,item)
+            if sd.extra_style()
+              text "O efeito usa a cor atual e a transparência da camada ativa."
+              slider "Raio (px)" value=sd.fx_radius min=1 max=64 -> sd.set_extra_value(6,item)
+              slider "Intensidade (%)" value=sd.fx_power min=0 max=100 -> sd.set_extra_value(9,item)
+              if sd.extra_fx_is(10)
+                slider "Deslocamento X" value=sd.fx_offset_x min=-80 max=80 -> sd.set_extra_value(7,item)
+                slider "Deslocamento Y" value=sd.fx_offset_y min=-80 max=80 -> sd.set_extra_value(8,item)
+
+        row
+          button "Restaurar" -> sd.reset_extra_fx
+          spacer
+          button "Cancelar" -> sd.cancel_extra_fx
+          button.primario "Aplicar" icon="check" -> sd.apply_extra_fx
+      else
+        frame.painel
+          canvas draw=sd.paint_effect_choices touch=sd.touch_effect_choices height=48
+          if sd.is_desktop()
+            text "Passe o mouse para prévia. Clique para ajustar."
+          else
+            text "Segure para prévia. Toque para ajustar."
+
+        frame.painel
+          title sd.fx_prev_title()
+          toggle "Comparar antes/depois" value=sd.fx_compare -> sd.set_fx_compare(item)
+          canvas draw=sd.paint_fx_preview touch=sd.touch_fx_preview height=320
+          if sd.extra_fx_is(7)
+            slider "Ponto preto" value=sd.fx_low min=0 max=127 -> sd.set_extra_value(0,item)
+            slider "Ponto branco" value=sd.fx_high min=128 max=255 -> sd.set_extra_value(1,item)
+            slider "Meios-tons" value=sd.fx_mid min=32 max=224 -> sd.set_extra_value(2,item)
+          if sd.extra_fx_is(8)
+            slider "Sombras" value=sd.fx_curve_dark min=0 max=128 -> sd.set_extra_value(3,item)
+            slider "Meios-tons" value=sd.fx_curve_mid min=0 max=255 -> sd.set_extra_value(4,item)
+            slider "Luzes" value=sd.fx_curve_light min=127 max=255 -> sd.set_extra_value(5,item)
+          if sd.extra_style()
+            text "O efeito usa a cor atual e a transparência da camada ativa."
+            slider "Raio (px)" value=sd.fx_radius min=1 max=64 -> sd.set_extra_value(6,item)
+            slider "Intensidade (%)" value=sd.fx_power min=0 max=100 -> sd.set_extra_value(9,item)
+            if sd.extra_fx_is(10)
+              slider "Deslocamento X" value=sd.fx_offset_x min=-80 max=80 -> sd.set_extra_value(7,item)
+              slider "Deslocamento Y" value=sd.fx_offset_y min=-80 max=80 -> sd.set_extra_value(8,item)
+          row
+            button "Restaurar" -> sd.reset_extra_fx
+            button "Cancelar" -> sd.cancel_extra_fx
+            button.primario "Aplicar" icon="check" -> sd.apply_extra_fx
+
     if sd.fx_tab_is(1)
       frame.painel
         title "Transformar"
@@ -802,9 +964,22 @@ screen texto pad=0 gap=0
         button sd.field_caption(5) -> sd.open_field(5)
       else
         input value=sd.txt_content hint="Digite o texto aqui" -> sd.set_txt_content(item)
-      row
-        text "Fonte:"
-        select value=sd.txt_family from sd.font_fams -> sd.set_txt_family(item)
+      if sd.android_ui()
+        row
+          button sd.mobile_font_label() -> sd.mobile_font_toggle
+          button "+ Fonte" -> sd.mobile_import_font
+        if sd._mob_fonts
+          row
+            button sd.field_caption(15) -> sd.open_field(15)
+            button "Limpar" -> sd.mobile_clear_query
+          canvas draw=sd.paint_mobile_fonts touch=sd.touch_mobile_fonts height=220
+          row
+            button "Anterior" -> sd.mobile_font_page(-1)
+            button "Próxima" -> sd.mobile_font_page(1)
+      else
+        row
+          text "Fonte:"
+          select value=sd.txt_family from sd.font_fams -> sd.set_txt_family(item)
       slider "Tamanho (px)" value=sd.txt_size min=8 max=144 -> sd.set_txt_size(item)
       slider "Rotação (°)" value=sd.txt_rot min=-180 max=180 -> sd.set_txt_rot(item)
       toggle "Negrito" value=sd.txt_bold -> sd.set_txt_bold(item)
@@ -814,14 +989,19 @@ screen texto pad=0 gap=0
         tab "Esquerda" selected=sd.txt_align_is(0) -> sd.set_txt_align(0)
         tab "Centro" selected=sd.txt_align_is(1) -> sd.set_txt_align(1)
         tab "Direita" selected=sd.txt_align_is(2) -> sd.set_txt_align(2)
-      row
+      if sd.android_ui()
         button.primario "Aplicar Texto" icon="check" -> sd.apply_text_obj
-        button.ambar "Rasterizar" icon="assets/draw-text.svg" -> sd.rasterize_text_obj
-        button.perigo "Remover" icon="trash" -> sd.delete_text_obj
+        row
+          button.ambar "Rasterizar" -> sd.rasterize_text_obj
+          button.perigo "Remover" -> sd.delete_text_obj
+      else
+        row
+          button.primario "Aplicar Texto" icon="check" -> sd.apply_text_obj
+          button.ambar "Rasterizar" icon="assets/draw-text.svg" -> sd.rasterize_text_obj
+          button.perigo "Remover" icon="trash" -> sd.delete_text_obj
 
 // ── 11: tela de abertura / splash screen (PC & Android) ──────────────────
-screen splash
-  transition fade 180ms ease=out
+screen splash pad=0 gap=0
   key "Escape" -> sd.skip_splash
   key "Return" -> sd.skip_splash
   key "Space" -> sd.skip_splash
@@ -962,394 +1142,657 @@ screen arquivos pad=0 gap=0
     list fm_lista from sd.fm_items
       item title=item.nome sub=item.sub icon="folder" badge=item.badge -> sd.fm_tap_item(item)
 
-// 15 · Subtelas das configurações
+// 15 · Subtelas das configurações (PC: Subjanela flutuante de Preferências em 8 categorias | Mobile: preservado)
 screen config_page pad=0 gap=0
+  key "Escape" -> sd.nav_back
   key "F2" -> sd.toggle_theme
-  if sd.is_frameless()
-    canvas draw=sd.paint_desk_subbar touch=sd.touch_desk_subbar height=40
-  else
+  if !sd.is_desktop()
     bar sd.config_title()
       button.icon "back" -> sd.nav_back
       button.icon "assets/sdraw_theme.svg" -> sd.toggle_theme
   if sd.is_desktop()
     if sd.pc_sidebar()
-      // A navegação fica à esquerda nas janelas largas.
+      // A navegação fica fixa à esquerda nas janelas largas.
     else
       select value=sd.preferences_index() from sd.preferences -> sd.choose_preference(item)
-  row gap=0
+  row gap=0 top
     if sd.pc_sidebar()
-      frame.sidebar width=228 scroll
-        input value=sd.search_cfg hint="Pesquisar" -> sd.cfg_search(item)
+      frame.sidebar width=204
+        input value=sd.search_cfg hint="Pesquisar preferências" -> sd.cfg_search(item)
         each from sd.preferences
           if item.visible
             if item.active
               button.current item.nome -> sd.choose_preference(item)
             else
               button.section item.nome -> sd.choose_preference(item)
-        if sd.cfg_empty()
+        if sd.pc_cfg_empty()
           text "Nenhum resultado"
-    frame.corpo width=sd.preferences_width()
-      if sd.cfg_tab_is(1)
-        frame.painel
-          title sd.lbl_cl_header()
-          tabs
-            tab "v0.4.3.6" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
-            tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
-          tabs
-            tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
-            tab "v0.4.1" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
-            tab "v0.4.0" selected=sd.cl_ver_is(3) -> sd.set_cl_ver(3)
-          tabs
-            tab "v0.3.4" selected=sd.cl_ver_is(4) -> sd.set_cl_ver(4)
-            tab "v0.3.0" selected=sd.cl_ver_is(5) -> sd.set_cl_ver(5)
-            tab "v0.2.0" selected=sd.cl_ver_is(6) -> sd.set_cl_ver(6)
-          canvas draw=sd.paint_changelog_card height=540
-          button.primario sd.lbl_open_site() icon="star" -> sd.open_website
-          button sd.lbl_open_releases() icon="download" -> sd.open_releases
-          button sd.lbl_replay_splash() icon="play" -> sd.replay_splash
-
-      if sd.cfg_tab_is(2)
-        frame.painel
-          title sd.stage_title()
-          text sd.stage_hint()
-          canvas draw=sd.paint_stages touch=sd.touch_stages height=496
-      if sd.cfg_tab_is(3)
-        frame.painel
-          canvas draw=sd.paint_artist height=138
-          title "Obrigado pelo apoio!"
-          button "Reportar problema · GitHub" -> sd.report_bug
-          button "Arte do ícone · Nakimushi" -> sd.open_artist
-        frame.painel
-          title sd.lbl_support_title()
-          text sd.lbl_support_desc()
-          button.primario "LivePix" icon="assets/livepix.svg" -> sd.open_livepix
-          button "Ko-fi" icon="assets/kofi.svg" -> sd.open_kofi
-          button "Patreon" icon="assets/patreon.svg" -> sd.open_patreon
-          button sd.lbl_open_site() icon="folder" -> sd.open_website
-          button sd.lbl_open_releases() icon="download" -> sd.open_releases
-
-      if sd.cfg_tab_is(4)
-        frame.painel
-          if sd.theme_root()
-            if sd.pc_sidebar()
-              tabs
-                tab "Escuro" selected=sd.manual_dark() -> sd.set_dark_mode(1)
-                tab "Claro" selected=sd.manual_light() -> sd.set_dark_mode(0)
-                tab "Sistema" selected=sd.follow_system -> sd.theme_system
-                tab "Personalizado" selected=sd.custom_theme -> sd.choose_custom
-            else
-              tabs
-                tab "Escuro" selected=sd.manual_dark() -> sd.set_dark_mode(1)
-                tab "Claro" selected=sd.manual_light() -> sd.set_dark_mode(0)
-              tabs
-                tab "Sistema" selected=sd.follow_system -> sd.theme_system
-                tab "Personalizado" selected=sd.custom_theme -> sd.choose_custom
-            if sd.follow_system
-              text "Acompanha a aparência e as cores disponíveis no sistema."
-              button "Copiar cores para Personalizado" -> sd.copy_system_colors
-          if sd.custom_theme
+      canvas draw=sd.paint_pc_vdiv width=1 height=sd.pc_modal_body_h()
+    if sd.is_desktop()
+      frame.pc_corpo width=sd.preferences_width()
+        if sd.cfg_tab_is(1)
+          frame.pc_pref
+            text sd.lbl_cl_header()
             tabs
-              tab "Base escura" selected=sd.dark_mode -> sd.custom_base(1)
-              tab "Base clara" selected=sd.custom_light() -> sd.custom_base(0)
-          canvas draw=sd.paint_layout_preview height=155
-          if sd.theme_root()
+              tab "v0.4.3.7" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.6" selected=sd.cl_ver_is(8) -> sd.set_cl_ver(8)
+              tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
+              tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
+              tab "v0.4.1" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
+              tab "v0.4.0" selected=sd.cl_ver_is(3) -> sd.set_cl_ver(3)
+            canvas draw=sd.paint_changelog_card height=420
             row
-              button "Cancelar" -> sd.nav_back
-              button.primario "Aplicar" icon="check" -> sd.theme_apply
-          else
-            button.primario "Concluir" icon="check" -> sd.theme_section(0)
-        if sd.custom_theme
-          if sd.theme_menu()
-            frame.painel
-              button "Cores e fundo do app" -> sd.theme_section(1)
-              button "Menus e gavetas" -> sd.theme_section(2)
-              button "Fundo do estúdio" -> sd.theme_section(3)
-              button "Temas prontos" -> sd.theme_section(4)
-              button "Meus temas" -> sd.theme_section(5)
-          if sd.show_theme_section(1)
-            frame.painel
-              title "Paleta"
-              row
-                button "Fundo do app" -> sd.set_field(2)
-                button "Barra" -> sd.set_field(8)
-              select value=sd.theme_slot from sd.fields -> sd.set_field(item)
-              canvas draw=sd.paint_theme_wheel touch=sd.touch_theme_wheel height=176
-              row
-                if sd.android_ui()
-                  button sd.field_caption(8) -> sd.open_field(8)
-                else
-                  input value=sd.theme_hex hint="#RRGGBB" -> sd.type_hex(item)
-                button "Usar HEX" -> sd.apply_hex
-              slider "Vermelho" value=sd.theme_r() min=0 max=255 -> sd.set_red(item)
-              slider "Verde" value=sd.theme_g() min=0 max=255 -> sd.set_green(item)
-              slider "Azul" value=sd.theme_b() min=0 max=255 -> sd.set_blue(item)
-          if sd.show_theme_section(2)
-            frame.painel
-              title "Menus e gavetas"
-              slider "Arredondamento" value=studio_theme.radius min=0 max=30 -> sd.set_round(item)
-              slider "Opacidade (%)" value=studio_theme.alpha min=35 max=100 -> sd.set_alpha(item)
-          if sd.show_theme_section(3)
-            frame.painel
-              title "Fundo do estúdio"
-              text "A imagem fica atrás da folha e só aparece no estúdio."
-              button "Escolher imagem" icon="folder" -> sd.pick_theme(6)
-              slider "Opacidade (%)" value=studio_theme.strength min=0 max=100 -> sd.set_strength(item)
-              slider "Desfoque" value=studio_theme.blur min=0 max=32 -> sd.set_blur(item)
-              button "Remover imagem" -> sd.remove_wall
-          if sd.show_theme_section(4)
-            frame.painel
-              title "Temas prontos"
-              row
-                button "Oceano" -> sd.theme_preset(1)
-                button "Sakura" -> sd.theme_preset(2)
-              row
-                button "Floresta" -> sd.theme_preset(3)
-                button "Pôr do Sol" -> sd.theme_preset(4)
-              row
-                button "AMOLED" -> sd.theme_preset(5)
-                button "Grafite" -> sd.theme_preset(6)
-              button "Restaurar padrão roxo" icon="reload" -> sd.theme_preset(0)
-          if sd.show_theme_section(5)
-            frame.painel
-              title "Meus temas"
-              if sd.has_saved()
-                select value=sd.theme_index from sd.saved -> sd.load_saved(item)
-                button "Carregar tema" -> sd.load_saved(sd.theme_index)
-              if sd.android_ui()
-                button sd.field_caption(9) -> sd.open_field(9)
+              button.pc_btn "← Voltar para Atualizações" -> sd.set_cfg_tab(16)
+              button.pc_pri sd.lbl_open_site() -> sd.open_website
+              button.pc_btn sd.lbl_open_releases() -> sd.open_releases
+
+        if sd.cfg_tab_is(2)
+          frame.pc_pref
+            text sd.stage_title()
+            canvas draw=sd.paint_stages touch=sd.touch_stages height=460
+            button.pc_btn "← Voltar para Atualizações" -> sd.set_cfg_tab(16)
+
+        if sd.cfg_tab_is(3)
+          frame.pc_pref
+            canvas draw=sd.paint_artist height=112
+            text sd.lbl_support_desc()
+            row
+              button.pc_pri "LivePix" -> sd.open_livepix
+              button.pc_btn "Ko-fi" -> sd.open_kofi
+              button.pc_btn "Patreon" -> sd.open_patreon
+              button.pc_btn "Arte · Nakimushi" -> sd.open_artist
+            button.pc_btn "← Voltar para Atualizações" -> sd.set_cfg_tab(16)
+
+        if sd.cfg_tab_is(4)
+          frame.pc_pref
+            text "Tema e Cores"
+            row
+              if sd.manual_dark()
+                button.pc_on "Escuro" -> sd.set_dark_mode(1)
               else
-                input value=sd.theme_name hint="Nome do tema" -> sd.set_theme_name(item)
-              button "Salvar com este nome" -> sd.theme_save
-              button "Importar .stheme" icon="folder" -> sd.pick_theme(5)
-              button "Exportar .stheme" icon="download" -> sd.theme_export
-      if sd.cfg_tab_is(5)
-        frame.painel
-          title sd.lbl_lang_title()
-          row
-            if sd.lang_is(0)
-              button.ativo "Português" -> sd.set_lang(0)
-            else
-              button "Português" -> sd.set_lang(0)
-            if sd.lang_is(1)
-              button.ativo "English" -> sd.set_lang(1)
-            else
-              button "English" -> sd.set_lang(1)
-            if sd.lang_is(2)
-              button.ativo "Español" -> sd.set_lang(2)
-            else
-              button "Español" -> sd.set_lang(2)
-          row
-            if sd.lang_is(3)
-              button.ativo "Français" -> sd.set_lang(3)
-            else
-              button "Français" -> sd.set_lang(3)
-            if sd.lang_is(4)
-              button.ativo "Deutsch" -> sd.set_lang(4)
-            else
-              button "Deutsch" -> sd.set_lang(4)
-            if sd.lang_is(5)
-              button.ativo "Italiano" -> sd.set_lang(5)
-            else
-              button "Italiano" -> sd.set_lang(5)
+                button.pc_btn "Escuro" -> sd.set_dark_mode(1)
+              if sd.manual_light()
+                button.pc_on "Claro" -> sd.set_dark_mode(0)
+              else
+                button.pc_btn "Claro" -> sd.set_dark_mode(0)
+              if sd.follow_system
+                button.pc_on "Sistema" -> sd.theme_system
+              else
+                button.pc_btn "Sistema" -> sd.theme_system
+              if sd.custom_theme
+                button.pc_on "Personalizado" -> sd.choose_custom
+              else
+                button.pc_btn "Personalizado" -> sd.choose_custom
+            if sd.follow_system
+              row
+                text "Acompanha as cores do sistema."
+                button.pc_btn "Copiar para Personalizado" -> sd.copy_system_colors
+            if sd.custom_theme
+              row
+                if sd.dark_mode
+                  button.pc_on "Base escura" -> sd.custom_base(1)
+                else
+                  button.pc_btn "Base escura" -> sd.custom_base(1)
+                if sd.custom_light()
+                  button.pc_on "Base clara" -> sd.custom_base(0)
+                else
+                  button.pc_btn "Base clara" -> sd.custom_base(0)
+            canvas draw=sd.paint_layout_preview height=130
+            row
+              button.pc_btn "Cancelar" -> sd.nav_back
+              button.pc_pri "Aplicar tema" icon="check" -> sd.theme_apply
+          frame.pc_pref
+            text "Acabamento da Interface PC"
+            toggle "Cantos arredondados nos painéis e controles (Seadrawing)" value=sd.pc_rounded -> sd.set_pc_rounded(item)
+            toggle "Traço no item ativo do menu lateral da tela inicial" value=sd.pc_nav_bar -> sd.set_pc_nav_bar(item)
+            toggle "Tracinho indicador nos cabeçalhos dos painéis" value=sd.pc_panel_bar -> sd.set_pc_panel_bar(item)
+          if sd.custom_theme
+            frame.pc_pref
+              text "Paleta personalizada & Temas .stheme"
+              text "Ícones ajustam automaticamente para escuro em fundos claros e claro em fundos escuros na mesma matiz — a não ser que você edite o slot Ícones."
+              row
+                button.pc_btn "Fundo" -> sd.set_field(2)
+                button.pc_btn "Barra" -> sd.set_field(8)
+                button.pc_btn "Restaurar roxo" -> sd.theme_preset(0)
+                if sd.custom_icon_manual
+                  button.pc_btn "Ícones auto" -> sd.reset_auto_icons
+              select value=sd.theme_slot from sd.fields -> sd.set_field(item)
+              canvas draw=sd.paint_theme_wheel touch=sd.touch_theme_wheel height=144
+              row
+                input value=sd.theme_hex hint="#RRGGBB" -> sd.type_hex(item)
+                button.pc_btn "Usar HEX" -> sd.apply_hex
+              slider "Arredondamento" value=studio_theme.radius min=0 max=24 -> sd.set_round(item)
+              slider "Opacidade dos painéis (%)" value=studio_theme.alpha min=35 max=100 -> sd.set_alpha(item)
+              row
+                button.pc_btn "Imagem de fundo" -> sd.pick_theme(6)
+                button.pc_btn "Remover imagem" -> sd.remove_wall
+                button.pc_btn "Importar .stheme" -> sd.pick_theme(5)
+                button.pc_btn "Exportar .stheme" -> sd.theme_export
+          frame.pc_pref
+            text sd.lbl_lang_title()
+            row
+              if sd.lang_is(0)
+                button.pc_on "Português" -> sd.set_lang(0)
+              else
+                button.pc_btn "Português" -> sd.set_lang(0)
+              if sd.lang_is(1)
+                button.pc_on "English" -> sd.set_lang(1)
+              else
+                button.pc_btn "English" -> sd.set_lang(1)
+              if sd.lang_is(2)
+                button.pc_on "Español" -> sd.set_lang(2)
+              else
+                button.pc_btn "Español" -> sd.set_lang(2)
+              if sd.lang_is(3)
+                button.pc_on "Français" -> sd.set_lang(3)
+              else
+                button.pc_btn "Français" -> sd.set_lang(3)
+              if sd.lang_is(4)
+                button.pc_on "Deutsch" -> sd.set_lang(4)
+              else
+                button.pc_btn "Deutsch" -> sd.set_lang(4)
+              if sd.lang_is(5)
+                button.pc_on "Italiano" -> sd.set_lang(5)
+              else
+                button.pc_btn "Italiano" -> sd.set_lang(5)
 
+        if sd.cfg_tab_is(6)
+          frame.pc_pref
+            text "Estúdio e Painéis (PC)"
+            slider "Largura da coluna direita (dp)" value=sd.pc_dock_w_dp min=248 max=440 -> sd.set_pc_dock_w(item)
+            row
+              button.pc_pri "Reencaixar todos os painéis" -> sd._pc_redock_all
+              button.pc_btn "Restaurar layout" -> sd.restore_layout
+            toggle "Dicas de ferramentas na barra" value=sd.guide_open -> sd.set_guide_open(item)
+          frame.pc_pref
+            text "Modo foco (F3)"
+            toggle "Ativar Modo Foco no estúdio" value=sd.focus_mode -> sd.set_focus(item)
+            toggle "Encaixar bolinha nas bordas" value=sd.focus_snap -> sd.set_snap(item)
+            toggle "Segundo círculo (favoritos)" value=sd.focus_ring -> sd.set_outer(item)
+            toggle "Ocultar ao desenhar" value=sd.focus_auto -> sd.set_hide(item)
+            slider "Diâmetro da bolinha" value=sd.focus_size min=48 max=88 -> sd.set_fsize(item)
+          frame.pc_pref
+            text "Tutoriais"
+            row
+              button.pc_btn sd.lbl_tut_home_btn() -> sd.open_home_tutorial
+              button.pc_btn sd.lbl_tut_studio_btn() -> sd.open_studio_tutorial
 
-      if sd.cfg_tab_is(6)
-        frame.painel
-          title "Prévia do estúdio"
-          canvas draw=sd.paint_layout_preview height=252
-          text "Nível da interface"
-          tabs
-            tab "Limpo" selected=sd.simple_dock() -> sd.set_simple_ui(1)
-            tab "Completo" selected=sd.is_full_ui() -> sd.set_simple_ui(0)
-          toggle "Personalizar barra" value=sd.custom_dock -> sd.set_custom_dock(item)
-          if sd.custom_dock
-            text "Selecione uma posição e escolha o atalho que deve ocupá-la."
-            select value=sd.dock_choice from sd.positions -> sd.set_position(item)
-            select value=sd.chosen_action() from sd.dock_actions -> sd.set_dock_action(item)
-          text "Posição dos Controles"
-          if sd.dock_is(0)
-            button.ativo "Direita" icon="assets/sdraw_dock_right.svg" -> sd.set_dock_pos(0)
-          else
-            button "Direita" icon="assets/sdraw_dock_right.svg" -> sd.set_dock_pos(0)
-          if sd.dock_is(1)
-            button.ativo "Esquerda" icon="assets/sdraw_dock_left.svg" -> sd.set_dock_pos(1)
-          else
-            button "Esquerda" icon="assets/sdraw_dock_left.svg" -> sd.set_dock_pos(1)
-          if sd.dock_is(2)
-            button.ativo "Embaixo" icon="assets/sdraw_dock_bottom.svg" -> sd.set_dock_pos(2)
-          else
-            button "Embaixo" icon="assets/sdraw_dock_bottom.svg" -> sd.set_dock_pos(2)
-          toggle "Inverter Ordem dos Botões" value=sd.dock_invert -> sd.set_dock_invert(item)
-          toggle "Mostrar Sliders Rápidos" value=sd.sliders_open -> sd.set_sliders_open(item)
-          toggle "Dicas de ferramentas" value=sd.guide_open -> sd.set_guide_open(item)
-          slider "Tamanho dos ícones (%)" value=sd.icon_pct min=80 max=130 -> sd.set_icon_pct(item)
-          button "Restaurar layout" icon="reload" -> sd.restore_layout
-          if sd.android_ui()
+        if sd.cfg_tab_is(11)
+          frame.pc_pref
+            text "Visualização do painel de pincéis"
             tabs
-              tab "Retrato" selected=sd.orient_portrait -> sd.set_orient_portrait(1)
-              tab "Livre" selected=sd.is_orient_auto() -> sd.set_orient_portrait(0)
+              tab "Lista (traço real + nome)" selected=sd.pc_br_view_is(0) -> sd.set_pc_br_view(0)
+              tab "Miniaturas (grade)" selected=sd.pc_br_view_is(1) -> sd.set_pc_br_view(1)
+          frame.pc_pref
+            text "Tamanhos independentes (Pincel e Borracha)"
+            slider "Tamanho do Pincel (px)" value=sd.brush_size_pref_i() min=1 max=250 -> sd.set_brush_size_pref(item)
+            slider "Tamanho da Borracha (px)" value=sd.eraser_size_i() min=1 max=250 -> sd.set_eraser_size_pref(item)
+          frame.pc_pref
+            text "Biblioteca e arquivos .sbrush"
+            text sd.brushes_dir_label()
+            row
+              button.pc_pri "Abrir biblioteca de pincéis" -> sd._open_brush_library
+              button.pc_btn "Escolher pasta" -> sd.browse_brushes_dir
+              button.pc_btn "Importar pincel" -> sd.import_custom_brush
 
-      if sd.cfg_tab_is(7)
-        frame.painel
-          title "Modo foco"
-          toggle "Ativar no estúdio" value=sd.focus_mode -> sd.set_focus(item)
-
-          text "Segure e gire. Solte para escolher ou volte ao centro para cancelar. Arraste pela borda da bolinha para movê-la."
-          text "Toque para alternar a borracha ou toque duas vezes para abrir as cores. Arraste pelo centro na vertical para tamanho e na horizontal para opacidade."
-          if !sd.android_ui()
-            text "Role sobre a bolinha para escolher um atalho. Clique para confirmar ou use Esc para cancelar. Com a caneta, segure, deslize e solte."
-          toggle "Encaixar nas bordas" value=sd.focus_snap -> sd.set_snap(item)
-          toggle "Segundo círculo" value=sd.focus_ring -> sd.set_outer(item)
-          if sd.android_ui()
-            toggle "Vibrar ao selecionar" value=sd.focus_haptic -> sd.set_haptic(item)
-          toggle "Ocultar ao desenhar" value=sd.focus_auto -> sd.set_hide(item)
-          slider "Diâmetro" value=sd.focus_size min=48 max=88 -> sd.set_fsize(item)
-          slider "Opacidade (%)" value=sd.focus_alpha min=35 max=100 -> sd.set_falpha(item)
-          slider "Espera (ms)" value=sd.focus_delay min=150 max=700 -> sd.set_fdelay(item)
-          button "Restaurar posição" -> sd.reset_ball
-        frame.painel
-          title "Menu radial"
-          text "Escolha uma posição a partir do topo, em sentido horário, e depois a ferramenta."
-          select value=sd.focus_pos from sd.sectors -> sd.set_sector(item)
-          select value=sd.sector_command() from sd.commands -> sd.set_command(item)
-          title "Pincéis favoritos"
-          select value=sd.fav_pos from sd.favorites -> sd.set_fav_pos(item)
-          select value=sd.favorite_brush() from sd.pinceis -> sd.set_favorite(item)
-      if sd.cfg_tab_is(8)
-        frame.painel
-          title "Calibração · Seadrawing"
-          slider "Pressão mínima (%)" value=sd.pen_low() min=0 max=45 -> sd.set_low(item)
-          slider "Pressão máxima (%)" value=sd.pen_high() min=50 max=100 -> sd.set_high(item)
-          button "Restaurar pressão" -> sd.pen_reset
-        frame.painel
-          if sd.is_desktop()
-            title "Caneta e pressão"
+        if sd.cfg_tab_is(8)
+          frame.pc_pref
+            text "Mesa digitalizadora e caneta"
             text sd.stylus_status_text()
+            slider "Pressão mínima (%)" value=sd.pen_low() min=0 max=45 -> sd.set_low(item)
+            slider "Pressão máxima (%)" value=sd.pen_high() min=50 max=100 -> sd.set_high(item)
+            slider "Curva de sensibilidade (%)" value=sd.stylus_curve_pct() min=40 max=220 -> sd.set_stylus_curve(item)
+            toggle "Inclinação da caneta (Tilt)" value=sd.stylus_tilt_on() -> sd.set_stylus_tilt(item)
             toggle "Simular pressão pela velocidade sem caneta" value=sd.pressure_dyn -> sd.set_pressure_dyn(item)
-            slider "Sensibilidade da pressão (%)" value=sd.stylus_curve_pct() min=40 max=220 -> sd.set_stylus_curve(item)
-            toggle "Inclinação da caneta" value=sd.stylus_tilt_on() -> sd.set_stylus_tilt(item)
-            title "Estabilização"
-            slider "Estabilizador" value=sd.stabilizer min=0 max=10 -> sd.set_stabilizer(item)
-            text "Valores menores aproximam o traço do cursor. Use zero para desenhar sem estabilização."
-          else
-            title sd.lbl_tablet_title()
-            text sd.stylus_status_text()
+            button.pc_btn "Restaurar calibração" -> sd.pen_reset
+          frame.pc_pref
+            text "Estabilização do traço"
+            slider "Estabilizador (0 = desligado)" value=sd.stabilizer min=0 max=10 -> sd.set_stabilizer(item)
+
+        if sd.cfg_tab_is(9)
+          frame.pc_pref
+            text "Atalhos principais do PC"
+            text "B Pincel · M Mistura · E Borracha · [ / ] Tamanho · X Trocar cores"
+            text "S Sel. Retangular · L Laço Livre · W Varinha · V Mover · Ctrl+A / D / Shift+I"
+            text "Ctrl+Z / Ctrl+Shift+Z Desfazer/Refazer · Ctrl+S Salvar · Ctrl+E Exportar · Ctrl+N Nova tela"
+            text "Espaço / Botão do meio: Pan · Z + arrastar / Roda: Zoom · Botão direito: Conta-gotas · Tab: Painéis · F3: Foco"
+          frame.pc_pref
+            text "Gestos e comportamento"
+            toggle "Girar folha com gestos (360°)" value=sd.rot_enabled -> sd.set_rot_enabled(item)
+            toggle "Conta-gotas ao segurar (0.45s)" value=sd.quick_eyedrop -> sd.set_quick_eyedrop(item)
+
+        if sd.cfg_tab_is(10)
+          frame.pc_pref
+            text "Perfil de desempenho"
             tabs
-              tab "Auto" selected=sd.tablet_mode_is(0) -> sd.set_tablet_mode(0)
-              tab "Tablet" selected=sd.tablet_mode_is(1) -> sd.set_tablet_mode(1)
-              tab "Celular" selected=sd.tablet_mode_is(2) -> sd.set_tablet_mode(2)
-            toggle "Pressão e velocidade" value=sd.pressure_dyn -> sd.set_pressure_dyn(item)
-            toggle "Inclinação da caneta" value=sd.stylus_tilt_on() -> sd.set_stylus_tilt(item)
-            slider "Pressão (%)" value=sd.stylus_curve_pct() min=40 max=220 -> sd.set_stylus_curve(item)
-            toggle "Rejeição de palma" value=sd.palm_reject -> sd.set_palm_reject(item)
+              tab "Auto" selected=sd.perf_is(0) -> sd.set_perf(0)
+              tab "Economia" selected=sd.perf_is(1) -> sd.set_perf(1)
+              tab "Qualidade" selected=sd.perf_is(2) -> sd.set_perf(2)
+            text "Limite de quadros durante gestos"
+            tabs
+              tab "Auto" selected=sd.fps_is(0) -> sd.set_fps(0)
+              tab "30" selected=sd.fps_is(30) -> sd.set_fps(30)
+              tab "60" selected=sd.fps_is(60) -> sd.set_fps(60)
+              tab "90" selected=sd.fps_is(90) -> sd.set_fps(90)
+              tab "120" selected=sd.fps_is(120) -> sd.set_fps(120)
+          frame.pc_pref
+            text "Visualização, prévia e histórico"
+            tabs
+              tab "Grade Auto" selected=sd.grid_is(0) -> sd.set_grid(0)
+              tab "Grade Ligada" selected=sd.grid_is(1) -> sd.set_grid(1)
+              tab "Grade Desligada" selected=sd.grid_is(2) -> sd.set_grid(2)
+            tabs
+              tab "Prévia Baixa" selected=sd.preview_is(0) -> sd.set_quality(0)
+              tab "Prévia Média" selected=sd.preview_is(1) -> sd.set_quality(1)
+              tab "Prévia Alta" selected=sd.preview_is(2) -> sd.set_quality(2)
+            toggle "Suavizar visualização (Anti-aliasing)" value=sd.aa_view -> sd.set_aa_view(item)
+            toggle "Animações da interface" value=sd.animations -> sd.set_animations(item)
+            slider "Limite de etapas de desfazer" value=sd.history_limit() min=2 max=60 -> sd.set_history(item)
+
+        if sd.cfg_tab_is(12)
+          frame.pc_pref
+            text sd.lbl_proj_dir_title()
+            text sd.proj_dir_hint()
+            row
+              input value=sd.proj_dir_edit hint="Caminho da pasta de projetos" -> sd.set_proj_dir_edit(item)
+              button.pc_pri sd.lbl_pick_dir() -> sd.browse_proj_dir
+            row
+              button.pc_btn sd.lbl_apply_dir() -> sd.apply_proj_dir
+              button.pc_btn sd.lbl_default_dir() -> sd.reset_proj_dir
+          frame.pc_pref
+            text "Exportação & Timelapse"
+            text sd.export_dir_label()
+            row
+              button.pc_btn "Pasta de exportação" -> sd.browse_export_dir
+              if sd.has_doc()
+                button.pc_pri "Exportar imagem..." -> sd.open_export_screen
+                button.pc_btn "Exportar timelapse..." -> sd.open_export_timelapse_screen
+
+        if sd.cfg_tab_is(16)
+          frame.pc_pref
+            text "Atualizações · Seadrawing v0.4.3.7"
+            text sd.upd_status_text()
+            toggle "Avisar automaticamente sobre novas versões" value=sd.automatic_updates -> sd.set_automatic_updates(item)
+            row
+              button.pc_pri "Verificar atualizações" -> sd.check_updates
+              if sd.has_update()
+                button.pc_pri "Baixar / Atualizar" -> sd.apply_update
+              button.pc_btn "Changelogs" -> sd.set_cfg_tab(1)
+              button.pc_btn "Marcos" -> sd.set_cfg_tab(2)
+          frame.pc_pref
+            text "Reporte de bugs, apoio e manutenção"
+            row
+              button.pc_pri "Reportar Bug · GitHub Issues" -> sd.open_bug_report
+              button.pc_btn "Apoia-se" -> sd.set_cfg_tab(3)
+              button.pc_btn sd.lbl_replay_splash() -> sd.replay_splash
+              button.pc_btn sd.lbl_restore_def() -> sd.reset_settings
+    else
+      frame.corpo width=sd.preferences_width()
+        if sd.cfg_tab_is(1)
+          frame.painel
+            title sd.lbl_cl_header()
+            tabs
+              tab "v0.4.3.7" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.6" selected=sd.cl_ver_is(8) -> sd.set_cl_ver(8)
+              tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
+            tabs
+              tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
+              tab "v0.4.1" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
+              tab "v0.4.0" selected=sd.cl_ver_is(3) -> sd.set_cl_ver(3)
+            tabs
+              tab "v0.3.4" selected=sd.cl_ver_is(4) -> sd.set_cl_ver(4)
+              tab "v0.3.0" selected=sd.cl_ver_is(5) -> sd.set_cl_ver(5)
+              tab "v0.2.0" selected=sd.cl_ver_is(6) -> sd.set_cl_ver(6)
+            canvas draw=sd.paint_changelog_card height=540
+            button.primario sd.lbl_open_site() icon="star" -> sd.open_website
+            button sd.lbl_open_releases() icon="download" -> sd.open_releases
+            button sd.lbl_replay_splash() icon="play" -> sd.replay_splash
+
+        if sd.cfg_tab_is(2)
+          frame.painel
+            title sd.stage_title()
+            text sd.stage_hint()
+            canvas draw=sd.paint_stages touch=sd.touch_stages height=496
+        if sd.cfg_tab_is(3)
+          frame.painel
+            canvas draw=sd.paint_artist height=138
+            title "Obrigado pelo apoio!"
+            button "Reportar problema · GitHub" -> sd.report_bug
+            button "Arte do ícone · Nakimushi" -> sd.open_artist
+          frame.painel
+            title sd.lbl_support_title()
+            text sd.lbl_support_desc()
+            button.primario "LivePix" icon="assets/livepix.svg" -> sd.open_livepix
+            button "Ko-fi" icon="assets/kofi.svg" -> sd.open_kofi
+            button "Patreon" icon="assets/patreon.svg" -> sd.open_patreon
+            button sd.lbl_open_site() icon="folder" -> sd.open_website
+            button sd.lbl_open_releases() icon="download" -> sd.open_releases
+
+        if sd.cfg_tab_is(4)
+          frame.painel
+            if sd.theme_root()
+              if sd.pc_sidebar()
+                tabs
+                  tab "Escuro" selected=sd.manual_dark() -> sd.set_dark_mode(1)
+                  tab "Claro" selected=sd.manual_light() -> sd.set_dark_mode(0)
+                  tab "Sistema" selected=sd.follow_system -> sd.theme_system
+                  tab "Personalizado" selected=sd.custom_theme -> sd.choose_custom
+              else
+                tabs
+                  tab "Escuro" selected=sd.manual_dark() -> sd.set_dark_mode(1)
+                  tab "Claro" selected=sd.manual_light() -> sd.set_dark_mode(0)
+                tabs
+                  tab "Sistema" selected=sd.follow_system -> sd.theme_system
+                  tab "Personalizado" selected=sd.custom_theme -> sd.choose_custom
+              if sd.follow_system
+                text "Acompanha a aparência e as cores disponíveis no sistema."
+                button "Copiar cores para Personalizado" -> sd.copy_system_colors
+            if sd.custom_theme
+              tabs
+                tab "Base escura" selected=sd.dark_mode -> sd.custom_base(1)
+                tab "Base clara" selected=sd.custom_light() -> sd.custom_base(0)
+            canvas draw=sd.paint_layout_preview height=155
+            if sd.theme_root()
+              row
+                button "Cancelar" -> sd.nav_back
+                button.primario "Aplicar" icon="check" -> sd.theme_apply
+            else
+              button.primario "Concluir" icon="check" -> sd.theme_section(0)
+          if sd.custom_theme
+            if sd.theme_menu()
+              frame.painel
+                button "Cores e fundo do app" -> sd.theme_section(1)
+                button "Menus e gavetas" -> sd.theme_section(2)
+                button "Fundo do estúdio" -> sd.theme_section(3)
+                button "Temas prontos" -> sd.theme_section(4)
+                button "Meus temas" -> sd.theme_section(5)
+            if sd.show_theme_section(1)
+              frame.painel
+                title "Paleta"
+                text "Ícones ficam escuros em fundos claros e claros em fundos escuros na mesma cor, a menos que você edite Ícones."
+                row
+                  button "Fundo do app" -> sd.set_field(2)
+                  button "Barra" -> sd.set_field(8)
+                  if sd.custom_icon_manual
+                    button "Ícones auto" -> sd.reset_auto_icons
+                select value=sd.theme_slot from sd.fields -> sd.set_field(item)
+                canvas draw=sd.paint_theme_wheel touch=sd.touch_theme_wheel height=176
+                row
+                  if sd.android_ui()
+                    button sd.field_caption(8) -> sd.open_field(8)
+                  else
+                    input value=sd.theme_hex hint="#RRGGBB" -> sd.type_hex(item)
+                  button "Usar HEX" -> sd.apply_hex
+                slider "Vermelho" value=sd.theme_r() min=0 max=255 -> sd.set_red(item)
+                slider "Verde" value=sd.theme_g() min=0 max=255 -> sd.set_green(item)
+                slider "Azul" value=sd.theme_b() min=0 max=255 -> sd.set_blue(item)
+            if sd.show_theme_section(2)
+              frame.painel
+                title "Menus e gavetas"
+                slider "Arredondamento" value=studio_theme.radius min=0 max=30 -> sd.set_round(item)
+                slider "Opacidade (%)" value=studio_theme.alpha min=35 max=100 -> sd.set_alpha(item)
+            if sd.show_theme_section(3)
+              frame.painel
+                title "Fundo do estúdio"
+                text "A imagem fica atrás da folha e só aparece no estúdio."
+                button "Escolher imagem" icon="folder" -> sd.pick_theme(6)
+                slider "Opacidade (%)" value=studio_theme.strength min=0 max=100 -> sd.set_strength(item)
+                slider "Desfoque" value=studio_theme.blur min=0 max=32 -> sd.set_blur(item)
+                button "Remover imagem" -> sd.remove_wall
+            if sd.show_theme_section(4)
+              frame.painel
+                title "Temas prontos"
+                row
+                  button "Oceano" -> sd.theme_preset(1)
+                  button "Sakura" -> sd.theme_preset(2)
+                row
+                  button "Floresta" -> sd.theme_preset(3)
+                  button "Pôr do Sol" -> sd.theme_preset(4)
+                row
+                  button "AMOLED" -> sd.theme_preset(5)
+                  button "Grafite" -> sd.theme_preset(6)
+                button "Restaurar padrão roxo" icon="reload" -> sd.theme_preset(0)
+            if sd.show_theme_section(5)
+              frame.painel
+                title "Meus temas"
+                if sd.has_saved()
+                  select value=sd.theme_index from sd.saved -> sd.load_saved(item)
+                  button "Carregar tema" -> sd.load_saved(sd.theme_index)
+                if sd.android_ui()
+                  button sd.field_caption(9) -> sd.open_field(9)
+                else
+                  input value=sd.theme_name hint="Nome do tema" -> sd.set_theme_name(item)
+                button "Salvar com este nome" -> sd.theme_save
+                button "Importar .stheme" icon="folder" -> sd.pick_theme(5)
+                button "Exportar .stheme" icon="download" -> sd.theme_export
+        if sd.cfg_tab_is(5)
+          frame.painel
+            title sd.lbl_lang_title()
+            row
+              if sd.lang_is(0)
+                button.ativo "Português" -> sd.set_lang(0)
+              else
+                button "Português" -> sd.set_lang(0)
+              if sd.lang_is(1)
+                button.ativo "English" -> sd.set_lang(1)
+              else
+                button "English" -> sd.set_lang(1)
+              if sd.lang_is(2)
+                button.ativo "Español" -> sd.set_lang(2)
+              else
+                button "Español" -> sd.set_lang(2)
+            row
+              if sd.lang_is(3)
+                button.ativo "Français" -> sd.set_lang(3)
+              else
+                button "Français" -> sd.set_lang(3)
+              if sd.lang_is(4)
+                button.ativo "Deutsch" -> sd.set_lang(4)
+              else
+                button "Deutsch" -> sd.set_lang(4)
+              if sd.lang_is(5)
+                button.ativo "Italiano" -> sd.set_lang(5)
+              else
+                button "Italiano" -> sd.set_lang(5)
 
 
-      if sd.cfg_tab_is(9)
-        frame.painel
-          title "Gestos"
-          text "Use dois dedos para mover e ampliar. Toque com dois para desfazer ou três para refazer."
-          text "No PC, use a roda para ampliar e Espaço para mover a folha."
-          toggle "Girar Folha com 2 Dedos (360°)" value=sd.rot_enabled -> sd.set_rot_enabled(item)
-          toggle "Conta-gotas ao Segurar (0.45s)" value=sd.quick_eyedrop -> sd.set_quick_eyedrop(item)
+        if sd.cfg_tab_is(6)
+          frame.painel
+            title "Prévia do estúdio"
+            canvas draw=sd.paint_layout_preview height=252
+            text "Nível da interface"
+            tabs
+              tab "Limpo" selected=sd.simple_dock() -> sd.set_simple_ui(1)
+              tab "Completo" selected=sd.is_full_ui() -> sd.set_simple_ui(0)
+            toggle "Personalizar barra" value=sd.custom_dock -> sd.set_custom_dock(item)
+            if sd.custom_dock
+              text "Selecione uma posição e escolha o atalho que deve ocupá-la."
+              select value=sd.dock_choice from sd.positions -> sd.set_position(item)
+              select value=sd.chosen_action() from sd.dock_actions -> sd.set_dock_action(item)
+            text "Posição dos Controles"
+            if sd.dock_is(0)
+              button.ativo "Direita" icon="assets/sdraw_dock_right.svg" -> sd.set_dock_pos(0)
+            else
+              button "Direita" icon="assets/sdraw_dock_right.svg" -> sd.set_dock_pos(0)
+            if sd.dock_is(1)
+              button.ativo "Esquerda" icon="assets/sdraw_dock_left.svg" -> sd.set_dock_pos(1)
+            else
+              button "Esquerda" icon="assets/sdraw_dock_left.svg" -> sd.set_dock_pos(1)
+            if sd.dock_is(2)
+              button.ativo "Embaixo" icon="assets/sdraw_dock_bottom.svg" -> sd.set_dock_pos(2)
+            else
+              button "Embaixo" icon="assets/sdraw_dock_bottom.svg" -> sd.set_dock_pos(2)
+            toggle "Inverter Ordem dos Botões" value=sd.dock_invert -> sd.set_dock_invert(item)
+            toggle "Mostrar Sliders Rápidos" value=sd.sliders_open -> sd.set_sliders_open(item)
+            toggle "Dicas de ferramentas" value=sd.guide_open -> sd.set_guide_open(item)
+            slider "Tamanho dos ícones (%)" value=sd.icon_pct min=80 max=130 -> sd.set_icon_pct(item)
+            button "Restaurar layout" icon="reload" -> sd.restore_layout
+            if sd.android_ui()
+              tabs
+                tab "Retrato" selected=sd.orient_portrait -> sd.set_orient_portrait(1)
+                tab "Livre" selected=sd.is_orient_auto() -> sd.set_orient_portrait(0)
+
+        if sd.cfg_tab_is(7)
+          frame.painel
+            title "Modo foco"
+            toggle "Ativar no estúdio" value=sd.focus_mode -> sd.set_focus(item)
+
+            text "Segure e gire. Solte para escolher ou volte ao centro para cancelar. Arraste pela borda da bolinha para movê-la."
+            text "Toque para alternar a borracha ou toque duas vezes para abrir as cores. Arraste pelo centro na vertical para tamanho e na horizontal para opacidade."
+            if !sd.android_ui()
+              text "Role sobre a bolinha para escolher um atalho. Clique para confirmar ou use Esc para cancelar. Com a caneta, segure, deslize e solte."
+            toggle "Encaixar nas bordas" value=sd.focus_snap -> sd.set_snap(item)
+            toggle "Segundo círculo" value=sd.focus_ring -> sd.set_outer(item)
+            if sd.android_ui()
+              toggle "Vibrar ao selecionar" value=sd.focus_haptic -> sd.set_haptic(item)
+            toggle "Ocultar ao desenhar" value=sd.focus_auto -> sd.set_hide(item)
+            slider "Diâmetro" value=sd.focus_size min=48 max=88 -> sd.set_fsize(item)
+            slider "Opacidade (%)" value=sd.focus_alpha min=35 max=100 -> sd.set_falpha(item)
+            slider "Espera (ms)" value=sd.focus_delay min=150 max=700 -> sd.set_fdelay(item)
+            button "Restaurar posição" -> sd.reset_ball
+          frame.painel
+            title "Menu radial"
+            text "Escolha uma posição a partir do topo, em sentido horário, e depois a ferramenta."
+            select value=sd.focus_pos from sd.sectors -> sd.set_sector(item)
+            select value=sd.sector_command() from sd.commands -> sd.set_command(item)
+            title "Pincéis favoritos"
+            select value=sd.fav_pos from sd.favorites -> sd.set_fav_pos(item)
+            select value=sd.favorite_brush() from sd.pinceis -> sd.set_favorite(item)
+        if sd.cfg_tab_is(8)
+          frame.painel
+            title "Calibração · Seadrawing"
+            slider "Pressão mínima (%)" value=sd.pen_low() min=0 max=45 -> sd.set_low(item)
+            slider "Pressão máxima (%)" value=sd.pen_high() min=50 max=100 -> sd.set_high(item)
+            button "Restaurar pressão" -> sd.pen_reset
+          frame.painel
+            if sd.is_desktop()
+              title "Caneta e pressão"
+              text sd.stylus_status_text()
+              toggle "Simular pressão pela velocidade sem caneta" value=sd.pressure_dyn -> sd.set_pressure_dyn(item)
+              slider "Sensibilidade da pressão (%)" value=sd.stylus_curve_pct() min=40 max=220 -> sd.set_stylus_curve(item)
+              toggle "Inclinação da caneta" value=sd.stylus_tilt_on() -> sd.set_stylus_tilt(item)
+              title "Estabilização"
+              slider "Estabilizador" value=sd.stabilizer min=0 max=10 -> sd.set_stabilizer(item)
+              text "Valores menores aproximam o traço do cursor. Use zero para desenhar sem estabilização."
+            else
+              title sd.lbl_tablet_title()
+              text sd.stylus_status_text()
+              tabs
+                tab "Auto" selected=sd.tablet_mode_is(0) -> sd.set_tablet_mode(0)
+                tab "Tablet" selected=sd.tablet_mode_is(1) -> sd.set_tablet_mode(1)
+                tab "Celular" selected=sd.tablet_mode_is(2) -> sd.set_tablet_mode(2)
+              toggle "Pressão e velocidade" value=sd.pressure_dyn -> sd.set_pressure_dyn(item)
+              toggle "Inclinação da caneta" value=sd.stylus_tilt_on() -> sd.set_stylus_tilt(item)
+              slider "Pressão (%)" value=sd.stylus_curve_pct() min=40 max=220 -> sd.set_stylus_curve(item)
+              toggle "Rejeição de palma" value=sd.palm_reject -> sd.set_palm_reject(item)
 
 
-      if sd.cfg_tab_is(10)
-        frame.painel
-          title "Desempenho"
-          tabs
-            tab "Auto" selected=sd.perf_is(0) -> sd.set_perf(0)
-            tab "Economia" selected=sd.perf_is(1) -> sd.set_perf(1)
-            tab "Qualidade" selected=sd.perf_is(2) -> sd.set_perf(2)
-          text "Limite de quadros durante o gesto"
-          tabs
-            tab "Auto" selected=sd.fps_is(0) -> sd.set_fps(0)
-            tab "30" selected=sd.fps_is(30) -> sd.set_fps(30)
-            tab "60" selected=sd.fps_is(60) -> sd.set_fps(60)
-            tab "90" selected=sd.fps_is(90) -> sd.set_fps(90)
-            tab "120" selected=sd.fps_is(120) -> sd.set_fps(120)
-          text "A taxa real depende do aparelho e da tela."
-          text "Grade de pixels"
-          tabs
-            tab "Auto" selected=sd.grid_is(0) -> sd.set_grid(0)
-            tab "Ligada" selected=sd.grid_is(1) -> sd.set_grid(1)
-            tab "Desligada" selected=sd.grid_is(2) -> sd.set_grid(2)
-          text "Qualidade da prévia de filtros"
-          tabs
-            tab "Baixa" selected=sd.preview_is(0) -> sd.set_quality(0)
-            tab "Média" selected=sd.preview_is(1) -> sd.set_quality(1)
-            tab "Alta" selected=sd.preview_is(2) -> sd.set_quality(2)
-          toggle "Animações da interface" value=sd.animations -> sd.set_animations(item)
-          slider "Limite de desfazer" value=sd.history_limit() min=2 max=60 -> sd.set_history(item)
-          if sd.android_ui()
-            slider "Estabilizador" value=sd.stabilizer min=0 max=10 -> sd.set_stabilizer(item)
-          toggle "Suavizar visualização" value=sd.aa_view -> sd.set_aa_view(item)
-
-      if sd.cfg_tab_is(11)
-        frame.painel
-          title "Pincéis"
-          button "Biblioteca de pincéis" icon="assets/brush.svg" -> sd._open_brush_library
-          button "Pasta de pincéis" icon="folder" -> sd.browse_brushes_dir
-
-      if sd.cfg_tab_is(12)
-        frame.painel
-          title sd.lbl_proj_dir_title()
-          text sd.proj_dir_hint()
-          if sd.needs_storage_perm()
-            button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
-          if sd.android_ui()
-            button sd.field_caption(10) -> sd.open_field(10)
-          else
-            input value=sd.proj_dir_edit hint="Caminho da pasta de projetos" -> sd.set_proj_dir_edit(item)
-          button.primario sd.lbl_pick_dir() icon="folder" -> sd.browse_proj_dir
-          button sd.lbl_apply_dir() icon="check" -> sd.apply_proj_dir
-          button sd.lbl_default_dir() icon="reload" -> sd.reset_proj_dir
+        if sd.cfg_tab_is(9)
+          frame.painel
+            title "Gestos"
+            text "Use dois dedos para mover e ampliar. Toque com dois para desfazer ou três para refazer."
+            text "No PC, use a roda para ampliar e Espaço para mover a folha."
+            toggle "Girar Folha com 2 Dedos (360°)" value=sd.rot_enabled -> sd.set_rot_enabled(item)
+            toggle "Conta-gotas ao Segurar (0.45s)" value=sd.quick_eyedrop -> sd.set_quick_eyedrop(item)
 
 
-      if sd.cfg_tab_is(13)
-        frame.painel
-          title "Exportação"
-          button "Pasta de exportação" icon="folder" -> sd.browse_export_dir
-          if sd.has_doc()
-            button.primario "Exportar" icon="download" -> sd.open_export_screen
-          else
-            text "Abra um desenho para exportar."
+        if sd.cfg_tab_is(10)
+          frame.painel
+            title "Desempenho"
+            tabs
+              tab "Auto" selected=sd.perf_is(0) -> sd.set_perf(0)
+              tab "Economia" selected=sd.perf_is(1) -> sd.set_perf(1)
+              tab "Qualidade" selected=sd.perf_is(2) -> sd.set_perf(2)
+            text "Limite de quadros durante o gesto"
+            tabs
+              tab "Auto" selected=sd.fps_is(0) -> sd.set_fps(0)
+              tab "30" selected=sd.fps_is(30) -> sd.set_fps(30)
+              tab "60" selected=sd.fps_is(60) -> sd.set_fps(60)
+              tab "90" selected=sd.fps_is(90) -> sd.set_fps(90)
+              tab "120" selected=sd.fps_is(120) -> sd.set_fps(120)
+            text "A taxa real depende do aparelho e da tela."
+            text "Grade de pixels"
+            tabs
+              tab "Auto" selected=sd.grid_is(0) -> sd.set_grid(0)
+              tab "Ligada" selected=sd.grid_is(1) -> sd.set_grid(1)
+              tab "Desligada" selected=sd.grid_is(2) -> sd.set_grid(2)
+            text "Qualidade da prévia de filtros"
+            tabs
+              tab "Baixa" selected=sd.preview_is(0) -> sd.set_quality(0)
+              tab "Média" selected=sd.preview_is(1) -> sd.set_quality(1)
+              tab "Alta" selected=sd.preview_is(2) -> sd.set_quality(2)
+            toggle "Animações da interface" value=sd.animations -> sd.set_animations(item)
+            slider "Limite de desfazer" value=sd.history_limit() min=2 max=60 -> sd.set_history(item)
+            if sd.android_ui()
+              slider "Estabilizador" value=sd.stabilizer min=0 max=10 -> sd.set_stabilizer(item)
+            toggle "Suavizar visualização" value=sd.aa_view -> sd.set_aa_view(item)
 
-      if sd.cfg_tab_is(14)
-        frame.painel
-          title "Timelapse"
-          button "Pasta de exportação" icon="folder" -> sd.browse_export_dir
-          if sd.has_doc()
-            button.primario "Exportar" icon="download" -> sd.open_export_timelapse_screen
-          else
-            text "Abra um desenho para exportar."
+        if sd.cfg_tab_is(11)
+          frame.painel
+            title "Pincéis"
+            button "Biblioteca de pincéis" icon="assets/brush.svg" -> sd._open_brush_library
+            button "Pasta de pincéis" icon="folder" -> sd.browse_brushes_dir
 
-      if sd.cfg_tab_is(15)
-        frame.painel
-          title sd.lbl_tut_title()
-          text sd.lbl_tut_cfg_desc()
-          button.primario sd.lbl_tut_home_btn() icon="play" -> sd.open_home_tutorial
-          button sd.lbl_tut_studio_btn() icon="assets/brush.svg" -> sd.open_studio_tutorial
+        if sd.cfg_tab_is(12)
+          frame.painel
+            title sd.lbl_proj_dir_title()
+            text sd.proj_dir_hint()
+            if sd.needs_storage_perm()
+              button.primario sd.lbl_grant_storage() icon="folder" -> sd.request_storage_perm
+            if sd.android_ui()
+              button sd.field_caption(10) -> sd.open_field(10)
+            else
+              input value=sd.proj_dir_edit hint="Caminho da pasta de projetos" -> sd.set_proj_dir_edit(item)
+            button.primario sd.lbl_pick_dir() icon="folder" -> sd.browse_proj_dir
+            button sd.lbl_apply_dir() icon="check" -> sd.apply_proj_dir
+            button sd.lbl_default_dir() icon="reload" -> sd.reset_proj_dir
 
 
-      if sd.cfg_tab_is(16)
-        frame.painel
-          title sd.lbl_updates_title()
-          text sd.upd_status_text()
-          if sd.android_ui()
-            button "Notificações de atualização" -> sd.notification_settings
-          if !sd.android_ui()
-            toggle "Avisar sobre novas versões" value=sd.automatic_updates -> sd.set_automatic_updates(item)
-          button.primario "Verificar Atualizações" icon="reload" -> sd.check_updates
-          button sd.lbl_changelogs() icon="star" -> sd.set_cfg_tab(1)
-          if sd.has_update()
-            button "Baixar / Atualizar" icon="download" -> sd.apply_update
+        if sd.cfg_tab_is(13)
+          frame.painel
+            title "Exportação"
+            button "Pasta de exportação" icon="folder" -> sd.browse_export_dir
+            if sd.has_doc()
+              button.primario "Exportar" icon="download" -> sd.open_export_screen
+            else
+              text "Abra um desenho para exportar."
 
-        frame.painel
-          title "Seadrawing v0.4.3.6"
-          button "Reportar problema · GitHub" -> sd.report_bug
-          button "Arte do ícone · Nakimushi" -> sd.open_artist
-          button sd.lbl_restore_def() icon="reload" -> sd.reset_settings
-          button sd.lbl_replay_splash() icon="play" -> sd.replay_splash
+        if sd.cfg_tab_is(14)
+          frame.painel
+            title "Timelapse"
+            button "Pasta de exportação" icon="folder" -> sd.browse_export_dir
+            if sd.has_doc()
+              button.primario "Exportar" icon="download" -> sd.open_export_timelapse_screen
+            else
+              text "Abra um desenho para exportar."
+
+        if sd.cfg_tab_is(15)
+          frame.painel
+            title sd.lbl_tut_title()
+            text sd.lbl_tut_cfg_desc()
+            button.primario sd.lbl_tut_home_btn() icon="play" -> sd.open_home_tutorial
+            button sd.lbl_tut_studio_btn() icon="assets/brush.svg" -> sd.open_studio_tutorial
+
+
+        if sd.cfg_tab_is(16)
+          frame.painel
+            title sd.lbl_updates_title()
+            text sd.upd_status_text()
+            if sd.android_ui()
+              button "Notificações de atualização" -> sd.notification_settings
+            if !sd.android_ui()
+              toggle "Avisar sobre novas versões" value=sd.automatic_updates -> sd.set_automatic_updates(item)
+            button.primario "Verificar Atualizações" icon="reload" -> sd.check_updates
+            button sd.lbl_changelogs() icon="star" -> sd.set_cfg_tab(1)
+            if sd.has_update()
+              button "Baixar / Atualizar" icon="download" -> sd.apply_update
+
+          frame.painel
+            title "Seadrawing v0.4.3.7"
+            button "Reportar problema · GitHub" -> sd.open_bug_report
+            button "Arte do ícone · Nakimushi" -> sd.open_artist
+            button sd.lbl_restore_def() icon="reload" -> sd.reset_settings
+            button sd.lbl_replay_splash() icon="play" -> sd.replay_splash
 
 screen editor pad=0 gap=0
   bar sd.editor_title()
@@ -1357,7 +1800,10 @@ screen editor pad=0 gap=0
     button.icon "check" -> sd.confirm_field
   frame.corpo
     frame.painel
-      canvas draw=sd.paint_field height=60
+      if sd.multi_field()
+        canvas draw=sd.paint_field height=154
+      else
+        canvas draw=sd.paint_field height=60
       row
         button "Cancelar" -> sd.nav_back
         button.primario "Confirmar" icon="check" -> sd.confirm_field
@@ -1370,3 +1816,71 @@ screen progresso pad=0 gap=0
       title "Exportando timelapse…"
       canvas draw=sd.paint_progress height=12
       button "Cancelar" -> sd.cancel_export
+
+// 18 · Reportar Bug (Sistema oficial de Issues do GitHub — PC subjanela modal | Mobile preservado)
+screen reportar pad=0 gap=0
+  key "Escape" -> sd.nav_back
+  key "F2" -> sd.toggle_theme
+  if !sd.is_desktop()
+    bar "Reportar Bug · GitHub"
+      button.icon "back" -> sd.nav_back
+      button.icon "assets/sdraw_theme.svg" -> sd.toggle_theme
+  if sd.is_desktop()
+    frame.pc_corpo
+      frame.pc_pref
+        text "Reportar problema no GitHub Issues"
+        text sd.bug_env_summary()
+        text "Preencha os detalhes abaixo. Ao continuar, o GitHub abrirá a página oficial de Issue já preenchida para você revisar, anexar capturas de tela e publicar com sua conta."
+        row
+          if sd.bug_cat_is(0)
+            button.pc_on "Travamento" -> sd.set_bug_cat(0)
+          else
+            button.pc_btn "Travamento" -> sd.set_bug_cat(0)
+          if sd.bug_cat_is(1)
+            button.pc_on "Caneta / Mesa" -> sd.set_bug_cat(1)
+          else
+            button.pc_btn "Caneta / Mesa" -> sd.set_bug_cat(1)
+          if sd.bug_cat_is(2)
+            button.pc_on "Laço / Ferramentas" -> sd.set_bug_cat(2)
+          else
+            button.pc_btn "Laço / Ferramentas" -> sd.set_bug_cat(2)
+          if sd.bug_cat_is(3)
+            button.pc_on "Visual / Interface" -> sd.set_bug_cat(3)
+          else
+            button.pc_btn "Visual / Interface" -> sd.set_bug_cat(3)
+          if sd.bug_cat_is(4)
+            button.pc_on "Outro" -> sd.set_bug_cat(4)
+          else
+            button.pc_btn "Outro" -> sd.set_bug_cat(4)
+        input value=sd.bug_title hint="Título curto do problema (ex.: Laço trava com caneta)" -> sd.set_bug_title(item)
+        input value=sd.bug_device hint="Sistema e dispositivo (ex.: Linux Wayland / Windows 11 / Redmi Pad 2)" -> sd.set_bug_device(item)
+        input value=sd.bug_steps hint="Como reproduzir passo a passo" -> sd.set_bug_steps(item)
+        input value=sd.bug_obs hint="O que aconteceu e o que você esperava?" -> sd.set_bug_obs(item)
+        row
+          button.pc_pri "Publicar Issue no GitHub →" icon="check" -> sd.submit_github_issue
+          button.pc_btn "Ver Issues no GitHub" -> sd.open_github_issues_list
+  else
+    frame.corpo
+      frame.painel
+        title "Reportar problema no GitHub Issues"
+        text sd.bug_env_summary()
+        text "Preencha os detalhes abaixo. Ao continuar, o GitHub abrirá a página oficial de Issue já preenchida para você revisar, anexar capturas de tela e publicar com sua conta."
+        tabs
+          tab "Travamento" selected=sd.bug_cat_is(0) -> sd.set_bug_cat(0)
+          tab "Caneta/Mesa" selected=sd.bug_cat_is(1) -> sd.set_bug_cat(1)
+          tab "Laço/Ferram." selected=sd.bug_cat_is(2) -> sd.set_bug_cat(2)
+          tab "Visual" selected=sd.bug_cat_is(3) -> sd.set_bug_cat(3)
+          tab "Outro" selected=sd.bug_cat_is(4) -> sd.set_bug_cat(4)
+        if sd.android_ui()
+          button sd.field_caption(11) -> sd.open_field(11)
+          button sd.field_caption(12) -> sd.open_field(12)
+          button sd.field_caption(13) -> sd.open_field(13)
+          button sd.field_caption(14) -> sd.open_field(14)
+        else
+          input value=sd.bug_title hint="Título curto do problema (ex.: Laço trava com caneta)" -> sd.set_bug_title(item)
+          input value=sd.bug_device hint="Sistema e dispositivo (ex.: Linux Wayland / Windows 11 / Redmi Pad 2)" -> sd.set_bug_device(item)
+          input value=sd.bug_steps hint="Como reproduzir passo a passo" -> sd.set_bug_steps(item)
+          input value=sd.bug_obs hint="O que aconteceu e o que você esperava?" -> sd.set_bug_obs(item)
+        row
+          button.primario "Publicar Issue no GitHub →" icon="check" -> sd.submit_github_issue
+          button "Ver Issues no GitHub" -> sd.open_github_issues_list

@@ -1,0 +1,562 @@
+// Cada aba inativa possui suas camadas, selecao, textos, historico e animacao.
+// A aba ativa usa os globais do editor. A troca transfere os vetores, sem copiar pixels.
+monolith ProjectTab {
+    draft_dir: obsidian
+    draft_current: bool
+    swap_dir: obsidian
+    doc_L_name: Array<obsidian>
+    doc_L_px: Array<stone>
+    doc_L_vis: Array<stone>
+    doc_L_op: Array<crystal>
+    doc_L_blend: Array<stone>
+    doc_L_lock: Array<stone>
+    doc_L_fx: Array<stone>
+    doc_L_mark: Array<stone>
+    doc_T_text: Array<obsidian>
+    doc_T_x: Array<crystal>
+    doc_T_y: Array<crystal>
+    doc_T_w: Array<crystal>
+    doc_T_h: Array<crystal>
+    doc_T_family: Array<stone>
+    doc_T_size: Array<crystal>
+    doc_T_color: Array<stone>
+    doc_T_bold: Array<stone>
+    doc_T_italic: Array<stone>
+    doc_T_align: Array<stone>
+    doc_T_spacing: Array<crystal>
+    doc_T_lineh: Array<crystal>
+    doc_T_shadow: Array<stone>
+    doc_T_opacity: Array<crystal>
+    doc_T_visible: Array<stone>
+    doc_T_rot: Array<crystal>
+    history_U_blob: Array<stone>
+    history_U_size: Array<stone>
+    history_U_names: Array<obsidian>
+    history_R_blob: Array<stone>
+    history_R_size: Array<stone>
+    history_R_names: Array<obsidian>
+    timeline_durations: Array<stone>
+    timeline_slots: Array<stone>
+    timeline_cells: Array<stone>
+    doc_width: stone
+    doc_height: stone
+    doc_active: stone
+    doc_active_text: stone
+    doc_sel: stone
+    doc_sel_kind: stone
+    doc_sel_x0: stone
+    doc_sel_y0: stone
+    doc_sel_x1: stone
+    doc_sel_y1: stone
+    doc_pixel_palette: stone
+    doc_pixel_dither: stone
+    doc_pixel_fg: stone
+    doc_pixel_bg: stone
+    doc_pixel_art: bool
+    doc_pixel_perfect: bool
+    doc_pixel_restrict: bool
+    timeline_fps: stone
+    timeline_current: stone
+    timeline_tracks: stone
+    timeline_w: stone
+    timeline_h: stone
+    TL_ptr: Array<stone>
+    TL_len: Array<stone>
+    R_lines: Array<obsidian>
+    cur_id: obsidian
+    cur_path: obsidian
+    proj_name: obsidian
+    _tl_fw: stone
+    _tl_fh: stone
+    _tl_prev_hash: stone
+    ref_buf: stone
+    ref_w: stone
+    ref_h: stone
+    bg_mode: stone
+    fg: stone
+    bg: stone
+    tool: stone
+    layer_scroll: stone
+    bal_col_tab: stone
+    _art_tool: stone
+    _art_color_tab: stone
+    zoom: crystal
+    pan_x: crystal
+    pan_y: crystal
+    view_rot: crystal
+    ref_x: crystal
+    ref_y: crystal
+    opacity: crystal
+    brush_saved_size: crystal
+    _art_size: crystal
+    _art_opacity: crystal
+    fitted: bool
+    _size_is_eraser: bool
+    _pixel_active: bool
+    tile_preview: bool
+    brush_size: crystal
+}
+
+namespace sd {
+    forge projects: Array<ProjectTab> = [];
+    forge project_idx: stone = -1;
+    forge project_closing = false;
+    forge project_quit = false;
+
+    vein _finish_edit() -> void {
+        if (stroke_active) { _tool_up(); }
+        if (txt_inline_on) { _txt_inline_end(); }
+        if (_tf_on) { _tf_commit(); }
+        if (replay_active) { _stop_replay_mode(false); }
+        doc.float_commit();
+    }
+
+    vein _project_suspend() -> void {
+        if (!has_doc() || project_idx < 0) { return; }
+        _finish_edit();
+        forge p: ProjectTab;
+        p.swap_dir=_session_suspend(); p.draft_dir=_draft;
+        p.draft_current=_draft_done && _draft_version==doc.version;
+        if (sys.len(p.swap_dir)>0) {
+            forge li=0;
+            while (li<doc.count()) { sys.free(doc.L_px[li]); doc.L_px[li]=0; li++; }
+        }
+        _draft=""; _draft_next=""; _draft_due=-1;
+        p.doc_L_name = doc.L_name;
+        p.doc_L_px = doc.L_px;
+        p.doc_L_vis = doc.L_vis;
+        p.doc_L_op = doc.L_op;
+        p.doc_L_blend = doc.L_blend;
+        p.doc_L_lock = doc.L_lock;
+        p.doc_L_fx = doc.L_fx;
+        p.doc_L_mark = doc.L_mark;
+        p.doc_T_text = doc.T_text;
+        p.doc_T_x = doc.T_x;
+        p.doc_T_y = doc.T_y;
+        p.doc_T_w = doc.T_w;
+        p.doc_T_h = doc.T_h;
+        p.doc_T_family = doc.T_family;
+        p.doc_T_size = doc.T_size;
+        p.doc_T_color = doc.T_color;
+        p.doc_T_bold = doc.T_bold;
+        p.doc_T_italic = doc.T_italic;
+        p.doc_T_align = doc.T_align;
+        p.doc_T_spacing = doc.T_spacing;
+        p.doc_T_lineh = doc.T_lineh;
+        p.doc_T_shadow = doc.T_shadow;
+        p.doc_T_opacity = doc.T_opacity;
+        p.doc_T_visible = doc.T_visible;
+        p.doc_T_rot = doc.T_rot;
+        p.history_U_blob = history.U_blob;
+        p.history_U_size = history.U_size;
+        p.history_U_names = history.U_names;
+        p.history_R_blob = history.R_blob;
+        p.history_R_size = history.R_size;
+        p.history_R_names = history.R_names;
+        p.timeline_durations = timeline.durations;
+        p.timeline_slots = timeline.slots;
+        p.timeline_cells = timeline.cells;
+        p.doc_width = doc.width;
+        p.doc_height = doc.height;
+        p.doc_active = doc.active;
+        p.doc_active_text = doc.active_text;
+        p.doc_sel = doc.sel;
+        p.doc_sel_kind = doc.sel_kind;
+        p.doc_sel_x0 = doc.sel_x0;
+        p.doc_sel_y0 = doc.sel_y0;
+        p.doc_sel_x1 = doc.sel_x1;
+        p.doc_sel_y1 = doc.sel_y1;
+        p.doc_pixel_palette = doc.pixel_palette;
+        p.doc_pixel_dither = doc.pixel_dither;
+        p.doc_pixel_fg = doc.pixel_fg;
+        p.doc_pixel_bg = doc.pixel_bg;
+        p.doc_pixel_art = doc.pixel_art;
+        p.doc_pixel_perfect = doc.pixel_perfect;
+        p.doc_pixel_restrict = doc.pixel_restrict;
+        p.timeline_fps = timeline.fps;
+        p.timeline_current = timeline.current;
+        p.timeline_tracks = timeline.tracks;
+        p.timeline_w = timeline.w;
+        p.timeline_h = timeline.h;
+        p.TL_ptr = TL_ptr;
+        p.TL_len = TL_len;
+        p.R_lines = R_lines;
+        p.cur_id = cur_id;
+        p.cur_path = cur_path;
+        p.proj_name = proj_name;
+        p._tl_fw = _tl_fw;
+        p._tl_fh = _tl_fh;
+        p._tl_prev_hash = _tl_prev_hash;
+        p.ref_buf = ref_buf;
+        p.ref_w = ref_w;
+        p.ref_h = ref_h;
+        p.bg_mode = bg_mode;
+        p.fg = fg;
+        p.bg = bg;
+        p.tool = tool;
+        p.layer_scroll = layer_scroll;
+        p.bal_col_tab = bal_col_tab;
+        p._art_tool = _art_tool;
+        p._art_color_tab = _art_color_tab;
+        p.zoom = zoom;
+        p.pan_x = pan_x;
+        p.pan_y = pan_y;
+        p.view_rot = view_rot;
+        p.ref_x = ref_x;
+        p.ref_y = ref_y;
+        p.opacity = opacity;
+        p.brush_saved_size = brush_saved_size;
+        p._art_size = _art_size;
+        p._art_opacity = _art_opacity;
+        p.fitted = fitted;
+        p._size_is_eraser = _size_is_eraser;
+        p._pixel_active = _pixel_active;
+        p.tile_preview = tile_preview;
+        p.brush_size = brush.size;
+        projects[project_idx] = p;
+        // Desanexa os vetores antes de chamar qualquer rotina de liberacao.
+        doc.L_name = [];
+        doc.L_px = [];
+        doc.L_vis = [];
+        doc.L_op = [];
+        doc.L_blend = [];
+        doc.L_lock = [];
+        doc.L_fx = [];
+        doc.L_mark = [];
+        history.U_blob = [];
+        history.U_size = [];
+        history.U_names = [];
+        history.R_blob = [];
+        history.R_size = [];
+        history.R_names = [];
+        timeline.durations = [];
+        timeline.slots = [];
+        timeline.cells = [];
+        TL_ptr = [];
+        TL_len = [];
+        R_lines = [];
+        doc._clear_texts();
+        doc.sel=0; doc.sel_kind=0; ref_buf=0; ref_w=0; ref_h=0;
+        sys.free(doc.comp); doc.comp=0;
+        doc.width=0; doc.height=0; doc_open=false;
+        _tl_clear();
+        PX=[]; PY=[]; LAS_X=[]; LAS_Y=[];
+        txt_saved=false; move_outline=false;
+        pc_menu_open=-1; bal_vis=0; bal_open=0; bal_dir=0;
+        _vp_valid=false; _fxp_ver=-1;
+    }
+
+    vein _project_dispose() -> void {
+        history.clear(); timeline.clear();
+        doc._clear_layers(); doc._clear_texts(); doc.clear_selection();
+        sys.free(doc.comp); doc.comp=0; doc.width=0; doc.height=0;
+        sys.free(ref_buf); ref_buf=0; ref_w=0; ref_h=0;
+        _tl_clear(); R_lines=[]; doc_open=false; cur_id=""; cur_path="";
+    }
+
+    vein _project_restore(idx: stone) -> void {
+        if (idx<0 || idx>=ofs_array_len(projects)) { return; }
+        forge p: ProjectTab=projects[idx];
+        if (sys.len(p.swap_dir)>0) {
+            forge li=0; forge bytes=p.doc_width*p.doc_height*4;
+            while (li<ofs_array_len(p.doc_L_px)) {
+                forge ptr=sys.read_limited(p.swap_dir+"/"+sys.itos(li)+".rgba",bytes);
+                if (ptr==0 || sys.last_len!=bytes) {
+                    sys.free(ptr);
+                    while (li>0) { li--; sys.free(p.doc_L_px[li]); p.doc_L_px[li]=0; }
+                    oal.toast("Não foi possível restaurar a aba. O rascunho foi mantido.");
+                    if (project_idx>=0 && idx!=project_idx) { _project_restore(project_idx); }
+                    return;
+                }
+                p.doc_L_px[li]=ptr; li++;
+            }
+        }
+        _draft=p.draft_dir; _draft_next=""; _draft_due=-1;
+        project_idx=idx;
+        doc.L_name = p.doc_L_name;
+        doc.L_px = p.doc_L_px;
+        doc.L_vis = p.doc_L_vis;
+        doc.L_op = p.doc_L_op;
+        doc.L_blend = p.doc_L_blend;
+        doc.L_lock = p.doc_L_lock;
+        doc.L_fx = p.doc_L_fx;
+        doc.L_mark = p.doc_L_mark;
+        doc.T_text = p.doc_T_text;
+        doc.T_x = p.doc_T_x;
+        doc.T_y = p.doc_T_y;
+        doc.T_w = p.doc_T_w;
+        doc.T_h = p.doc_T_h;
+        doc.T_family = p.doc_T_family;
+        doc.T_size = p.doc_T_size;
+        doc.T_color = p.doc_T_color;
+        doc.T_bold = p.doc_T_bold;
+        doc.T_italic = p.doc_T_italic;
+        doc.T_align = p.doc_T_align;
+        doc.T_spacing = p.doc_T_spacing;
+        doc.T_lineh = p.doc_T_lineh;
+        doc.T_shadow = p.doc_T_shadow;
+        doc.T_opacity = p.doc_T_opacity;
+        doc.T_visible = p.doc_T_visible;
+        doc.T_rot = p.doc_T_rot;
+        history.U_blob = p.history_U_blob;
+        history.U_size = p.history_U_size;
+        history.U_names = p.history_U_names;
+        history.R_blob = p.history_R_blob;
+        history.R_size = p.history_R_size;
+        history.R_names = p.history_R_names;
+        timeline.durations = p.timeline_durations;
+        timeline.slots = p.timeline_slots;
+        timeline.cells = p.timeline_cells;
+        doc.width = p.doc_width;
+        doc.height = p.doc_height;
+        doc.active = p.doc_active;
+        doc.active_text = p.doc_active_text;
+        doc.sel = p.doc_sel;
+        doc.sel_kind = p.doc_sel_kind;
+        doc.sel_x0 = p.doc_sel_x0;
+        doc.sel_y0 = p.doc_sel_y0;
+        doc.sel_x1 = p.doc_sel_x1;
+        doc.sel_y1 = p.doc_sel_y1;
+        doc.pixel_palette = p.doc_pixel_palette;
+        doc.pixel_dither = p.doc_pixel_dither;
+        doc.pixel_fg = p.doc_pixel_fg;
+        doc.pixel_bg = p.doc_pixel_bg;
+        doc.pixel_art = p.doc_pixel_art;
+        doc.pixel_perfect = p.doc_pixel_perfect;
+        doc.pixel_restrict = p.doc_pixel_restrict;
+        timeline.fps = p.timeline_fps;
+        timeline.current = p.timeline_current;
+        timeline.tracks = p.timeline_tracks;
+        timeline.w = p.timeline_w;
+        timeline.h = p.timeline_h;
+        TL_ptr = p.TL_ptr;
+        TL_len = p.TL_len;
+        R_lines = p.R_lines;
+        cur_id = p.cur_id;
+        cur_path = p.cur_path;
+        proj_name = p.proj_name;
+        _tl_fw = p._tl_fw;
+        _tl_fh = p._tl_fh;
+        _tl_prev_hash = p._tl_prev_hash;
+        ref_buf = p.ref_buf;
+        ref_w = p.ref_w;
+        ref_h = p.ref_h;
+        bg_mode = p.bg_mode;
+        fg = p.fg;
+        bg = p.bg;
+        tool = p.tool;
+        layer_scroll = p.layer_scroll;
+        bal_col_tab = p.bal_col_tab;
+        _art_tool = p._art_tool;
+        _art_color_tab = p._art_color_tab;
+        zoom = p.zoom;
+        pan_x = p.pan_x;
+        pan_y = p.pan_y;
+        view_rot = p.view_rot;
+        ref_x = p.ref_x;
+        ref_y = p.ref_y;
+        opacity = p.opacity;
+        brush_saved_size = p.brush_saved_size;
+        _art_size = p._art_size;
+        _art_opacity = p._art_opacity;
+        fitted = p.fitted;
+        _size_is_eraser = p._size_is_eraser;
+        _pixel_active = p._pixel_active;
+        tile_preview = p.tile_preview;
+        brush.size = p.brush_size;
+        forge vacant: ProjectTab;
+        projects[idx]=vacant;
+        doc.comp=sys.zalloc(doc.bytes());
+        doc.touch_all(); doc_open=true;
+        // Após falha de escrita só a cópia em RAM contém as últimas alterações.
+        _draft_done=p.draft_current; _draft_version=-1;
+        if (_draft_done) { _draft_version=doc.version; }
+        _text_new=false; _text_tap=false;
+        _vp_valid=false; _fxp_ver=-1; txt_saved=false; move_outline=false;
+        if (tool==T_TEXT && doc.active_text>=0) { _txt_sync_from_doc(doc.active_text); }
+        oal.redraw();
+    }
+
+    vein _project_failed() -> void {
+        _project_dispose();
+        _project_restore(project_idx);
+    }
+
+    vein _project_added() -> void {
+        forge vacant: ProjectTab;
+        project_idx=ofs_array_len(projects);
+        ofs_array_push(projects,vacant);
+        _draft_new();
+        _budget_tabs(ofs_array_len(projects));
+        _vp_valid=false; _fxp_ver=-1;
+    }
+
+    vein _project_find(path: obsidian) -> stone {
+        if (sys.len(path)==0) { return -1; }
+        forge i=0;
+        while (i<ofs_array_len(projects)) {
+            if (i==project_idx) {
+                if (sys.eq(path,cur_path)) { return i; }
+            } else {
+                forge p: ProjectTab=projects[i];
+                if (sys.eq(path,p.cur_path)) { return i; }
+            }
+            i++;
+        }
+        return -1;
+    }
+
+    vein _project_switch(idx: stone) -> void {
+        if (project_closing || idx<0 || idx>=ofs_array_len(projects) || idx==project_idx) { return; }
+        _project_suspend();
+        _project_restore(idx);
+    }
+
+    vein cycle_project(delta: stone) -> void {
+        forge n=ofs_array_len(projects);
+        if (n>1) { _project_switch((project_idx+n+delta)%n); }
+    }
+
+    vein close_project() -> void {
+        if (!has_doc() || project_idx<0) { return; }
+        _finish_edit(); pc_menu_open=-1; _close_bal();
+        pop=0; tut_studio_on=false;
+        if (pc_fx_open) { pc_fx_close(); }
+        project_closing=true; hud_visible=true; focus_mode=false; oal.redraw();
+    }
+
+    vein request_quit() -> void {
+        if (!has_doc() || project_idx<0) { oal.quit(); return; }
+        project_quit=true;
+        if (oal.screen!=S_ESTUDIO) { oal.reset_to(S_ESTUDIO); }
+        close_project();
+    }
+
+    vein _project_close_action(choice: stone) -> void {
+        if (choice>=2) { project_closing=false; project_quit=false; oal.redraw(); return; }
+        if (choice==0 && !_save_current()) { return; }
+        _session_saved(); _draft="";
+        _project_dispose();
+        forge i=project_idx;
+        while (i+1<ofs_array_len(projects)) { projects[i]=projects[i+1]; i++; }
+        ofs_array_pop(projects);
+        if (oal.mobile_ui) { history.budget=144*1024*1024/sys.maxi(1,ofs_array_len(projects)); }
+        project_idx=sys.mini(project_idx,ofs_array_len(projects)-1);
+        if (project_idx<0) {
+            project_closing=false;
+            if (project_quit) { oal.quit(); } else { oal.reset_to(S_INICIO); }
+        } else {
+            project_closing=project_quit;
+            _project_restore(project_idx);
+        }
+    }
+
+    vein _tabs_h() -> stone {
+        if (focus_mode || !hud_visible) { return 0; }
+        if (oal.mobile_ui) { return oal.dp(44); }
+        return oal.dp(34);
+    }
+    vein _tabs_y() -> stone {
+        if (is_desktop_ui() || is_pc_studio()) { return _desk_top1_h()+_desk_top2_h(); }
+        return 0;
+    }
+    vein _tabs_cap() -> stone {
+        forge free_w=vp_w-_tabs_h()*2-oal.dp(32);
+        forge need=oal.dp(112);
+        if (oal.mobile_ui) { need=oal.dp(94); }
+        if (ofs_array_len(projects)*need<=free_w) { return sys.maxi(1,free_w/need); }
+        return sys.maxi(1,(free_w-_tabs_h()*2)/need);
+    }
+    vein _tabs_w() -> stone {
+        forge n=sys.maxi(1,sys.mini(_tabs_cap(),ofs_array_len(projects)));
+        forge free_w=vp_w-_tabs_h()*2-oal.dp(32);
+        if (ofs_array_len(projects)>_tabs_cap()) { free_w=free_w-_tabs_h()*2; }
+        return sys.maxi(1,sys.mini(oal.dp(206),free_w/n));
+    }
+    vein _tabs_first() -> stone { return (project_idx/_tabs_cap())*_tabs_cap(); }
+
+    vein _draw_projects(cv: Canvas, rx: stone, ry: stone) -> void {
+        forge h=_tabs_h();
+        if (h<=0 || project_idx<0 || replay_active) { return; }
+        forge y=ry+_tabs_y(); forge w=_tabs_w();
+        canvas.fill_rect(cv,rx,y,vp_w,h,_c_bar());
+        forge base=y+h/2+oal.dp(4);
+        if (project_closing) {
+            forge cw=sys.mini(vp_w/3,oal.dp(120));
+            forge names: Array<obsidian> = ["Salvar e fechar","Descartar","Cancelar"];
+            forge left=rx+vp_w-3*cw;
+            if (vp_w>3*cw+oal.dp(96)) {
+                ttf.draw(cv,oal.font(),oal.dp(11),rx+oal.dp(10),base,ttf.ellipsize(oal.font(),oal.dp(11),"Fechar "+proj_name+"?",left-rx-oal.dp(12)),_c_ink());
+            }
+            forge j=0;
+            while (j<3) {
+                forge ink=_c_ink();
+                if (j==0) { canvas.fill_rect(cv,left,y,cw,h,_c_accent()); ink=_c_accent_fg(); }
+                if (j==1) { ink=_c_danger(); }
+                ttf.draw_centered(cv,oal.font_bold(),oal.dp(11),left,cw,base,names[j],ink);
+                left=left+cw; j++;
+            }
+            return;
+        }
+        forge n=ofs_array_len(projects); forge first=_tabs_first();
+        forge i=first;
+        while (i<n && i<first+_tabs_cap()) {
+            forge x=rx+(i-first)*w;
+            forge title=proj_name; forge avail=w-oal.dp(24);
+            forge active=i==project_idx;
+            forge hover=!oal.mobile_ui && cur_mx>=x && cur_mx<x+w && cur_my>=y && cur_my<y+h;
+            forge bgc=_c_ws(); forge ink=_c_muted();
+            if (hover) { bgc=_c_card_hi(); ink=_c_ink(); }
+            if (active) { bgc=_c_accent_bg(); ink=_c_accent_on(bgc); }
+            forge left=x+oal.dp(3); forge top=y+oal.dp(3);
+            forge tw=w-oal.dp(6); forge th=h-oal.dp(6);
+            forge rad=oal.dp(9) as crystal;
+            raster.fill_round_rect(cv,left as crystal,top as crystal,tw as crystal,th as crystal,rad,bgc);
+            if (active) {
+                raster.stroke_round_rect(cv,left as crystal,top as crystal,tw as crystal,th as crystal,rad,1.25,_c_accent());
+                if (hover && cur_mx>=x+w-h) {
+                    raster.fill_round_rect(cv,(x+w-h/2-oal.dp(10)) as crystal,(y+h/2-oal.dp(10)) as crystal,
+                        oal.dp(20) as crystal,oal.dp(20) as crystal,oal.dp(7) as crystal,_c_card_hi());
+                }
+                ttf.draw_centered(cv,oal.font_bold(),oal.dp(15),x+w-h,h,base,"×",ink);
+                avail=avail-h+oal.dp(10);
+            } else {
+                forge p: ProjectTab=projects[i]; title=p.proj_name;
+            }
+            ttf.draw(cv,oal.font_bold(),oal.dp(11),x+oal.dp(12),base,ttf.ellipsize(oal.font_bold(),oal.dp(11),title,sys.maxi(avail,1)),ink);
+            i++;
+        }
+        forge right=rx+vp_w;
+        if (n>_tabs_cap()) {
+            ttf.draw_centered(cv,oal.font_bold(),oal.dp(16),right-h*4-oal.dp(32),h,base,"‹",_c_ink());
+            ttf.draw_centered(cv,oal.font_bold(),oal.dp(16),right-h*3-oal.dp(32),h,base,"›",_c_ink());
+        }
+        ttf.draw_centered(cv,oal.font_bold(),oal.dp(18),right-h*2-oal.dp(32),h,base,"+",_c_ink());
+        ttf.draw_centered(cv,oal.font_bold(),oal.dp(11),right-h-oal.dp(32),h+oal.dp(32),base,"Abrir",_c_ink());
+    }
+
+    vein _hit_projects(x: stone,y: stone) -> bool {
+        forge h=_tabs_h();
+        if (h<=0 || project_idx<0 || replay_active || bal_vis!=0 || pc_menu_open>=0 || pc_fx_open) { return false; }
+        if (y<_tabs_y() || y>=_tabs_y()+h) { return project_closing; }
+        if (project_closing) {
+            forge cw=sys.mini(vp_w/3,oal.dp(120));
+            if (x>=vp_w-3*cw) { _project_close_action((x-vp_w+3*cw)/cw); }
+            return true;
+        }
+        forge edge=vp_w-h-oal.dp(32);
+        if (x>=edge) { menu_open(); }
+        else if (x>=edge-h) { menu_new(); }
+        else if (x>=edge-h*3 && ofs_array_len(projects)>_tabs_cap()) {
+            if (x>=edge-h*2) { cycle_project(1); } else { cycle_project(-1); }
+        } else {
+            forge w=sys.maxi(1,_tabs_w());
+            forge i=_tabs_first()+x/w;
+            if (x/w<_tabs_cap() && i<ofs_array_len(projects)) {
+                if (i==project_idx && x%w>=w-h) { close_project(); }
+                else { _project_switch(i); }
+            }
+        }
+        return true;
+    }
+}

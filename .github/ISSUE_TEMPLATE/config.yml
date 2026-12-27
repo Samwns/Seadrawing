@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Formulário Guiado no Site do Seadrawing
+    url: https://samwns.github.io/Seadrawing/report.html
+    about: Preencha o formulário guiado no site oficial com detecção automática de plataforma.
+  - name: Releases e Downloads Oficiais
+    url: https://github.com/Samwns/Seadrawing/releases
+    about: Baixe a versão mais recente antes de reportar um bug.

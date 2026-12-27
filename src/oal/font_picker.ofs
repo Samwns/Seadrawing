@@ -1,0 +1,221 @@
+attach {F:../core/font_preview.ofs}
+// O seletor captura a digitação sem tocar no cursor nem na seleção do texto.
+namespace sd {
+    forge _fonts_open=false;
+    forge _font_query: obsidian="";
+    forge _font_tab=0;
+    forge _font_top=0;
+    forge _font_pick=0;
+    forge _font_matches: Array<stone> = [];
+    forge _font_sorted: Array<stone> = [];
+    forge _font_tabs: Array<obsidian> = ["Todas","Do PC","Importadas"];
+
+    forge _preview_due: stone = -1;
+    forge _preview_rows=0;
+
+    vein _font_row_h() -> stone { return oal.dp(31); }
+    vein _font_queue(delay: stone) -> void {
+        _preview_due=sys.now_ms()+delay;
+        oal.set_animating(true);
+    }
+    vein _font_sample_name(f: stone) -> obsidian {
+        if (f<fontbook.first) { return text.FAMILY_NAMES[f]; }
+        return _font_label(f);
+    }
+
+    // Busca e roda reiniciam a fila pela área visível. Não lemos arquivos
+    // ao desenhar, nem carregamos as fontes das páginas que ficaram para trás.
+    vein _font_preview_tick(now: stone) -> bool {
+        if ((!_fonts_open && !(oal.mobile_ui && (oal.screen==S_TEXTO || (oal.screen==S_ESTUDIO && _td_open)) && _mob_fonts)) || _preview_due<0) { return false; }
+        if (now<_preview_due) { return true; }
+        _preview_rows=_font_rows();
+        font_preview.configure(oal.dp(240),_font_row_h()-oal.dp(3));
+        forge end=sys.mini(ofs_array_len(_font_matches),_font_top+_preview_rows);
+        forge row=_font_top; forge done=0;
+        while (row<end) {
+            forge f=_font_matches[row];
+            if (font_preview.find(f)<0) {
+                font_preview.make(f,oal.dp(16),_font_sample_name(f));
+                done++;
+                if (done>=4 || sys.now_ms()-now>=2) { oal.redraw(); return true; }
+            }
+            row++;
+        }
+        if (done>0) { oal.redraw(); }
+        _preview_due=-1;
+        return false;
+    }
+
+    vein _font_label(f: stone) -> obsidian {
+        if (f>=fontbook.first) { return fontbook.label(f); }
+        return _type_fonts[sys.clampi(f,0,6)];
+    }
+    vein _font_rows() -> stone {
+        if (oal.mobile_ui) { return 5; }
+        return sys.clampi((vp_h-_desk_top1_h()-oal.dp(176))/_font_row_h(),3,11);
+    }
+    vein _font_scroll(n: stone) -> void {
+        _font_queue(55);
+        _font_top=sys.clampi(n,0,sys.maxi(0,ofs_array_len(_font_matches)-_font_rows()));
+        oal.redraw();
+    }
+    vein _font_focus(row: stone) -> void {
+        _font_pick=sys.clampi(row,0,sys.maxi(0,ofs_array_len(_font_matches)-1));
+        if (_font_pick<_font_top) { _font_scroll(_font_pick); }
+        if (_font_pick>=_font_top+_font_rows()) { _font_scroll(_font_pick-_font_rows()+1); }
+        oal.redraw();
+    }
+    vein _font_filter() -> void {
+        _font_matches=[]; _font_top=0;
+        forge q=sys.lower(sys.trim(_font_query));
+        forge terms=sys.words(q);
+        forge i=0;
+        if (_font_tab==0) {
+            while (i<fontbook.first) {
+                if (sys.len(q)==0 || sys.has(sys.lower(text.FAMILY_NAMES[i]),q)) { ofs_array_push(_font_matches,i); }
+                i++;
+            }
+        }
+        i=0;
+        while (i<ofs_array_len(_font_sorted)) {
+            forge f=_font_sorted[i]; forge idx=f-fontbook.first;
+            if (sys.len(fontbook.paths[idx])>0 && (_font_tab==0 || _font_tab==1+fontbook.imported[idx])) {
+                forge found=true; forge j=0;
+                while (found && j<ofs_array_len(terms)) {
+                    found=sys.has(fontbook.lower[idx],terms[j]) || sys.has(sys.lower(fontbook.files[idx]),terms[j]);
+                    j++;
+                }
+                if (found) { ofs_array_push(_font_matches,f); }
+            }
+            i++;
+        }
+        _font_focus(0); _font_queue(40);
+    }
+    vein _font_begin() -> void {
+        fontbook.init();
+        forge i=fontbook.first;
+        if (ofs_array_len(_font_sorted)!=fontbook.count()-fontbook.first) {
+            _font_sorted=[];
+            while (i<fontbook.count()) { ofs_array_push(_font_sorted,i); i++; }
+            sort.stones_by(_font_sorted,fontbook.compare);
+        }
+        _font_query=""; _font_tab=0; _fonts_open=true;
+        set_hold_z(false); set_hold_space(false);
+        oal.capture_keys=true;
+        _font_filter();
+        i=0;
+        while (i<ofs_array_len(_font_matches)) {
+            if (_font_matches[i]==txt_family) { _font_focus(i); break; }
+            i++;
+        }
+        _font_queue(0);
+    }
+    vein _font_close() -> void {
+        _fonts_open=false; _preview_due=-1; oal.capture_keys=txt_inline_on; oal.redraw();
+    }
+    vein _font_apply(f: stone) -> void {
+        if (f>=fontbook.first && fontbook.face(f)<0) { oal.toast("Não foi possível ler essa fonte"); return; }
+        _font_close();
+        if (txt_family!=f) { txt_saved=false; set_txt_family(f); }
+        _vp_valid=false;
+        oal.redraw();
+    }
+    vein _font_import(path: obsidian) -> void {
+        if (sys.len(path)==0) { return; }
+        forge f=fontbook.install(path);
+        if (f<0) { oal.toast("Fonte inválida ou incompatível. Use TTF, OTF ou TTC."); return; }
+        font_preview.reset();
+        _font_apply(f);
+        oal.toast("Fonte adicionada · "+_font_label(f));
+    }
+    vein _font_dialog() -> void {
+        _font_import(oal.open_file("Carregar fonte","*.ttf *.otf *.ttc *.TTF *.OTF *.TTC"));
+    }
+    vein _font_key(k: stone,mods: stone,s: obsidian) -> void {
+        if (k==65307 || k==27) { _font_close(); return; }
+        if (k==65293 || k==13 || k==65421) {
+            if (_font_pick<ofs_array_len(_font_matches)) { _font_apply(_font_matches[_font_pick]); }
+            return;
+        }
+        if (k==65362 || k==65364) {
+            if (k==65362) { _font_focus(_font_pick-1); } else { _font_focus(_font_pick+1); }
+            return;
+        }
+        if (k==65288 || k==8) { _font_query=sys.pop_char(_font_query); }
+        else if ((mods&12)==0 && sys.len(s)>0 && sys.ch(s,0)>=32 && sys.len(_font_query)<80) { _font_query=_font_query+s; }
+        else { return; }
+        _font_filter();
+    }
+    vein _font_hit(tx: stone,ty: stone) -> void {
+        oal.capture_keys=true;
+        forge x=tx-oal.dp(160); forge y=ty-_desk_top1_h()-oal.dp(32);
+        forge bottom=oal.dp(79)+_font_rows()*_font_row_h();
+        if (x<0 || x>=oal.dp(348) || y<0 || y>=bottom+oal.dp(48)) {
+            _font_close(); return;
+        }
+        if (y<oal.dp(40)) {
+            if (x>=oal.dp(308)) { _font_query=""; _font_filter(); }
+        } else if (y<oal.dp(77)) {
+            _font_tab=sys.clampi((x-oal.dp(9))/oal.dp(110),0,2); _font_filter();
+        } else if (y>=oal.dp(79) && y<bottom) {
+            forge row=_font_top+(y-oal.dp(79))/_font_row_h();
+            if (row<ofs_array_len(_font_matches)) { _font_apply(_font_matches[row]); }
+        } else if (y>=bottom && x>=oal.dp(251)) {
+            if (x<oal.dp(295)) { _font_scroll(_font_top-_font_rows()); }
+            else { _font_scroll(_font_top+_font_rows()); }
+        }
+    }
+    vein _paint_fonts(cv: Canvas,rx: stone,ry: stone) -> void {
+        forge x=rx+oal.dp(160); forge y=ry+_desk_top1_h()+oal.dp(32);
+        forge w=oal.dp(348); forge rows=_font_rows(); forge rh=_font_row_h();
+        if (_preview_due<0 && (font_preview.w!=oal.dp(240) || rows!=_preview_rows)) { _font_queue(0); }
+        forge bottom=y+oal.dp(79)+rows*rh;
+        forge h=bottom-y+oal.dp(48);
+        forge n=ofs_array_len(_font_matches);
+        forge r=oal.dp(10) as crystal;
+        raster.fill_round_rect(cv,x as crystal,(y+oal.dp(4)) as crystal,w as crystal,h as crystal,r,_argb(68,0));
+        raster.fill_round_rect(cv,x as crystal,y as crystal,w as crystal,h as crystal,r,_c_card());
+        raster.stroke_round_rect(cv,x as crystal,y as crystal,w as crystal,h as crystal,r,1.0,_c_bar_bd());
+        forge left=x+oal.dp(9); forge inner=w-oal.dp(18);
+        raster.fill_round_rect(cv,left as crystal,(y+oal.dp(9)) as crystal,inner as crystal,oal.dp(29) as crystal,oal.dp(6) as crystal,_c_bar());
+        raster.stroke_round_rect(cv,left as crystal,(y+oal.dp(9)) as crystal,inner as crystal,oal.dp(29) as crystal,oal.dp(6) as crystal,1.0,_c_accent());
+        forge query="Pesquisar fonte…"; forge ink=_c_muted();
+        if (sys.len(_font_query)>0) { query=_font_query+"|"; ink=_c_ink(); }
+        ttf.draw(cv,oal.font(),oal.dp(12),left+oal.dp(10),y+oal.dp(28),ttf.ellipsize(oal.font(),oal.dp(12),query,oal.dp(280)),ink);
+        ttf.draw(cv,oal.font(),oal.dp(14),x+oal.dp(318),y+oal.dp(28),"×",_c_muted());
+        forge i=0;
+        while (i<3) {
+            forge state=0; if (_font_tab==i) { state=2; }
+            _option(cv,true,left+i*oal.dp(110),y+oal.dp(42),oal.dp(107),cur_mx,cur_my,_font_tabs[i],state);
+            i++;
+        }
+        i=0;
+        while (i<rows && i+_font_top<n) {
+            forge row=i+_font_top; forge f=_font_matches[row]; forge by=y+oal.dp(79)+i*rh;
+            forge fg1=_c_ink(); forge bg1=_c_card();
+            if (cur_mx>=left && cur_mx<left+inner && cur_my>=by && cur_my<by+rh) { bg1=_c_card_hi(); }
+            if (_font_pick==row) { bg1=_c_accent_bg(); fg1=_c_accent_on(bg1); }
+            raster.fill_round_rect(cv,left as crystal,by as crystal,inner as crystal,(rh-1) as crystal,oal.dp(5) as crystal,bg1);
+            forge origin="PC";
+            if (f<fontbook.first) { origin="Padrão"; }
+            else if (fontbook.imported[f-fontbook.first]!=0) { origin="Importada"; }
+            if (f==txt_family) { origin="Em uso"; }
+            if (!font_preview.draw(cv,font_preview.find(f),left+oal.dp(7),by+oal.dp(1),fg1)) {
+                forge label=ttf.ellipsize(oal.font(),oal.dp(13),_font_sample_name(f),oal.dp(240));
+                ttf.draw(cv,oal.font(),oal.dp(13),left+oal.dp(9),by+oal.dp(20),label,fg1);
+            }
+            ttf.draw_centered(cv,oal.font_bold(),oal.dp(10),x+oal.dp(258),oal.dp(78),by+oal.dp(19),origin,_c_muted());
+            i++;
+        }
+        if (n==0) {
+            ttf.draw_centered(cv,oal.font(),oal.dp(12),left,inner,y+oal.dp(115),"Nenhuma fonte encontrada",_c_muted());
+        }
+        canvas.fill_rect(cv,left,bottom+oal.dp(4),inner,1,_c_bar_bd());
+        forge info=sys.itos(n)+" fontes";
+        if (n==1) { info="1 fonte"; }
+        if (n>1) { info=sys.itos(_font_top+1)+" – "+sys.itos(sys.mini(_font_top+rows,n))+" de "+info; }
+        ttf.draw(cv,oal.font(),oal.dp(11),left+oal.dp(7),bottom+oal.dp(29),info,_c_muted());
+        _option(cv,true,x+oal.dp(251),bottom+oal.dp(8),oal.dp(41),cur_mx,cur_my,"▲",0);
+        _option(cv,true,x+oal.dp(295),bottom+oal.dp(8),oal.dp(41),cur_mx,cur_my,"▼",0);
+    }
+}

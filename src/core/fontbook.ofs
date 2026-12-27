@@ -1,0 +1,196 @@
+// Os sete índices originais são estáveis. As demais faces são identificadas
+// pelo arquivo no projeto, nunca pelo caminho absoluto da máquina que o salvou.
+attach {fs}
+attach {sort}
+namespace fontbook {
+    forge first=7;
+    forge folder: obsidian="";
+    forge ready=false;
+    forge files: Array<obsidian> = [];
+    forge paths: Array<obsidian> = [];
+    forge names: Array<obsidian> = [];
+    forge lower: Array<obsidian> = [];
+    forge imported: Array<stone> = [];
+    forge ids: Array<stone> = [];
+    forge styles: Array<stone> = [];
+
+    vein count() -> stone { return first+ofs_array_len(files); }
+    vein accepts(path: obsidian) -> bool {
+        return sys.ends_with(path,".ttf") || sys.ends_with(path,".otf") || sys.ends_with(path,".ttc");
+    }
+    vein filename(path: obsidian) -> obsidian {
+        forge i=sys.len(path)-1;
+        while (i>=0 && sys.ch(path,i)!=47 && sys.ch(path,i)!=92) { i--; }
+        return sys.sub(path,i+1,sys.len(path)-i-1);
+    }
+    vein lookup(file: obsidian) -> stone {
+        forge i=0;
+        while (i<ofs_array_len(files)) {
+            if (sys.eq(files[i],file)) { return i; }
+            i++;
+        }
+        return -1;
+    }
+    vein add(file: obsidian,path: obsidian,local: stone) -> stone {
+        forge i=lookup(file);
+        if (i>=0) {
+            if (sys.len(path)>0 && (sys.len(paths[i])==0 || local==1)) {
+                paths[i]=path; imported[i]=local; ids[i]=-2;
+            }
+            return i;
+        }
+        forge name=sys.sub(file,0,sys.len(file)-4);
+        if (sys.ends_with(name,"-Regular")) { name=sys.sub(name,0,sys.len(name)-8); }
+        ofs_array_push(files,file); ofs_array_push(paths,path);
+        ofs_array_push(names,name); ofs_array_push(lower,sys.lower(name));
+        ofs_array_push(imported,local); ofs_array_push(ids,-2);
+        ofs_array_push(styles,-1); ofs_array_push(styles,-1); ofs_array_push(styles,-1);
+        return ofs_array_len(files)-1;
+    }
+    vein scan(dir: obsidian,local: stone) -> void {
+        if (sys.len(dir)==0 || !fs.is_dir(dir)) { return; }
+        forge entries=fs.walk(dir);
+        forge i=0;
+        while (i<ofs_array_len(entries)) {
+            forge path=entries[i];
+            if (accepts(path)) { add(filename(path),path,local); }
+            i++;
+        }
+    }
+    vein init() -> void {
+        if (ready) { return; }
+        ready=true;
+        scan(folder,1);
+        scan("/system/fonts",0);
+        forge home=sys.env("HOME");
+        forge win=sys.env("WINDIR");
+        forge app=sys.env("LOCALAPPDATA");
+        if (sys.len(win)>0) { scan(win+"/Fonts",0); }
+        if (sys.len(app)>0) { scan(app+"/Microsoft/Windows/Fonts",0); }
+        if (sys.len(home)>0) {
+            scan(home+"/.fonts",0); scan(home+"/.local/share/fonts",0);
+            scan(home+"/Library/Fonts",0);
+        }
+        forge data=sys.env("XDG_DATA_HOME");
+        if (sys.len(data)>0 && !sys.eq(data,home+"/.local/share")) { scan(data+"/fonts",0); }
+        scan("/usr/local/share/fonts",0); scan("/usr/share/fonts",0);
+        scan("/Library/Fonts",0); scan("/System/Library/Fonts",0);
+    }
+    vein resolve(file: obsidian) -> stone {
+        if (!accepts(file) || sys.len(file)<=4 || !sys.eq(filename(file),file)) { return 0; }
+        init();
+        // Conserva a referência de uma fonte ausente para poder importá-la depois.
+        return first+add(file,"",0);
+    }
+    vein compare(a: stone,b: stone) -> stone {
+        return sort.cmp_obsidian(lower[a-first],lower[b-first]);
+    }
+    vein label(family: stone) -> obsidian {
+        if (family<first || family>=count()) { return ""; }
+        forge i=family-first;
+        if (sys.len(paths[i])==0) { return names[i]+" (ausente)"; }
+        return names[i];
+    }
+
+    // Confere o diretório SFNT e seus intervalos antes de chamar o leitor.
+    vein valid(b: stone,n: stone) -> bool {
+        if (b==0 || n<28) { return false; }
+        forge d=0;
+        if (ttf._u32(b,0)==1953784678) {
+            if (ttf._u32(b,8)<1) { return false; }
+            d=ttf._u32(b,12);
+        }
+        if (d<0 || d>n-12) { return false; }
+        forge tag=ttf._u32(b,d);
+        if (tag!=65536 && tag!=1330926671 && tag!=1953658213) { return false; }
+        forge total=ttf._u16(b,d+4);
+        if (total<5 || d+12+16*total>n) { return false; }
+        forge r=d+12;
+        while (total>0) {
+            forge off=ttf._u32(b,r+8); forge size=ttf._u32(b,r+12);
+            if (off<0 || size<0 || off+size>n) { return false; }
+            r=r+16; total--;
+        }
+        return true;
+    }
+    vein load(path: obsidian) -> stone {
+        if (sys.len(path)==0) { return -1; }
+        forge b=sys.read_limited(path,67108864);
+        if (b==0) { return -1; }
+        forge ok=valid(b,sys.last_len);
+        sys.free(b);
+        if (!ok) { return -1; }
+        return ttf.load(path);
+    }
+    vein face(family: stone) -> stone {
+        if (family<first || family>=count()) { return -1; }
+        forge i=family-first;
+        if (ids[i]==-2) { ids[i]=load(paths[i]); }
+        return ids[i];
+    }
+    vein styled(family: stone,bold: bool,it: bool) -> stone {
+        if (family<first || family>=count()) { return -1; }
+        if (!bold && !it) { return face(family); }
+        forge slot=(family-first)*3+(bold as stone)*2+(it as stone)-1;
+        if (styles[slot]<0) {
+            forge base=lower[family-first];
+            forge suffix="italic"; if (bold) { suffix="bold"; if (it) { suffix="bolditalic"; } }
+            forge a=base+"-"+suffix; forge b=base+suffix;
+            forge i=0;
+            styles[slot]=family;
+            while (i<ofs_array_len(lower)) {
+                if ((sys.eq(lower[i],a) || sys.eq(lower[i],b)) && face(first+i)>=0) {
+                    styles[slot]=first+i; break;
+                }
+                i++;
+            }
+        }
+        return face(styles[slot]);
+    }
+
+    vein same_file(a: obsidian,b: obsidian) -> bool {
+        if (sys.eq(a,b)) { return true; }
+        if (fs.size(a)!=fs.size(b)) { return false; }
+        forge left=sys.read_limited(a,67108864);
+        forge right=sys.read_limited(b,67108864);
+        forge ok=left!=0 && right!=0;
+        forge i=0;
+        while (ok && i<sys.last_len) {
+            if (sys.rd8(left,i)!=sys.rd8(right,i)) { ok=false; }
+            i++;
+        }
+        sys.free(left); sys.free(right);
+        return ok;
+    }
+
+    vein install(path: obsidian) -> stone {
+        if (sys.len(folder)==0 || !accepts(path) || !fs.is_file(path)) { return -1; }
+        init();
+        forge file=filename(path);
+        if (sys.len(file)<=4) { return -1; }
+        forge target=folder+"/"+file;
+        forge old=lookup(file);
+        if (old>=0 && sys.eq(paths[old],target) && same_file(path,target)) {
+            if (face(first+old)>=0) { return first+old; }
+            return -1;
+        }
+        forge id=load(path);
+        if (id<0) { return -1; }
+        if (!fs.is_dir(folder) && !fs.mkdir_all(folder)) { return -1; }
+        if (fs.exists(target) || (old>=0 && sys.len(paths[old])>0 && !same_file(path,paths[old]))) {
+            // Não substitua uma fonte usada em projetos existentes.
+            forge n=sys.len(file)-4;
+            file=sys.sub(file,0,n)+"-"+sys.itos(sys.now_ms())+sys.sub(file,n,4);
+            target=folder+"/"+file;
+        }
+        if (fs.exists(target)) { return -1; }
+        if (!fs.copy(path,target) || fs.size(path)!=fs.size(target)) {
+            fs.remove(target); return -1;
+        }
+        forge i=add(file,target,1);
+        ids[i]=id;
+        forge slot=0;
+        while (slot<ofs_array_len(styles)) { styles[slot]=-1; slot++; }
+        return first+i;
+    }
+}

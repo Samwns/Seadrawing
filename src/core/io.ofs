@@ -125,15 +125,37 @@ namespace io {
             psd.add_layer(doc.L_name[i], doc.L_px[i], sys.roundi(doc.L_op[i] * 255.0), doc.L_vis[i] != 0, PSD_KEYS[sys.clampi(doc.L_blend[i], 0, 13)]);
             i++;
         }
-        forge ok = psd.save(path, doc.render());
+        // PSD grava a aparência em uma camada separada. O projeto original segue editável.
+        forge overlay=0;
+        forge pixels=doc.render();
+        if (doc.text_count()>0) {
+            overlay=doc.new_buffer();
+            forge t=0;
+            while (t<doc.text_count()) {
+                if (doc.T_visible[t]!=0) { text.composite_into(t,overlay); }
+                t++;
+            }
+            psd.add_layer("Texto",overlay,255,true,PSD_KEYS[0]);
+            pixels=sys.clone(doc.comp,doc.bytes());
+            forge j=0;
+            while (j<doc.npix()) {
+                forge fg=sys.rd32(overlay,j);
+                if (color.a(fg)>0) { sys.wr32(pixels,j,color.over(sys.rd32(pixels,j),fg)); }
+                j++;
+            }
+        }
+        forge ok = psd.save(path,pixels);
+        text.release_composite(pixels); sys.free(overlay);
         if (!ok) { last_error = psd.last_error; }
         return ok;
     }
 
 
     // ── projeto .sdraw / .ora (compat. leitura .shard) ──────────────────
-    vein _manifest() -> obsidian {
+    forge loaded_title: obsidian = "";
+    vein _manifest(title: obsidian = "") -> obsidian {
         forge s = "{\n  \"format\": \"SEADRAWING\",\n  \"version\": 1,\n";
+        if (sys.len(title)>0) { s=s+"  \"project_name\": "+json.str(title)+",\n"; }
         s=s+timeline.manifest();
         if (doc.pixel_art) {
             s=s+"  \"pixel_dither\": "+sys.itos(doc.pixel_dither)+",\n";
@@ -155,6 +177,7 @@ namespace io {
             s = s + "      \"opacity\": " + doc.L_op[i] + ",\n";
             s = s + "      \"blend_mode\": " + json.str(color.blend_key(doc.L_blend[i])) + ",\n";
             s = s + "      \"alpha_locked\": " + json.bool_s(doc.L_lock[i] != 0) + ",\n";
+            if (doc.L_fx[i] != 0) { s = s + "      \"fx_mask\": " + sys.itos(doc.L_fx[i]) + ",\n"; }
             s = s + "      \"filename\": \"layer_" + i + ".png\"\n    }";
             i++;
         }
@@ -181,7 +204,7 @@ namespace io {
         return s;
     }
 
-    vein save_project(path: obsidian) -> bool {
+    vein save_project(path: obsidian, title: obsidian = "") -> bool {
         last_error = "";
         if (timeline.count()>0 && !timeline.commit()) { last_error="Timeline incompatível ou sem memória"; return false; }
         // Só substitui a versão anterior depois de fechar e conferir o ZIP.
@@ -197,7 +220,7 @@ namespace io {
             i++;
         }
         if (ok) { ok=timeline.save_cells(); }
-        if (ok) { ok=zip.add_text("manifest.json", _manifest()); }
+        if (ok) { ok=zip.add_text("manifest.json", _manifest(title)); }
         // A posição do escritor termina no diretório central. O registro
         // final do ZIP sem comentário ocupa mais 22 bytes.
         if (!zip.finish() || !ok || fs.size(tmp)!=zip._w_pos+22) {
@@ -213,10 +236,15 @@ namespace io {
         return true;
     }
 
-    vein load_project(path: obsidian) -> bool {
+    vein load_project(path: obsidian,checkpoint: bool = false) -> bool {
+        loaded_title="";
         last_error = "";
-        if (!zip.open(path)) { last_error = "zip invalido: " + zip.last_error; return false; }
-        forge mtxt = zip.read_text("manifest.json");
+        forge mtxt="";
+        if (checkpoint) { mtxt=sys.read_text(path+"/manifest.json"); }
+        else {
+            if (!zip.open(path)) { last_error = "zip invalido: " + zip.last_error; return false; }
+            mtxt=zip.read_text("manifest.json");
+        }
         if (sys.len(mtxt) == 0) { zip.close(); last_error = "manifest.json ausente"; return false; }
         json.parse(mtxt);
         if (!json.ok) { zip.close(); last_error = "manifest.json invalido"; return false; }
@@ -224,6 +252,7 @@ namespace io {
         forge h = json.get_num(0, "height", 0.0) as stone;
         if (w <= 0 || h <= 0 || w>16384 || h>16384) { zip.close(); last_error = "dimensoes invalidas"; return false; }
         // copia o que precisamos do manifesto (json e reusado abaixo)
+        forge title=sys.trim(json.get_str(0,"project_name",""));
         forge pixel_mode = json.get_bool(0,"pixel_art",false);
         forge perfect = json.get_bool(0,"pixel_perfect",true);
         forge act = json.get_num(0, "active_layer", 0.0) as stone;
@@ -236,6 +265,7 @@ namespace io {
         forge ops: Array<crystal> = [];
         forge blends: Array<stone> = [];
         forge locks: Array<stone> = [];
+        forge fxs: Array<stone> = [];
         forge i = 0;
         while (i < nl) {
             forge L = json.arr_at(layers, i);
@@ -245,6 +275,7 @@ namespace io {
             ofs_array_push(ops, sys.clampf(json.get_num(L, "opacity", 1.0),0.0,1.0));
             ofs_array_push(blends, color.blend_from_key(json.get_str(L, "blend_mode", "Normal")));
             ofs_array_push(locks, json.get_bool(L, "alpha_locked", false) as stone);
+            ofs_array_push(fxs, sys.clampi(json.get_num(L, "fx_mask", 0.0) as stone, 0, 255));
             i++;
         }
         // textos
@@ -279,11 +310,21 @@ namespace io {
             t++;
         }
         forge anim=json.child(0,"animation");
+        if (checkpoint && (w*h>20250000 || nl>1024 || anim>=0)) { return false; }
         if (!timeline.prepare(anim,w,h,nl)) { zip.close(); last_error="Animação inválida ou acima do limite"; return false; }
         // Mantenha o documento aberto até validar todas as camadas.
         forge decoded: Array<stone> = [];
         i=0;
         while (i<nl) {
+            if (checkpoint) {
+                forge raw=sys.read_limited(path+"/"+sys.itos(i)+".rgba",w*h*4);
+                if (raw==0 || sys.last_len!=w*h*4) {
+                    sys.free(raw);
+                    while (i>0) { i--; sys.free(decoded[i]); }
+                    timeline.discard_pending(); return false;
+                }
+                ofs_array_push(decoded,raw); i++; continue;
+            }
             forge zi=zip.find("layers/"+files[i]);
             forge id=-1;
             if (zi>=0 && zip.read(zi)) {
@@ -320,6 +361,7 @@ namespace io {
             doc.L_op[i] = ops[i];
             doc.L_blend[i] = blends[i];
             doc.L_lock[i] = locks[i];
+            doc.L_fx[i] = fxs[i];
             i++;
         }
         timeline.restore(anim);
@@ -343,12 +385,14 @@ namespace io {
             t++;
         }
         if (ntx == 0) { doc.active_text = -1; }
+        loaded_title=title;
         doc.touch_all();
         return true;
     }
 
     // ── roteamento por extensao ─────────────────────────────────────────
     vein load_any(path: obsidian) -> bool {
+        loaded_title="";
         last_error = "";
         if (sys.ends_with(path, ".sdraw") || sys.ends_with(path, ".ora") || sys.ends_with(path, ".shard")) { return load_project(path); }
         if (sys.ends_with(path, ".psd")) { return load_psd_layers(path); }
@@ -362,11 +406,14 @@ namespace io {
         return true;
     }
 
-    vein save_any(path: obsidian) -> bool {
+    vein save_any(path: obsidian, title: obsidian = "") -> bool {
         last_error = "";
-        if (sys.ends_with(path, ".sdraw") || sys.ends_with(path, ".ora") || sys.ends_with(path, ".shard")) { return save_project(path); }
+        if (sys.ends_with(path, ".sdraw") || sys.ends_with(path, ".ora") || sys.ends_with(path, ".shard")) { return save_project(path,title); }
         if (sys.ends_with(path, ".psd")) { return export_psd(path); }
-        if (image.save(path, doc.render(), doc.width, doc.height)) { return true; }
+        forge pixels=text.composite();
+        forge ok=image.save(path,pixels,doc.width,doc.height);
+        text.release_composite(pixels);
+        if (ok) { return true; }
         last_error = image.last_error;
         return false;
     }

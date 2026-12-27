@@ -1,0 +1,140 @@
+// A lista guarda só a cobertura dos nomes. O mesmo desenho serve para
+// a linha normal, o realce e os temas claro e escuro.
+attach {hashmap}
+namespace font_preview {
+    forge capacity=64;
+    forge families: Array<stone> = [];
+    forge stamps: Array<stone> = [];
+    forge masks: Array<stone> = [];
+    forge serial=0;
+    forge w=0; forge h=0;
+    forge glyphs=-1; forge entries=-1;
+
+    vein reset() -> void {
+        forge i=0;
+        while (i<ofs_array_len(masks)) { sys.free(masks[i]); i++; }
+        families=[]; stamps=[]; masks=[]; serial=0;
+    }
+    vein configure(width: stone,height: stone) -> void {
+        if (w==width && h==height) { return; }
+        reset(); w=width; h=height;
+        capacity=sys.clampi(2097152/sys.maxi(w*h,1),16,64);
+    }
+    vein find(f: stone) -> stone {
+        forge i=0;
+        while (i<ofs_array_len(families)) {
+            if (families[i]==f) { serial++; stamps[i]=serial; return i; }
+            i++;
+        }
+        return -1;
+    }
+    vein store(f: stone,mask: stone) -> void {
+        serial++;
+        if (ofs_array_len(families)<capacity) {
+            ofs_array_push(families,f); ofs_array_push(masks,mask); ofs_array_push(stamps,serial);
+            return;
+        }
+        forge oldest=0; forge i=1;
+        while (i<capacity) { if (stamps[i]<stamps[oldest]) { oldest=i; } i++; }
+        sys.free(masks[oldest]); families[oldest]=f; stamps[oldest]=serial; masks[oldest]=mask;
+    }
+    vein draw(cv: Canvas,slot: stone,x: stone,y: stone,col: stone) -> bool {
+        if (slot<0 || masks[slot]==0) { return false; }
+        forge ptr=masks[slot]; forge j=0;
+        while (j<h) {
+            forge i=0;
+            while (i<w) {
+                forge a=sys.rd8(ptr,j*w+i);
+                if (a>0) { canvas.blend_pixel(cv,x+i,y+j,col,a); }
+                i++;
+            }
+            j++;
+        }
+        return true;
+    }
+
+    // Se faltar uma letra (por exemplo em fontes de símbolos), mantenha
+    // o nome legível com a fonte da interface.
+    vein render(cv: Canvas,id: stone,size: stone,name: obsidian) -> bool {
+        if (id<0 || ttf._upem[id]<=0 || ttf._nhm[id]<=0) { return false; }
+        forge i=0;
+        while (i<sys.len(name)) {
+            forge c=ttf.decode(name,i,sys.len(name));
+            i=i+ttf._u8_len;
+            if (c>32 && ttf.glyph_index(id,c)==0) { return false; }
+        }
+        forge baseline=h/2+sys.clampi((ttf.ascent(id,size)-ttf.descent(id,size))/2,0,h/3);
+        forge label=ttf.ellipsize(id,size,name,w-4);
+        ttf.draw(cv,id,size,2,baseline,label,16777215);
+        return true;
+    }
+
+    // O leitor OFS conserva os arquivos das fontes abertas. Para a prévia,
+    // use uma face temporária no fim da tabela e caches de glifos separados.
+    // Esta operação é síncrona na thread de UI, fora da pintura da janela.
+    vein temporary(cv: Canvas,path: obsidian,size: stone,name: obsidian) -> bool {
+        forge buf=sys.read_limited(path,67108864);
+        if (buf==0) { return false; }
+        if (!fontbook.valid(buf,sys.last_len)) { sys.free(buf); return false; }
+        forge subcount=ofs_array_len(ttf._lsubs);
+        forge id=ttf._load_at(buf,ttf._face_dir(buf,0));
+        if (id<0) { sys.free(buf); return false; }
+        if (glyphs<0) { glyphs=hashmap.new(128); entries=hashmap.new(128); }
+        hashmap.clear(glyphs); hashmap.clear(entries);
+        forge gm=ttf._glyph_map; forge cache=ttf._cache; forge rf=ttf._rf;
+        forge used=ttf._pool_len; forge limit=ttf.pool_limit;
+        forge n=ofs_array_len(ttf._e_off);
+        forge tried=ttf._fb_tried; forge fallback=ttf._fb_font;
+        ttf._fb_tried=true; ttf._fb_font=-1;
+        ttf._glyph_map=glyphs; ttf._cache=entries;
+        // O cache global não pode ser limpo no meio da prévia.
+        ttf.pool_limit=2147483647;
+        forge ok=render(cv,id,size,name);
+        ttf._glyph_map=gm; ttf._cache=cache; ttf._rf=rf;
+        ttf._fb_tried=tried; ttf._fb_font=fallback;
+        ttf._pool_len=used; ttf.pool_limit=limit;
+        while (ofs_array_len(ttf._e_off)>n) {
+            ofs_array_pop(ttf._e_off); ofs_array_pop(ttf._e_w); ofs_array_pop(ttf._e_h);
+            ofs_array_pop(ttf._e_left); ofs_array_pop(ttf._e_top);
+        }
+        while (ofs_array_len(ttf._lsubs)>subcount) { ofs_array_pop(ttf._lsubs); }
+        ofs_array_pop(ttf._base); ofs_array_pop(ttf._upem); ofs_array_pop(ttf._locfmt);
+        ofs_array_pop(ttf._nglyphs); ofs_array_pop(ttf._nhm); ofs_array_pop(ttf._asc);
+        ofs_array_pop(ttf._desc); ofs_array_pop(ttf._gap); ofs_array_pop(ttf._cmap);
+        ofs_array_pop(ttf._cmapfmt); ofs_array_pop(ttf._loca); ofs_array_pop(ttf._glyf);
+        ofs_array_pop(ttf._hmtx); ofs_array_pop(ttf._kind); ofs_array_pop(ttf._cs);
+        ofs_array_pop(ttf._gsubr); ofs_array_pop(ttf._fdsel); ofs_array_pop(ttf._lsub0);
+        sys.free(buf);
+        return ok;
+    }
+    vein make(f: stone,size: stone,name: obsidian) -> void {
+        if (w<5 || h<1 || find(f)>=0) { return; }
+        forge cv=canvas.create(w,h);
+        canvas.clear(cv,0);
+        forge ok=false;
+        if (f==text.PIXEL) {
+            forge sc=sys.maxi(1,size/7);
+            text.pixel_line(cv,name,2,(h-sc*7)/2,sc);
+            ok=true;
+        } else if (f<fontbook.first) {
+            ok=render(cv,text.font(f,false,false),size,name);
+        } else if (f<fontbook.count()) {
+            forge idx=f-fontbook.first;
+            if (fontbook.ids[idx]>=0) { ok=render(cv,fontbook.ids[idx],size,name); }
+            else { ok=temporary(cv,fontbook.paths[idx],size,name); }
+        }
+        forge ptr=0;
+        if (ok) {
+            ptr=sys.alloc(w*h);
+            forge i=0; forge painted=false;
+            while (i<w*h) {
+                forge a=canvas.read_px(cv.buffer,i)&255;
+                if (a>0) { painted=true; }
+                sys.wr8(ptr,i,a); i++;
+            }
+            if (!painted) { sys.free(ptr); ptr=0; }
+        }
+        canvas.destroy(cv);
+        store(f,ptr);
+    }
+}

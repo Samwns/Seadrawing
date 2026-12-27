@@ -23,6 +23,17 @@ namespace color {
             g(c0) + ((g(c1) - g(c0)) * u) as stone, b(c0) + ((b(c1) - b(c0)) * u) as stone);
     }
 
+    // Interpolacao bilinear com alfa pre-multiplicado evita halos em bordas transparentes.
+    vein sample_alpha(p: stone, q: stone, r0: stone, s: stone, x: crystal, y: crystal) -> stone {
+        forge u=a(p)*(1.0-x)*(1.0-y); forge v=a(q)*x*(1.0-y);
+        forge w=a(r0)*(1.0-x)*y; forge z=a(s)*x*y;
+        forge al=u+v+w+z;
+        if (al<0.5) { return 0; }
+        return argb(sys.roundi(al),sys.roundi((r(p)*u+r(q)*v+r(r0)*w+r(s)*z)/al),
+            sys.roundi((g(p)*u+g(q)*v+g(r0)*w+g(s)*z)/al),
+            sys.roundi((b(p)*u+b(q)*v+b(r0)*w+b(s)*z)/al));
+    }
+
     vein hex(c: stone) -> obsidian {
         forge digits = "0123456789ABCDEF";
         forge s = "#";

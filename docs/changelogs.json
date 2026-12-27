@@ -1,8 +1,80 @@
 [
   {
+    "version": "v0.4.3.7",
+    "date": "2026-12-26",
+    "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.7",
+    "title": {
+      "pt": "Traços e camadas",
+      "en": "Brushes and layers",
+      "es": "Trazos y capas"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "No celular e no tablet, arraste o texto ou a seleção para mover, use os quadrados para redimensionar e o círculo para girar. A gaveta fica na lateral em paisagem.",
+        "en": "On phones and tablets, drag text or a selection to move it. Use the squares to resize and the circle to rotate. The drawer moves to the side in landscape.",
+        "es": "En móviles y tabletas, arrastra el texto o la selección para moverlos. Usa los cuadrados para cambiar el tamaño y el círculo para girar. El panel se coloca a un lado en horizontal."
+      },
+      {
+        "kind": "new",
+        "pt": "Use a ferramenta Texto para comparar as fontes do PC e as importadas. Cada nome mostra o estilo da fonte. Use + Fonte para importar arquivos TTF, OTF ou TTC.",
+        "en": "Compare installed and imported fonts in the desktop Text tool. Each name previews its style. Use + Fonte to import TTF, OTF or TTC files.",
+        "es": "Compara las fuentes del PC y las importadas en la herramienta Texto. Cada nombre muestra su estilo. Usa + Fonte para importar archivos TTF, OTF o TTC."
+      },
+      {
+        "kind": "new",
+        "pt": "A tela inicial do PC mostra as novidades. Marque Não mostrar mais e clique em OK para ocultar o aviso nesta versão.",
+        "en": "The desktop home screen shows what’s new. Select Don’t show again and click OK to hide the notice for this version.",
+        "es": "La pantalla de inicio del PC muestra las novedades. Marca No volver a mostrar y pulsa OK para ocultar el aviso en esta versión."
+      },
+      {
+        "kind": "new",
+        "pt": "Abra vários desenhos em abas arredondadas. Cada projeto mantém seu histórico, zoom e seleção.",
+        "en": "Open several drawings in rounded tabs. Each project keeps its own undo history, zoom and selection.",
+        "es": "Abre varios dibujos en pestañas redondeadas. Cada proyecto conserva su historial, zoom y selección."
+      },
+      {
+        "kind": "new",
+        "pt": "No PC, os comandos de seleção e texto ficam na barra superior. Clique na camada T para editar o texto até escolher Rasterizar.",
+        "en": "On desktop, selection and text controls appear in the top bar. Click a T layer to edit its text until you choose Rasterize.",
+        "es": "En PC, los controles de selección y texto están en la barra superior. Haz clic en la capa T para editar el texto hasta que elijas Rasterizar."
+      },
+      {
+        "kind": "improved",
+        "pt": "Ctrl+T transforma camadas, seleções e textos editáveis. Use a barra superior no PC ou dois dedos no celular.",
+        "en": "Ctrl+T transforms layers, selections and editable text. Use the top bar on desktop or two fingers on mobile.",
+        "es": "Ctrl+T transforma capas, selecciones y texto editable. Usa la barra superior en PC o dos dedos en el móvil."
+      },
+      {
+        "kind": "improved",
+        "pt": "O histórico do pincel guarda só os blocos tocados em cada traço. As curvas acompanham melhor a distância entre as amostras.",
+        "en": "Brush undo stores only the tiles touched by each stroke. Curves adapt to the spacing of input samples.",
+        "es": "El historial del pincel guarda solo los bloques tocados en cada trazo. Las curvas se ajustan a la distancia entre muestras."
+      },
+      {
+        "kind": "new",
+        "pt": "No PC, Shift + clique seleciona várias camadas. O anel de cores mostra as oito cores anteriores.",
+        "en": "Shift-click to select multiple layers on desktop. The color wheel shows your eight previous colors.",
+        "es": "En PC, Mayús + clic selecciona varias capas. La rueda muestra los ocho colores anteriores."
+      },
+      {
+        "kind": "improved",
+        "pt": "Contorno move só a seleção. Mover preserva os pixels nas bordas e Esc cancela o arraste.",
+        "en": "Outline moves just the selection. Move protects pixels at the edges and Esc cancels the drag.",
+        "es": "Contorno mueve solo la selección. Mover protege los píxeles en los bordes y Esc cancela el arrastre."
+      }
+    ]
+  },
+  {
     "version": "v0.4.3.6",
     "date": "2026-12-25",
-    "latest": true,
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",

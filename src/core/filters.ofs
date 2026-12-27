@@ -365,4 +365,117 @@ namespace filters {
         }
         doc.touch_all();
     }
+
+    // Ajustes de tom por tabela. Preservam o alfa e usam a mesma função na prévia e na aplicação.
+    vein tone_buf(buf: stone,n: stone,kind: stone,low: stone,high: stone,mid: stone,mask: stone) -> void {
+        forge table = sys.alloc(256);
+        forge value = 0;
+        while (value < 256) {
+            forge output = 0;
+            if (kind==7) {
+                forge scaled = sys.clampi((value-low)*255/sys.maxi(1,high-low),0,255);
+                if (scaled<=128) { output = scaled*mid/128; }
+                else { output = mid+(scaled-128)*(255-mid)/127; }
+            } else {
+                forge shadow = sys.mini(low,mid);
+                forge light = sys.maxi(high,mid);
+                if (value<=64) { output = value*shadow/64; }
+                else if (value<=128) { output = shadow+(value-64)*(mid-shadow)/64; }
+                else if (value<=192) { output = mid+(value-128)*(light-mid)/64; }
+                else { output = light+(value-192)*(255-light)/63; }
+            }
+            sys.wr8(table,value,output);
+            value++;
+        }
+        forge i = 0;
+        while (i<n) {
+            if (mask==0 || sys.rd8(mask,i)!=0) {
+                forge pixel = sys.rd32(buf,i);
+                sys.wr32(buf,i,color.argb(color.a(pixel),sys.rd8(table,color.r(pixel)),
+                    sys.rd8(table,color.g(pixel)),sys.rd8(table,color.b(pixel))));
+            }
+            i++;
+        }
+        sys.free(table);
+    }
+
+    // Máximo separável para a silhueta do contorno, com fila monotônica de tamanho de uma linha.
+    vein _alpha_expand(src: stone,dst: stone,length: stone,lines: stone,step: stone,stride: stone,radius: stone) -> void {
+        forge queue = sys.alloc(length*4);
+        forge line = 0;
+        while (line<lines) {
+            forge base = line*stride;
+            forge start = 0;
+            forge stop = 0;
+            forge next = 0;
+            forge pos = 0;
+            while (pos<length) {
+                while (start<stop && sys.rd32(queue,start)<pos-radius) { start++; }
+                while (next<length && next<=pos+radius) {
+                    forge a = sys.rd8(src,base+next*step);
+                    while (start<stop && sys.rd8(src,base+sys.rd32(queue,stop-1)*step)<=a) { stop--; }
+                    sys.wr32(queue,stop,next);
+                    stop++;
+                    next++;
+                }
+                sys.wr8(dst,base+pos*step,sys.rd8(src,base+sys.rd32(queue,start)*step));
+                pos++;
+            }
+            line++;
+        }
+        sys.free(queue);
+    }
+
+    vein _alpha_blur(src: stone,dst: stone,length: stone,lines: stone,step: stone,stride: stone,radius: stone) -> void {
+        forge line = 0;
+        while (line<lines) {
+            forge base = line*stride;
+            forge total = 0;
+            forge pos = 0;
+            while (pos<length && pos<=radius) { total=total+sys.rd8(src,base+pos*step); pos++; }
+            pos = 0;
+            while (pos<length) {
+                sys.wr8(dst,base+pos*step,total/(2*radius+1));
+                forge first = pos-radius;
+                forge next = pos+radius+1;
+                if (first>=0) { total=total-sys.rd8(src,base+first*step); }
+                if (next<length) { total=total+sys.rd8(src,base+next*step); }
+                pos++;
+            }
+            line++;
+        }
+    }
+
+    // Compõe o efeito sob os pixels da camada, sem pintar acima dos traços existentes.
+    vein layer_effect_buf(buf: stone,w: stone,h: stone,kind: stone,radius: stone,offset_x: stone,offset_y: stone,ink: stone,opacity: stone,mask: stone) -> void {
+        if (buf==0 || w<=0 || h<=0 || opacity<=0) { return; }
+        forge count = w*h;
+        forge alpha = sys.alloc(count);
+        forge tmp = sys.alloc(count);
+        forge i = 0;
+        while (i<count) { sys.wr8(alpha,i,color.a(sys.rd32(buf,i))); i++; }
+        if (kind==9) {
+            _alpha_expand(alpha,tmp,w,h,1,w,radius);
+            _alpha_expand(tmp,alpha,h,w,w,1,radius);
+        } else if (radius>0) {
+            _alpha_blur(alpha,tmp,w,h,1,w,radius);
+            _alpha_blur(tmp,alpha,h,w,w,1,radius);
+        }
+        if (kind!=10) { offset_x=0; offset_y=0; }
+        i = 0;
+        while (i<count) {
+            forge x = i%w-offset_x;
+            forge y = i/w-offset_y;
+            if (x>=0 && y>=0 && x<w && y<h && (mask==0 || sys.rd8(mask,i)!=0)) {
+                forge old = sys.rd32(buf,i);
+                forge a = sys.rd8(alpha,y*w+x)*opacity/100;
+                if (a>0 && color.a(old)<255) {
+                    sys.wr32(buf,i,color.over((a<<24)|color.rgb(ink),old));
+                }
+            }
+            i++;
+        }
+        sys.free(tmp);
+        sys.free(alpha);
+    }
 }

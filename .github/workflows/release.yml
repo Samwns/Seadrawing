@@ -91,6 +91,13 @@ jobs:
             exit 1
           fi
 
+      - name: Run editor and mobile regression tests
+        run: |
+          ofs build tests/oal/editor.ofs -o build/editor-test
+          mkdir -p build/test-home
+          HOME="$PWD/build/test-home" XDG_CONFIG_HOME="$PWD/build/test-home/.config" build/editor-test | tee build/editor-result.txt
+          grep -Fx 'Falhas: 0' build/editor-result.txt
+
       - name: Build Linux Desktop (x86_64)
         run: |
           mkdir -p dist
@@ -106,7 +113,7 @@ jobs:
           ofs build --target windows seadrawing.oal -o dist/seadrawing-windows-x64.exe
           mkdir -p win-pkg/Seadrawing
           cp dist/seadrawing-windows-x64.exe win-pkg/Seadrawing/seadrawing.exe
-          cp -r assets CHANGELOG.md win-pkg/Seadrawing/assets
+          cp -r assets CHANGELOG.md win-pkg/Seadrawing/
           (cd win-pkg && zip -qr ../dist/seadrawing-windows-x64.zip Seadrawing)
 
       - name: Setup Android SDK/NDK & Build Android ARM64 APK

@@ -86,11 +86,78 @@ namespace studio_theme {
     vein _luma(c: stone) -> crystal {
         return 0.2126*_linear(color.r(c))+0.7152*_linear(color.g(c))+0.0722*_linear(color.b(c));
     }
+    vein is_light(bg: stone) -> bool {
+        forge l = _luma(bg) + 0.05;
+        return l * l >= 0.0525;
+    }
     vein contrast(c: stone, bg: stone) -> stone {
         forge l = _luma(bg)+0.05;
         forge v = _luma(c)+0.05;
         if (v>=4.5*l || l>=4.5*v) { return c; }
         if (l*l >= 0.0525) { return 0; }
         return 16777215;
+    }
+    // Cor de icone automatica na mesma matiz do fundo:
+    // fundo claro -> icone escuro da mesma cor | fundo escuro -> icone claro da mesma cor.
+    vein derive_icon(bg: stone, hint: stone) -> stone {
+        forge bg_l = _luma(bg) + 0.05;
+        forge light_bg = (bg_l * bg_l >= 0.0525);
+        color.to_hsv(bg);
+        forge bh = color.hh;
+        forge bs = color.hs;
+        forge bv = color.hv;
+        forge use_h = bh;
+        forge base_s = bs;
+        forge from_bg = true;
+        if (bs < 0.04 || bv < 0.04) {
+            from_bg = false;
+            color.to_hsv(hint);
+            if (color.hs >= 0.04 && color.hv >= 0.04) {
+                use_h = color.hh;
+                base_s = sys.minf(color.hs, 0.34);
+            } else {
+                base_s = 0.0;
+            }
+        }
+        if (light_bg) {
+            forge s = 0.0;
+            if (base_s >= 0.01) {
+                if (from_bg) { s = sys.clampf(base_s * 1.35 + 0.26, 0.30, 0.76); }
+                else { s = sys.clampf(base_s * 0.90 + 0.06, 0.16, 0.36); }
+            }
+            forge v = 0.30;
+            forge cand = color.rgb(color.from_hsv(use_h, s, v, 255));
+            forge tries = 0;
+            while (tries < 10 && bg_l < 5.5 * (_luma(cand) + 0.05) && v > 0.04) {
+                v = v * 0.76;
+                if (v < 0.12) { s = s * 0.85; }
+                cand = color.rgb(color.from_hsv(use_h, s, v, 255));
+                tries++;
+            }
+            if (bg_l < 4.5 * (_luma(cand) + 0.05)) { return 0; }
+            return cand;
+        }
+        forge s2 = 0.0;
+        if (base_s >= 0.01) {
+            if (from_bg) { s2 = sys.clampf(base_s * 0.36 + 0.08, 0.12, 0.36); }
+            else { s2 = sys.clampf(base_s * 0.45 + 0.05, 0.08, 0.20); }
+        }
+        forge v2 = 0.96;
+        forge cand2 = color.rgb(color.from_hsv(use_h, s2, v2, 255));
+        forge tries2 = 0;
+        while (tries2 < 10 && (_luma(cand2) + 0.05) < 5.5 * bg_l && (v2 < 1.0 || s2 > 0.0)) {
+            v2 = sys.minf(1.0, v2 + 0.02);
+            s2 = sys.maxf(0.0, s2 - 0.05);
+            cand2 = color.rgb(color.from_hsv(use_h, s2, v2, 255));
+            tries2++;
+        }
+        if ((_luma(cand2) + 0.05) < 4.5 * bg_l) { return 16777215; }
+        return cand2;
+    }
+    vein accent_on(acc: stone, bg: stone) -> stone {
+        forge l = _luma(bg) + 0.05;
+        forge v = _luma(acc) + 0.05;
+        if (v >= 3.2 * l || l >= 3.2 * v) { return acc; }
+        return derive_icon(bg, acc);
     }
 }

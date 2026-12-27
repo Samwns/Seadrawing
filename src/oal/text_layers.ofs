@@ -1,0 +1,166 @@
+// Linhas T usam os objetos nativos de .sdraw. Só Rasterizar cria uma camada RGBA.
+namespace sd {
+    vein _type_selected() -> bool {
+        return (tool==T_TEXT || _tf_type>=0) && doc.active_text>=0 && doc.active_text<doc.text_count();
+    }
+
+    vein _leave_type() -> void {
+        if (txt_inline_on) { _txt_inline_end(); }
+        doc.active_text=-1; txt_saved=false; _text_new=false;
+    }
+
+    vein _type_activate(at: stone,edit: bool) -> void {
+        if (_tf_on) { _tf_commit(); }
+        if (at<0 || at>=doc.text_count()) { return; }
+        if (txt_inline_on && doc.active_text!=at) {
+            forge prev=doc.active_text; forge n=doc.text_count();
+            _txt_inline_end();
+            if (doc.text_count()<n && prev<at) { at--; }
+        }
+        _set_tool(T_TEXT);
+        doc.active_text=at; txt_saved=false; _text_new=false;
+        _txt_sync_from_doc(at);
+        if (edit && doc.T_visible[at]!=0) { _txt_inline_start(); }
+        oal.redraw();
+    }
+
+    vein _type_visibility(at: stone) -> void {
+        if (_tf_on) { _tf_commit(); }
+        if (txt_inline_on) {
+            forge prev=doc.active_text; forge n=doc.text_count();
+            _txt_inline_end();
+            if (doc.text_count()<n) {
+                if (at==prev) { return; }
+                if (at>prev) { at--; }
+            }
+        }
+        if (at<0 || at>=doc.text_count()) { return; }
+        history.push_text(); txt_saved=false;
+        doc.T_visible[at]=1-doc.T_visible[at];
+        doc.version++; _vp_valid=false; _tl_capture(true); oal.redraw();
+    }
+
+    vein _type_action(k: stone) -> void {
+        if (!_type_selected()) { return; }
+        if (_tf_on) { _tf_commit(); }
+        forge at=doc.active_text;
+        if (k==0) {
+            if (doc.T_visible[at]==0) { _type_visibility(at); }
+            _text_new=false;
+            if (is_pc_studio()) { _type_activate(at,true); _anchor=0; }
+            else { edit_text(); }
+            return;
+        }
+        if (k==4) { _leave_type(); oal.redraw(); return; }
+        if (k==1) { start_transform(); return; }
+        if (txt_inline_on) { _txt_inline_end(); }
+        if (!_type_selected()) { return; }
+        txt_saved=false;
+        if (k==2) {
+            history.push_text();
+            doc.duplicate_text(at);
+            _txt_sync_from_doc(doc.active_text);
+            layer_scroll=0;
+        } else if (k==3) {
+            history.push_text(); doc.remove_text(at); doc.active_text=-1;
+        } else if (k==5) {
+            history.push();
+            text.raster_layer(at);
+            _set_tool(T_MOVE);
+            layer_scroll=doc.text_count();
+            oal.toast("Texto rasterizado em camada própria");
+        }
+        _vp_valid=false; _tl_capture(true); oal.redraw();
+    }
+
+    vein _type_reorder(step: stone) -> void {
+        if (_tf_on) { _tf_commit(); }
+        forge at=doc.active_text;
+        if (at+step<0 || at+step>=doc.text_count()) { return; }
+        history.push_text(); txt_saved=false;
+        doc.swap_text(at,at+step);
+        layer_scroll=sys.maxi(0,doc.text_count()-1-doc.active_text);
+        _vp_valid=false; _tl_capture(true); oal.redraw();
+    }
+
+    // Projeta só a área do texto, mesmo quando a vista está girada.
+    // A rotação da tela não altera a fonte nem a rotação gravada no objeto.
+    vein _paint_type_layer(cv: Canvas,at: stone,rx: stone,ry: stone,rw: stone,rh: stone) -> void {
+        if (doc.T_visible[at]==0 || doc.T_opacity[at]<=0.0 || sys.len(doc.T_text[at])==0) { return; }
+        text.render(at);
+        forge w=text.out_w; forge h=text.out_h;
+        forge cx=_to_loc_xy_x(text.out_x+w*0.5,text.out_y+h*0.5);
+        forge cy=_to_loc_xy_y(text.out_x+w*0.5,text.out_y+h*0.5);
+        forge c=cos(view_rot); forge s=sin(view_rot);
+        forge hw=sys.roundi((sys.absf(c)*w+sys.absf(s)*h)*zoom*0.5)+2;
+        forge hh=sys.roundi((sys.absf(s)*w+sys.absf(c)*h)*zoom*0.5)+2;
+        forge x0=sys.maxi(0,cx-hw); forge x1=sys.mini(rw,cx+hw);
+        forge y=sys.maxi(0,cy-hh); forge y1=sys.mini(rh,cy+hh);
+        forge dx=c/zoom; forge dy=s/zoom;
+        forge swap=canvas.rgba_order();
+        forge smooth=aa_view && !doc.pixel_art && doc.T_family[at]!=4 && zoom<8.0;
+        while (y<y1) {
+            forge u=_to_doc_xy_x(x0,y)+(dx+dy)*0.5-text.out_x;
+            forge v=_to_doc_xy_y(x0,y)+(dx-dy)*0.5-text.out_y;
+            forge x=x0;
+            while (x<x1) {
+                if (u>=0.0 && u<w && v>=0.0 && v<h) {
+                    forge p=0;
+                    if (smooth && u>=0.5 && v>=0.5 && u<w-0.5 && v<h-0.5) {
+                        forge a=sys.floori(u-0.5); forge b=sys.floori(v-0.5);
+                        forge i=b*w+a;
+                        p=color.sample_alpha(sys.rd32(text.out_buf,i),sys.rd32(text.out_buf,i+1),
+                            sys.rd32(text.out_buf,i+w),sys.rd32(text.out_buf,i+w+1),u-0.5-a,v-0.5-b);
+                    } else { p=sys.rd32(text.out_buf,sys.floori(v)*w+sys.floori(u)); }
+                    if (color.a(p)>0) {
+                        forge dest=(ry+y)*cv.width+rx+x;
+                        forge bg=canvas.rgb_of(canvas.read_px(cv.buffer,dest));
+                        canvas.write_px(cv.buffer,dest,_pack_px(_blend_over_bg(bg,p),swap));
+                    }
+                }
+                x++; u=u+dx; v=v-dy;
+            }
+            y++;
+        }
+        sys.free(text.out_buf); text.out_buf=0;
+    }
+
+    vein _type_after_history(old_texts: stone,old_layers: stone) -> void {
+        if (doc.text_count()>old_texts && doc.count()<old_layers && doc.active_text>=0 && is_pc_studio()) {
+            _set_tool(T_TEXT);
+        } else if (doc.text_count()<old_texts && doc.count()>old_layers && tool==T_TEXT) {
+            _set_tool(T_MOVE);
+        }
+        if (tool==T_TEXT) { _txt_sync_from_doc(doc.active_text); }
+        if (doc.text_count()!=old_texts) {
+            layer_scroll=0;
+            if (_type_selected()) { layer_scroll=sys.maxi(0,doc.text_count()-1-doc.active_text); }
+            else if (doc.count()>old_layers) { layer_scroll=doc.text_count(); }
+        }
+        _vp_valid=false;
+    }
+
+    vein _type_row(cv: Canvas, at: stone, x: stone, y: stone, w: stone, h: stone) -> void {
+        forge active=_type_selected() && doc.active_text==at;
+        forge bgc=_c_bar(); forge ink=_c_ink();
+        if (active) { bgc=_c_accent_bg(); ink=_c_accent_on(bgc); }
+        forge radius=_pc_r(8,4);
+        raster.fill_round_rect(cv,x as crystal,y as crystal,w as crystal,(h-oal.dp(2)) as crystal,radius,bgc);
+        if (active) { raster.stroke_round_rect(cv,x as crystal,y as crystal,w as crystal,(h-oal.dp(2)) as crystal,radius,1.2,_c_accent()); }
+        forge eye="eye";
+        if (doc.T_visible[at]==0) { eye="eye_off"; ink=_c_muted(); }
+        _draw_ic(cv,eye,x+oal.dp(2),y+oal.dp(2),oal.dp(22),h-oal.dp(6),oal.dp(13),ink);
+        forge side=h-oal.dp(8);
+        forge left=x+oal.dp(26);
+        raster.fill_round_rect(cv,left as crystal,(y+oal.dp(3)) as crystal,side as crystal,side as crystal,oal.dp(5) as crystal,_c_card_hi());
+        ttf.draw_centered(cv,oal.font_bold(),oal.dp(16),left,side,y+oal.dp(22),"T",ink);
+        forge name_x=left+side+oal.dp(7);
+        forge avail=x+w-name_x-oal.dp(8);
+        forge lines=sys.split_lines(doc.T_text[at]);
+        forge label=lines[0];
+        if (sys.len(label)==0) { label="Texto"; }
+        forge detail=_font_label(doc.T_family[at])+" · "+sys.itos(sys.roundi(doc.T_size[at]))+" px · "+sys.itos(sys.roundi(doc.T_opacity[at]*100.0))+"%";
+        ttf.draw(cv,oal.font_bold(),oal.dp(10),name_x,y+oal.dp(13),ttf.ellipsize(oal.font_bold(),oal.dp(10),label,avail),ink);
+        ttf.draw(cv,oal.font(),oal.dp(9),name_x,y+oal.dp(26),ttf.ellipsize(oal.font(),oal.dp(9),detail,avail),_c_muted());
+    }
+}

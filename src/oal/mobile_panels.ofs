@@ -1,0 +1,203 @@
+namespace sd {
+    // Uma linha só recebe o toque no fim do gesto. Arrastar nunca muda a camada.
+    forge _ml_owner: stone = -1;
+    forge _ml_x=0; forge _ml_y=0; forge _ml_base=0; forge _ml_index=0;
+    forge _ml_time=0; forge _ml_height=0; forge _ml_visible=0;
+    forge _ml_eye=false; forge _ml_drag=false; forge _ml_multi=false;
+    vein _ml_count() -> stone { return doc.count()+doc.text_count(); }
+    vein _ml_row_h(space: stone) -> stone {
+        if (space<oal.dp(96)) { return oal.dp(40); }
+        return oal.dp(48);
+    }
+    vein _ml_title() -> obsidian {
+        if (_ml_multi) { return "Marcar · "+sys.itos(doc.selected_count()); }
+        return "Camadas · "+sys.itos(_ml_count());
+    }
+    vein _ml_mode() -> void {
+        _ml_multi=!_ml_multi;
+        if (!_ml_multi) { doc.select_layer(doc.active,false); }
+        else { oal.toast("Toque nas camadas. Toque em Marcar para terminar."); }
+        oal.redraw();
+    }
+    vein _ml_start(fid: stone,x: stone,y: stone,first: stone,rh: stone,rows: stone,left: stone,right: stone) -> void {
+        forge r=(y-first)/rh;
+        if (y<first || r>=rows) { return; }
+        _ml_index=_ml_count()-1-layer_scroll-r;
+        _ml_owner=fid; _ml_x=x; _ml_y=y; _ml_base=layer_scroll;
+        _ml_time=sys.now_ms(); _ml_height=rh; _ml_visible=rows; _ml_drag=false;
+        _ml_eye=x>=right;
+        if (_ml_index>=doc.count()) { _ml_eye=x<=left+oal.dp(32); }
+    }
+    vein _ml_touch(kind: stone,fid: stone,x: stone,y: stone) -> void {
+        if (fid!=_ml_owner) { return; }
+        if (kind>2 || x<0 || y<0) { _ml_owner=-1; return; }
+        forge dy=_ml_y-y;
+        if (sys.absi(dy)>oal.dp(6) || sys.absi(_ml_x-x)>oal.dp(6)) { _ml_drag=true; }
+        if (kind==2) { _ml_owner=-1; }
+        forge n=_ml_count();
+        if (_ml_drag) {
+            layer_scroll=sys.clampi(_ml_base+sys.roundi(dy*1.0/_ml_height),0,sys.maxi(0,n-_ml_visible));
+            oal.redraw(); return;
+        }
+        forge li=_ml_index;
+        if (kind!=2 || li<0 || li>=n) { return; }
+        if (_tf_on) { _tf_commit(); }
+        if (li>=doc.count()) {
+            if (_ml_eye) { _type_visibility(li-doc.count()); }
+            else {
+                _ml_multi=false; _type_activate(li-doc.count(),false);
+                if (bal_open==BAL_LAYERS) { _close_bal(); }
+                edit_text();
+            }
+        } else if (_ml_eye) {
+            _eye_toggle(li); doc.touch_all(); _tl_capture(true);
+        } else {
+            if (_type_selected()) { _leave_type(); _set_tool(T_BRUSH); }
+            if (sys.now_ms()-_ml_time>=420 && !_ml_multi) { _ml_mode(); }
+            doc.select_layer(li,_ml_multi || (oal.key_mods & 1)!=0);
+        }
+        _vp_valid=false; oal.redraw();
+    }
+    vein _ml_edit_btn(cv: Canvas,x: stone,y: stone,w: stone,h: stone) -> void {
+        raster.fill_round_rect(cv,x as crystal,y as crystal,w as crystal,h as crystal,oal.dp(6) as crystal,_c_accent_bg());
+        ttf.draw_centered(cv,oal.font_bold(),oal.dp(12),x,w,y+h/2+oal.dp(4),"Editar texto",_c_accent());
+    }
+    vein _recent_colors(cv: Canvas,x: stone,y: stone,w: stone) -> void {
+        forge k=0;
+        while (k<8) {
+            forge c=last_colors[k];
+            if (doc.pixel_art) { c=_swatch(k+7); }
+            raster.fill_round_rect(cv,(x+w*k/8) as crystal,y as crystal,(w/8-oal.dp(3)) as crystal,oal.dp(23) as crystal,oal.dp(5) as crystal,color.rgb(c));
+            k++;
+        }
+    }
+}
+
+namespace sd {
+    forge _mb_grid=false;
+    forge _mb_top=0;
+    forge _mb_width=0;
+    forge _mb_press: stone = -1;
+    forge _mb_at=0;
+    vein mobile_categories_count() -> stone { return 8; }
+    vein mobile_categories_nome(i: stone) -> obsidian {
+        forge cats: Array<obsidian> = ["Todos","Favoritos","Básicos","Esboço","Tinta","Pintura","Texturas","Meus"];
+        return cats[i];
+    }
+    vein mobile_cat(i: stone) -> void { pc_br_cat=i; _mb_top=0; oal.refresh(); }
+    vein mobile_layout() -> obsidian { if (_mb_grid) { return "Lista"; } return "Grade"; }
+    vein swap_layout() -> void { _mb_grid=!_mb_grid; _mb_top=0; oal.refresh(); }
+    vein _mb_cols() -> stone { if (_mb_grid) { return 2; } return 1; }
+    vein mobile_br_page(step: stone) -> void {
+        forge size=_mb_cols()*5;
+        forge last=sys.maxi(0,ofs_array_len(_pc_br_filtered())-1);
+        _mb_top=sys.clampi(_mb_top+step*size,0,(last/size)*size);
+        oal.refresh();
+    }
+    vein paint_mobile_brushes(x: stone,y: stone,w: stone,h: stone) -> void {
+        forge cv=oal.cv(); _mb_width=w;
+        forge ids=_pc_br_filtered(); forge cols=_mb_cols();
+        forge cw=w/cols; forge rh=oal.dp(60);
+        forge j=0;
+        if (ofs_array_len(ids)==0) { ttf.draw_centered(cv,oal.font(),oal.dp(14),x,w,y+rh,"Nenhum pincel nesta categoria",_c_muted()); }
+        while (j<5*cols && j+_mb_top<ofs_array_len(ids)) {
+            forge idx=ids[j+_mb_top]; forge bx=x+j%cols*cw; forge by=y+j/cols*rh;
+            forge card=_c_card(); forge ink=_c_ink();
+            if (idx==preview_preset_idx || (preview_preset_idx<0 && idx==presets.active)) { card=_c_accent_bg(); ink=_c_accent_on(card); }
+            raster.fill_round_rect(cv,bx as crystal,by as crystal,(cw-oal.dp(4)) as crystal,(rh-oal.dp(4)) as crystal,oal.dp(9) as crystal,card);
+            forge tw=sys.mini(oal.dp(110),cw/3); forge label=bx+tw+oal.dp(12); forge base=by+oal.dp(33);
+            if (_mb_grid) { tw=cw-oal.dp(48); label=bx+oal.dp(8); base=by+oal.dp(48); }
+            forge sy=by+oal.dp(13); if (_mb_grid) { sy=by+oal.dp(3); }
+            _blit_brush_thumb(cv,idx,bx+oal.dp(6),sy,tw,oal.dp(29));
+            forge sz=oal.dp(12);
+            ttf.draw(cv,oal.font_bold(),sz,label,base,ttf.ellipsize(oal.font_bold(),sz,presets.P_name[idx],bx+cw-label-oal.dp(42)),ink);
+            forge fav=_c_muted(); if (_pc_br_is_fav(idx)) { fav=_c_amber(); }
+            ttf.draw_centered(cv,oal.font_bold(),oal.dp(18),bx+cw-oal.dp(42),oal.dp(36),by+oal.dp(34),"★",fav);
+            j++;
+        }
+    }
+    vein touch_mobile_brushes(kind: stone,finger: stone,x: stone,y: stone) -> void {
+        forge cols=_mb_cols(); forge cw=sys.maxi(1,_mb_width/cols);
+        forge i=_mb_top+(y/oal.dp(60))*cols+x/cw;
+        if (kind==0) { _mb_press=i; _mb_at=sys.now_ms(); }
+        if (kind!=2 || x<0 || y<0 || i!=_mb_press || x>=cols*cw) { return; }
+        _mb_press=-1; forge ids=_pc_br_filtered();
+        if (i>=ofs_array_len(ids)) { return; }
+        forge idx=ids[i];
+        if (x%cw>=cw-oal.dp(42)) { _pc_br_toggle_fav(idx); mobile_br_page(0); }
+        else if (sys.now_ms()-_mb_at>=420 || preview_preset_idx==idx) { confirm_preset(idx); }
+        else { tap_preset(idx); }
+    }
+
+    forge _mob_fonts=false;
+    vein mobile_font_label() -> obsidian { return _font_label(txt_family); }
+    vein mobile_font_toggle() -> void {
+        _mob_fonts=!_mob_fonts;
+        if (_mob_fonts) { _font_begin(); _fonts_open=false; oal.capture_keys=false; }
+        oal.refresh();
+    }
+    vein mobile_import_font() -> void { _fm_open(7,_fm_root_dir()); }
+    vein mobile_clear_query() -> void { _font_query=""; _font_filter(); oal.refresh(); }
+    vein mobile_font_page(n: stone) -> void { _font_scroll(_font_top+n*5); }
+    vein paint_mobile_fonts(x: stone,y: stone,w: stone,h: stone) -> void {
+        forge cv=oal.cv(); forge row=0; forge rh=h/5;
+        if (ofs_array_len(_font_matches)==0) { ttf.draw_centered(cv,oal.font(),oal.dp(14),x,w,y+oal.dp(36),"Nenhuma fonte encontrada",_c_muted()); }
+        while (row<5 && row+_font_top<ofs_array_len(_font_matches)) {
+            forge f=_font_matches[row+_font_top]; forge by=y+row*rh;
+            forge ink=_c_ink(); forge card=_c_card();
+            if (f==txt_family) { card=_c_accent_bg(); ink=_c_accent_on(card); }
+            raster.fill_round_rect(cv,x as crystal,by as crystal,w as crystal,(rh-oal.dp(3)) as crystal,oal.dp(8) as crystal,card);
+            canvas.push_clip(cv,x,by,w,rh);
+            if (!font_preview.draw(cv,font_preview.find(f),x+oal.dp(8),by+(rh-oal.dp(30))/2,ink)) {
+                ttf.draw(cv,oal.font(),oal.dp(14),x+oal.dp(8),by+rh/2+oal.dp(4),ttf.ellipsize(oal.font(),oal.dp(14),_font_label(f),w-oal.dp(16)),ink);
+            }
+            canvas.pop_clip(cv);
+            row++;
+        }
+    }
+    vein touch_mobile_fonts(kind: stone,finger: stone,x: stone,y: stone) -> void {
+        forge i=_font_top+y/oal.dp(44);
+        if (kind==2 && x>=0 && y>=0 && i<ofs_array_len(_font_matches)) {
+            _mob_fonts=false; _font_apply(_font_matches[i]); oal.refresh();
+        }
+    }
+    vein multi_field_id(i: stone) -> bool { return i==5 || i==13 || i==14; }
+    vein multi_field() -> bool { return multi_field_id(field_id); }
+    vein home_overlay() -> bool { return is_desktop() || _news_open; }
+}
+
+namespace sd {
+    // O EditText pertence à janela nativa. O documento só muda em Aplicar.
+    forge _mob_edit=false;
+    forge _me_x=0; forge _me_y=0; forge _me_w=0; forge _me_h=0;
+    vein _me_begin() -> void {
+        if (!oal.mobile_ui || sys.eq(sys.env("SEADRAWING_MOBILE"),"1")) { open_field(5); return; }
+        _mob_edit=true; oal.redraw();
+    }
+    vein _me_finish(action: stone) -> void {
+        _mob_edit=false;
+        txt_content=asset_io.finish_field(txt_content,action!=0);
+        oal.redraw();
+    }
+    vein _me_paint(cv: Canvas,rx: stone,ry: stone) -> void {
+        _me_w=sys.mini(vp_w-oal.dp(20),oal.dp(460)); _me_x=(vp_w-_me_w)/2;
+        _me_y=oal.dp(14); _me_h=sys.clampi(vp_h/5,oal.dp(64),oal.dp(120));
+        forge x=rx+_me_x; forge y=ry+_me_y;
+        raster.fill_round_rect(cv,x as crystal,y as crystal,_me_w as crystal,(_me_h+oal.dp(58)) as crystal,oal.dp(14) as crystal,_c_card());
+        forge pad=oal.dp(8);
+        if (!asset_io.place_field(x+pad,y+pad,_me_w-pad*2,_me_h,txt_content,_c_ink(),_c_card_hi(),false,true)) {
+            _mob_edit=false; open_field(5); return;
+        }
+        forge labels: Array<obsidian> = ["Cancelar","Pronto"];
+        forge n=0;
+        while (n<2) {
+            forge bx=x+_me_w*n/2; forge by=y+_me_h+oal.dp(12);
+            forge c=_c_card_hi(); forge ink=_c_ink();
+            if (n==1) { c=_c_accent(); ink=_c_accent_fg(); }
+            raster.fill_round_rect(cv,(bx+pad) as crystal,by as crystal,(_me_w/2-2*pad) as crystal,oal.dp(38) as crystal,pad as crystal,c);
+            ttf.draw_centered(cv,oal.font_bold(),oal.dp(13),bx,_me_w/2,by+oal.dp(24),labels[n],ink);
+            n++;
+        }
+    }
+    vein mobile_paste() -> void { oal.back(); sel_paste(); }
+}

@@ -1,0 +1,110 @@
+// Mostre uma vez por sessão no PC, depois da splash e do primeiro tutorial.
+// A preferência é por versão e independe da verificação online de atualizações.
+namespace sd {
+    forge _news_open=false;
+    forge _news_seen=false;
+    forge _news_skip=false;
+
+    vein _news_path() -> obsidian { return prefs_dir+"/news-seen.txt"; }
+    vein _news_begin() -> void {
+        if (_auto_active || _news_seen || oal.screen!=S_INICIO) { return; }
+        _news_seen=true;
+        if (sys.eq(sys.trim(sys.read_text(_news_path())),APP_VERSION)) { return; }
+        _news_skip=false; _news_open=true;
+        if (oal.mobile_ui) { oal.refresh(); }
+        oal.capture_keys=true;
+        oal.redraw();
+    }
+    vein _news_close(confirm: bool) -> void {
+        if (!_news_open) { return; }
+        if (confirm && _news_skip && !sys.write_text(_news_path(),APP_VERSION+"\n")) {
+            oal.toast(tr("Não foi possível salvar a preferência","Could not save preference","No se pudo guardar la preferencia","Préférence non enregistrée","Einstellung nicht gespeichert","Preferenza non salvata"));
+        }
+        _news_open=false; if (oal.mobile_ui) { oal.refresh(); } oal.capture_keys=false; oal.redraw();
+    }
+    vein _news_key(k: stone) -> void {
+        if (k==32) { _news_skip=!_news_skip; oal.redraw(); }
+        else if (k==65293 || k==65421 || k==13) { _news_close(true); }
+        else if (k==65307 || k==27) { _news_close(false); }
+    }
+    vein _news_title(i: stone) -> obsidian {
+        if (i==0) { return tr("Prévia das fontes","Font previews","Vista previa de fuentes","Aperçu des polices","Schriftvorschau","Anteprima dei caratteri"); }
+        if (i==1) { return tr("Camadas de texto editáveis","Editable text layers","Capas de texto editables","Calques de texte modifiables","Bearbeitbare Textebenen","Livelli di testo modificabili"); }
+        if (i==2) { return tr("Vários desenhos em abas","Project tabs","Proyectos en pestañas","Projets en onglets","Projekte in Tabs","Progetti in schede"); }
+        if (i==3) { return tr("Mais espaço para desenhar","More room to draw","Más espacio para dibujar","Plus de place pour dessiner","Mehr Platz zum Zeichnen","Più spazio per disegnare"); }
+        return tr("Traços e camadas","Brushes and layers","Trazos y capas","Tracés et calques","Pinsel und Ebenen","Tratti e livelli");
+    }
+    vein _news_detail(i: stone) -> obsidian {
+        if (oal.mobile_ui && lang==0) {
+            forge lines: Array<obsidian> = ["Use + Fonte para importar.","Toque na camada T para editar.","Restaure rascunhos no início.","Deslize a lista de camadas.","Segure para marcar várias camadas."];
+            return lines[i];
+        }
+        if (i==0) { return tr("Veja o estilo na lista e use + Fonte para importar outras fontes.","See each style in the list. Use + Fonte to import more fonts.","Ve cada estilo en la lista e importa fuentes con + Fonte.","Comparez les polices et importez-en avec + Fonte.","Sieh den Stil in der Liste und importiere Schriften mit + Fonte.","Vedi gli stili e importa altri caratteri con + Fonte."); }
+        if (i==1) { return tr("Clique na camada T para editar o texto até rasterizá-lo.","Click a T layer to edit its text until you rasterize it.","Haz clic en la capa T para editar hasta rasterizarla.","Cliquez sur le calque T pour le modifier avant pixellisation.","Klicke zum Bearbeiten vor dem Rastern auf die T-Ebene.","Fai clic sul livello T per modificarlo prima di rasterizzarlo."); }
+        if (i==2) { return tr("Alterne com Ctrl+Tab. Cada projeto mantém seu histórico.","Switch with Ctrl+Tab. Each project keeps its own history.","Cambia con Ctrl+Tab. Cada proyecto conserva su historial.","Ctrl+Tab change de projet. Chacun garde son historique.","Wechsle mit Strg+Tab. Jedes Projekt hat seinen eigenen Verlauf.","Passa da un progetto all’altro con Ctrl+Tab. Ognuno ha la sua cronologia."); }
+        if (i==3) { return tr("Seleção, texto e transformação ficam na barra superior.","Selection, type and transform controls are in the top bar.","Selección, texto y transformación están en la barra superior.","Sélection, texte et transformation sont dans la barre du haut.","Auswahl, Text und Transformation findest du in der oberen Leiste.","Selezione, testo e trasformazione sono nella barra superiore."); }
+        return tr("O pincel suaviza curvas. Use Shift + clique para selecionar camadas.","Brushes smooth curves. Shift-click to select multiple layers.","El pincel suaviza curvas. Mayús + clic selecciona varias capas.","Le pinceau lisse les courbes. Maj + clic sélectionne plusieurs calques.","Der Pinsel glättet Kurven. Umschalt + Klick wählt mehrere Ebenen.","Il pennello leviga le curve. Maiusc + clic seleziona più livelli.");
+    }
+    vein _news_w(rw: stone) -> stone { return sys.mini(oal.dp(546),rw-oal.dp(32)); }
+    vein _news_h(rh: stone) -> stone { return sys.mini(oal.dp(406),rh-oal.dp(52)); }
+    vein _news_hit(tx: stone,ty: stone,rw: stone,rh: stone) -> void {
+        forge w=_news_w(rw); forge h=_news_h(rh);
+        forge x=tx-(rw-w)/2; forge y=ty-(rh-h)/2;
+        if (y<h-oal.dp(51) || y>=h-oal.dp(15)) { return; }
+        if (x>=w-oal.dp(128) && x<w-oal.dp(22)) { _news_close(true); }
+        else if (x>=oal.dp(18) && x<w-oal.dp(140)) { _news_skip=!_news_skip; oal.redraw(); }
+    }
+    vein _paint_news(cv: Canvas,rx: stone,ry: stone,rw: stone,rh: stone) -> void {
+        forge w=_news_w(rw); forge h=_news_h(rh);
+        forge x=rx+(rw-w)/2; forge y=ry+(rh-h)/2;
+        forge pad=oal.dp(24); forge left=x+pad; forge right=x+w-pad;
+        forge r=oal.dp(16) as crystal;
+        forge accent=_c_accent(); forge tint=_c_accent_bg(); forge ink=_c_ink();
+        raster.fill_round_rect(cv,rx as crystal,ry as crystal,rw as crystal,rh as crystal,0.0,_argb(162,0));
+        raster.fill_round_rect(cv,x as crystal,(y+oal.dp(5)) as crystal,w as crystal,h as crystal,r,_argb(65,0));
+        raster.fill_round_rect(cv,x as crystal,y as crystal,w as crystal,h as crystal,r,_c_card());
+        raster.stroke_round_rect(cv,x as crystal,y as crystal,w as crystal,h as crystal,r,1.0,_c_bar_bd());
+        forge title=tr("Novidades do Seadrawing","What’s new in Seadrawing","Novedades de Seadrawing","Nouveautés de Seadrawing","Neu in Seadrawing","Novità di Seadrawing");
+        if (oal.mobile_ui && lang==0) { title="Novidades"; }
+        forge bw=oal.dp(82);
+        ttf.draw(cv,oal.font_bold(),oal.dp(20),left,y+oal.dp(39),ttf.ellipsize(oal.font_bold(),oal.dp(20),title,w-2*pad-bw-oal.dp(8)),ink);
+        raster.fill_round_rect(cv,(right-bw) as crystal,(y+oal.dp(18)) as crystal,bw as crystal,oal.dp(27) as crystal,oal.dp(13) as crystal,tint);
+        ttf.draw_centered(cv,oal.font_bold(),oal.dp(12),right-bw,bw,y+oal.dp(36),"v"+APP_VERSION,_c_accent_on(tint));
+        canvas.fill_rect(cv,left,y+oal.dp(60),right-left,1,_c_bar_bd());
+        forge step=(h-oal.dp(134))/5;
+        forge side=sys.mini(oal.dp(36),step-oal.dp(4));
+        forge tx=left+side+oal.dp(14);
+        forge i=0;
+        while (i<5) {
+            forge mid=y+oal.dp(64)+step*i+step/2;
+            forge top=mid-side/2;
+            raster.fill_round_rect(cv,left as crystal,top as crystal,side as crystal,side as crystal,oal.dp(9) as crystal,tint);
+            forge ic=_c_accent_on(tint);
+            if (i==0) { ttf.draw_centered(cv,oal.font_bold(),oal.dp(16),left,side,mid+oal.dp(6),"Aa",ic); }
+            else if (i==2) { _draw_ic(cv,"tabs",left,top,side,side,oal.dp(19),ic); }
+            else {
+                forge tl=T_TEXT;
+                if (i==3) { tl=T_TRANSFORM; } else if (i==4) { tl=T_BRUSH; }
+                _draw_svg(cv,_tool_svg(tl),left,top,side,side,oal.dp(19),ic);
+            }
+            ttf.draw(cv,oal.font_bold(),oal.dp(14),tx,mid-oal.dp(2),_news_title(i),ink);
+            forge detail=ttf.ellipsize(oal.font(),oal.dp(12),_news_detail(i),right-tx);
+            ttf.draw(cv,oal.font(),oal.dp(12),tx,mid+oal.dp(16),detail,_c_muted());
+            i++;
+        }
+        forge cy=y+h-oal.dp(33);
+        canvas.fill_rect(cv,left,y+h-oal.dp(66),right-left,1,_c_bar_bd());
+        forge box=oal.dp(17); forge by=cy-box/2;
+        forge border=_c_muted();
+        if (_news_skip || (cur_my>=cy-oal.dp(18) && cur_my<cy+oal.dp(18) && cur_mx>=left && cur_mx<right-oal.dp(116))) { border=accent; }
+        raster.stroke_round_rect(cv,left as crystal,by as crystal,box as crystal,box as crystal,oal.dp(4) as crystal,1.4,border);
+        if (_news_skip) {
+            raster.fill_round_rect(cv,left as crystal,by as crystal,box as crystal,box as crystal,oal.dp(4) as crystal,accent);
+            _draw_ic(cv,"check",left,by,box,box,oal.dp(14),_c_accent_fg());
+        }
+        ttf.draw(cv,oal.font(),oal.dp(13),left+box+oal.dp(9),cy+oal.dp(5),tr("Não mostrar mais","Don’t show again","No volver a mostrar","Ne plus afficher","Nicht mehr anzeigen","Non mostrare più"),ink);
+        forge okx=right-oal.dp(104);
+        raster.fill_round_rect(cv,okx as crystal,(cy-oal.dp(17)) as crystal,oal.dp(104) as crystal,oal.dp(34) as crystal,oal.dp(8) as crystal,accent);
+        ttf.draw_centered(cv,oal.font_bold(),oal.dp(13),okx,oal.dp(104),cy+oal.dp(5),"OK",_c_accent_fg());
+    }
+}

@@ -1,0 +1,78 @@
+name: Reportar Bug
+description: Relate um erro, travamento, problema de caneta/mesa ou falha visual no Seadrawing.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a melhorar o **Seadrawing**! Preencha os campos abaixo com o máximo de detalhes possível (capturas de tela e vídeos curtos ajudam muito).
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plataforma
+      options:
+        - Linux (Wayland)
+        - Linux (X11)
+        - Windows x64
+        - Android (Tablet)
+        - Android (Celular)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Categoria do problema
+      options:
+        - Travamento / Desempenho (desenho rápido, zoom, memória)
+        - Caneta / Mesa digitalizadora / Toque
+        - Ferramentas / Laço / Seleção / Transformação
+        - Interface / Visual / Janelas
+        - Salvar / Abrir / Exportar (.sdraw, PNG, WebP, PSD, MP4)
+        - Outro
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Versão do Seadrawing
+      placeholder: "Ex.: 0.4.3.7"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Dispositivo, sistema e mesa digitalizadora
+      placeholder: "Ex.: Redmi Pad 2 + Redmi Smart Pen | Arch Linux Wayland + Deco 01 V3 | Windows 11"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      description: Liste passo a passo o que fazer para o problema acontecer.
+      placeholder: |
+        1. Crie uma tela 2048x2048
+        2. Selecione o Laço Livre (L)
+        3. Desenhe uma seleção rápida com a caneta...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: O que aconteceu vs. o que você esperava
+      placeholder: Descreva o comportamento observado e o comportamento esperado.
+    validations:
+      required: true
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Capturas de tela, vídeo ou arquivos de exemplo (opcional)
+      description: Arraste imagens ou vídeos aqui para anexar diretamente no GitHub.

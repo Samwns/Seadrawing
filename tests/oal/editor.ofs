@@ -1,0 +1,343 @@
+// ofs build tests/oal/editor.ofs -o build/editor-test && ./build/editor-test
+// Sem janela, rede ou arquivos do usuario. Usa os mesmos manipuladores do aplicativo.
+claim rift, abyss
+attach {F:../../seadrawing.oal}
+
+forge failures=0;
+vein verify(label: obsidian,ok: bool) -> void {
+    if (ok) { echo("OK "+label); }
+    else { echo("FALHA "+label); failures++; }
+}
+vein start(w: stone,h: stone,title: obsidian) -> void {
+    sd._project_suspend();
+    doc.create(w,h,0); sd.doc_open=true; sd.proj_name=title;
+    sd.cur_path=title+".sdraw"; sd.cur_id=title; sd.tool=sd.T_BRUSH;
+    sd.vp_w=w; sd.vp_h=h; sd.zoom=1.0; sd.pan_x=0.0; sd.pan_y=0.0;
+    sd._project_added(); sd._update_origin();
+}
+core main() {
+    _oal_app_aberta=true; oal.screen=sd.S_ESTUDIO;
+    start(320,240,"A");
+    forge a=doc.cur();
+    sys.wr32(a,40*320+40,4294901760);
+    doc.add_layer("azul");
+    forge b=doc.cur();
+    sys.wr32(b,50*320+50,4278190335);
+    doc.select_layer(1,true);
+    doc.select_rect(30,30,89,89);
+    sys.wr32(a,40*320+154,4278255360);
+    sd._tf_begin();
+    verify("fundo limitado ao recorte",sd._tf_capacity[0]==60*60*4);
+    sd._tf_tx=114.0; sd._tf_render_live(true);
+    sd._tf_sx=2.2; sd._tf_sy=1.5; sd._tf_render_live(true);
+    sd._tf_sx=1.0; sd._tf_sy=1.0; sd._tf_tx=15.0; sd._tf_render_live(true);
+    verify("arrasto restaura a área coberta",sys.rd32(a,40*320+154)==4278255360);
+    verify("previa de duas camadas",sys.rd32(a,40*320+55)==4294901760 && sys.rd32(b,50*320+65)==4278190335);
+    sd._tf_tx=21.0; sd._tf_render_live(false);
+    verify("sem rastro",sys.rd32(a,40*320+55)==0 && doc.sel_x0==51);
+    sd._tf_cancel();
+    verify("cancelar restaura pixels e mascara",sys.rd32(a,40*320+40)==4294901760 && sys.rd32(b,50*320+50)==4278190335 && doc.sel_x0==30 && history.undo_count()==0);
+    sd._tf_begin(); sd._tf_rot=90.0;
+    sd._tf_drag=5; sd._tf_dsx=30.0; sd._tf_dsy=90.0;
+    sd._tf_d_sx=1.0; sd._tf_d_sy=1.0; sd._tf_d_tx=0.0; sd._tf_d_ty=0.0;
+    sd._tf_drag_move(20,100);
+    verify("ancora oposta com giro",sys.absf(sd._tf_doc_x(-0.5,-0.5)-90.0)<0.01 && sys.absf(sd._tf_doc_y(-0.5,-0.5)-30.0)<0.01 && sd._tf_sx>1.15);
+    sd._tf_cancel();
+    sd._tf_begin(); sd._tf_tx=14.0; sd._tf_commit();
+    verify("aplicar em grupo",doc.sel_x0==44 && sys.rd32(b,50*320+64)==4278190335);
+    history.undo();
+    verify("desfazer em grupo",doc.sel_x0==30 && sys.rd32(doc.L_px[2],50*320+50)==4278190335);
+    sd.tool=sd.T_RECTSEL; sd.selection_mode=1;
+    sd._selection_begin(2.0,2.0); doc.select_rect(2,2,20,20); sd._selection_finish(false);
+    verify("somar selecoes",doc.selected(5,5) && doc.selected(40,40) && !doc.selected(25,25));
+    sd.selection_mode=2; sd._selection_begin(2.0,2.0); doc.select_rect(1,1,26,26); sd._selection_finish(false);
+    verify("subtrair selecoes",!doc.selected(5,5) && doc.selected(40,40));
+    sd.selection_mode=3; sd._selection_begin(40.0,40.0); doc.select_rect(40,40,130,130); sd._selection_finish(false);
+    verify("intersecao",doc.sel_x0==40 && doc.sel_x1==90);
+    sd.selection_mode=0; sd._tf_begin();
+    oal.mobile_ui=true; sd._tf_fid=2; sd._tf_ax=45; sd._tf_ay=65;
+    sd._tf_touch(0,3,85,65); sd._tf_touch(1,3,45,145);
+    verify("pinca e giro de dois dedos",sys.absf(sd._tf_sx-2.0)<0.01 && sys.absf(sd._tf_rot-90.0)<0.01);
+    sd._tf_touch(2,2,45,65); sd._tf_touch(2,3,45,145); sd._tf_cancel(); oal.mobile_ui=false;
+    oal.mobile_ui=true; sd.vp_w=oal.dp(360); sd.vp_h=oal.dp(728); sd._update_origin();
+    sd.zoom=2.0; sd._tf_begin(); sd._mt_view();
+    verify("transformação fora da gaveta inferior",!sd._mt_side && sd._mf_y[4]<sd._tf_bar_y && sd._mf_y[8]>0);
+    verify("área da transformação centrada acima dos controles",sys.absi(sd._mf_cy-sd._tf_bar_y/2-oal.dp(14))<=1);
+    forge edge_x=sd._mf_x[3]; forge edge_y=sd._mf_y[3];
+    sd._mt_touch(0,7,edge_x,edge_y);
+    sd._mt_touch(1,7,edge_x+22,edge_y); sd._mt_touch(2,7,edge_x+22,edge_y);
+    verify("alça lateral respeita proporção no toque",sd._tf_sx>1.1 && sys.absf(sd._tf_sx-sd._tf_sy)<0.001 && sd._tf_fid<0);
+    sd.reset_transform();
+    sd._mt_action(3,250,300); sd._mt_action(4,260,300);
+    verify("atalhos de transformação alternam encaixe e giro",sd._tf_snap && sd.tf_rot_deg==90);
+    sd._mt_action(3,250,300); sd._mt_action(6,10,300);
+    verify("redefinir preserva a seleção original",sd._tf_on && sd.tf_rot_deg==0 && sd.tf_scale_pct==100 && doc.sel_x0==40);
+    sd.vp_w=oal.dp(752); sd.vp_h=oal.dp(312); sd._mt_view();
+    verify("transformação na lateral em paisagem",sd._mt_side && sd._mf_x[4]<sd._tf_bar_x && sd._tf_bar_y>0);
+    sd._mt_action(6,150,300);
+    verify("cancelar na gaveta conserva os pixels",!sd._tf_on && sys.rd32(doc.L_px[1],40*320+40)==4294901760);
+    sd.vp_w=320; sd.vp_h=240; sd.pan_x=0.0; sd.pan_y=0.0; sd.zoom=1.0; sd._update_origin(); oal.mobile_ui=false;
+    forge t=doc.add_text("maçã",0.0,0.0,-1.0,-1.0);
+    sd.tool=sd.T_TEXT; sd._txt_sync_from_doc(t); sd._txt_inline_start();
+    sd._text_key(65361,0,""); sd._text_key(65288,0,""); sd._text_key(99,0,"c");
+    verify("cursor UTF-8",sys.eq(doc.T_text[t],"macã"));
+    sd._text_key(97,4,""); sd._text_key(97,0,"A"); sd._text_key(65293,0,""); sd._text_key(98,0,"b");
+    verify("selecionar tudo e digitar duas linhas",sys.eq(doc.T_text[t],"A\nb"));
+    sd._txt_inline_end();
+    sd._set_tool(sd.T_TRANSFORM); sd._tf_tx=30.0; sd._tf_rot=35.0; sd._tf_sx=1.5;
+    sd._tf_render_live(true); sd._tf_commit();
+    verify("texto continua editavel depois da transformacao",doc.text_count()==1 && doc.T_size[t]==36.0 && doc.T_rot[t]>0.6 && sd.tool==sd.T_TEXT);
+    history.undo();
+    verify("desfazer transformacao vetorial",doc.T_size[t]==24.0 && doc.T_rot[t]==0.0 && sys.eq(doc.T_text[t],"A\nb"));
+    forge saved=doc.cur(); forge mark=history.undo_count(); sd.zoom=1.7;
+    start(128,128,"B");
+    verify("aba nova sem historico",history.undo_count()==0 && doc.text_count()==0 && doc.sel==0);
+    history.push_paint(); sys.wr32(doc.cur(),1,4294967295);
+    sd.cycle_project(-1);
+    verify("restaurar aba A sem copiar pixels",saved==doc.cur() && sd.zoom>1.6 && doc.width==320 && doc.sel_x0==40 && history.undo_count()==mark && sys.eq(doc.T_text[0],"A\nb"));
+    sd.open_external("/dev/null/arquivo-inexistente.sdraw");
+    verify("falha ao abrir preserva o projeto",saved==doc.cur() && sd.project_idx==0 && ofs_array_len(sd.projects)==2);
+    sd.cycle_project(1);
+    verify("desfazer isolado na aba B",history.undo() && sys.rd32(doc.cur(),1)==0);
+    sd._project_close_action(1);
+    verify("fechar B recupera A",sd.project_idx==0 && doc.cur()==saved && history.undo_count()==mark);
+    verify("interpolacao preserva cor",color.sample_alpha(4294901760,0,0,0,0.5,0.0)==2164195328);
+    sd._type_activate(0,true);
+    sd._text_key(99,0,"c"); sd._type_action(4);
+    verify("concluir preserva texto",!sd.txt_inline_on && doc.active_text==-1 && sys.eq(doc.T_text[0],"A\nbc"));
+    sd._type_activate(0,true);
+    sd._text_key(106,4,"");
+    verify("duplicar camada T",doc.text_count()==2 && doc.active_text==1 && sys.eq(doc.T_text[1],"A\nbc"));
+    sd._type_activate(1,true); sd._text_key(97,4,""); sd._text_key(114,0,"R");
+    sd._type_visibility(0);
+    verify("visibilidade e edicao independentes",doc.T_visible[0]==0 && doc.T_visible[1]==1 && sys.eq(doc.T_text[1],"R") && sys.eq(doc.T_text[0],"A\nbc"));
+    sd.layer_down();
+    verify("ordem de camadas T",doc.active_text==0 && sys.eq(doc.T_text[0],"R") && doc.T_visible[1]==0);
+    forge path="/tmp/seadrawing-editor-"+sys.itos(sys.now_ms())+".sdraw";
+    forge family=text.family_from_key("File:SeadrawingTesteAusente.otf");
+    doc.T_family[0]=family;
+    forge ok=io.save_project(path,"Céu de verão");
+    if (ok) { ok=io.load_project(path); fs.remove(path); }
+    verify("nome do desenho persiste no projeto",sys.eq(io.loaded_title,"Céu de verão"));
+    verify("fonte ausente mantém a referência",family>=7 && sys.eq(text.family_key(doc.T_family[0]),"File:SeadrawingTesteAusente.otf"));
+    verify("manifesto não indica caminho para carregar fontes",text.family_from_key("File:../../x.ttf")==0);
+    verify("reabrir sdraw com texto",ok && doc.text_count()==2 && sys.eq(doc.T_text[0],"R") && doc.T_visible[1]==0);
+    sd._type_activate(0,true); sd._text_key(120,0,"x");
+    verify("reeditar apos abrir",sys.eq(doc.T_text[0],"Rx"));
+    doc.select_rect(250,180,299,210);
+    forge cnt=doc.count(); forge prev=doc.cur();
+    forge flat=text.composite();
+    forge hit=-1; forge ii=0;
+    while (ii<doc.npix() && hit<0) {
+        if (sys.rd32(flat,ii)!=sys.rd32(doc.comp,ii)) { hit=ii; }
+        ii++;
+    }
+    text.release_composite(flat);
+    verify("exportacao inclui texto sem alterar projeto",hit>=0 && doc.text_count()==2 && doc.count()==cnt);
+    sd._type_action(5);
+    verify("rasterizar em camada propria",doc.text_count()==1 && doc.count()==cnt+1 && doc.active==cnt && doc.cur()!=prev && hit>=0 && sys.rd32(doc.cur(),hit)!=0);
+    sd.vp_w=1200; sd.undo();
+    verify("desfazer rasterizacao",sd._type_selected() && doc.count()==cnt && doc.text_count()==2 && sys.eq(doc.T_text[0],"Rx"));
+    sd.redo();
+    verify("refazer rasterizacao",!sd._type_selected() && doc.count()==cnt+1 && doc.text_count()==1);
+    sd.undo();
+    sd._type_activate(0,true);
+    sd._text_key(121,0,"y");
+    verify("reeditar apos desfazer",sys.eq(doc.T_text[0],"Rxy"));
+    sd._type_action(4);
+    sd._font_begin();
+    sd._font_key(105,0,"i"); sd._font_key(110,0,"n"); sd._font_key(116,0,"t");
+    verify("pesquisa não altera texto da camada",ofs_array_len(sd._font_matches)>0 && sd._font_matches[0]==0 && sys.eq(doc.T_text[0],"Rxy"));
+    sd._font_key(65307,0,"");
+    verify("Esc fecha seletor de fontes",!sd._fonts_open && !oal.capture_keys);
+    sd.vp_w=oal.dp(720);
+    verify("janela mínima usa a faixa de texto do PC",sd.is_pc_studio() && sd._context_wrap());
+    forge panel_h=oal.dp(66);
+    forge fits=true;
+    while (panel_h<=oal.dp(220)) {
+        if (sd._pc_layer_list_y(panel_h)+oal.dp(34)>panel_h-oal.dp(28)) { fits=false; }
+        panel_h++;
+    }
+    verify("primeira camada não cobre o rodapé",fits);
+    font_preview.configure(240,28);
+    font_preview.make(text.PIXEL,16,"Pixel Art / 8-Bit");
+    verify("prévia da fonte pixel",font_preview.masks[0]!=0);
+    forge faces=ofs_array_len(ttf._base);
+    forge pool=ttf._pool_len;
+    forge entries=ofs_array_len(ttf._e_off);
+    forge f=fontbook.first;
+    while (f<fontbook.count() && f<fontbook.first+70) {
+        font_preview.make(f,16,fontbook.label(f));
+        f++;
+    }
+    verify("limite para as imagens da lista",ofs_array_len(font_preview.masks)==sys.mini(1+f-fontbook.first,font_preview.capacity));
+    verify("prévia não retém fontes e glifos temporários",faces==ofs_array_len(ttf._base) && pool==ttf._pool_len && entries==ofs_array_len(ttf._e_off));
+    font_preview.reset();
+    sd._project_dispose();
+
+    forge tmp=fs.temp_dir("seadrawing-news");
+    verify("pasta isolada para preferências",sys.len(tmp)>0);
+    if (sys.len(tmp)>0) {
+        sd.prefs_dir=tmp; oal.screen=sd.S_INICIO;
+        sd._news_begin();
+        verify("novidades visíveis por padrão",sd._news_open && !sd._news_skip);
+        sd._news_close(true);
+        sd._news_seen=false; sd._news_begin();
+        verify("OK sem marcar permite mostrar de novo",sd._news_open);
+        sd._news_key(32); sd._news_key(65307);
+        sd._news_seen=false; sd._news_begin();
+        verify("Esc descarta a escolha",sd._news_open && !sd._news_skip);
+        sd._news_key(32); sd._news_key(65293);
+        sd._news_seen=false; sd._news_begin();
+        verify("não mostrar mais nesta versão",!sd._news_open && sys.eq(sys.trim(sys.read_text(sd._news_path())),sd.APP_VERSION));
+        sys.write_text(sd._news_path(),"anterior");
+        sd._news_seen=false; sd._news_begin();
+        verify("versão nova volta a mostrar o aviso",sd._news_open);
+        sd._news_close(false);
+        sys.write_text(tmp+"/prefs.txt","dark=1\npc_pbar=1\n");
+        sd._prefs_load();
+        verify("menu sem traço por padrão, independente dos painéis",!sd.pc_nav_bar && sd.pc_panel_bar);
+        sd.original_dark=true; sd.dark_mode=false; sd.editing_theme=true;
+        sd.set_pc_nav_bar(1);
+        sd.editing_theme=false; sd.pc_nav_bar=false;
+        sd._prefs_load();
+        verify("traço salvo sem aplicar a prévia de cores",sd.pc_nav_bar && sd.pc_panel_bar && sd.dark_mode);
+        sd.set_pc_nav_bar(0);
+        sd.pc_nav_bar=true; sd._prefs_load();
+        verify("traço desativado permanece oculto",!sd.pc_nav_bar && sd.pc_panel_bar);
+        oal.mobile_ui=true; oal.screen=sd.S_ESTUDIO;
+        sd._session_init();
+        start(700,640,"Celular");
+        forge recovery_idx=ofs_array_len(sd.projects)-1;
+        sd.vp_w=oal.dp(752); sd.vp_h=oal.dp(312); sd.dock_pos=0;
+        sd._compute_bal_rect(sd.BAL_LAYERS);
+        verify("trilho deitado entre a barra superior e a borda",sd._rail_y()>=sd._top_y()+sd._top_sz() && sd._rail_y()+sd._rail_h()<=sd.vp_h);
+        verify("painel deitado comporta duas camadas",sd._bh-oal.dp(166)>=2*sd._ml_row_h(sd._bh-oal.dp(166)) && sd._by>=sd._tabs_h());
+        sd._rec_stroke_begin(); sd._rec_stroke_pt(-12.0,345.0); sd._rec_stroke_pt(0.0,9.0);
+        verify("coordenadas de replay têm o mesmo formato",sys.eq(sd._rec_path(),"-12,345;0,9"));
+        sd._rec_stroke_end();
+        sd._rec_stroke_begin(); sd._rec_stroke_pt(677.0,-5.0);
+        verify("reutilizar o buffer preserva a linha anterior",sys.has(sd.R_lines[ofs_array_len(sd.R_lines)-1],"|-12,345;0,9|") && sys.eq(sd._rec_path(),"677,-5"));
+        sd._rec_stroke_end();
+        sd.vp_w=oal.dp(840); sd.vp_h=oal.dp(420);
+        verify("celular deitado mantém controles compactos",!sd.is_tablet_ui());
+        sd.vp_w=oal.dp(1080); sd.vp_h=oal.dp(780);
+        verify("tablet usa painel lateral",sd.is_tablet_ui());
+        while (doc.count()<10) { doc.add_layer("nova"); }
+        sd.layer_scroll=0; doc.select_layer(9,false);
+        sd._ml_start(1,100,260,40,48,5,0,280);
+        sd._ml_touch(1,1,100,20); sd._ml_touch(2,1,100,20);
+        verify("rolagem chega ao fundo sem trocar camada",sd.layer_scroll==5 && doc.active==9 && sd._ml_owner<0);
+        sd._ml_start(1,100,260,40,48,5,0,280);
+        sd._ml_time=sd._ml_time-500; sd._ml_touch(2,1,100,260);
+        verify("toque longo seleciona em conjunto",doc.layer_selected(0) && doc.layer_selected(9));
+        sd.set_layer_op_pct(42);
+        verify("opacidade em conjunto",doc.L_op[0]==doc.L_op[9] && doc.L_op[1]!=doc.L_op[0]);
+        sd._ml_mode(); doc.select_layer(9,false);
+        brush.size=2.0; brush.stroke_begin(false,0);
+        forge samples=0;
+        while (samples<10000) {
+            brush.stroke_add(2.0+(samples%190),40.0+(samples/190));
+            samples++;
+        }
+        verify("dez mil pontos com memória constante da curva",ofs_array_len(brush.SX)==4 && ofs_array_len(brush.SY)==4);
+        brush.stroke_end();
+        sd.vp_w=oal.dp(360); sd.vp_h=oal.dp(728);
+        forge was_simple=sd.simple_ui; sd.simple_ui=true;
+        sd.bal_open=sd.BAL_TOOLS; sd.bal_vis=sd.BAL_TOOLS; sd.bal_t=1.0;
+        sd._compute_bal_rect(sd.BAL_TOOLS);
+        sd._hit_bal(sd._bx+sd._bw-oal.dp(40),sd._by+oal.dp(18),1);
+        verify("Texto disponível no modo essencial do celular",sd.tool==sd.T_TEXT && sd.bal_open==0 && sd.simple_ui);
+        sd._finish_close_bal(); sd.simple_ui=was_simple;
+        sd._tool_down(120,171); sd._tool_up();
+        verify("celular abre gaveta também para texto novo",sd._td_open && sd._text_new && !sd._mob_edit && !sd._td_side && doc.text_count()==0);
+        sd._td_back();
+        verify("cancelar texto novo não deixa camada vazia",!sd._td_open && !sd._text_new && doc.text_count()==0);
+        sd.txt_family=0; sd.txt_content="Uma\nlinha"; sd.txt_size=20; sd._text_new=true;
+        sd._text_x=20.0; sd._text_y=60.0; sd._apply_text(false,true);
+        verify("texto móvel em duas linhas continua editável",doc.text_count()==1 && sys.eq(doc.T_text[0],"Uma\nlinha"));
+        verify("painel e ícone incluem texto",sd._ml_count()==11 && sys.has(sd._ml_title(),"11"));
+        verify("resumo de texto sem quebra de linha",sys.eq(sd.field_caption(5),"Uma · 2 linhas") && sys.eq(sd.txt_content,"Uma\nlinha"));
+        sd.vp_w=oal.dp(360); sd.vp_h=oal.dp(728);
+        sd._update_origin();
+        sd._tool_down(sd._to_loc_xy_x(22.0,63.0),sd._to_loc_xy_y(22.0,63.0)); sd._tool_up();
+        verify("toque em texto abre a gaveta sem teclado",sd._td_open && !sd._mob_edit && doc.active_text==0 && !sd.stroke_active);
+        verify("gaveta inferior dentro do desenho",sd._td_open && !sd._td_side && sd._td_y>sd.vp_h/3 && oal.screen==sd.S_ESTUDIO);
+        forge before=doc.version;
+        sd._td_frame();
+        sd._mf_set(70.0,90.0,100.0,60.0,0.0,sd.vp_w,sd._td_y);
+        forge cx=sd._mf_cx; forge cy=sd._mf_cy;
+        verify("moldura distingue centro, canto e alça de giro",sd._mf_hit(cx,cy)==10 && sd._mf_hit(sd._mf_x[4],sd._mf_y[4])==5 && sd._mf_hit(sd._mf_x[8],sd._mf_y[8])==9);
+        sd._td_touch(0,4,cx,cy); sd._td_touch(1,4,cx+22,cy+15); sd._td_touch(2,4,cx+22,cy+15);
+        verify("mover texto na prévia não grava antes de aplicar",sd._text_x==42.0 && sd._text_y==75.0 && doc.T_x[0]==20.0 && doc.T_y[0]==60.0);
+        forge gx=sd._mf_x[8]; forge gy=sd._mf_y[8];
+        sd._td_touch(0,4,gx,gy); sd._td_touch(2,4,cx+cy-gy,cy+gx-cx);
+        verify("girar texto 90 graus na gaveta",sd.txt_rot==90 && doc.T_rot[0]==0.0);
+        sd.txt_rot=0;
+        forge hx=sd._mf_x[4]; forge hy=sd._mf_y[4];
+        sd._td_touch(0,4,hx,hy); sd._td_touch(2,4,hx+50,hy+30);
+        verify("canto redimensiona sem mover o oposto",sd.txt_size==30 && sd._text_x==42.0 && sd._text_y==75.0);
+        sd.pan_x=0.0; sd.pan_y=0.0; sd._update_origin();
+        sd.set_txt_size(88); sd._td_tap(5,1,300);
+        verify("prévia não cria edição nem altera a camada",doc.T_size[0]==20.0 && doc.version==before && sd.txt_size==88);
+        sd._td_tap(0,10,300);
+        verify("recolher mantém os ajustes",sd._td_fold && sd.txt_size==88 && sd._td_h<oal.dp(72));
+        sd._td_tap(0,10,300); sd._td_back();
+        verify("cancelar restaura o estilo original",!sd._td_open && sd.txt_size==20 && doc.version==before);
+        sd.vp_w=oal.dp(752); sd.vp_h=oal.dp(312);
+        sd.edit_text();
+        verify("gaveta lateral cabe em paisagem",sd._td_side && sd._td_x>sd.vp_w/2 && sd._td_y>0 && sd._td_h<sd.vp_h);
+        sd.vp_w=oal.dp(1080); sd.vp_h=oal.dp(780); sd._td_layout();
+        verify("gaveta lateral no tablet",sd._td_side && sd._td_w<sd.vp_w/2);
+        sd._text_x=49.0; sd._text_y=78.0; sd.txt_rot=30; sd.txt_size=36;
+        sd._td_apply(false);
+        verify("aplicar posição e giro como texto editável",doc.T_x[0]==49.0 && doc.T_y[0]==78.0 && doc.T_size[0]==36.0 && doc.T_rot[0]>0.5 && doc.text_count()==1);
+        verify("desfazer posição e estilo juntos",history.undo() && doc.T_x[0]==20.0 && doc.T_y[0]==60.0 && doc.T_size[0]==20.0 && doc.T_rot[0]==0.0);
+        sd.edit_text();
+        sd.txt_content="Editei"; sd._td_apply(false);
+        verify("aplicar mantém o projeto na tela",!sd._td_open && oal.screen==sd.S_ESTUDIO);
+        verify("editar sem duplicar a camada",doc.text_count()==1 && sys.eq(doc.T_text[0],"Editei"));
+        sys.wr32(doc.L_px[9],160,4294901760); doc.touch_all();
+        forge folder=sd._draft;
+        sd._draft_step(true);
+        verify("rascunho com manifesto",sys.len(sd._generation(folder))>0 && sd._draft_done);
+        forge complete=sd._generation(folder);
+        doc.touch_all();
+        verify("gravação em blocos mantém a geração anterior",sd._draft_step(false) && !sd._draft_done && sys.eq(sd._generation(folder),complete));
+        start(100,100,"Outra");
+        forge inactive: ProjectTab=sd.projects[recovery_idx];
+        verify("aba inativa descarregou os pixels",inactive.doc_L_px[9]==0 && sys.len(inactive.swap_dir)>0);
+        sd._project_switch(recovery_idx);
+        verify("troca preserva pixels e texto",doc.count()==10 && doc.text_count()==1 && sys.rd32(doc.L_px[9],160)==4294901760);
+        // Impedir a criação da próxima geração sem danificar a anterior.
+        forge blocked=folder+"/a";
+        if (sys.eq(sd._generation(folder),"a")) { blocked=folder+"/b"; }
+        verify("simular pasta de rascunho indisponível",sys.write_text(blocked,"bloqueio"));
+        sys.wr32(doc.L_px[9],161,4294901760); doc.touch_all();
+        sd._project_switch(recovery_idx+1); sd._project_switch(recovery_idx);
+        verify("falha de gravação mantém a aba em memória e pendente",!sd._draft_done && sd._draft_version!=doc.version && sys.rd32(doc.L_px[9],161)==4294901760);
+        fs.remove(blocked);
+        sd._project_switch(recovery_idx+1); sd._project_switch(recovery_idx);
+        verify("trocar de novo grava as alterações em vez de restaurar pixels antigos",sd._draft_done && sys.rd32(doc.L_px[9],161)==4294901760);
+        sd._session_init();
+        verify("detecta recuperação na próxima abertura",sd.has_drafts());
+        sd._project_dispose();
+        sd.projects=[]; sd.project_idx=-1;
+        sd.recover_tabs();
+        forge found: stone = -1;
+        forge ti=0;
+        while (ti<ofs_array_len(sd.projects)) {
+            sd._project_switch(ti);
+            if (sys.eq(sd.proj_name,"Celular")) { found=ti; break; }
+            ti++;
+        }
+        verify("recuperação de camadas, texto e pixels",found>=0 && doc.count()==10 && doc.text_count()==1 && sys.eq(doc.T_text[0],"Editei") && sys.rd32(doc.L_px[9],160)==4294901760);
+        doc.active_text=-1; sd._text_new=true; sd.txt_content="Novo";
+        forge old_n=doc.count();
+        sd._apply_text(true,true);
+        verify("rasterizar direto na primeira edição",doc.count()==old_n+1 && doc.text_count()==1);
+        verify("arquivos de fonte e referência",sd._fm_match_file("Fonte.OTF",7) && !sd._fm_match_file("X.png",7) && sd._fm_match_file("ref.jpg",8));
+        fs.remove_all(tmp);
+    }
+    echo("Falhas: "+failures);
+}

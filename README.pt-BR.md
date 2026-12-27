@@ -7,7 +7,7 @@
 <h1 align="center">Seadrawing</h1>
 <p align="center">Para esboços rápidos, pixel art, ilustração digital e retoque em camadas com mouse, caneta ou toque.</p>
 
-<p align="center"><strong>Baixar Alpha · v0.4.3.6</strong></p>
+<p align="center"><strong>Baixar Alpha · v0.4.3.7</strong></p>
 <p align="center">
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Baixar Alpha · Linux x64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Baixar Alpha · Windows x64"></a>
@@ -33,6 +33,23 @@
 </p>
 
 [![Seadrawing Roadmap](assets/roadmap_octopus.svg)](https://samwns.github.io/Seadrawing/marcos.html)
+
+## Novidades da v0.4.3.7
+
+- Use **+** ou **Abrir** para trabalhar em várias abas. Cada projeto mantém sua seleção, visualização e histórico. **Ctrl+Tab** alterna os desenhos e **Ctrl+W** abre as opções de fechamento.
+- Na seleção, **Shift** soma, **Alt** subtrai e **Shift+Alt** cria uma interseção. No celular, alterne o modo no menu de seleção.
+- **Ctrl+T** transforma a seleção, as camadas marcadas ou o texto ativo. Os cantos mantêm a proporção e o canto oposto fica fixo. Use **Alt** para ampliar pelo centro. **Enter** aplica e **Esc** cancela. No celular, comece o gesto dentro da caixa e use dois dedos para mover, girar e ampliar.
+- No celular e no tablet, arraste dentro da moldura para mover, use os quadrados para redimensionar e o círculo para girar. O texto continua editável até ser rasterizado.
+- Com **T**, clique para editar, arraste sobre o texto em edição para selecionar e use **Ctrl+Enter** para concluir. No celular, toque no texto para editar ou arraste para mover.
+- No PC, os comandos de seleção e texto ficam na barra superior. Clique na camada **T** para voltar a digitar, mesmo depois de reabrir o `.sdraw`. **Rasterizar** converte só o texto escolhido em uma camada de pixels própria.
+- O título da janela acompanha o nome da aba ativa. O arquivo `.sdraw` guarda o nome escolhido em **Nova Tela**.
+- Com **T** no PC, abra a lista de fontes e digite para pesquisar. A lista mostra os nomes visíveis na própria fonte. Se faltarem caracteres, usa a fonte da interface. Use **+ Fonte** ou arraste um arquivo TTF, OTF ou TTC (primeira face) para o aplicativo. A fonte fica na biblioteca local. Para editar o projeto em outro computador, instale ou importe a mesma fonte.
+- No PC, a tela inicial mostra as novidades. Marque **Não mostrar mais** e clique em **OK** para ocultar o aviso nesta versão.
+- O menu lateral da tela inicial do PC destaca a seção ativa pela cor. Para exibir também o traço vertical, abra **Configurações → Aparência → Acabamento da Interface PC**.
+- O pincel suaviza as curvas e guarda apenas os blocos tocados por cada traço no histórico.
+- No PC, use **Shift + clique** para selecionar camadas. Ajuste opacidade, visibilidade e mesclagem em conjunto. Clique sem Shift para voltar a uma camada.
+- Na barra da seleção, **Contorno** arrasta só a máscara. **Mover** leva também os pixels. Use Esc para cancelar o arraste.
+- As oito amostras sob o anel de cores no PC guardam as cores anteriores. O texto mantém sua cor ao ser reeditado.
 
 ## Novidades da v0.4.3.6
 

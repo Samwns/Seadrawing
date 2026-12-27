@@ -1,42 +1,261 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Reportar problema · Seadrawing</title>
+  <title>Reportar Bug · Seadrawing</title>
+  <meta name="description" content="Reporte bugs, travamentos ou problemas de caneta/mesa do Seadrawing diretamente pelo sistema oficial de Issues do GitHub.">
   <link rel="icon" href="assets/icon_512.png">
-  <link rel="stylesheet" href="styles.css?v=0435">
+  <link rel="stylesheet" href="styles.css?v=0437">
 </head>
 <body>
+  <div class="aurora" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-row">
+      <a class="brand" href="index.html">
+        <img src="assets/icon_512.png" alt="Seadrawing">
+        <span>Seadrawing</span>
+        <span class="brand-ver">v0.4.3.7</span>
+      </a>
+      <nav class="nav-links" aria-label="Navegação principal">
+        <a href="index.html#previews" data-i18n="nav_previews">Capturas</a>
+        <a href="index.html#downloads" data-i18n="nav_downloads">Downloads</a>
+        <a href="gallery.html" data-i18n="gallery">Galeria</a>
+        <a href="marcos.html" data-i18n="nav_history">Roadmap e Changelogs</a>
+        <a href="report.html" aria-current="page" data-i18n="nav_report">Reportar Bug</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="lang-toggle" class="lang-btn" type="button" title="Idioma / Language">PT</button>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Alternar tema">☀</button>
+        <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/issues" target="_blank" rel="noopener noreferrer" data-i18n="open_issues">Ver Issues ↗</a>
+      </div>
+    </div>
+  </header>
+
   <main class="container report">
-    <a class="brand" href="index.html"><img src="assets/icon_512.png" width="36" height="36" alt=""> Seadrawing</a>
-    <h1>Reportar problema</h1>
-    <p class="section-sub">O relato será público. Remova dados pessoais. Você poderá revisar, anexar imagens e publicar com sua conta no GitHub.</p>
+    <div class="pill-tag">
+      <span class="pill-dot"></span>
+      <span data-i18n="pill">Sistema Oficial · GitHub Issues</span>
+    </div>
+    <h1 data-i18n="title">Reportar Bug</h1>
+    <p class="section-sub" data-i18n="subtitle">
+      Preencha o relato abaixo. Ao enviar, você será levado para a página oficial do <strong>GitHub Issues</strong> já preenchida para revisar, anexar prints/vídeos e publicar com sua conta GitHub.
+    </p>
+
+    <div class="report-links">
+      <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/issues" target="_blank" rel="noopener noreferrer" data-i18n="check_existing">Pesquisar issues abertas no GitHub ↗</a>
+      <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/issues/new/choose" target="_blank" rel="noopener noreferrer" data-i18n="direct_gh">Abrir formulário direto no GitHub ↗</a>
+    </div>
+
     <form id="report" class="feat-card">
-      <label>Título<input name="summary" required maxlength="100" placeholder="Ex. A caneta não responde à pressão"></label>
-      <label>Sistema e dispositivo<input name="device" required maxlength="100" placeholder="Ex. Linux, Wayland, Deco 01 V3"></label>
-      <label>Versão do Seadrawing<input name="version" required maxlength="24" value="0.4.3.6"></label>
-      <label>Como reproduzir<textarea name="steps" rows="4" required maxlength="700"></textarea></label>
-      <label>O que aconteceu e o que você esperava?<textarea name="result" rows="4" required maxlength="700"></textarea></label>
-      <button class="btn btn-primary" type="submit">Continuar no GitHub →</button>
+      <div class="report-grid">
+        <label>
+          <span data-i18n="lbl_platform">Plataforma</span>
+          <select name="platform" id="f-platform">
+            <option value="Linux">Linux (Wayland / X11)</option>
+            <option value="Windows">Windows x64</option>
+            <option value="Android Tablet">Android Tablet (ex.: Redmi Pad 2)</option>
+            <option value="Android Celular">Android Celular</option>
+          </select>
+        </label>
+
+        <label>
+          <span data-i18n="lbl_category">Categoria</span>
+          <select name="category" id="f-category">
+            <option value="performance">Travamento / Desempenho</option>
+            <option value="stylus">Caneta / Mesa Digitalizadora / Toque</option>
+            <option value="tools">Ferramentas / Laço / Seleção / Transformação</option>
+            <option value="ui">Interface / Visual / Janelas</option>
+            <option value="files">Salvar / Abrir / Exportar</option>
+            <option value="other">Outro</option>
+          </select>
+        </label>
+      </div>
+
+      <label>
+        <span data-i18n="lbl_summary">Título curto do problema</span>
+        <input name="summary" id="f-summary" required maxlength="120" placeholder="Ex.: Laço trava ao desenhar rápido com caneta">
+      </label>
+
+      <div class="report-grid">
+        <label>
+          <span data-i18n="lbl_device">Dispositivo, sistema e mesa (se usar)</span>
+          <input name="device" id="f-device" required maxlength="120" placeholder="Ex.: Redmi Pad 2 · Linux Wayland + Deco 01 V3">
+        </label>
+
+        <label>
+          <span data-i18n="lbl_version">Versão do Seadrawing</span>
+          <input name="version" id="f-version" required maxlength="24" value="0.4.3.7">
+        </label>
+      </div>
+
+      <label>
+        <span data-i18n="lbl_steps">Como reproduzir passo a passo</span>
+        <textarea name="steps" id="f-steps" rows="4" required maxlength="1200" placeholder="1. Abra uma tela 2048x2048&#10;2. Selecione a ferramenta...&#10;3. Acontece o erro..."></textarea>
+      </label>
+
+      <label>
+        <span data-i18n="lbl_result">O que aconteceu e o que você esperava?</span>
+        <textarea name="result" id="f-result" rows="4" required maxlength="1200" placeholder="Descreva o comportamento observado e o esperado."></textarea>
+      </label>
+
+      <details class="report-preview-wrap">
+        <summary data-i18n="lbl_preview">Prévia da Issue (Markdown que será aberto no GitHub)</summary>
+        <pre id="gh-preview" class="code-box"></pre>
+      </details>
+
+      <div class="report-actions">
+        <button class="btn btn-primary" type="submit" data-i18n="submit">Publicar Issue no GitHub →</button>
+        <a class="btn" href="index.html" data-i18n="back">← Voltar ao site</a>
+      </div>
     </form>
   </main>
+
   <script>
-    document.documentElement.dataset.theme = localStorage.getItem("sd_theme") || "dark";
+    const I18N = {
+      pt: {
+        nav_previews: "Capturas", nav_downloads: "Downloads", gallery: "Galeria",
+        nav_history: "Roadmap e Changelogs", nav_report: "Reportar Bug", open_issues: "Ver Issues ↗",
+        pill: "Sistema Oficial · GitHub Issues", title: "Reportar Bug",
+        subtitle: "Preencha o relato abaixo. Ao enviar, você será levado para a página oficial do GitHub Issues já preenchida para revisar, anexar prints/vídeos e publicar com sua conta GitHub.",
+        check_existing: "Pesquisar issues abertas no GitHub ↗",
+        direct_gh: "Abrir formulário direto no GitHub ↗",
+        lbl_platform: "Plataforma", lbl_category: "Categoria",
+        lbl_summary: "Título curto do problema", lbl_device: "Dispositivo, sistema e mesa (se usar)",
+        lbl_version: "Versão do Seadrawing", lbl_steps: "Como reproduzir passo a passo",
+        lbl_result: "O que aconteceu e o que você esperava?",
+        lbl_preview: "Prévia da Issue (Markdown que será aberto no GitHub)",
+        submit: "Publicar Issue no GitHub →", back: "← Voltar ao site"
+      },
+      en: {
+        nav_previews: "Screenshots", nav_downloads: "Downloads", gallery: "Gallery",
+        nav_history: "Roadmap & Changelogs", nav_report: "Report Bug", open_issues: "View Issues ↗",
+        pill: "Official System · GitHub Issues", title: "Report a Bug",
+        subtitle: "Fill in the details below. Submitting opens the official GitHub Issues page pre-filled so you can review, attach screenshots/videos, and publish with your GitHub account.",
+        check_existing: "Browse open GitHub Issues ↗",
+        direct_gh: "Open GitHub Issue template directly ↗",
+        lbl_platform: "Platform", lbl_category: "Category",
+        lbl_summary: "Short issue title", lbl_device: "Device, OS & tablet/stylus (if any)",
+        lbl_version: "Seadrawing version", lbl_steps: "Steps to reproduce",
+        lbl_result: "What happened vs. what you expected",
+        lbl_preview: "Issue Preview (Markdown sent to GitHub)",
+        submit: "Publish Issue on GitHub →", back: "← Back to site"
+      },
+      es: {
+        nav_previews: "Capturas", nav_downloads: "Descargas", gallery: "Galería",
+        nav_history: "Roadmap y Cambios", nav_report: "Reportar Bug", open_issues: "Ver Issues ↗",
+        pill: "Sistema Oficial · GitHub Issues", title: "Reportar un Problema",
+        subtitle: "Completa los datos abajo. Al enviar, se abrirá la página oficial de GitHub Issues ya rellenada para revisar, adjuntar capturas y publicar con tu cuenta de GitHub.",
+        check_existing: "Buscar issues abiertas en GitHub ↗",
+        direct_gh: "Abrir formulario directo en GitHub ↗",
+        lbl_platform: "Plataforma", lbl_category: "Categoría",
+        lbl_summary: "Título breve del problema", lbl_device: "Dispositivo, sistema y tableta",
+        lbl_version: "Versión de Seadrawing", lbl_steps: "Cómo reproducir paso a paso",
+        lbl_result: "¿Qué pasó y qué esperabas?",
+        lbl_preview: "Vista previa del Issue (Markdown para GitHub)",
+        submit: "Publicar Issue en GitHub →", back: "← Volver al sitio"
+      }
+    };
+
+    const CAT_LABELS = {
+      performance: { name: "Travamento / Desempenho", labels: "bug,performance" },
+      stylus: { name: "Caneta / Mesa Digitalizadora / Toque", labels: "bug,stylus" },
+      tools: { name: "Ferramentas / Laço / Seleção / Transformação", labels: "bug" },
+      ui: { name: "Interface / Visual / Janelas", labels: "bug,ui" },
+      files: { name: "Salvar / Abrir / Exportar", labels: "bug" },
+      other: { name: "Outro", labels: "bug" }
+    };
+
+    // Tema e idioma compartilhados com o site principal
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem("sd_theme") || "dark";
+    root.dataset.theme = savedTheme;
+    const themeBtn = document.querySelector("#theme-toggle");
+    const syncThemeBtn = () => { themeBtn.textContent = root.dataset.theme === "dark" ? "☀" : "☾"; };
+    syncThemeBtn();
+    themeBtn.addEventListener("click", () => {
+      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem("sd_theme", root.dataset.theme);
+      syncThemeBtn();
+    });
+
+    const langs = ["pt", "en", "es"];
+    let curLang = localStorage.getItem("sd_lang") || "pt";
+    if (!I18N[curLang]) curLang = "pt";
+    const langBtn = document.querySelector("#lang-toggle");
+    function applyLang() {
+      const dict = I18N[curLang];
+      langBtn.textContent = curLang.toUpperCase();
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.dataset.i18n;
+        if (dict[k]) el.textContent = dict[k];
+      });
+    }
+    applyLang();
+    langBtn.addEventListener("click", () => {
+      curLang = langs[(langs.indexOf(curLang) + 1) % langs.length];
+      localStorage.setItem("sd_lang", curLang);
+      applyLang();
+    });
+
     const form = document.querySelector("#report");
+    const preview = document.querySelector("#gh-preview");
     const params = new URLSearchParams(location.search);
-    form.elements.device.value = (params.get("platform") || "").slice(0,100);
-    const version = params.get("version");
-    if (/^\d+(\.\d+){2,3}$/.test(version)) form.elements.version.value = version;
+
+    // Auto-deteccao de plataforma (URL param do app ou User-Agent)
+    const ua = navigator.userAgent || "";
+    const pParam = (params.get("platform") || "").toLowerCase();
+    if (pParam.includes("android") || /Android/i.test(ua)) {
+      form.elements.platform.value = /Mobile/i.test(ua) ? "Android Celular" : "Android Tablet";
+    } else if (pParam.includes("win") || /Windows/i.test(ua)) {
+      form.elements.platform.value = "Windows";
+    } else {
+      form.elements.platform.value = "Linux";
+    }
+    if (params.get("platform")) {
+      form.elements.device.value = params.get("platform").slice(0, 120);
+    }
+    const ver = params.get("version");
+    if (ver && /^\d+(\.\d+){2,3}$/.test(ver)) {
+      form.elements.version.value = ver;
+    }
+
+    function buildPayload() {
+      const data = Object.fromEntries(new FormData(form));
+      const cat = CAT_LABELS[data.category] || CAT_LABELS.other;
+      const platTag = data.platform.startsWith("Android") ? "android" : "pc";
+      const labels = cat.labels + "," + platTag;
+      const title = "[Bug]: " + (data.summary || "").trim();
+      const body = [
+        "### Categoria",
+        cat.name,
+        "### Ambiente",
+        "- **Plataforma:** " + data.platform + "\n- **Dispositivo / Sistema:** " + (data.device || "").trim() + "\n- **Versão:** Seadrawing v" + (data.version || "").trim(),
+        "### Como reproduzir",
+        (data.steps || "").trim(),
+        "### O que aconteceu vs. o que era esperado",
+        (data.result || "").trim()
+      ].join("\n\n");
+      return { title, labels, body };
+    }
+
+    function refreshPreview() {
+      const { title, labels, body } = buildPayload();
+      preview.textContent = "Título: " + title + "\nLabels: " + labels + "\n\n" + body;
+    }
+    form.addEventListener("input", refreshPreview);
+    form.addEventListener("change", refreshPreview);
+    refreshPreview();
+
     form.addEventListener("submit", event => {
       event.preventDefault();
-      const {summary, device, version, steps, result} = Object.fromEntries(new FormData(form));
+      const { title, labels, body } = buildPayload();
       const target = new URL("https://github.com/Samwns/Seadrawing/issues/new");
-      target.searchParams.set("title", summary.trim());
-      target.searchParams.set("body", [
-        "### Ambiente", device, "Seadrawing " + version, "### Como reproduzir", steps, "### Resultado observado e esperado", result
-      ].join("\n\n"));
-      location.assign(target);
+      target.searchParams.set("title", title);
+      target.searchParams.set("labels", labels);
+      target.searchParams.set("body", body);
+      location.assign(target.toString());
     });
   </script>
 </body>

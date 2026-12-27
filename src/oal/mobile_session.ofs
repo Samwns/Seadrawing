@@ -1,0 +1,168 @@
+// Checkpoints privados do Android. Manifesto e pixels pertencem à mesma geração.
+// O ponteiro atual só é trocado depois de fechar todos os arquivos.
+namespace sd {
+    forge _ink_due: stone = -1;
+    forge _draft_root: obsidian="";
+    forge _draft: obsidian="";
+    forge _drafts: Array<obsidian> = [];
+    forge _draft_serial=0;
+    forge _draft_version: stone = -1;
+    forge _draft_due: stone = -1;
+    forge _draft_row=0;
+    forge _draft_offset=0;
+    forge _draft_next: obsidian="";
+    forge _draft_done=false;
+
+    vein _generation(dir: obsidian) -> obsidian {
+        forge v=sys.trim(sys.read_text(dir+"/current"));
+        if (sys.eq(v,"a") || sys.eq(v,"b")) { return v; }
+        return "";
+    }
+    vein _session_init() -> void {
+        if (!oal.mobile_ui || sys.len(prefs_dir)==0) { return; }
+        _draft_root=prefs_dir+"/session";
+        if (!_dir_writable(_draft_root)) { _draft_root=""; return; }
+        _drafts=[];
+        forge files=fs.list(_draft_root);
+        forge i=0;
+        while (i<ofs_array_len(files)) {
+            forge dir=_draft_root+"/"+files[i];
+            if (sys.starts_with(files[i],"tab-") && sys.len(_generation(dir))>0) {
+                ofs_array_push(_drafts,dir);
+            }
+            i++;
+        }
+    }
+    vein _draft_new() -> void {
+        _draft=""; _draft_next=""; _draft_due=-1; _draft_version=-1; _draft_done=false;
+        if (!oal.mobile_ui || sys.len(_draft_root)==0) { return; }
+        while (sys.len(_draft)==0 || fs.exists(_draft)) {
+            _draft_serial++;
+            _draft=_draft_root+"/tab-"+sys.itos(sys.now_ms())+"-"+sys.itos(_draft_serial);
+        }
+    }
+    vein _session_saved() -> void {
+        if (!oal.mobile_ui || sys.len(_draft)==0) { return; }
+        fs.remove_all(_draft);
+        _draft_next=""; _draft_due=-1; _draft_version=doc.version; _draft_done=true;
+    }
+    vein _draft_failure() -> bool {
+        _draft_next=""; _draft_due=-1; _draft_done=false;
+        oal.toast("Recuperação indisponível. Salve o desenho e confira o espaço livre.");
+        return false;
+    }
+    vein _draft_step(flush: bool) -> bool {
+        if (sys.len(_draft)==0 || !has_doc() || timeline.count()>0) { return false; }
+        if (sys.len(_draft_next)==0 || _draft_version!=doc.version) {
+            _draft_done=false; _draft_version=doc.version; _draft_next="a"; _draft_row=0; _draft_offset=0;
+            if (sys.eq(_generation(_draft),"a")) { _draft_next="b"; }
+            _mkdir_p(_draft+"/"+_draft_next);
+        }
+        forge dir=_draft+"/"+_draft_next;
+        while (_draft_row<doc.count()) {
+            forge path=dir+"/"+sys.itos(_draft_row)+".rgba";
+            forge n=sys.mini(doc.bytes()-_draft_offset,1048576);
+            forge mode="ab"; if (_draft_offset==0) { mode="wb"; }
+            forge f=fopen(path,mode);
+            if (f==null) { return _draft_failure(); }
+            forge ptr=doc.L_px[_draft_row]+_draft_offset;
+            forge wrote=0;
+            fracture { wrote=fwrite(ptr as *stone,1,n,f); }
+            if (fclose(f)!=0 || wrote!=n) { return _draft_failure(); }
+            _draft_offset=_draft_offset+n;
+            if (_draft_offset==doc.bytes()) {
+                if (fs.size(path)!=doc.bytes()) { return _draft_failure(); }
+                _draft_offset=0; _draft_row++;
+            }
+            if (!flush && _draft_row<doc.count()) { return true; }
+        }
+        forge manifest=io._manifest(proj_name);
+        if (!sys.write_text(dir+"/manifest.json",manifest) || fs.size(dir+"/manifest.json")!=sys.len(manifest) ||
+            !sys.write_text(_draft+"/next",_draft_next) || fs.size(_draft+"/next")!=1 || !fs.rename(_draft+"/next",_draft+"/current")) {
+            return _draft_failure();
+        }
+        if (sys.eq(_draft_next,"a")) { fs.remove_all(_draft+"/b"); }
+        else { fs.remove_all(_draft+"/a"); }
+        _draft_next=""; _draft_done=true; _draft_due=-1;
+        return false;
+    }
+    vein _mobile_idle(now: stone) -> bool {
+        if (!has_doc() || replay_active || _tf_on || stroke_active || pinch_on || ui_drag!=0 || pending_brush) { return false; }
+        if (_ink_due>=0) {
+            if (now<_ink_due) { return true; }
+            _tl_capture(true);
+        }
+        if (sys.len(_draft)==0 || timeline.count()>0) { return false; }
+        if (_draft_version!=doc.version) {
+            _draft_version=doc.version; _draft_next=""; _draft_done=false;
+            _draft_due=now+4500;
+        }
+        if (_draft_due<0) { return false; }
+        if (now<_draft_due) { return true; }
+        return _draft_step(false);
+    }
+    vein _session_suspend() -> obsidian {
+        if (!oal.mobile_ui) { return ""; }
+        if (_ink_due>=0) { _tl_capture(true); }
+        if (sys.len(_draft)==0 || timeline.count()>0) { return ""; }
+        // Em segundo plano, reaproveitar o rascunho verificado também para
+        // folhas de 1080 × 1080 com duas camadas. O histórico fica na aba.
+        forge spill=doc.bytes()*doc.count()>=8388608 || ofs_array_len(projects)>=3;
+        if (!_draft_done || _draft_version!=doc.version || (spill && sys.len(_generation(_draft))==0)) {
+            _draft_done=false; _draft_step(true);
+        }
+        if (!spill || !_draft_done) { return ""; }
+        forge g=_generation(_draft);
+        if (sys.len(g)==0) { return ""; }
+        return _draft+"/"+g;
+    }
+    vein _budget_tabs(n: stone) -> void {
+        if (!oal.mobile_ui) { return; }
+        history.budget=144*1024*1024/sys.maxi(1,n);
+        // Usa o mesmo descarte de blocos do histórico ativo para as abas inativas.
+        forge ub=history.U_blob; forge us=history.U_size; forge un=history.U_names;
+        forge rb=history.R_blob; forge rs=history.R_size; forge rn=history.R_names;
+        forge i=0;
+        while (i<ofs_array_len(projects)) {
+            if (i!=project_idx) {
+                forge p: ProjectTab=projects[i];
+                forge used=0; forge k=0;
+                while (k<ofs_array_len(p.history_U_size)) { used=used+p.history_U_size[k]; k++; }
+                k=0;
+                while (k<ofs_array_len(p.history_R_size)) { used=used+p.history_R_size[k]; k++; }
+                if (used>history.budget) {
+                    history.U_blob=p.history_U_blob; history.U_size=p.history_U_size; history.U_names=p.history_U_names;
+                    history.R_blob=p.history_R_blob; history.R_size=p.history_R_size; history.R_names=p.history_R_names;
+                    while (history._total()>history.budget && ofs_array_len(history.U_blob)>0) { history._drop_oldest(); }
+                    if (history._total()>history.budget) { history._clear_redo(); }
+                    p.history_U_blob=history.U_blob; p.history_U_size=history.U_size; p.history_U_names=history.U_names;
+                    p.history_R_blob=history.R_blob; p.history_R_size=history.R_size; p.history_R_names=history.R_names;
+                    history.U_blob=ub; history.U_size=us; history.U_names=un;
+                    history.R_blob=rb; history.R_size=rs; history.R_names=rn;
+                    projects[i]=p;
+                }
+            }
+            i++;
+        }
+    }
+    vein has_drafts() -> bool { return ofs_array_len(_drafts)>0; }
+    vein draft_label() -> obsidian { return "Restaurar abas ("+sys.itos(ofs_array_len(_drafts))+")"; }
+    vein recover_tabs() -> void {
+        forge remaining: Array<obsidian> = [];
+        forge i=0; forge restored=0;
+        while (i<ofs_array_len(_drafts)) {
+            forge dir=_drafts[i]; forge g=_generation(dir);
+            _project_suspend();
+            if (sys.len(g)>0 && io.load_project(dir+"/"+g,true)) {
+                _project_added(); _studio_defaults(); _draft=dir; doc_open=true;
+                cur_id=""; cur_path=""; proj_name=io.loaded_title; history.clear();
+                _tl_clear(); replay_active=false; fit_view();
+                _draft_done=true; _draft_version=doc.version; restored++;
+            } else { _project_failed(); ofs_array_push(remaining,dir); }
+            i++;
+        }
+        _drafts=remaining;
+        if (restored>0) { oal.reset_to(S_ESTUDIO); oal.redraw(); }
+        if (has_drafts()) { oal.toast("Algumas abas não puderam ser restauradas"); }
+    }
+}

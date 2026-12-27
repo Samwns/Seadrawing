@@ -70,7 +70,7 @@ namespace mobile_ui {
     vein keyboard(e: stone) -> stone {
         return nj.call(e,android.jni_activity(),"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;",nj.str(e,"input_method"),0);
     }
-    abyss vein place(x: stone,y: stone,w: stone,h: stone,value: obsidian,ink: stone,bg: stone,numeric: bool) -> bool {
+    abyss vein place(x: stone,y: stone,w: stone,h: stone,value: obsidian,ink: stone,bg: stone,numeric: bool,multi: bool) -> bool {
         if (field_view!=0 && x==last_x && y==last_y && w==last_width && h==last_height) { return true; }
         forge e=android.jni_env();
         if (e==0 || fault_call(nj.fn_at(e,19),e,96)!=0) { return false; }
@@ -91,10 +91,12 @@ namespace mobile_ui {
             forge et=nj.make(e,"android/widget/EditText","(Landroid/content/Context;)V",act,0,0);
             forge kind=1;
             if (numeric) { kind=2; }
+            if (multi) { kind=131073; }
             cancel_pending=false;
             nj.call(e,et,"setOnKeyListener","(Landroid/view/View$OnKeyListener;)V",act,0);
             nj.call(e,et,"setInputType","(I)V",kind,0);
-            nj.call(e,et,"setSingleLine","(Z)V",1,0);
+            if (multi) { nj.call(e,et,"setGravity","(I)V",51,0); }
+            else { nj.call(e,et,"setSingleLine","(Z)V",1,0); }
             nj.call(e,et,"setTextColor","(I)V",ink|4278190080,0);
             nj.call(e,et,"setBackgroundColor","(I)V",bg|4278190080,0);
             nj.call(e,et,"setText","(Ljava/lang/CharSequence;)V",nj.str(e,value),0);

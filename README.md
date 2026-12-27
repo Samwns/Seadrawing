@@ -7,7 +7,7 @@
 <h1 align="center">Seadrawing</h1>
 <p align="center">Quick sketches, pixel art, digital illustration and layered photo retouching with a mouse, pen or touch.</p>
 
-<p align="center"><strong>Download Alpha · v0.4.3.6</strong></p>
+<p align="center"><strong>Download Alpha · v0.4.3.7</strong></p>
 <p align="center">
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download Alpha · Linux x64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download Alpha · Windows x64"></a>
@@ -33,6 +33,23 @@
 </p>
 
 [![Seadrawing Roadmap](assets/roadmap_octopus.svg)](https://samwns.github.io/Seadrawing/marcos.html)
+
+## What’s new in v0.4.3.7
+
+- Use **+** or **Open** to work in several tabs. Each project keeps its own selection, view and history. **Ctrl+Tab** cycles through documents and **Ctrl+W** shows closing options.
+- Hold **Shift** to add to a selection, **Alt** to subtract or **Shift+Alt** to intersect. On mobile, switch modes in the selection menu.
+- **Ctrl+T** transforms a selection, selected layers or active text. Corner handles preserve proportions around the opposite corner. Hold **Alt** to scale from the center. **Enter** applies and **Esc** cancels. On mobile, start inside the box and use two fingers to move, rotate and resize.
+- On phones and tablets, drag inside the frame to move, pull a square to resize or drag the circle to rotate. Text stays editable until you rasterize it.
+- Press **T**, click to edit, drag across text while editing to select characters, and press **Ctrl+Enter** to finish. Tap text to edit it on mobile or drag to move it.
+- On desktop, selection and text controls appear in the top bar. Click a **T** layer to resume typing, even after reopening a `.sdraw` project. **Rasterize** converts the selected text into its own pixel layer.
+- The window title follows the active tab. The `.sdraw` file stores the name you chose when creating the drawing.
+- On desktop, press **T** and open the font list to search. The list previews visible names in their own fonts and uses the interface font when characters are missing. Use **+ Fonte** or drop a TTF, OTF or TTC file (first face) into the app. Fonts stay in the local library. To edit the project on another computer, install or import the same font there.
+- The desktop welcome screen shows what’s new. Select **Don’t show again** and click **OK** to hide the notice for this version.
+- On desktop, the active item in the home sidebar is highlighted without a vertical line by default. Turn the line on under **Settings → Appearance**.
+- Brush strokes use smoother curves. Undo stores only the tiles touched by each stroke.
+- On desktop, **Shift-click** layers to change opacity, visibility and blending together. Click without Shift to select one layer.
+- **Outline** moves just the selection mask. **Move** also moves its pixels. Press Esc to cancel the drag.
+- Eight swatches below the desktop color wheel recall previous colors. Editing text preserves its color.
 
 ## What’s new in v0.4.3.6
 

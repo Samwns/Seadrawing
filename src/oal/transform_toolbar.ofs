@@ -1,0 +1,70 @@
+// No PC a faixa fixa substitui a paleta flutuante. A mesma geometria atende desenho e mouse.
+namespace sd {
+    forge _transform_labels: Array<obsidian> = ["Proporção","Centro","Giro 15°","Redefinir","Cancelar","Aplicar"];
+    vein _transform_button_x(i: stone) -> stone {
+        forge start=oal.dp(398);
+        if (_context_wrap()) { start=oal.dp(8); }
+        if (i==0) { return start; }
+        if (i==1) { return start+oal.dp(82); }
+        if (i==2) { return start+oal.dp(146); }
+        if (i==3) { return vp_w-oal.dp(214); }
+        if (i==4) { return vp_w-oal.dp(140); }
+        return vp_w-oal.dp(72);
+    }
+    vein _transform_button_w(i: stone) -> stone {
+        if (i==0) { return oal.dp(78); }
+        if (i==1) { return oal.dp(60); }
+        if (i==2) { return oal.dp(56); }
+        if (i==3) { return oal.dp(70); }
+        return oal.dp(64);
+    }
+    vein _draw_transform_options(cv: Canvas,rx: stone,y: stone) -> void {
+        forge h=oal.dp(32);
+        _pc_sl1_x=oal.dp(160); _pc_sl1_w=oal.dp(112);
+        _pc_sl2_x=oal.dp(278); _pc_sl2_w=oal.dp(104);
+        forge acc=_c_accent();
+        _pc_paint_slider(cv,rx+_pc_sl1_x,y,_pc_sl1_w,h,(tf_scale_pct-10)/390.0,acc,"Escala",sys.itos(tf_scale_pct)+"%");
+        _pc_paint_slider(cv,rx+_pc_sl2_x,y,_pc_sl2_w,h,(tf_rot_deg+180)/360.0,acc,"Giro",sys.itos(tf_rot_deg)+"°");
+        if (_context_wrap()) { y=y+h; }
+        else { canvas.fill_rect(cv,rx+oal.dp(390),y+oal.dp(7),1,h-oal.dp(14),_c_bar_bd()); }
+        forge i=0;
+        while (i<6) {
+            forge x=rx+_transform_button_x(i);
+            forge w=_transform_button_w(i);
+            forge bgc=_c_bar(); forge ink=_c_ink();
+            if (cur_mx>=x && cur_mx<x+w && cur_my>=y && cur_my<y+h) { bgc=_c_card_hi(); }
+            if ((i==0 && (_tf_ratio || _tf_type>=0)) || (i==1 && _tf_center) || (i==2 && _tf_snap)) {
+                bgc=_c_accent_bg(); ink=_c_accent_on(bgc);
+            }
+            if (i==5) { bgc=acc; ink=_c_accent_fg(); }
+            raster.fill_round_rect(cv,x as crystal,(y+oal.dp(4)) as crystal,w as crystal,(h-oal.dp(8)) as crystal,oal.dp(6) as crystal,bgc);
+            ttf.draw_centered(cv,oal.font_bold(),oal.dp(10),x,w,y+h/2+oal.dp(4),_transform_labels[i],ink);
+            i++;
+        }
+        forge avail=_transform_button_x(3)-oal.dp(624);
+        if (avail>oal.dp(88)) {
+            forge info=sys.itos(sys.roundi(_tf_w*_tf_sx))+" × "+sys.itos(sys.roundi(_tf_h*_tf_sy))+" px";
+            if (ofs_array_len(_tf_layers)>1 && avail>oal.dp(172)) { info=info+"  ·  "+sys.itos(ofs_array_len(_tf_layers))+" camadas"; }
+            ttf.draw(cv,oal.font(),oal.dp(11),rx+oal.dp(618),y+h/2+oal.dp(4),info,_c_muted());
+        }
+    }
+
+    vein _hit_transform_options(x: stone,y: stone,finger: stone) -> void {
+        if (y<_desk_top1_h()+oal.dp(32) && x>=_pc_sl1_x && x<_pc_sl1_x+_pc_sl1_w) { ui_drag=44; ui_fid=finger; _pc_apply_drag(x,y); return; }
+        if (y<_desk_top1_h()+oal.dp(32) && x>=_pc_sl2_x && x<_pc_sl2_x+_pc_sl2_w) { ui_drag=45; ui_fid=finger; _pc_apply_drag(x,y); return; }
+        if (_context_wrap() && y<_desk_top1_h()+oal.dp(32)) { return; }
+        forge i=0;
+        while (i<6) {
+            if (x>=_transform_button_x(i) && x<_transform_button_x(i)+_transform_button_w(i)) {
+                if (i==0 && _tf_type<0) { _tf_ratio=!_tf_ratio; }
+                if (i==1) { _tf_center=!_tf_center; }
+                if (i==2) { _tf_snap=!_tf_snap; }
+                if (i==3) { reset_transform(); }
+                if (i==4) { _tf_cancel(); }
+                if (i==5) { _tf_commit(); }
+                oal.redraw(); return;
+            }
+            i++;
+        }
+    }
+}
