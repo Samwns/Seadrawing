@@ -102,6 +102,9 @@ ofs run tests/core_test.ofs                                       # Kerntests au
 - [x] **v0.4.1 / v0.4.2** — `.sbrush`-Pinsel, Interaktives Tutorial (mit Überspringen), Export-Screen & Android-Ordnermanager · Fokusmodus · `.stheme`
 - [x] **v0.4.2.1 – v0.4.2.3** — Systemfarben, Update-Hinweise und Tastenkürzel im Fokusmodus am PC
 - [x] **v0.4.3.5 — Pixel Art** — 1-px-Stift, Paletten, Dithering und scharfe Skalierung
+- [x] **v0.4.3.6** — Menü für Mischmodi
+- [x] **v0.4.3.7** — Projekttabs, bearbeitbarer Text und Transformation per Touch
+- [x] **v0.4.3.8 · Android** — Bilder als Ebenen, einheitliche Pfeile, verschiebbare Fokustaste und korrigiertes Schließen von Tabs
 - [ ] **v0.5 — 2D-Animation (Illustration und Pixel Art)** — Zeitleiste, Zwiebelschalenansicht und GIF- und MP4-Export
 - [ ] **v0.6 — Vektorebenen & Plugins:** Nicht-destruktive Vektorstriche & Erweiterungen
 

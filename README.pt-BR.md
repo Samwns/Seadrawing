@@ -34,6 +34,12 @@
 
 [![Seadrawing Roadmap](assets/roadmap_octopus.svg)](https://samwns.github.io/Seadrawing/marcos.html)
 
+## Novidades da v0.4.3.8 para Android
+
+- Toque em **+** no painel de camadas para criar uma camada vazia ou importar uma imagem. Use as setas padronizadas para reordenar as camadas.
+- Arraste o botão do modo foco para onde quiser. O aplicativo guarda a posição.
+- Depois de fechar uma aba, você pode remover o desenho pela galeria.
+
 ## Novidades da v0.4.3.7
 
 - Use **+** ou **Abrir** para trabalhar em várias abas. Cada projeto mantém sua seleção, visualização e histórico. **Ctrl+Tab** alterna os desenhos e **Ctrl+W** abre as opções de fechamento.
@@ -183,6 +189,9 @@ ofs run tools/gen_roadmap_svg.ofs                                      # atualiz
 - [x] **v0.4.2** — Tutorial Interativo (Início e Desenho, com Pular), Tela Dedicada de Exportação e Gerenciador de Pastas no Android (`/storage/emulated/0/Seadrawing`) · Modo foco · `.stheme`
 - [x] **v0.4.2.1 – v0.4.2.3** — Cores do sistema, avisos de atualização e atalhos do modo foco no PC
 - [x] **v0.4.3.5 — Pixel Art** — Lápis de 1 px, paletas, padrões e ampliação sem misturar cores
+- [x] **v0.4.3.6** — Gaveta dos modos de mesclagem
+- [x] **v0.4.3.7** — Projetos em abas, texto editável e transformação por toque
+- [x] **v0.4.3.8 · Android** — Imagens como camadas, setas padronizadas, botão de foco móvel e correção ao fechar abas
 - [ ] **v0.5 — Animação 2D (Ilustração e Pixel Art)** — Linha do tempo, prévia dos quadros vizinhos e exportação em GIF e MP4
 - [ ] **v0.6 — Camadas Vetoriais & Extensões:** Traços vetoriais não destrutivos e plugins
 

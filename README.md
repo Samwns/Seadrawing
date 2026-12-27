@@ -32,7 +32,13 @@
   <b>English</b> · <a href="README.pt-BR.md">Português (BR)</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.it.md">Italiano</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-[![Seadrawing Roadmap](assets/roadmap_octopus.svg)](https://samwns.github.io/Seadrawing/marcos.html)
+[![Seadrawing Roadmap](docs/assets/roadmap_octopus-en.svg)](https://samwns.github.io/Seadrawing/marcos.html)
+
+## What’s new in v0.4.3.8 for Android
+
+- Tap **+** in Layers to create a blank layer or import an image. Use the matching arrows to reorder layers.
+- Drag the focus button anywhere on screen. Seadrawing remembers its position.
+- After closing a tab, you can remove its drawing from the gallery.
 
 ## What’s new in v0.4.3.7
 
@@ -183,6 +189,9 @@ ofs run tools/gen_roadmap_svg.ofs                                      # update 
 - [x] **v0.4.2** — Interactive Home & Drawing Tutorials (with Skip), dedicated Export Screen & Android Folder Manager (`/storage/emulated/0/Seadrawing`) · Focus mode · `.stheme`
 - [x] **v0.4.2.1 – v0.4.2.3** — System colors, update alerts and desktop focus shortcuts
 - [x] **v0.4.3.5 — Pixel Art** — 1 px pencil, palettes, dithering and crisp scaling
+- [x] **v0.4.3.6** — Blend mode drawer
+- [x] **v0.4.3.7** — Project tabs, editable text and touch transforms
+- [x] **v0.4.3.8 · Android** — Images as layers, matching arrows, a movable focus button and a fix for closing tabs
 - [ ] **v0.5 — 2D animation (Illustration and Pixel Art)** — Timeline, onion skinning and GIF and MP4 export
 - [ ] **v0.6 — Vector Layers & Plugins:** Non-destructive vector strokes & custom extensions
 

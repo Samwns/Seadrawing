@@ -102,6 +102,9 @@ ofs run tests/core_test.ofs                                       # exécuter le
 - [x] **v0.4.1 / v0.4.2** — Pinceaux `.sbrush`, Tutoriel interactif (avec Passer), Écran Export dédié & Gestionnaire de Dossiers Android · Mode focus · `.stheme`
 - [x] **v0.4.2.1 – v0.4.2.3** — Couleurs système, notifications de mise à jour et raccourcis du mode focus sur PC
 - [x] **v0.4.3.5 — Pixel Art** — Crayon de 1 px, palettes, tramage et agrandissement net
+- [x] **v0.4.3.6** — Tiroir des modes de fusion
+- [x] **v0.4.3.7** — Projets en onglets, texte modifiable et transformations tactiles
+- [x] **v0.4.3.8 · Android** — Images importées comme calques, flèches harmonisées, bouton de focus mobile et fermeture des onglets corrigée
 - [ ] **v0.5 — Animation 2D (Illustration et Pixel Art)** — Ligne du temps, pelure d’oignon et export GIF et MP4
 - [ ] **v0.6 — Calques Vectoriels & Plugins :** Tracés vectoriels et extensions personnalisées
 

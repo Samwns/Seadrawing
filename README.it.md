@@ -102,6 +102,9 @@ ofs run tests/core_test.ofs                                       # esegui i tes
 - [x] **v0.4.1 / v0.4.2** — Pennelli `.sbrush`, Tutorial interattivo (con Salta), Schermata Esporta e Gestore Cartelle Android · Modalità focus · `.stheme`
 - [x] **v0.4.2.1 – v0.4.2.3** — Colori di sistema, avvisi di aggiornamento e scorciatoie della modalità focus su PC
 - [x] **v0.4.3.5 — Pixel Art** — Matita da 1 px, palette, retinatura e ingrandimento nitido
+- [x] **v0.4.3.6** — Pannello dei metodi di fusione
+- [x] **v0.4.3.7** — Progetti in schede, testo modificabile e trasformazioni touch
+- [x] **v0.4.3.8 · Android** — Immagini come livelli, frecce uniformi, pulsante focus mobile e correzione della chiusura delle schede
 - [ ] **v0.5 — Animazione 2D (Illustrazione e Pixel Art)** — Linea temporale, onion skin ed esportazione GIF e MP4
 - [ ] **v0.6 — Livelli Vettoriali & Plugin:** Tratti vettoriali ed estensioni personalizzate
 

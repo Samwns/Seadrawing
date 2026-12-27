@@ -30,7 +30,7 @@ Estudio multiplataforma de pintura y dibujo digital (Linux + Windows Desktop + M
 
 <p align="center">
   <a href="https://samwns.github.io/Seadrawing/marcos.html">
-    <img src="assets/roadmap_octopus.svg" alt="Seadrawing Hitos">
+    <img src="docs/assets/roadmap_octopus-es.svg" alt="Seadrawing Hitos">
   </a>
   <br>
   <a href="https://samwns.github.io/Seadrawing/marcos.html"><sub>Ver más detalles e hitos completos →</sub></a>
@@ -102,6 +102,9 @@ ofs run tests/core_test.ofs                                       # ejecutar pru
 - [x] **v0.4.1 / v0.4.2** — Pinceles `.sbrush`, Tutorial interactivo (con Saltar), Pantalla Exportar y Gestor de Carpetas Android (`/storage/emulated/0/Seadrawing`) · Modo enfoque · `.stheme`
 - [x] **v0.4.2.1 – v0.4.2.3** — Colores del sistema, avisos de actualización y atajos de enfoque en PC
 - [x] **v0.4.3.5 — Pixel Art** — Lápiz de 1 px, paletas, tramado y escalado sin mezclar colores
+- [x] **v0.4.3.6** — Panel de modos de fusión
+- [x] **v0.4.3.7** — Proyectos en pestañas, texto editable y transformación táctil
+- [x] **v0.4.3.8 · Android** — Imágenes como capas, flechas uniformes, botón de enfoque móvil y cierre de pestañas corregido
 - [ ] **v0.5 — Animación 2D (Ilustración y Pixel Art)** — Línea de tiempo, papel cebolla y exportación en GIF y MP4
 - [ ] **v0.6 — Capas Vectoriales y Plugins:** Trazos vectoriales y extensiones personalizadas
 
