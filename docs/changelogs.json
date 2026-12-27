@@ -16,45 +16,33 @@
     "items": [
       {
         "kind": "improved",
-        "pt": "O pincel redesenha a região do traço quando possível. O histórico compacta os pixels alterados sem perda.",
-        "en": "The brush redraws the stroke area when possible. Undo data uses lossless compression.",
-        "es": "El pincel redibuja la zona del trazo cuando es posible. El historial usa compresión sin pérdida."
-      },
-      {
-        "kind": "new",
-        "pt": "No Windows e no Linux, abra a notificação para baixar e verificar a atualização. Salve e feche os projetos para instalar e reiniciar.",
-        "en": "On Windows and Linux, open the notification to download and verify the update. Save and close projects to install and restart.",
-        "es": "En Windows y Linux, abre la notificación para descargar y verificar la actualización. Guarda y cierra los proyectos para instalar y reiniciar."
+        "pt": "Traços mais fluidos com o pincel e a borracha.",
+        "en": "Smoother brush and eraser strokes.",
+        "es": "Trazos más fluidos con el pincel y el borrador."
       },
       {
         "kind": "improved",
-        "pt": "Em desenhos com muitas camadas, o pincel pode reutilizar a composição abaixo da camada superior. Adicionar camadas vazias usa menos memória.",
-        "en": "On large layer stacks, the brush can reuse the composite below the top layer. Adding blank layers uses less memory.",
-        "es": "En dibujos con muchas capas, el pincel puede reutilizar la composición bajo la capa superior. Añadir capas vacías consume menos memoria."
-      },
-      {
-        "kind": "fix",
-        "pt": "No Android, salve PNG, JPEG e WebP na galeria e abra ou compartilhe a imagem exportada.",
-        "en": "On Android, save PNG, JPEG and WebP to the gallery, then open or share the image.",
-        "es": "En Android, guarda PNG, JPEG y WebP en la galería y abre o comparte la imagen."
+        "pt": "Menor uso de memória no histórico e ao trabalhar com várias camadas.",
+        "en": "Undo history and multilayer projects use less memory.",
+        "es": "El historial y los proyectos con varias capas usan menos memoria."
       },
       {
         "kind": "improved",
-        "pt": "No celular e no tablet, a folha fica centralizada. Toque no zoom para centralizá-la de novo.",
-        "en": "On phones and tablets, the canvas starts centered. Tap zoom to center it again.",
+        "pt": "No celular e no tablet, a folha abre centralizada. Toque no zoom para centralizá-la de novo.",
+        "en": "On phones and tablets, the canvas opens centered. Tap zoom to center it again.",
         "es": "En teléfonos y tabletas, el lienzo se abre centrado. Toca el zoom para volver a centrarlo."
       },
       {
-        "kind": "improved",
-        "pt": "Aparelhos com pouca RAM começam em Economia e respeitam o perfil escolhido. O app pode guardar abas inativas em disco.",
-        "en": "Low-memory Android devices default to Economy and keep your chosen profile. Inactive tabs can use disk storage.",
-        "es": "Los dispositivos Android con poca RAM empiezan en Ahorro y conservan tu elección. Las pestañas inactivas pueden guardarse en disco."
+        "kind": "fix",
+        "pt": "Salve imagens em PNG, JPEG ou WebP na galeria do Android.",
+        "en": "Save PNG, JPEG or WebP images to the Android gallery.",
+        "es": "Guarda imágenes PNG, JPEG o WebP en la galería de Android."
       },
       {
-        "kind": "fix",
-        "pt": "O limite de teste de 300 FPS volta para Automático. Os demais limites continuam disponíveis.",
-        "en": "The experimental 300 FPS setting resets to Auto. Other limits remain available.",
-        "es": "El ajuste experimental de 300 FPS vuelve a Automático. Los demás límites siguen disponibles."
+        "kind": "new",
+        "pt": "No Windows e no Linux, baixe e instale as próximas atualizações pelo aplicativo.",
+        "en": "Download and install future updates in the Windows and Linux apps.",
+        "es": "Descarga e instala las próximas actualizaciones desde la aplicación en Windows y Linux."
       }
     ],
     "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9"
