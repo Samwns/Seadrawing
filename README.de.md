@@ -67,13 +67,13 @@ Plattformübergreifendes Mal- und Zeichenstudio (Linux + Windows Desktop + Andro
 
 ## Screenshots (PC & Android)
 
-| PC — Hybrid-Studio | PC — Live-Filter |
+| Linux | Windows |
 | :---: | :---: |
-| ![PC](docs/assets/screens/pc_v34_sel2.png) | ![Filter](docs/assets/screens/pc_v40_fx.png) |
+| ![Linux](docs/assets/screens/0.4.3.8/linux-studio.png) | ![Windows](docs/assets/screens/0.4.3.8/windows-transform.png) |
 
-| Android — Studio | Android — Pinsel (.sbrush) |
+| Android — Smartphone | Android — Tablet |
 | :---: | :---: |
-| <img src="docs/assets/screens/mob_v40_studio.png" width="220" alt="Android"> | <img src="docs/assets/screens/mob_pinceis.png" width="220" alt="Pinsel Android"> |
+| <img src="docs/assets/screens/0.4.3.8/phone-studio.png" width="220" alt="Android — Smartphone"> | ![Android — Tablet](docs/assets/screens/0.4.3.8/tablet-studio.png) |
 
 <details>
 <summary><b>Bauen &amp; Ausführen (OFS - 3.0)</b></summary>

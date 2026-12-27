@@ -114,13 +114,13 @@ Extract the archive on Linux or Windows. On Android, install the APK over the pr
 
 ## Screenshots (PC & Android)
 
-| PC — Hybrid Studio & Selections | PC — Live Split Filter Preview |
+| Linux | Windows |
 | :---: | :---: |
-| ![PC Studio](docs/assets/screens/pc_v34_sel2.png) | ![PC Live Filters](docs/assets/screens/pc_v40_fx.png) |
+| ![Linux](docs/assets/screens/0.4.3.8/linux-studio.png) | ![Windows](docs/assets/screens/0.4.3.8/windows-transform.png) |
 
-| Android — Studio & Side Dock | Android — Brush Preview & Custom (.sbrush) |
+| Android — Phone | Android — Tablet |
 | :---: | :---: |
-| <img src="docs/assets/screens/mob_v40_studio.png" width="240" alt="Android Studio"> | <img src="docs/assets/screens/mob_pinceis.png" width="240" alt="Android Brushes"> |
+| <img src="docs/assets/screens/0.4.3.8/phone-studio.png" width="220" alt="Android — Phone"> | ![Android — Tablet](docs/assets/screens/0.4.3.8/tablet-studio.png) |
 
 ---
 

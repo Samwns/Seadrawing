@@ -67,13 +67,13 @@
 
 ## スクリーンショット（PC & Android）
 
-| PC — スタジオ | PC — リアルタイムフィルター |
+| Linux | Windows |
 | :---: | :---: |
-| ![PC](docs/assets/screens/pc_v34_sel2.png) | ![フィルター](docs/assets/screens/pc_v40_fx.png) |
+| ![Linux](docs/assets/screens/0.4.3.8/linux-studio.png) | ![Windows](docs/assets/screens/0.4.3.8/windows-transform.png) |
 
-| Android — スタジオ | Android — ブラシ (.sbrush) |
+| Android — スマートフォン | Android — タブレット |
 | :---: | :---: |
-| <img src="docs/assets/screens/mob_v40_studio.png" width="220" alt="Android"> | <img src="docs/assets/screens/mob_pinceis.png" width="220" alt="ブラシ Android"> |
+| <img src="docs/assets/screens/0.4.3.8/phone-studio.png" width="220" alt="Android — スマートフォン"> | ![Android — タブレット](docs/assets/screens/0.4.3.8/tablet-studio.png) |
 
 <details>
 <summary><b>ビルドと実行（OFS - 3.0）</b></summary>

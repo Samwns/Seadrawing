@@ -114,13 +114,13 @@ No Linux e no Windows, extraia o pacote antes de abrir o aplicativo. No Android,
 
 ## Capturas (PC & Android)
 
-| PC — Estúdio Híbrido & Seleções | PC — Prévia ao Vivo de Filtros |
+| Linux | Windows |
 | :---: | :---: |
-| ![Estúdio PC](docs/assets/screens/pc_v34_sel2.png) | ![Filtros PC](docs/assets/screens/pc_v40_fx.png) |
+| ![Linux](docs/assets/screens/0.4.3.8/linux-studio.png) | ![Windows](docs/assets/screens/0.4.3.8/windows-transform.png) |
 
-| Android — Estúdio & Dock Lateral | Android — Prévia & Pincéis Personalizados (.sbrush) |
+| Android — Celular | Android — Tablet |
 | :---: | :---: |
-| <img src="docs/assets/screens/mob_v40_studio.png" width="240" alt="Estúdio Android"> | <img src="docs/assets/screens/mob_pinceis.png" width="240" alt="Pincéis Android"> |
+| <img src="docs/assets/screens/0.4.3.8/phone-studio.png" width="220" alt="Android — Celular"> | ![Android — Tablet](docs/assets/screens/0.4.3.8/tablet-studio.png) |
 
 ---
 

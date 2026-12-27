@@ -67,13 +67,13 @@ Studio multiplateforme (Linux + Windows Desktop + Android APK) écrit en <a href
 
 ## Captures (PC & Android)
 
-| PC — Studio Hybride | PC — Filtres en Direct |
+| Linux | Windows |
 | :---: | :---: |
-| ![PC](docs/assets/screens/pc_v34_sel2.png) | ![Filtres](docs/assets/screens/pc_v40_fx.png) |
+| ![Linux](docs/assets/screens/0.4.3.8/linux-studio.png) | ![Windows](docs/assets/screens/0.4.3.8/windows-transform.png) |
 
-| Android — Studio | Android — Pinceaux (.sbrush) |
+| Android — Téléphone | Android — Tablette |
 | :---: | :---: |
-| <img src="docs/assets/screens/mob_v40_studio.png" width="220" alt="Android"> | <img src="docs/assets/screens/mob_pinceis.png" width="220" alt="Pinceaux Android"> |
+| <img src="docs/assets/screens/0.4.3.8/phone-studio.png" width="220" alt="Android — Téléphone"> | ![Android — Tablette](docs/assets/screens/0.4.3.8/tablet-studio.png) |
 
 <details>
 <summary><b>Compilation et Exécution (OFS - 3.0)</b></summary>

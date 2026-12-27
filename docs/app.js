@@ -636,10 +636,8 @@ const I18N = {
     m_tools: "Ferramentas",
     m_langs: "Idiomas no app",
     prev_title: "Capturas",
-    tab_all: "Estúdio",
     tab_export: "Exportação",
     tab_tutorial: "Tutorial",
-    tab_windows: "Windows",
     demo_title: "Prévia de Filtros",
     demo_sub: "Escolha um filtro e arraste a linha para comparar o antes e o depois.",
     before: "Antes",
@@ -712,10 +710,8 @@ const I18N = {
     m_tools: "Creative tools",
     m_langs: "In-app languages",
     prev_title: "Screenshots",
-    tab_all: "Studio",
     tab_export: "Export",
     tab_tutorial: "Tutorial",
-    tab_windows: "Windows",
     demo_title: "Filter Preview",
     demo_sub: "Choose a filter and drag the line to compare the result with the original.",
     before: "Before",
@@ -788,10 +784,8 @@ const I18N = {
     m_tools: "Herramientas",
     m_langs: "Idiomas",
     prev_title: "Capturas",
-    tab_all: "Estudio",
     tab_export: "Exportar",
     tab_tutorial: "Tutorial",
-    tab_windows: "Windows",
     demo_title: "Vista de Filtros",
     demo_sub: "Elige un filtro y arrastra la línea para comparar el antes y el después.",
     before: "Antes",
@@ -847,34 +841,34 @@ const I18N = {
   }
 };
 
+const SCREENSHOTS = "assets/screens/0.4.3.8/";
 const PREVIEWS = {
-  all: [
-    { src: "assets/screens/studio-linux.png", title: { pt: "Estúdio no Linux", en: "Studio on Linux", es: "Estudio en Linux" } },
+  linux: [
+    { src: SCREENSHOTS + "linux-studio.png", title: { pt: "Estúdio no Linux", en: "Studio on Linux", es: "Estudio en Linux" } },
     { src: "assets/sketch-4x.gif", still: "assets/sketch.png", full: "assets/sketch.gif" }
   ],
+  windows: [
+    { src: SCREENSHOTS + "windows-transform.png", title: { pt: "Windows — Transformação de camada", en: "Windows — Layer transform", es: "Windows — Transformación de capa" } },
+    { src: SCREENSHOTS + "windows-settings.png", title: { pt: "Windows — Preferências de aparência", en: "Windows — Appearance settings", es: "Windows — Ajustes de apariencia" } }
+  ],
   android: [
-    { src: "assets/screens/mob_v40_studio.png", title: { pt: "Android — Pincel com suavização e barra lateral", en: "Android — Studio with Anti-Aliased Brush & Side Dock", es: "Android — Estudio con Pincel Suavizado" } },
-    { src: "assets/screens/mob_pinceis.png", title: { pt: "Android — Prévia dos pincéis personalizados (.sbrush)", en: "Android — Brush Preview & Custom (.sbrush)", es: "Android — Pinceles Personalizables" } }
+    { src: SCREENSHOTS + "phone-studio.png", title: { pt: "Android — Celular", en: "Android — Phone", es: "Android — Móvil" } },
+    { src: SCREENSHOTS + "tablet-studio.png", title: { pt: "Android — Tablet", en: "Android — Tablet", es: "Android — Tableta" } }
   ],
   export: [
-    { src: "assets/screens/pc_exportar.png", title: { pt: "PC — Tela de Exportação (Formato, Pasta, Qualidade, Escala)", en: "PC — Export Screen (Format, Folder, Quality, Scale)", es: "PC — Pantalla Exportar" } },
-    { src: "assets/screens/mob_exportar.png", title: { pt: "Android — Exportação Dedicada (Imagem & Timelapse)", en: "Android — Dedicated Export (Image & Timelapse)", es: "Android — Exportación Dedicada" } },
-    { src: "assets/screens/mob_arquivos.png", title: { pt: "Android — Gerenciador de Pastas (/storage/emulated/0)", en: "Android — Folder Manager (/storage/emulated/0)", es: "Android — Gestor de Carpetas" } }
+    { src: SCREENSHOTS + "linux-export.png", title: { pt: "Linux — Formato, qualidade e escala", en: "Linux — Format, quality and scale", es: "Linux — Formato, calidad y escala" } },
+    { src: SCREENSHOTS + "phone-export.png", title: { pt: "Android — Exportação de imagem", en: "Android — Image export", es: "Android — Exportar imagen" } }
   ],
   tutorial: [
-    { src: "assets/screens/pc_tut_studio.png", title: { pt: "PC — Tutorial de desenho com opção de pular", en: "PC — Live Drawing Studio Tutorial (with Skip)", es: "PC — Tutorial en el Estudio" } },
-    { src: "assets/screens/mob_tut_studio.png", title: { pt: "Android — Tutorial no Estúdio de Desenho (com Pular)", en: "Android — Drawing Studio Tutorial (with Skip)", es: "Android — Tutorial de Dibujo" } }
-  ],
-  windows: [
-    { src: "assets/screens/win_v40_config.png", title: { pt: "Windows x64 — Backend Win32 Pointer (Windows Ink)", en: "Windows x64 — Win32 Pointer (Windows Ink)", es: "Windows x64 — Win32 Pointer" } },
-    { src: "assets/screens/pc_config_projdir.png", title: { pt: "Configurações — Pasta de Projetos & Caneta Real", en: "Settings — Projects Folder & Hardware Stylus", es: "Ajustes — Carpeta de Proyectos y Lápiz" } }
+    { src: SCREENSHOTS + "linux-tutorial.png", title: { pt: "Linux — Guia de desenho", en: "Linux — Drawing guide", es: "Linux — Guía de dibujo" } },
+    { src: SCREENSHOTS + "phone-tutorial.png", title: { pt: "Android — Primeiros passos", en: "Android — Getting started", es: "Android — Primeros pasos" } }
   ]
 };
 
 let state = {
   lang: localStorage.getItem("sd_lang") || (navigator.language.startsWith("en") ? "en" : navigator.language.startsWith("es") ? "es" : "pt"),
   theme: localStorage.getItem("sd_theme") || "dark",
-  prevTab: "all",
+  prevTab: "linux",
   clKind: "all",
   clVer: "all",
   changelogs: FALLBACK_CHANGELOGS,
@@ -939,7 +933,7 @@ function highlightOS() {
 function renderPreviews() {
   const grid = document.getElementById("preview-grid");
   if (!grid) return;
-  const list = PREVIEWS[state.prevTab] || PREVIEWS.all;
+  const list = PREVIEWS[state.prevTab] || PREVIEWS.linux;
   grid.innerHTML = list.map((item) => {
     const title = item.still ? t("demo_caption") : item.title[state.lang] || item.title.pt;
     return `<a class="shot-card" href="${item.full || item.src}">
