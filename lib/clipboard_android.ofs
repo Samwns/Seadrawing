@@ -1,6 +1,7 @@
+claim abyss
 // O estúdio mantém a seleção interna quando uma operação do sistema falha.
 attach {F:image.ofs}
-attach {F:../src/android/jni.ofs}
+attach {F:../src/android/image_clipboard.ofs}
 namespace clipboard {
     forge last_error: obsidian = "";
     forge cache: obsidian = "";
@@ -8,7 +9,8 @@ namespace clipboard {
     vein _bridge(method: obsidian) -> bool {
         abyss {
             forge e=android.jni_env();
-            if (e==0 || fault_call(nj.fn_at(e,19),e,48)!=0) { return false; }
+            if (e==0) { return false; }
+            if (fault_call(nj.fn_at(e,19),e,96)!=0) { nj.failed(e); return false; }
             forge act=android.jni_activity();
             forge ok=false;
             if (sys.len(cache)==0) {
@@ -17,9 +19,8 @@ namespace clipboard {
                 if (path!=0) { cache=android.jni_to_text(path); }
             }
             if (sys.len(method)>0 && sys.len(cache)>0) {
-                forge loader=nj.call(e,act,"getClassLoader","()Ljava/lang/ClassLoader;",0,0);
-                forge cl=nj.call(e,loader,"loadClass","(Ljava/lang/String;)Ljava/lang/Class;",nj.str(e,"com.samwns.seadrawing.ImageClipboard"),0);
-                ok=nj.invoke(e,1,cl,method,"(Landroid/content/Context;)I",act,0,0,0)==1;
+                if (sys.eq(method,"copy")) { ok=image_clip.copy(e,act); }
+                else if (sys.eq(method,"paste")) { ok=image_clip.paste(e,act); }
             } else { ok=sys.len(cache)>0; }
             fault_call(nj.fn_at(e,20),e,0);
             return ok;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# O OFS produz a biblioteca nativa e os recursos. Acrescenta o serviço Android antes da assinatura.
+# O OFS gera a biblioteca nativa, os recursos e as classes de entrada para o D8.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 sdk=${ANDROID_SDK:-${ANDROID_HOME:-$HOME/Arquivos/sdk_android}}
@@ -13,8 +13,7 @@ trap 'rm -r -- "$work"' EXIT
 mkdir "$work/classes"
 "${OFS_HOME:+$OFS_HOME/}ofs" build tools/android_entries.ofs -o "$work/entries"
 OFS_ANDROID_CLASSES="$work/classes" "$work/entries"
-javac -encoding UTF-8 --release 8 -classpath "$jar" -d "$work/classes" src/android/ImageClipboard.java src/android/LayerPicker.java
-"$bt/d8" --min-api 26 --lib "$jar" --output "$work" "$work/classes/"*.class "$work/classes/com/samwns/seadrawing/"*.class
+"$bt/d8" --min-api 26 --lib "$jar" --output "$work" "$work/classes/"*.class
 "$bt/aapt2" compile --dir src/android/res -o "$work/notification.zip"
 sed -e 's/android:hasCode="false"/android:hasCode="true"/' \
     -e 's/android:name="android.app.NativeActivity"/android:name=".StudioActivity"/' \

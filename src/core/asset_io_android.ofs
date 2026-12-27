@@ -1,3 +1,4 @@
+claim abyss
 // Seadrawing — asset_io_android (Android APK)
 // Le PNGs embutidos no APK via AAssetManager, gerencia permissao MANAGE_EXTERNAL_STORAGE
 // (acesso real a /storage/emulated/0/Seadrawing) e lista pastas/arquivos via fs.ofs.
@@ -5,6 +6,7 @@
 attach {F:android.ofs}
 attach {F:updates_android.ofs}
 attach {F:../android/appearance.ofs}
+attach {F:../android/layer_picker.ofs}
 attach {F:fs.ofs}
 attach {F:../../lib/image.ofs}
 
@@ -12,7 +14,8 @@ namespace asset_io {
     vein pick_layer() -> obsidian {
         abyss {
             forge e=android.jni_env();
-            if (e==0 || fault_call(nj.fn_at(e,19),e,32)!=0) { return ""; }
+            if (e==0) { return ""; }
+            if (fault_call(nj.fn_at(e,19),e,32)!=0) { nj.failed(e); return ""; }
             forge act=android.jni_activity();
             forge dir=nj.call(e,act,"getCacheDir","()Ljava/io/File;",0,0);
             forge path=nj.call(e,dir,"getAbsolutePath","()Ljava/lang/String;",0,0);

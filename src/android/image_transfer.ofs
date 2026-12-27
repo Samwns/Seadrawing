@@ -1,0 +1,93 @@
+claim abyss
+attach {F:jni.ofs}
+
+// Pode rodar no Looper ou no LayerWorker. Nenhuma referência JNI sai da
+// chamada nativa. O arquivo privado só é entregue depois de validado.
+namespace image_transfer {
+    vein matches(e: stone,value: stone,expected: obsidian) -> bool {
+        return nj.call(e,value,"equals","(Ljava/lang/Object;)Z",nj.str(e,expected),0)!=0;
+    }
+    vein resolver(e: stone,ctx: stone) -> stone {
+        return nj.call(e,ctx,"getContentResolver","()Landroid/content/ContentResolver;",0,0);
+    }
+    vein cache(e: stone,ctx: stone) -> stone {
+        return nj.call(e,ctx,"getCacheDir","()Ljava/io/File;",0,0);
+    }
+    vein child(e: stone,dir: stone,name: stone) -> stone {
+        if (dir==0 || name==0) { return 0; }
+        return nj.make(e,"java/io/File","(Ljava/io/File;Ljava/lang/String;)V",dir,name,0);
+    }
+    vein remove(e: stone,file: stone) -> void { nj.call(e,file,"delete","()Z",0,0); }
+    vein send(e: stone,source: stone,dest: stone) -> bool {
+        return source!=0 && dest!=0 && nj.call(e,source,"renameTo","(Ljava/io/File;)Z",dest,0)!=0;
+    }
+    vein dimension(e: stone,options: stone,cl: stone,key: obsidian) -> stone {
+        abyss {
+            forge id=fault_call(nj.fn_at(e,94),e,cl,key,"I");
+            if (nj.failed(e) || id==0) { return 0; }
+            return android.s32(fault_call(nj.fn_at(e,100),e,options,id));
+        }
+    }
+    vein fits(e: stone,file: stone) -> bool {
+        abyss {
+            forge path=nj.call(e,file,"getAbsolutePath","()Ljava/lang/String;",0,0);
+            forge cl=nj.cls(e,"android/graphics/BitmapFactory$Options");
+            forge options=nj.invoke(e,2,cl,"<init>","()V",0,0,0,0);
+            if (path==0 || options==0) { return false; }
+            forge flag=fault_call(nj.fn_at(e,94),e,cl,"inJustDecodeBounds","Z");
+            if (nj.failed(e) || flag==0) { return false; }
+            fault_call(nj.fn_at(e,105),e,options,flag,1);
+            if (nj.failed(e)) { return false; }
+            nj.method(e,"android/graphics/BitmapFactory","decodeFile","(Ljava/lang/String;Landroid/graphics/BitmapFactory$Options;)Landroid/graphics/Bitmap;",path,options,0,0);
+            forge w=dimension(e,options,cl,"outWidth");
+            forge h=dimension(e,options,cl,"outHeight");
+            return w>0 && h>0 && w*h<=16777216;
+        }
+    }
+    // 32 KiB por bloco. Reutiliza o array e libera as referências locais
+    // de cada iteração mesmo quando o provedor retorna blocos pequenos.
+    vein stream(e: stone,input: stone,output: stone) -> bool {
+        abyss {
+            forge buf=fault_call(nj.fn_at(e,176),e,32768);
+            if (nj.failed(e) || buf==0) { return false; }
+            forge total=0;
+            while (true) {
+                if (fault_call(nj.fn_at(e,19),e,8)!=0) { nj.failed(e); return false; }
+                forge n=nj.call(e,input,"read","([B)I",buf,0);
+                forge ok=n>0 && n<=32768 && total+n<=33554432;
+                if (ok) { ok=nj.invoke(e,0,output,"write","([BII)V",buf,0,n,0)!=0; }
+                fault_call(nj.fn_at(e,20),e,0);
+                if (n<0) { return total>0; }
+                if (!ok) { return false; }
+                total=total+n;
+            }
+            return false;
+        }
+    }
+    vein stage(e: stone,ctx: stone,uri: stone,file: stone) -> bool {
+        if (file==0 || !matches(e,nj.call(e,uri,"getScheme","()Ljava/lang/String;",0,0),"content")) { return false; }
+        forge input=nj.call(e,resolver(e,ctx),"openInputStream","(Landroid/net/Uri;)Ljava/io/InputStream;",uri,0);
+        if (input==0) { return false; }
+        forge output=nj.make(e,"java/io/FileOutputStream","(Ljava/io/File;)V",file,0,0);
+        forge ok=output!=0 && stream(e,input,output);
+        if (nj.call(e,output,"close","()V",0,0)==0) { ok=false; }
+        nj.call(e,input,"close","()V",0,0);
+        return ok && fits(e,file);
+    }
+    vein strings(e: stone,n: stone) -> stone {
+        abyss {
+            forge cls=nj.cls(e,"java/lang/String");
+            if (cls==0) { return 0; }
+            forge list=fault_call(nj.fn_at(e,172),e,n,cls,0);
+            if (nj.failed(e)) { return 0; }
+            return list;
+        }
+    }
+    vein set_string(e: stone,list: stone,i: stone,name: obsidian) -> void {
+        abyss {
+            if (list==0) { return; }
+            fault_call(nj.fn_at(e,174),e,list,i,nj.str(e,name));
+            nj.failed(e);
+        }
+    }
+}

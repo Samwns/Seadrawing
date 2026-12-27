@@ -1,0 +1,78 @@
+attach {F:image_transfer.ofs}
+
+// Activity transitória. O estúdio só lê layer-in depois que esta Activity
+// termina. O seletor mantém a permissão temporária durante a cópia.
+namespace layer_picker {
+    vein finish(e: stone,act: stone) -> void { nj.call(e,act,"finish","()V",0,0); }
+    vein failed(e: stone,act: stone) -> void {
+        notices.toast(e,act,nj.str(e,"Não foi possível ler a imagem. Use até 16 MP e 32 MB."));
+        finish(e,act);
+    }
+    vein launch(e: stone,act: stone) -> bool {
+        forge picker_intent=nj.make(e,"android/content/Intent","(Ljava/lang/String;)V",nj.str(e,"android.intent.action.OPEN_DOCUMENT"),0,0);
+        forge types=image_transfer.strings(e,5);
+        if (picker_intent==0 || types==0) { return false; }
+        image_transfer.set_string(e,types,0,"image/png");
+        image_transfer.set_string(e,types,1,"image/jpeg");
+        image_transfer.set_string(e,types,2,"image/webp");
+        image_transfer.set_string(e,types,3,"image/bmp");
+        image_transfer.set_string(e,types,4,"image/gif");
+        nj.call(e,picker_intent,"addCategory","(Ljava/lang/String;)Landroid/content/Intent;",nj.str(e,"android.intent.category.OPENABLE"),0);
+        nj.call(e,picker_intent,"setType","(Ljava/lang/String;)Landroid/content/Intent;",nj.str(e,"image/*"),0);
+        nj.call(e,picker_intent,"putExtra","(Ljava/lang/String;[Ljava/lang/String;)Landroid/content/Intent;",nj.str(e,"android.intent.extra.MIME_TYPES"),types);
+        return nj.call(e,act,"startActivityForResult","(Landroid/content/Intent;I)V",picker_intent,1)!=0;
+    }
+    vein begin(e: stone,act: stone,uri: stone) -> bool {
+        forge work=nj.make(e,"com/samwns/seadrawing/LayerWorker","()V",0,0,0);
+        if (work==0 || uri==0) { return false; }
+        nj.put(e,work,"context",act);
+        nj.put(e,work,"params",uri);
+        forge thread=nj.make(e,"java/lang/Thread","(Ljava/lang/Runnable;Ljava/lang/String;)V",work,nj.str(e,"Seadrawing-image"),0);
+        return nj.call(e,thread,"start","()V",0,0)!=0;
+    }
+}
+
+vein Java_com_samwns_seadrawing_LayerPicker_setup(e: stone,act: stone,state: stone) -> void {
+    forge spinner=nj.make(e,"android/widget/ProgressBar","(Landroid/content/Context;)V",act,0,0);
+    forge frame_params=nj.make(e,"android/widget/FrameLayout$LayoutParams","(III)V",-2,-2,17);
+    nj.call(e,act,"setContentView","(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V",spinner,frame_params);
+    if (state==0 && !layer_picker.launch(e,act)) {
+        notices.toast(e,act,nj.str(e,"Seletor de imagens indisponível"));
+        layer_picker.finish(e,act);
+    }
+}
+
+vein Java_com_samwns_seadrawing_LayerPicker_onActivityResult(e: stone,act: stone,request: stone,result: stone,data: stone) -> void {
+    if (request!=1 || android.s32(result)!=-1 || data==0) { layer_picker.finish(e,act); return; }
+    forge uri=nj.call(e,data,"getData","()Landroid/net/Uri;",0,0);
+    if (!layer_picker.begin(e,act,uri)) { layer_picker.failed(e,act); }
+}
+
+// Como UpdateWorker, roda primeiro na thread de leitura e depois na UI.
+// params fica vazio na segunda chamada, mesmo quando a leitura falhou.
+vein Java_com_samwns_seadrawing_LayerWorker_run(e: stone,work: stone) -> void {
+    forge act=nj.get(e,work,"context");
+    forge uri=nj.get(e,work,"params");
+    forge dir=image_transfer.cache(e,act);
+    if (uri!=0) {
+        forge temp=0;
+        if (dir!=0) {
+            temp=nj.method(e,"java/io/File","createTempFile","(Ljava/lang/String;Ljava/lang/String;Ljava/io/File;)Ljava/io/File;",nj.str(e,"layer-"),nj.str(e,".part"),dir,0);
+        }
+        if (image_transfer.stage(e,act,uri,temp)) { nj.put(e,work,"result",temp); }
+        else { image_transfer.remove(e,temp); }
+        nj.put(e,work,"params",0);
+        if (nj.call(e,act,"runOnUiThread","(Ljava/lang/Runnable;)V",work,0)==0) { image_transfer.remove(e,temp); }
+        return;
+    }
+    forge file=nj.get(e,work,"result");
+    if (nj.call(e,act,"isFinishing","()Z",0,0)!=0 || nj.call(e,act,"isDestroyed","()Z",0,0)!=0) {
+        image_transfer.remove(e,file); return;
+    }
+    if (!image_transfer.send(e,file,image_transfer.child(e,dir,nj.str(e,"layer-in")))) {
+        image_transfer.remove(e,file);
+        layer_picker.failed(e,act);
+        return;
+    }
+    layer_picker.finish(e,act);
+}

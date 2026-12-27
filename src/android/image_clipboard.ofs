@@ -1,0 +1,136 @@
+claim abyss
+attach {F:image_transfer.ofs}
+
+// A área de transferência recebe uma cópia PNG com URI única. As chamadas
+// do ContentProvider podem vir de outra thread e não acessam o documento.
+namespace image_clip {
+    vein manager(e: stone,act: stone) -> stone {
+        return nj.call(e,act,"getSystemService","(Ljava/lang/String;)Ljava/lang/Object;",nj.str(e,"clipboard"),0);
+    }
+    vein concat(e: stone,a: stone,b: stone) -> stone {
+        return nj.call(e,a,"concat","(Ljava/lang/String;)Ljava/lang/String;",b,0);
+    }
+    vein cleanup(e: stone,dir: stone,keep: stone) -> void {
+        abyss {
+            forge files=nj.call(e,dir,"listFiles","()[Ljava/io/File;",0,0);
+            if (files==0) { return; }
+            forge count=fault_call(nj.fn_at(e,171),e,files);
+            forge pattern=nj.str(e,"clip-[0-9a-f-]{36}[.]png");
+            forge i=0;
+            while (i<count) {
+                if (fault_call(nj.fn_at(e,19),e,12)!=0) { nj.failed(e); return; }
+                forge file=fault_call(nj.fn_at(e,173),e,files,i);
+                if (!nj.failed(e) && file!=0 && nj.call(e,file,"equals","(Ljava/lang/Object;)Z",keep,0)==0) {
+                    forge name=nj.call(e,file,"getName","()Ljava/lang/String;",0,0);
+                    if (nj.call(e,name,"matches","(Ljava/lang/String;)Z",pattern,0)!=0) { image_transfer.remove(e,file); }
+                }
+                fault_call(nj.fn_at(e,20),e,0);
+                i++;
+            }
+        }
+    }
+    vein copy(e: stone,act: stone) -> bool {
+        forge dir=image_transfer.cache(e,act);
+        forge source=image_transfer.child(e,dir,nj.str(e,"clipboard-out.png"));
+        forge uuid=nj.method(e,"java/util/UUID","randomUUID","()Ljava/util/UUID;",0,0,0,0);
+        forge id=concat(e,nj.call(e,uuid,"toString","()Ljava/lang/String;",0,0),nj.str(e,".png"));
+        forge file=image_transfer.child(e,dir,concat(e,nj.str(e,"clip-"),id));
+        if (!image_transfer.send(e,source,file)) { image_transfer.remove(e,source); return false; }
+        forge url=concat(e,nj.str(e,"content://com.samwns.seadrawing.clipboard/"),id);
+        forge uri=nj.method(e,"android/net/Uri","parse","(Ljava/lang/String;)Landroid/net/Uri;",url,0,0,0);
+        forge clip=nj.method(e,"android/content/ClipData","newUri","(Landroid/content/ContentResolver;Ljava/lang/CharSequence;Landroid/net/Uri;)Landroid/content/ClipData;",image_transfer.resolver(e,act),nj.str(e,"Seadrawing"),uri,0);
+        if (clip==0 || nj.call(e,manager(e,act),"setPrimaryClip","(Landroid/content/ClipData;)V",clip,0)==0) {
+            image_transfer.remove(e,file);
+            return false;
+        }
+        cleanup(e,dir,file);
+        return true;
+    }
+    vein paste(e: stone,act: stone) -> bool {
+        forge cb=manager(e,act);
+        forge desc=nj.call(e,cb,"getPrimaryClipDescription","()Landroid/content/ClipDescription;",0,0);
+        if (nj.call(e,desc,"hasMimeType","(Ljava/lang/String;)Z",nj.str(e,"image/*"),0)==0) { return false; }
+        forge clip=nj.call(e,cb,"getPrimaryClip","()Landroid/content/ClipData;",0,0);
+        if (nj.call(e,clip,"getItemCount","()I",0,0)<=0) { return false; }
+        forge item=nj.call(e,clip,"getItemAt","(I)Landroid/content/ClipData$Item;",0,0);
+        forge uri=nj.call(e,item,"getUri","()Landroid/net/Uri;",0,0);
+        forge file=image_transfer.child(e,image_transfer.cache(e,act),nj.str(e,"clipboard-in.png"));
+        if (image_transfer.stage(e,act,uri,file)) { return true; }
+        image_transfer.remove(e,file);
+        return false;
+    }
+    vein snapshot(e: stone,provider: stone,uri: stone) -> stone {
+        forge auth=nj.call(e,uri,"getAuthority","()Ljava/lang/String;",0,0);
+        if (!image_transfer.matches(e,auth,"com.samwns.seadrawing.clipboard")) { return 0; }
+        forge path=nj.call(e,uri,"getEncodedPath","()Ljava/lang/String;",0,0);
+        forge pattern=nj.str(e,"/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]png");
+        if (nj.call(e,path,"matches","(Ljava/lang/String;)Z",pattern,0)==0) { return 0; }
+        forge ctx=nj.call(e,provider,"getContext","()Landroid/content/Context;",0,0);
+        forge id=nj.call(e,uri,"getLastPathSegment","()Ljava/lang/String;",0,0);
+        forge file=image_transfer.child(e,image_transfer.cache(e,ctx),concat(e,nj.str(e,"clip-"),id));
+        if (nj.call(e,file,"isFile","()Z",0,0)==0) { return 0; }
+        return file;
+    }
+    vein columns(e: stone) -> stone {
+        forge cols=image_transfer.strings(e,2);
+        image_transfer.set_string(e,cols,0,"_display_name");
+        image_transfer.set_string(e,cols,1,"_size");
+        return cols;
+    }
+    vein row(e: stone,cursor: stone,cols: stone,file: stone) -> void {
+        abyss {
+            forge count=fault_call(nj.fn_at(e,171),e,cols);
+            forge row=nj.call(e,cursor,"newRow","()Landroid/database/MatrixCursor$RowBuilder;",0,0);
+            forge name=nj.str(e,"Seadrawing.png");
+            forge size=nj.method(e,"java/lang/Long","valueOf","(J)Ljava/lang/Long;",nj.call(e,file,"length","()J",0,0),0,0,0);
+            forge i=0;
+            while (i<count) {
+                if (fault_call(nj.fn_at(e,19),e,12)!=0) { nj.failed(e); return; }
+                forge key=fault_call(nj.fn_at(e,173),e,cols,i);
+                forge value=0;
+                if (image_transfer.matches(e,key,"_display_name")) { value=name; }
+                else if (image_transfer.matches(e,key,"_size")) { value=size; }
+                nj.call(e,row,"add","(Ljava/lang/Object;)Landroid/database/MatrixCursor$RowBuilder;",value,0);
+                fault_call(nj.fn_at(e,20),e,0);
+                i++;
+            }
+        }
+    }
+}
+
+vein Java_com_samwns_seadrawing_ImageClipboard_onCreate(e: stone,provider: stone) -> bool { return true; }
+vein Java_com_samwns_seadrawing_ImageClipboard_getType(e: stone,provider: stone,uri: stone) -> stone {
+    return nj.str(e,"image/png");
+}
+vein Java_com_samwns_seadrawing_ImageClipboard_openFile(e: stone,provider: stone,uri: stone,mode: stone) -> stone {
+    abyss {
+        if (image_transfer.matches(e,mode,"r")) {
+            forge file=image_clip.snapshot(e,provider,uri);
+            if (file!=0) {
+                forge fd=nj.method(e,"android/os/ParcelFileDescriptor","open","(Ljava/io/File;I)Landroid/os/ParcelFileDescriptor;",file,268435456,0,0);
+                if (fd!=0) { return fd; }
+            }
+        }
+        forge error=nj.cls(e,"java/io/FileNotFoundException");
+        if (error!=0) { fault_call(nj.fn_at(e,14),e,error,"Seadrawing.png"); }
+        return 0;
+    }
+}
+vein Java_com_samwns_seadrawing_ImageClipboard_query(e: stone,provider: stone,uri: stone,projection: stone,selection: stone,args: stone,order: stone) -> stone {
+    forge cols=projection;
+    if (cols==0) { cols=image_clip.columns(e); }
+    if (cols==0) { return 0; }
+    forge cursor=nj.make(e,"android/database/MatrixCursor","([Ljava/lang/String;)V",cols,0,0);
+    forge file=image_clip.snapshot(e,provider,uri);
+    if (cursor!=0 && file!=0) { image_clip.row(e,cursor,cols,file); }
+    return cursor;
+}
+vein Java_com_samwns_seadrawing_ImageClipboard_insert(e: stone,provider: stone,uri: stone,values: stone) -> stone {
+    abyss {
+        forge error=nj.cls(e,"java/lang/UnsupportedOperationException");
+        if (error!=0) { fault_call(nj.fn_at(e,14),e,error,"Read only"); }
+        return 0;
+    }
+}
+vein Java_com_samwns_seadrawing_ImageClipboard_update(e: stone,provider: stone,uri: stone,values: stone,selection: stone,args: stone) -> stone { return 0; }
+vein Java_com_samwns_seadrawing_ImageClipboard_delete(e: stone,provider: stone,uri: stone,selection: stone,args: stone) -> stone { return 0; }
