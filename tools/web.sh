@@ -27,5 +27,5 @@ chmod 644 docs/web/seadrawing.wasm
 mkdir -p utilitarios/itchio
 version=$(cat VERSION)
 outfile="$PWD/utilitarios/itchio/Seadrawing-Web-$version-itchio.zip"
-(cd docs/web && zip -q -9 -FS "$outfile" index.html studio.js host.js seadrawing.wasm icon_crop.png DejaVuSans{,-Bold}.ttf DejaVu-LICENSE.txt)
+(cd docs/web && zip -q -9 -FS "$outfile" index.html studio.js host.js seadrawing.wasm icon_crop.png icon_64.png DejaVuSans{,-Bold}.ttf DejaVu-LICENSE.txt)
 unzip -tq "$outfile"

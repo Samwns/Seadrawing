@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Seadrawing Web</title>
-<link rel="icon" href="icon_crop.png">
+<link rel="icon" href="icon_64.png">
 <style>
 *{box-sizing:border-box}body{margin:0;height:100dvh;background:#0b0d13;color:#f6f3ff;font:14px system-ui;display:flex;flex-direction:column;overflow:hidden;color-scheme:dark}
 header,button,a,label{display:flex;align-items:center;gap:8px}
@@ -14,7 +14,7 @@ button:hover,a:hover{background:#433866}button:disabled{opacity:.45;cursor:defau
 .primary{background:#a482ff;color:#141024}.primary:hover{background:#bfacff}
 canvas{width:100%;min-height:0;flex:1;touch-action:none;outline:none}
 dialog{width:min(410px,93vw);background:#191c2c;border:1px solid #47415c;border-radius:20px;color:inherit;padding:25px;box-shadow:0 25px 80px #0008}
-dialog::backdrop{background:#060711aa}dialog img{border-radius:15px;float:left;margin-right:14px}
+dialog::backdrop{background:#060711aa}dialog img{object-fit:contain;border-radius:11px;float:left;margin-right:14px}
 h2{margin:9px 0 24px;font-size:21px}p{line-height:1.6;color:#d1cee0;clear:both}dialog a,dialog button{width:100%;margin-top:9px;padding:12px}
 label{font-size:13px;margin:18px 0;accent-color:#ac86ff}
 output{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#27233e;pointer-events:none;max-width:95vw}output:empty{display:none}
@@ -34,7 +34,7 @@ output{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:10
 <input id="kbd" autocomplete="off" autocapitalize="off" aria-label="Text">
 <output role="status">Loading Seadrawing…</output>
 <dialog>
-<img src="icon_crop.png" width="46" height="46" alt="">
+<img src="icon_64.png" width="46" height="46" alt="">
 <h2>Seadrawing <span>Web</span></h2>
 <p>Draw right here in your browser. For the full experience with large projects and offline work, download the app for Windows, Linux or Android.</p>
 <p>Save a .sdraw file to keep an editable copy. Browser storage can be cleared.</p>
