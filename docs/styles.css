@@ -218,7 +218,16 @@ img { max-width: 100%; display: block; }
   max-width: 42ch;
   margin: 24px 0 28px;
 }
-.hero-cta { display: flex; gap: 26px; align-items: center; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 16px 26px; align-items: center; }
+.download-count {
+  border-left: 1px solid rgba(255, 255, 255, .4);
+  padding-left: 12px;
+  margin-left: 4px;
+  font-size: .82rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .source-link { font-size: .95rem; font-weight: 600; }
 .source-link:hover, .roadmap-link a:hover { text-decoration: underline; }
 .hero-art {

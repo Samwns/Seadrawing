@@ -909,6 +909,7 @@ function applyI18n() {
     const source = document.querySelector("[data-roadmap-source]");
     if (source) source.href = path;
   }
+  renderDownloadCount();
   renderPreviews();
   renderChangelogs();
   highlightOS();
@@ -1181,7 +1182,25 @@ document.addEventListener("DOMContentLoaded", () => {
   initFilterDemo();
 });
 
+let downloadCount;
+function renderDownloadCount() {
+  if (downloadCount == null) return;
+  const number = downloadCount.toLocaleString(document.documentElement.lang);
+  downloadsTotal.textContent = number;
+  const hero = document.getElementById("hero-downloads");
+  if (hero) {
+    hero.textContent = number + " " + t("nav_downloads").toLowerCase();
+    hero.title = t("total");
+    hero.hidden = false;
+  }
+}
+
 async function showDownloads(el) {
+  const cached = localStorage.getItem("sd_download_count");
+  if (cached && /^\d+$/.test(cached)) {
+    downloadCount = Number(cached);
+    renderDownloadCount();
+  }
   try {
     let count = 0;
     for (let page = 1; ; page++) {
@@ -1195,8 +1214,11 @@ async function showDownloads(el) {
       }
       if (releases.length < 100) break;
     }
-    el.textContent = count.toLocaleString(document.documentElement.lang);
+    downloadCount = count;
+    renderDownloadCount();
+    localStorage.setItem("sd_download_count", String(count));
   } catch {
+    if (downloadCount != null) return;
     const badge = new Image();
     badge.alt = "GitHub Downloads";
     badge.src = "https://img.shields.io/github/downloads/Samwns/Seadrawing/total";
