@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: tools/package-linux.sh <verified AppImage x86_64 type 2 runtime> [output dir]
+# Usage: tools/package-linux.sh <verified AppImage x86_64 type 2 runtime> [output dir] [executable]
 set -eu
 cd "$(dirname "$0")/.."
 runtime=${1:?Supply the AppImage type 2 runtime}
@@ -11,7 +11,7 @@ trap 'rm -rf "$tmp"' EXIT
 app=$tmp/AppDir
 deb=$tmp/deb
 name=seadrawing-linux-x86_64
-install -Dm755 build/seadrawing-oal "$app/seadrawing"
+install -Dm755 "${3:-build/seadrawing-oal}" "$app/seadrawing"
 cp -r assets CHANGELOG.md "$app/"
 cp assets/icon_512.png "$app/seadrawing.png"
 ln -s seadrawing.png "$app/.DirIcon"

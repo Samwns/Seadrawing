@@ -4,6 +4,7 @@
     "date": "2026-12-26",
     "latest": true,
     "platforms": [
+      "Linux",
       "Windows",
       "Android"
     ],
@@ -16,9 +17,9 @@
     "items": [
       {
         "kind": "fix",
-        "pt": "No Windows, a Sea aparece na abertura mesmo quando você usa apenas o executável.",
-        "en": "On Windows, Sea now appears on the splash screen even when you run the standalone executable.",
-        "es": "En Windows, Sea aparece al iniciar incluso si usas el ejecutable sin la carpeta de recursos."
+        "pt": "No Linux e no Windows, a Sea aparece na abertura mesmo quando você usa apenas o executável.",
+        "en": "On Linux and Windows, Sea now appears on the splash screen even when you run the standalone executable.",
+        "es": "En Linux y Windows, Sea aparece al iniciar incluso si usas el ejecutable sin la carpeta de recursos."
       },
       {
         "kind": "new",

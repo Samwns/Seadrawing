@@ -84,7 +84,7 @@ Linux x86_64 · glibc ≥ 2.38 · OFS 3.0 (dev) + `tablet.ofs` + `ofswin.tablet_
 
 ```sh
 ofs run main.ofs                                                  # Linux デスクトップ版を直接実行
-ofs build main.ofs -o seadrawing                                  # Linux デスクトップ実行ファイルをビルド
+tools/build-linux.sh seadrawing                                   # Linux デスクトップ実行ファイルをビルド
 tools/build-windows.sh seadrawing.exe                             # Windows x64 (.exe) をビルド
 ./tools/build-android.sh debug       # Android ARM64 APK をビルド
 ofs run tests/core_test.ofs                                       # コア単体テストを実行

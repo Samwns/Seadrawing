@@ -7,7 +7,7 @@
 <h1 align="center">Seadrawing</h1>
 <p align="center">Quick sketches, pixel art, digital illustration and layered photo retouching with a mouse, pen or touch.</p>
 
-<p align="center"><strong>Download Alpha · Windows / Android v0.4.3.8 · Linux v0.4.3.7</strong></p>
+<p align="center"><strong>Download Alpha · Linux / Windows / Android v0.4.3.8</strong></p>
 <p align="center">
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download Alpha · Linux x64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download Alpha · Windows x64"></a>
@@ -147,7 +147,7 @@ Requires [**OFS - 3.0**](https://samwns.github.io/Obsidian-Fault-Script/docs/) (
 
 ```sh
 ofs run main.ofs                                                       # run Linux Desktop studio directly
-ofs build main.ofs -o seadrawing                                       # build native Linux Desktop binary
+tools/build-linux.sh seadrawing                                        # build native Linux Desktop binary
 tools/build-windows.sh seadrawing.exe                                  # build native Windows x64 (.exe)
 ./tools/build-android.sh debug            # build Android ARM64 APK
 ./tools/build-android.sh debug install  # build, install & launch via adb

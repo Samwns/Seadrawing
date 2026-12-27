@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Seadrawing — Estúdio Digital para Arte, Retoque e Desenho</title>
-  <meta name="description" content="Seadrawing v0.4.3.8 para Windows e Android e v0.4.3.7 para Linux, estúdio digital de pintura e desenho em OFS - 3.0 para Linux, Windows e Android — Kubelka-Munk, tutorial interativo, pincéis .sbrush, tela de exportação, pressão real e Timelapse HD.">
+  <meta name="description" content="Seadrawing v0.4.3.8 para Windows, Linux e Android, estúdio digital de pintura e desenho em OFS - 3.0 para Linux, Windows e Android — Kubelka-Munk, tutorial interativo, pincéis .sbrush, tela de exportação, pressão real e Timelapse HD.">
   <link rel="icon" type="image/png" href="assets/icon_512.png">
   <link rel="stylesheet" href="styles.css?v=support438">
 </head>
@@ -144,7 +144,7 @@
           <div class="dl-card" data-os="linux">
             <span class="rec-badge" style="display:none">Seu sistema</span>
             <h3>Linux</h3>
-            <p>v0.4.3.7 — x64, glibc 2.38+</p>
+            <p>v0.4.3.8 — x64, glibc 2.38+</p>
             <div class="dl-actions">
               <a class="btn btn-primary btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz" target="_blank" rel="noopener">tar.gz</a>
               <a class="btn btn-sm" href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.AppImage">AppImage</a>
@@ -179,7 +179,7 @@
           </div>
           <pre class="code-box"><span class="cm"># Instale a OFS - 3.0 em https://samwns.github.io/Obsidian-Fault-Script/docs/</span>
 ofs run main.ofs                                                  <span class="cm"># abre o estúdio no Linux Desktop</span>
-ofs build main.ofs -o seadrawing                                  <span class="cm"># compila binário Linux x86_64</span>
+tools/build-linux.sh seadrawing                                   <span class="cm"># compila binário Linux x86_64</span>
 tools/build-windows.sh seadrawing.exe                             <span class="cm"># compila executável Windows x64</span>
 ./tools/build-android.sh debug       <span class="cm"># compila APK Android ARM64</span></pre>
         </details>
@@ -235,6 +235,6 @@ tools/build-windows.sh seadrawing.exe                             <span class="c
     </div>
   </footer>
 
-  <script src="app.js?v=win438"></script>
+  <script src="app.js?v=all438"></script>
 </body>
 </html>

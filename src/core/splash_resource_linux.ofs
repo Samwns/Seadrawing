@@ -1,0 +1,32 @@
+claim rift
+attach {F:sys.ofs}
+attach {F:../../lib/image.ofs}
+
+// O pacote Linux termina com o PNG, seu tamanho em bytes e a marca SEA1.
+namespace splash_resource {
+    vein load(name: obsidian) -> stone {
+        if (!sys.eq(name,"icon_crop.png")) { return 0; }
+        forge f = fopen("/proc/self/exe","rb");
+        if (f == null) { return 0; }
+        if (fseek(f,0-8,2 as i32)!=0) { fclose(f); return 0; }
+        forge end = ftell(f);
+        forge header = sys.alloc(8);
+        if (header==0) { fclose(f); return 0; }
+        forge got = 0;
+        fracture { got = fread(header as *stone,1,8,f); }
+        if (got!=8) { sys.free(header); fclose(f); return 0; }
+        forge n = sys.rd32(header,0);
+        forge magic = sys.rd32(header,1);
+        sys.free(header);
+        if (magic!=826361171 || n<8 || n>4194304 || n>end) { fclose(f); return 0; }
+        if (fseek(f,end-n,0 as i32)!=0) { fclose(f); return 0; }
+        forge buf = sys.alloc(n);
+        if (buf==0) { fclose(f); return 0; }
+        fracture { got = fread(buf as *stone,1,n,f); }
+        fclose(f);
+        forge pixels = 0;
+        if (got==n) { pixels = image.decode(buf,n,name); }
+        sys.free(buf);
+        return pixels;
+    }
+}

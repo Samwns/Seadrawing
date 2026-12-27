@@ -4,7 +4,12 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
-## [v0.4.3.8] — 2026-12-26 · Android · Camadas e modo foco
+## [v0.4.3.8] — 2026-12-26 · Linux, Windows e Android
+
+- Linux e Windows incluem a arte da Sea no executável.
+- No Android, o seletor de imagens e a área de transferência usam OFS.
+
+### Android
 
 - Toque em **+** no painel de camadas para criar uma camada vazia ou importar uma imagem. A imagem entra centralizada em uma camada própria. O limite é de 16 MP e 32 MB.
 - As setas para subir e descer camadas agora têm o mesmo estilo.
