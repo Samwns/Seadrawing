@@ -1,8 +1,48 @@
 const FALLBACK_CHANGELOGS = [
   {
-    "version": "v0.4.3.7",
+    "version": "v0.4.3.8",
     "date": "2026-12-26",
     "latest": true,
+    "platforms": [
+      "Android"
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.8",
+    "title": {
+      "pt": "Camadas e modo foco",
+      "en": "Layers and focus mode",
+      "es": "Capas y modo enfoque"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "No painel de camadas, toque em + para criar uma camada vazia ou importar uma imagem de até 16 MP e 32 MB.",
+        "en": "Tap + in the Layers panel to add a blank layer or import an image up to 16 MP and 32 MB.",
+        "es": "Pulsa + en el panel de capas para crear una capa vacía o importar una imagen de hasta 16 MP y 32 MB."
+      },
+      {
+        "kind": "improved",
+        "pt": "Arraste a bolinha do modo foco para onde preferir. A posição fica salva.",
+        "en": "Drag the focus button anywhere on screen. The app remembers its position.",
+        "es": "Arrastra el botón de enfoque donde quieras. La aplicación recuerda su posición."
+      },
+      {
+        "kind": "improved",
+        "pt": "As setas para subir e descer camadas agora têm o mesmo estilo.",
+        "en": "The arrows for moving layers up and down now match.",
+        "es": "Las flechas para subir y bajar capas ahora tienen el mismo estilo."
+      },
+      {
+        "kind": "fix",
+        "pt": "Depois de fechar a aba, você pode remover o desenho pela galeria.",
+        "en": "After closing a tab, you can remove the drawing from the gallery.",
+        "es": "Después de cerrar la pestaña, puedes eliminar el dibujo de la galería."
+      }
+    ]
+  },
+  {
+    "version": "v0.4.3.7",
+    "date": "2026-12-26",
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -578,7 +618,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoie",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.3.7 · Linux · Windows · Android APK",
+    hero_pill: "Android v0.4.3.8 · Linux / Windows v0.4.3.7",
     hero_title_1: "Estúdio de ",
     hero_title_2: "desenho e pintura",
     hero_desc: "Para quem faz esboços rápidos, pixel art, ilustração digital e retoque em camadas. Desenhe com mouse, caneta ou toque.",
@@ -652,7 +692,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Support",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.3.7 · Linux · Windows · Android APK",
+    hero_pill: "Android v0.4.3.8 · Linux / Windows v0.4.3.7",
     hero_title_1: "A studio for ",
     hero_title_2: "sketching and painting",
     hero_desc: "For quick sketches, pixel art, digital illustration and layered photo retouching. Draw with a mouse, pen or touch.",
@@ -726,7 +766,7 @@ const I18N = {
     nav_roadmap: "Roadmap",
     nav_support: "Apoyar",
     nav_changelogs: "Changelogs",
-    hero_pill: "v0.4.3.7 · Linux · Windows · Android APK",
+    hero_pill: "Android v0.4.3.8 · Linux / Windows v0.4.3.7",
     hero_title_1: "Estudio de ",
     hero_title_2: "dibujo y pintura",
     hero_desc: "Para bocetos rápidos, pixel art, ilustración digital y retoque por capas. Dibuja con ratón, lápiz o pantalla táctil.",

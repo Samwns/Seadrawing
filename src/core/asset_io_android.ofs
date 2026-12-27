@@ -9,6 +9,24 @@ attach {F:fs.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
+    vein pick_layer() -> obsidian {
+        abyss {
+            forge e=android.jni_env();
+            if (e==0 || fault_call(nj.fn_at(e,19),e,32)!=0) { return ""; }
+            forge act=android.jni_activity();
+            forge dir=nj.call(e,act,"getCacheDir","()Ljava/io/File;",0,0);
+            forge path=nj.call(e,dir,"getAbsolutePath","()Ljava/lang/String;",0,0);
+            forge result="";
+            if (path!=0) {
+                forge file=android.jni_to_text(path)+"/layer-in";
+                forge picker_intent=nj.make(e,"android/content/Intent","()V",0,0,0);
+                nj.call(e,picker_intent,"setClassName","(Landroid/content/Context;Ljava/lang/String;)Landroid/content/Intent;",act,nj.str(e,"com.samwns.seadrawing.LayerPicker"));
+                if ((!fs.exists(file) || fs.remove(file)) && nj.call(e,act,"startActivity","(Landroid/content/Intent;)V",picker_intent,0)!=0) { result=file; }
+            }
+            fault_call(nj.fn_at(e,20),e,0);
+            return result;
+        }
+    }
     vein bars(top: bool,bottom: bool) -> void { mobile_ui.bars(top,bottom); }
     vein palette(dark: bool,base: Array<stone>) -> Array<stone> { return mobile_ui.palette(dark,base); }
     vein place_field(x: stone,y: stone,w: stone,h: stone,v: obsidian,ink: stone,bg: stone,num: bool,multi: bool=false) -> bool {

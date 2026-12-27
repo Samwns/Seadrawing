@@ -81,7 +81,7 @@ namespace sd {
         "Zoom (Segurar Z)", "Referência", "Laço Livre"
     ];
 
-    forge APP_VERSION: obsidian = "0.4.3.7";
+    forge APP_VERSION: obsidian = "0.4.3.8";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -1164,7 +1164,7 @@ namespace sd {
     vein _fm_match_file(name: obsidian, mode: stone) -> bool {
         if (mode == 5) { return sys.ends_with(sys.lower(name),".stheme"); }
         if (mode==7) { return fontbook.accepts(name); }
-        if (mode == 6 || mode==8) {
+        if (mode == 6 || mode==8 || mode==9) {
             forge n = sys.lower(name);
             return sys.ends_with(n,".png") || sys.ends_with(n,".jpg") || sys.ends_with(n,".jpeg") || sys.ends_with(n,".webp") || sys.ends_with(n,".bmp");
         }
@@ -1245,6 +1245,7 @@ namespace sd {
         if (fm_mode == 6) { return "Imagem de fundo"; }
         if (fm_mode==7) { return "Importar fonte (TTF, OTF, TTC)"; }
         if (fm_mode==8) { return "Abrir referência"; }
+        if (fm_mode==9) { return "Imagem como camada"; }
         if (fm_mode == 0) { return tr("Escolher Pasta de Projetos", "Choose Projects Folder", "Elegir Carpeta de Proyectos", "Dossier Projets", "Projektordner wählen", "Cartella Progetti"); }
         if (fm_mode == 1) { return tr("Escolher Pasta de Exportação", "Choose Export Folder", "Elegir Carpeta de Exportación", "Dossier d'Export", "Exportordner wählen", "Cartella Esportazione"); }
         if (fm_mode == 2) { return tr("Escolher Pasta de Pincéis", "Choose Brushes Folder", "Elegir Carpeta de Pinceles", "Dossier Pinceaux", "Pinselordner wählen", "Cartella Pennelli"); }
@@ -1361,6 +1362,9 @@ namespace sd {
             _import_brush_from_path(p);
         } else if (fm_mode==7) { oal.back(); _mob_fonts=false; _font_import(p); oal.refresh(); }
         else if (fm_mode==8) { oal.back(); _load_reference(p); }
+        else if (fm_mode==9) {
+            if (_add_image_layer(p)) { oal.back(); oal.refresh(); }
+        }
         else if (fm_mode >= 5) { oal.back(); _theme_import(p,fm_mode); }
     }
 
@@ -2153,6 +2157,7 @@ namespace sd {
     // Os gestos da bolinha pertencem a um dedo até ele ser levantado.
     forge focus_mode = false;
     forge focus_snap = false;
+    forge focus_adjust = false;
     forge focus_auto = true;
     forge focus_size = 60;
     forge focus_alpha = 95;
@@ -2187,6 +2192,7 @@ namespace sd {
 
     vein _focus_load(txt: obsidian) -> void {
         focus_snap = ofs_str_contains(txt,"snap=1");
+        focus_adjust = ofs_str_contains(txt,"balladjust=1");
         focus_ring = !ofs_str_contains(txt,"outer=0");
         focus_auto = !ofs_str_contains(txt,"hideball=0");
         focus_size = _pref_num(txt,"ball",60,48,88);
@@ -2203,6 +2209,7 @@ namespace sd {
     }
     vein _focus_prefs() -> obsidian {
         forge s = "ball="+sys.itos(focus_size)+"\nhold="+sys.itos(focus_delay)+"\nballalpha="+sys.itos(focus_alpha)+"\nballx="+sys.itos(focus_x)+"\nbally="+sys.itos(focus_y)+"\n";
+        if (focus_adjust) { s = s+"balladjust=1\n"; }
         if (focus_snap) { s = s+"snap=1\n"; }
         if (!focus_ring) { s = s+"outer=0\n"; }
         if (!focus_auto) { s = s+"hideball=0\n"; }
@@ -2227,6 +2234,7 @@ namespace sd {
         focus_mode = v != 0; focus_owner = -1; focus_tap = 0; focus_drag = 0; ring_wheel = false;
         hud_visible = true; _close_bal(); _vp_valid = false; _prefs_save(); oal.refresh();
     }
+    vein set_focus_adjust(v: stone) -> void { focus_adjust=v!=0; _prefs_save(); oal.refresh(); }
     vein set_snap(v: stone) -> void { focus_snap = v != 0; _snap_ball(); _prefs_save(); oal.refresh(); }
     vein set_hide(v: stone) -> void { focus_auto = v != 0; _prefs_save(); oal.refresh(); }
     vein set_outer(v: stone) -> void { focus_ring = v != 0; _prefs_save(); oal.refresh(); }
@@ -2308,7 +2316,7 @@ namespace sd {
             if (cmd == 0) { apply_preset(_favorite(ring_sub)); }
             if (cmd == 7) { fg = focus_recent[ring_sub]; _remember_color(); }
             if (cmd == 6) {
-                if (ring_sub == 0) { layer_add(); }
+                if (ring_sub == 0) { layer_add_menu(); }
                 if (ring_sub == 1) { layer_dup(); }
                 if (ring_sub == 2) { layer_up(); }
                 if (ring_sub == 3) { layer_down(); }
@@ -2371,7 +2379,7 @@ namespace sd {
         }
         forge dx = x-_ball_x(); forge dy = y-_ball_y(); forge r = _ball_r();
         if (!_near_ball(x,y)) { return false; }
-        focus_edge = (dx*dx+dy*dy)*100 >= r*r*42;
+        focus_edge = (oal.mobile_ui && !focus_adjust) || (dx*dx+dy*dy)*100 >= r*r*42;
         focus_sx = x; focus_sy = y;
         focus_owner = f; focus_down = sys.now_ms(); focus_drag = 0;
         focus_u = _ball_x(); focus_v = _ball_y();
@@ -2385,14 +2393,19 @@ namespace sd {
         }
         forge dx = x-focus_sx; forge dy = y-focus_sy;
         forge now = sys.now_ms();
-        if (focus_drag == 0 && now-focus_down >= focus_delay) { _ring_begin(); }
+        if (k>=2 && (k>2 || (x<0 && y<0))) {
+            focus_owner=-1; focus_drag=0; focus_tap=0; ring_main=-1; ring_sub=-1;
+            oal.redraw(); return;
+        }
         if (focus_drag == 0 && sys.absi(dx)+sys.absi(dy)>oal.dp(7)) {
+            focus_tap=0;
             if (focus_edge) { focus_drag = 1; }
             else {
                 focus_u = brush_size_i(); focus_v = opacity_pct();
                 if (sys.absi(dx)>sys.absi(dy)) { focus_drag = 2; } else { focus_drag = 3; }
             }
         }
+        if (focus_drag == 0 && now-focus_down >= focus_delay) { _ring_begin(); }
         if (focus_drag == 1) {
             forge r = _ball_r()+oal.dp(4);
             focus_x = sys.clampi((focus_u+dx-r)*1000/sys.maxi(1,vp_w-2*r),0,1000);
@@ -2406,7 +2419,6 @@ namespace sd {
         }
         else if (focus_drag == 4) { ring_main = -1; ring_sub = -1; }
         if (k >= 2) {
-            if (x < 0 && y < 0) { ring_main = -1; ring_sub = -1; focus_drag = 0; focus_owner = -1; oal.redraw(); return; }
             focus_owner = -1;
             if (k == 2 && focus_drag == 0) {
                 if (focus_tap > 0 && now-focus_tap <= 260) { focus_tap = 0; _open_bal(BAL_COLOR); }
@@ -2489,7 +2501,7 @@ namespace sd {
                 } else {
                     if (j==1) { _dup_icon(cv,cx-size,cy-size,2*size,ic); }
                     else {
-                        forge actions: Array<obsidian> = ["plus","tabs","shift","download"];
+                        forge actions: Array<obsidian> = ["plus","tabs","layer-up","layer-down"];
                         _draw_ic(cv,actions[j],cx-size,cy-size,2*size,2*size,oal.dp(16),ic);
                     }
                 }
@@ -2505,7 +2517,7 @@ namespace sd {
         _draw_ic(cv,"close",x-oal.dp(16),y-oal.dp(16),oal.dp(32),oal.dp(32),oal.dp(14),_c_muted());
     }
     vein cl_ver_is(i: stone) -> bool { return cl_ver == i; }
-    vein set_cl_ver(i: stone) -> void { cl_ver = sys.clampi(i, 0, 8); oal.redraw(); oal.refresh(); }
+    vein set_cl_ver(i: stone) -> void { cl_ver = sys.clampi(i, 0, 9); oal.redraw(); oal.refresh(); }
     vein open_changelogs() -> void { set_cfg_tab(1); }
     vein open_settings() -> void {
         if (is_desktop() && follow_system) { read_system(); _apply_theme(); }
@@ -3252,6 +3264,17 @@ namespace sd {
         if (ver == 0) {
             tag="v"+APP_VERSION;
             dt="2026-12-26";
+            headline=tr("Camadas e modo foco","Layers and focus mode","Capas y modo enfoque","Calques et mode focus","Ebenen und Fokusmodus","Livelli e modalità focus");
+            kinds=[0,1,1,2];
+            items=[
+                tr("Use + para criar uma camada ou importar uma imagem.","Tap + to add a layer or import an image.","Pulsa + para añadir una capa o importar una imagen.","Touchez + pour ajouter un calque ou une image.","Mit + eine Ebene oder ein Bild einfügen.","Tocca + per aggiungere un livello o una foto."),
+                tr("Arraste a bolinha do modo foco. A posição fica salva.","Drag the focus button. Its position is saved.","Mueve el botón de enfoque. Se guarda su posición.","Déplacez le bouton de focus. Sa position est mémorisée.","Die Position der Fokustaste wird gespeichert.","Sposta il pulsante focus. La posizione viene salvata."),
+                tr("Setas iguais para subir e descer camadas.","Matching arrows move layers up and down.","Flechas a juego para subir y bajar capas.","Flèches assorties pour déplacer les calques.","Einheitliche Pfeile zum Verschieben der Ebenen.","Frecce uniformi per spostare i livelli."),
+                tr("Fechar a aba libera o desenho na galeria.","Closing a tab releases the drawing in the gallery.","Cerrar la pestaña libera el dibujo en la galería.","Fermer l’onglet libère le dessin dans la galerie.","Tab schließen gibt das Bild in der Galerie frei.","Chiudere la scheda libera il disegno nella galleria.")
+            ];
+        } else if (ver == 9) {
+            tag="v0.4.3.7";
+            dt="2026-12-26";
             headline=tr("Traços e camadas","Brushes and layers","Trazos y capas","Traits et calques","Striche und Ebenen","Tratti e livelli");
             kinds=[1,0,0];
             items=[
@@ -3380,7 +3403,7 @@ namespace sd {
             forge plats: Array<obsidian> = ["Linux", "Windows", "Android"];
             forge px_r = x + w - pad;
             forge pi = 2;
-            while (pi >= 0) {
+            while (pi >= 0 && (ver != 0 || pi == 2)) {
                 forge pw0 = ttf.width(oal.font_bold(), oal.dp(10), plats[pi]) + oal.dp(14);
                 px_r = px_r - pw0;
                 raster.fill_round_rect(cv, px_r as crystal, (iy + oal.dp(2)) as crystal, pw0 as crystal, oal.dp(20) as crystal, oal.dp(10) as crystal, bg_hi);
@@ -4120,7 +4143,7 @@ namespace sd {
         custom_dock = false; dock_order = [0,1,2,3,4,5,6];
         grid_mode = 0; target_fps = 0; perf_mode = 0; preview_quality = 1;
         history.max_steps = 20; animations = true; _animation_settings();
-        focus_mode = false; focus_snap = false; icon_pct = 100;
+        focus_mode = false; focus_snap = false; focus_adjust = false; icon_pct = 100;
         custom_theme=false; follow_system=false; custom_icon_manual=false; studio_theme.reset(); _apply_theme(); studio_theme.save(prefs_dir+"/active.stheme");
         dock_pos = 0;
         dock_invert = false;
@@ -6282,7 +6305,16 @@ namespace sd {
         forge idx = pop_idx;
         pop = 0;
         if (idx < 0 || idx >= obras_count()) { return; }
-        if (_project_find(G_path[idx])>=0) { oal.toast("Feche a aba antes de remover o desenho"); return; }
+        forge opened=_project_find(G_path[idx]);
+        if (opened>=0) {
+            if (oal.mobile_ui) {
+                _project_switch(opened);
+                if (project_idx!=opened || !has_doc()) { oal.refresh(); return; }
+                oal.go(S_ESTUDIO); close_project();
+                oal.toast("Feche esta aba e depois remova o desenho na galeria.");
+            } else { oal.toast("Feche a aba antes de remover o desenho"); }
+            return;
+        }
         forge del_id = G_id[idx];
         forge nid: Array<obsidian> = [];
         forge nnm: Array<obsidian> = [];
@@ -6654,14 +6686,24 @@ namespace sd {
     vein save_and_exit() -> void {
         pop = 0;
         if (replay_active) { _stop_replay_mode(false); }
-        if (_save_current()) { oal.reset_to(S_INICIO); }
-        else { oal.refresh(); }
+        if (!_save_current()) { oal.refresh(); return; }
+        _leave_studio();
     }
 
     vein exit_no_save() -> void {
-        _session_saved();
         pop = 0;
         if (replay_active) { _stop_replay_mode(false); }
+        _leave_studio();
+    }
+
+    vein _leave_studio() -> void {
+        if (oal.mobile_ui && project_idx>=0 && has_doc()) {
+            // A folha de saída já confirmou salvar ou descartar. Feche só a aba atual.
+            project_quit=false;
+            _finish_edit();
+            _project_close_action(1);
+            if (project_idx<0) { return; }
+        }
         oal.reset_to(S_INICIO);
     }
 
@@ -8626,6 +8668,16 @@ namespace sd {
     }
 
     vein _draw_ic(cv: Canvas, name: obsidian, bx: stone, by: stone, bw: stone, bh: stone, sz: stone, col: stone) -> void {
+        if (sys.eq(name,"layer-up") || sys.eq(name,"layer-down")) {
+            forge cx=bx+bw*0.5; forge cy=by+bh*0.5;
+            forge d=sz*0.38; forge line=sys.maxf(1.5,sz*0.10);
+            forge tip=cy-d; forge end=cy+d;
+            if (sys.eq(name,"layer-down")) { tip=cy+d; end=cy-d; }
+            raster.stroke_line(cv,cx,end,cx,tip,line,col);
+            raster.stroke_line(cv,cx-d*0.8,cy,cx,tip,line,col);
+            raster.stroke_line(cv,cx+d*0.8,cy,cx,tip,line,col);
+            return;
+        }
         if (sys.eq(name,"assets/merge-layers.svg")) {
             forge d = sys.mini(bw,bh)*1.0;
             forge x = bx+(bw-d)*0.5; forge y = by+(bh-d)*0.5;
@@ -9671,6 +9723,7 @@ namespace sd {
             read_system(); _apply_theme(); oal.refresh();
         }
         if (!oal.mobile_ui) { return; }
+        _layer_resume();
         forge granted = asset_io.has_all_files();
         if (granted == _had_storage_perm) { return; }
         _had_storage_perm = granted;
@@ -11860,7 +11913,7 @@ namespace sd {
         forge bgap = oal.dp(4);
         forge bx0 = x + w - pad - bsz * 6 - bgap * 5;
         forge by0 = y + oal.dp(7);
-        forge act_ic: Array<obsidian> = ["plus", "tabs", "shift", "download", "assets/merge-layers.svg", "trash"];
+        forge act_ic: Array<obsidian> = ["plus", "tabs", "layer-up", "layer-down", "assets/merge-layers.svg", "trash"];
         forge bi = 0;
         while (bi < 6) {
             forge bx = bx0 + bi * (bsz + bgap);
@@ -13908,7 +13961,7 @@ namespace sd {
         forge lbg = oal.dp(3);
         forge lbx0 = px + pw - oal.dp(8) - lbsz * 6 - lbg * 5;
         forge lby0 = p3y + oal.dp(5);
-        forge lact_ic: Array<obsidian> = ["plus", "tabs", "shift", "download", "assets/merge-layers.svg", "trash"];
+        forge lact_ic: Array<obsidian> = ["plus", "tabs", "layer-up", "layer-down", "assets/merge-layers.svg", "trash"];
         forge lbi = 0;
         while (lbi < 6) {
             forge bx = lbx0 + lbi * (lbsz + lbg);
@@ -14271,7 +14324,7 @@ namespace sd {
                 forge lbx0 = px + pw - oal.dp(8) - lbsz * 6 - lbg * 5;
                 if (ty <= _dr_p3y + oal.dp(30) && tx >= lbx0 - oal.dp(4)) {
                     forge bi = (tx - lbx0) / (lbsz + lbg);
-                    if (bi == 0) { layer_add(); }
+                    if (bi == 0) { layer_add_menu(); }
                     else if (bi == 1) { layer_dup(); }
                     else if (bi == 2) { layer_up(); }
                     else if (bi == 3) { layer_down(); }
@@ -15120,7 +15173,7 @@ namespace sd {
             forge bx0 = _bx + _bw - padl - bsz * 6 - bgap * 5;
             if (ty <= _by + oal.dp(36) && tx >= bx0 - oal.dp(4)) {
                 forge bi = (tx - bx0) / (bsz + bgap);
-                if (bi == 0) { layer_add(); }
+                if (bi == 0) { layer_add_menu(); }
                 else if (bi == 1) { layer_dup(); }
                 else if (bi == 2) { layer_up(); }
                 else if (bi == 3) { layer_down(); }

@@ -1,4 +1,75 @@
 namespace sd {
+    vein layer_add_menu() -> void {
+        if (!oal.mobile_ui) { layer_add(); return; }
+        if (has_doc()) { open_pop(6); }
+    }
+    vein layer_add_blank() -> void {
+        pop=0;
+        _ml_multi=false;
+        layer_add();
+    }
+    forge _layer_pending="";
+    vein layer_add_image() -> void {
+        close_pop();
+        _layer_pending=asset_io.pick_layer();
+        if (sys.len(_layer_pending)==0) { _fm_open(9,_fm_root_dir()+"/Pictures"); }
+    }
+    vein _layer_resume() -> void {
+        if (sys.len(_layer_pending)==0) { return; }
+        forge path=_layer_pending; _layer_pending="";
+        if (!fs.exists(path)) { return; }
+        if (has_doc() && (oal.screen==S_ESTUDIO || oal.screen==S_CAMADAS)) {
+            _add_image_layer(path,"Imagem");
+            oal.refresh();
+        }
+        fs.remove(path);
+    }
+
+    // Decodificar antes de criar histórico. Imagens menores conservam o tamanho
+    // original e as maiores cabem na folha inteira, sem recortar as bordas.
+    vein _add_image_layer(path: obsidian,name: obsidian="") -> bool {
+        if (!has_doc()) { return false; }
+        forge src=io.load_image(path);
+        if (src==0) { oal.toast("Não foi possível abrir a imagem. "+io.last_error); return false; }
+        forge w=io.img_w; forge h=io.img_h;
+        forge span=sys.maxf(1.0,sys.maxf(w*1.0/doc.width,h*1.0/doc.height));
+        forge nw=sys.clampi(sys.roundi(w/span),1,doc.width);
+        forge nh=sys.clampi(sys.roundi(h/span),1,doc.height);
+        forge ox=(doc.width-nw)/2; forge oy=(doc.height-nh)/2;
+        forge dst=src;
+        if (w!=doc.width || h!=doc.height) {
+            dst=doc.new_buffer();
+            forge y=0;
+            while (y<nh) {
+                forge offset=(oy+y)*doc.width+ox;
+                if (span==1.0) { sys.copy(dst+offset*4,src+y*w*4,w*4); }
+                else {
+                    forge x=0;
+                    while (x<nw) {
+                        forge px=0;
+                        if (doc.pixel_art) { px=sys.rd32(src,(y*h/nh)*w+x*w/nw); }
+                        else { px=doc.sample_box(src,w,h,x*span,y*span,span); }
+                        sys.wr32(dst,offset+x,px);
+                        x++;
+                    }
+                }
+                y++;
+            }
+            sys.free(src);
+        }
+        _finish_edit();
+        if (_type_selected()) { _leave_type(); _set_tool(T_BRUSH); }
+        history.push();
+        forge label=name;
+        if (sys.len(label)==0) { label=sys.basename(path); }
+        doc.push_layer(label,dst);
+        doc.select_layer(doc.count()-1,false);
+        layer_scroll=doc.text_count(); _ml_multi=false;
+        doc.touch_all(); _vp_valid=false; _tl_capture(true);
+        oal.toast("Imagem adicionada como camada");
+        return true;
+    }
+
     // Uma linha só recebe o toque no fim do gesto. Arrastar nunca muda a camada.
     forge _ml_owner: stone = -1;
     forge _ml_x=0; forge _ml_y=0; forge _ml_base=0; forge _ml_index=0;

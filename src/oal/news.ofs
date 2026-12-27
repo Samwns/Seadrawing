@@ -1,4 +1,4 @@
-// Mostre uma vez por sessão no PC, depois da splash e do primeiro tutorial.
+// Mostre uma vez por sessão, depois da splash e do primeiro tutorial.
 // A preferência é por versão e independe da verificação online de atualizações.
 namespace sd {
     forge _news_open=false;
@@ -28,6 +28,12 @@ namespace sd {
         else if (k==65307 || k==27) { _news_close(false); }
     }
     vein _news_title(i: stone) -> obsidian {
+        if (oal.mobile_ui) {
+            if (i==0) { return tr("Camada ou imagem","Layer or image","Capa o imagen","Calque ou image","Ebene oder Bild","Livello o immagine"); }
+            if (i==1) { return tr("Ordem das camadas","Layer order","Orden de capas","Ordre des calques","Ebenenreihenfolge","Ordine dei livelli"); }
+            if (i==2) { return tr("Fechar abas","Close tabs","Cerrar pestañas","Fermer les onglets","Tabs schließen","Chiudere le schede"); }
+            return tr("Botão do modo foco","Focus button","Botón de enfoque","Bouton de focus","Fokustaste","Pulsante focus");
+        }
         if (i==0) { return tr("Prévia das fontes","Font previews","Vista previa de fuentes","Aperçu des polices","Schriftvorschau","Anteprima dei caratteri"); }
         if (i==1) { return tr("Camadas de texto editáveis","Editable text layers","Capas de texto editables","Calques de texte modifiables","Bearbeitbare Textebenen","Livelli di testo modificabili"); }
         if (i==2) { return tr("Vários desenhos em abas","Project tabs","Proyectos en pestañas","Projets en onglets","Projekte in Tabs","Progetti in schede"); }
@@ -35,9 +41,11 @@ namespace sd {
         return tr("Traços e camadas","Brushes and layers","Trazos y capas","Tracés et calques","Pinsel und Ebenen","Tratti e livelli");
     }
     vein _news_detail(i: stone) -> obsidian {
-        if (oal.mobile_ui && lang==0) {
-            forge lines: Array<obsidian> = ["Use + Fonte para importar.","Toque na camada T para editar.","Restaure rascunhos no início.","Deslize a lista de camadas.","Segure para marcar várias camadas."];
-            return lines[i];
+        if (oal.mobile_ui) {
+            if (i==0) { return tr("Toque em + no painel de camadas.","Tap + in the Layers panel.","Pulsa + en el panel de capas.","Touchez + dans les calques.","Tippe auf + im Ebenenfenster.","Tocca + nel pannello livelli."); }
+            if (i==1) { return tr("Use as setas para subir ou descer.","Use the arrows to move layers.","Usa las flechas para moverlas.","Déplacez-les avec les flèches.","Mit den Pfeilen verschieben.","Usa le frecce per spostarli."); }
+            if (i==2) { return tr("O × libera o desenho na galeria.","× releases the gallery item.","× libera el dibujo en la galería.","× libère le dessin dans la galerie.","× gibt das Bild in der Galerie frei.","× libera il disegno nella galleria."); }
+            return tr("Arraste para onde preferir.","Drag it anywhere on screen.","Arrástralo donde quieras.","Déplacez-le où vous voulez.","An die gewünschte Stelle ziehen.","Trascinalo dove preferisci.");
         }
         if (i==0) { return tr("Veja o estilo na lista e use + Fonte para importar outras fontes.","See each style in the list. Use + Fonte to import more fonts.","Ve cada estilo en la lista e importa fuentes con + Fonte.","Comparez les polices et importez-en avec + Fonte.","Sieh den Stil in der Liste und importiere Schriften mit + Fonte.","Vedi gli stili e importa altri caratteri con + Fonte."); }
         if (i==1) { return tr("Clique na camada T para editar o texto até rasterizá-lo.","Click a T layer to edit its text until you rasterize it.","Haz clic en la capa T para editar hasta rasterizarla.","Cliquez sur le calque T pour le modifier avant pixellisation.","Klicke zum Bearbeiten vor dem Rastern auf die T-Ebene.","Fai clic sul livello T per modificarlo prima di rasterizzarlo."); }
@@ -71,16 +79,21 @@ namespace sd {
         raster.fill_round_rect(cv,(right-bw) as crystal,(y+oal.dp(18)) as crystal,bw as crystal,oal.dp(27) as crystal,oal.dp(13) as crystal,tint);
         ttf.draw_centered(cv,oal.font_bold(),oal.dp(12),right-bw,bw,y+oal.dp(36),"v"+APP_VERSION,_c_accent_on(tint));
         canvas.fill_rect(cv,left,y+oal.dp(60),right-left,1,_c_bar_bd());
-        forge step=(h-oal.dp(134))/5;
+        forge count=5;
+        if (oal.mobile_ui) { count=4; }
+        forge step=(h-oal.dp(134))/count;
         forge side=sys.mini(oal.dp(36),step-oal.dp(4));
         forge tx=left+side+oal.dp(14);
         forge i=0;
-        while (i<5) {
+        while (i<count) {
             forge mid=y+oal.dp(64)+step*i+step/2;
             forge top=mid-side/2;
             raster.fill_round_rect(cv,left as crystal,top as crystal,side as crystal,side as crystal,oal.dp(9) as crystal,tint);
             forge ic=_c_accent_on(tint);
-            if (i==0) { ttf.draw_centered(cv,oal.font_bold(),oal.dp(16),left,side,mid+oal.dp(6),"Aa",ic); }
+            if (oal.mobile_ui && i==0) { _draw_ic(cv,"plus",left,top,side,side,oal.dp(19),ic); }
+            else if (oal.mobile_ui && i==1) { _draw_ic(cv,"layer-up",left,top,side,side,oal.dp(19),ic); }
+            else if (oal.mobile_ui && i==3) { _draw_svg(cv,_tool_svg(T_MOVE),left,top,side,side,oal.dp(19),ic); }
+            else if (i==0) { ttf.draw_centered(cv,oal.font_bold(),oal.dp(16),left,side,mid+oal.dp(6),"Aa",ic); }
             else if (i==2) { _draw_ic(cv,"tabs",left,top,side,side,oal.dp(19),ic); }
             else {
                 forge tl=T_TEXT;

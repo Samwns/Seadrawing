@@ -12,8 +12,8 @@
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.4.3.7"
-  code "40307"
+  version "0.4.3.8"
+  code "40308"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
@@ -465,6 +465,12 @@ screen estudio
   compact
     spacer
 
+  if sd.mob_pop_is(6)
+    popup sheet blur title="Adicionar" -> sd.close_pop
+      item title="Camada" icon="plus" -> sd.layer_add_blank
+      item title="Imagem" icon="image" -> sd.layer_add_image
+      item title=sd.lbl_cancel() icon="close" -> sd.close_pop
+
   if sd.mob_pop_is(4)
     popup sheet blur title=sd.lbl_exit_studio() -> sd.close_pop
       item title=sd.lbl_save_exit() icon="save" -> sd.save_and_exit
@@ -753,7 +759,7 @@ screen camadas pad=0 gap=0
   else
     bar "Camadas"
       button.icon "back" -> sd.nav_back
-      button.icon "plus" -> sd.layer_add
+      button.icon "plus" -> sd.layer_add_menu
 
   frame.corpo
     frame.painel
@@ -765,8 +771,8 @@ screen camadas pad=0 gap=0
       toggle "Visível" value=sd.layer_vis() -> sd.set_layer_vis(item)
       toggle "Travar Alfa (pinta só onde já tem desenho)" value=sd.layer_lock() -> sd.set_layer_lock(item)
       row
-        button "Subir" icon="shift" -> sd.layer_up
-        button "Descer" icon="download" -> sd.layer_down
+        button "Subir" icon="assets/layer-up.svg" -> sd.layer_up
+        button "Descer" icon="assets/layer-down.svg" -> sd.layer_down
         button "Duplicar" icon="tabs" -> sd.layer_dup
       row
         button "Mesclar" icon="assets/merge-layers.svg" -> sd.layer_merge
@@ -777,6 +783,12 @@ screen camadas pad=0 gap=0
       title "Pilha de Camadas (topo ao fundo)"
       list camadas_lista from sd.camadas
         item title=item.nome sub=item.sub icon=item.icone badge=item.badge long=sd.open_layer_pop(item) -> sd.select_layer(item)
+
+  if sd.mob_pop_is(6)
+    popup sheet blur title="Adicionar" -> sd.close_pop
+      item title="Camada" icon="plus" -> sd.layer_add_blank
+      item title="Imagem" icon="image" -> sd.layer_add_image
+      item title=sd.lbl_cancel() icon="close" -> sd.close_pop
 
   if sd.mob_pop_is(5)
     popup sheet blur title=sd.pop_layer_title() -> sd.close_pop
@@ -1174,7 +1186,8 @@ screen config_page pad=0 gap=0
           frame.pc_pref
             text sd.lbl_cl_header()
             tabs
-              tab "v0.4.3.7" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.8" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.7" selected=sd.cl_ver_is(9) -> sd.set_cl_ver(9)
               tab "v0.4.3.6" selected=sd.cl_ver_is(8) -> sd.set_cl_ver(8)
               tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
               tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
@@ -1410,7 +1423,7 @@ screen config_page pad=0 gap=0
 
         if sd.cfg_tab_is(16)
           frame.pc_pref
-            text "Atualizações · Seadrawing v0.4.3.7"
+            text "Atualizações · Seadrawing v0.4.3.8"
             text sd.upd_status_text()
             toggle "Avisar automaticamente sobre novas versões" value=sd.automatic_updates -> sd.set_automatic_updates(item)
             row
@@ -1432,7 +1445,8 @@ screen config_page pad=0 gap=0
           frame.painel
             title sd.lbl_cl_header()
             tabs
-              tab "v0.4.3.7" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.8" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.7" selected=sd.cl_ver_is(9) -> sd.set_cl_ver(9)
               tab "v0.4.3.6" selected=sd.cl_ver_is(8) -> sd.set_cl_ver(8)
               tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
             tabs
@@ -1637,9 +1651,14 @@ screen config_page pad=0 gap=0
             title "Modo foco"
             toggle "Ativar no estúdio" value=sd.focus_mode -> sd.set_focus(item)
 
-            text "Segure e gire. Solte para escolher ou volte ao centro para cancelar. Arraste pela borda da bolinha para movê-la."
-            text "Toque para alternar a borracha ou toque duas vezes para abrir as cores. Arraste pelo centro na vertical para tamanho e na horizontal para opacidade."
-            if !sd.android_ui()
+            text "Segure para abrir os atalhos. Toque para alternar a borracha ou toque duas vezes para abrir as cores."
+            if sd.android_ui()
+              text "Arraste a bolinha para posicioná-la na tela."
+              toggle "Ajustar pincel pelo centro" value=sd.focus_adjust -> sd.set_focus_adjust(item)
+              if sd.focus_adjust
+                text "Arraste pela borda para mover. No centro, deslize na vertical para tamanho e na horizontal para opacidade."
+            else
+              text "Arraste pela borda da bolinha para movê-la. No centro, deslize na vertical para tamanho e na horizontal para opacidade."
               text "Role sobre a bolinha para escolher um atalho. Clique para confirmar ou use Esc para cancelar. Com a caneta, segure, deslize e solte."
             toggle "Encaixar nas bordas" value=sd.focus_snap -> sd.set_snap(item)
             toggle "Segundo círculo" value=sd.focus_ring -> sd.set_outer(item)
@@ -1788,7 +1807,7 @@ screen config_page pad=0 gap=0
               button "Baixar / Atualizar" icon="download" -> sd.apply_update
 
           frame.painel
-            title "Seadrawing v0.4.3.7"
+            title "Seadrawing v0.4.3.8"
             button "Reportar problema · GitHub" -> sd.open_bug_report
             button "Arte do ícone · Nakimushi" -> sd.open_artist
             button sd.lbl_restore_def() icon="reload" -> sd.reset_settings

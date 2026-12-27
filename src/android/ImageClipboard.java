@@ -67,8 +67,6 @@ public final class ImageClipboard extends ContentProvider {
     }
 
     public static int paste(Context ctx) {
-        File dest = new File(ctx.getCacheDir(), "clipboard-in.png");
-        boolean ready = false;
         try {
             ClipboardManager clipboard = ctx.getSystemService(ClipboardManager.class);
             ClipDescription desc = clipboard.getPrimaryClipDescription();
@@ -76,7 +74,16 @@ public final class ImageClipboard extends ContentProvider {
             ClipData clip = clipboard.getPrimaryClip();
             if (clip == null || clip.getItemCount() == 0) return 0;
             Uri uri = clip.getItemAt(0).getUri();
-            if (uri == null || !"content".equals(uri.getScheme())) return 0;
+            return stageImage(ctx, uri, new File(ctx.getCacheDir(), "clipboard-in.png"));
+        } catch (RuntimeException denied) {
+            return 0;
+        }
+    }
+
+    static int stageImage(Context ctx, Uri uri, File dest) {
+        if (uri == null || !"content".equals(uri.getScheme())) return 0;
+        boolean ready = false;
+        try {
             // Stream to private cache without keeping a second decoded bitmap in Java.
             try (InputStream in = ctx.getContentResolver().openInputStream(uri);
                  OutputStream out = new FileOutputStream(dest)) {

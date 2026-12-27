@@ -13,11 +13,12 @@ trap 'rm -r -- "$work"' EXIT
 mkdir "$work/classes"
 "${OFS_HOME:+$OFS_HOME/}ofs" build tools/android_entries.ofs -o "$work/entries"
 OFS_ANDROID_CLASSES="$work/classes" "$work/entries"
-javac -encoding UTF-8 --release 8 -classpath "$jar" -d "$work/classes" src/android/ImageClipboard.java
+javac -encoding UTF-8 --release 8 -classpath "$jar" -d "$work/classes" src/android/ImageClipboard.java src/android/LayerPicker.java
 "$bt/d8" --min-api 26 --lib "$jar" --output "$work" "$work/classes/"*.class "$work/classes/com/samwns/seadrawing/"*.class
 "$bt/aapt2" compile --dir src/android/res -o "$work/notification.zip"
 sed -e 's/android:hasCode="false"/android:hasCode="true"/' \
     -e 's/android:name="android.app.NativeActivity"/android:name=".StudioActivity"/' \
+    -e '/<\/application>/i\        <activity android:name=".LayerPicker" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@android:style/Theme.Material.NoActionBar" />' \
     -e '/<\/application>/i\        <provider android:name=".ImageClipboard" android:authorities="com.samwns.seadrawing.clipboard" android:exported="false" android:grantUriPermissions="true" />' \
     -e '/<\/application>/i\        <service android:name=".UpdateJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />' \
     "$out/AndroidManifest.xml" >"$work/AndroidManifest.xml"

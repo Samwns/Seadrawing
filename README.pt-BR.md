@@ -7,7 +7,7 @@
 <h1 align="center">Seadrawing</h1>
 <p align="center">Para esboços rápidos, pixel art, ilustração digital e retoque em camadas com mouse, caneta ou toque.</p>
 
-<p align="center"><strong>Baixar Alpha · v0.4.3.7</strong></p>
+<p align="center"><strong>Baixar Alpha · Android v0.4.3.8 · Linux / Windows v0.4.3.7</strong></p>
 <p align="center">
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Baixar Alpha · Linux x64"></a>
   <a href="https://github.com/Samwns/Seadrawing/releases/latest/download/seadrawing-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Baixar Alpha · Windows x64"></a>

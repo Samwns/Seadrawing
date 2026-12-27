@@ -4,6 +4,13 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.8] — 2026-12-26 · Android · Camadas e modo foco
+
+- Toque em **+** no painel de camadas para criar uma camada vazia ou importar uma imagem. A imagem entra centralizada em uma camada própria. O limite é de 16 MP e 32 MB.
+- As setas para subir e descer camadas agora têm o mesmo estilo.
+- Arraste o botão do modo foco para qualquer canto da tela. O aplicativo guarda a posição.
+- Ao salvar e fechar ou descartar uma aba, o desenho fica livre para remoção pela galeria. Se o salvamento falhar, a aba continua aberta.
+
 ## [v0.4.3.7] — 2026-12-26 · Traços e camadas
 
 - Use **+** ou **Abrir** para trabalhar em várias abas. Cada projeto mantém sua seleção, visualização e histórico. **Ctrl+Tab** alterna os desenhos e **Ctrl+W** abre as opções de fechamento.
