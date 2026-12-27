@@ -244,6 +244,7 @@ namespace stylus_hw {
 
     forge _last_poll_ms: stone = 0;
     forge _last_xi_ms: stone = 0;
+    forge _scan_after: stone = 0;
 
     vein poll() -> void {
         if (!_inited) { init(); }
@@ -251,7 +252,12 @@ namespace stylus_hw {
         if (now - _last_poll_ms < 2) { return; }
         _last_poll_ms = now;
         tablet.sync_window(ofswin.tablet_in(),ofswin.tablet_pressure(),ofswin.tablet_tilt_x(),ofswin.tablet_tilt_y());
-        tablet.poll();
+        // Sem evdev aberto, poll procura novos dispositivos em /dev/input.
+        // Adiar só a descoberta, nunca a leitura de uma mesa em uso.
+        if (sd.stroke_active || sd.pending_brush || sd.pinch_on || sd.ui_drag!=0 || ofswin.tablet_in()) {
+            _scan_after=now+250;
+        }
+        if (tablet._evdev_ok || now>=_scan_after) { tablet.poll(); }
         if (tablet.connected()) {
             stylus.set_detected(tablet.name(),"Linux OFS");
             if (tablet.tip_down()) {

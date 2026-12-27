@@ -1,0 +1,7 @@
+claim rift
+rift vein _draft_posix_link(source: obsidian, target: obsidian) -> i32 bind "link" abi c
+namespace draft_link {
+    vein reuse(source: obsidian, target: obsidian) -> bool {
+        return _draft_posix_link(source,target)==0;
+    }
+}

@@ -291,7 +291,9 @@ namespace brush {
                     // Emitir o miolo opaco em uma faixa contígua. Conservar
                     // o cálculo subpixel original nas duas bordas.
                     forge first=-1; forge last=-1;
-                    if (full_solid && inner2-dy2>=64.0) {
+                    // Com três pixels de raio interno já há uma faixa
+                    // opaca mesmo excluindo um pixel de cada extremidade.
+                    if (full_solid && inner2-dy2>=9.0) {
                         forge span=sys.sqrt(inner2-dy2);
                         first=sys.maxi(rx0,sys.ceili(x-0.5-span)+1);
                         last=sys.mini(rx1,sys.floori(x-0.5+span)-1);

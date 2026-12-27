@@ -71,6 +71,14 @@ jobs:
           fi
           # Clona o fonte do OFS para fornecer oalc (OFS_SOURCE), stdlib completa (runtime/magma.ofs + wl_gnu_mman.h) e magma_windows.ll
           git clone --depth 1 https://github.com/Samwns/Obsidian-Fault-Script.git /tmp/ofs-repo
+          for patch in oal-transition-resize png-packed-decode android-canvas-damage; do
+            patch_path="$GITHUB_WORKSPACE/tools/patches/$patch.patch"
+            if git -C /tmp/ofs-repo apply --check "$patch_path"; then
+              git -C /tmp/ofs-repo apply "$patch_path"
+            else
+              git -C /tmp/ofs-repo apply --reverse --check "$patch_path"
+            fi
+          done
           llc -mtriple=x86_64-pc-windows-gnu -O2 -filetype=obj /tmp/ofs-repo/ofs/dist/magma_windows.ll -o /tmp/magma_win.o
           echo "OFS_SOURCE=/tmp/ofs-repo/ofs" >> "$GITHUB_ENV"
           echo "OFS_STDLIB_PATH=/tmp/ofs-repo/ofs/stdlib" >> "$GITHUB_ENV"
@@ -97,6 +105,12 @@ jobs:
           mkdir -p build/test-home
           HOME="$PWD/build/test-home" XDG_CONFIG_HOME="$PWD/build/test-home/.config" build/editor-test | tee build/editor-result.txt
           grep -Fx 'Falhas: 0' build/editor-result.txt
+
+      - name: Check transitions during window resize
+        run: |
+          ofs build tests/oal/transition_resize.ofs -o build/transition-resize-test
+          build/transition-resize-test | tee build/transition-resize-result.txt
+          grep -Fx 'Falhas: 0' build/transition-resize-result.txt
 
       - name: Build Linux Desktop (x86_64)
         run: |

@@ -110,15 +110,11 @@ namespace image {
         forge b2 = mem.rd8(b, 2);
         forge b3 = mem.rd8(b, 3);
         if (b0 == 137 && b1 == 80 && b2 == 78 && b3 == 71) {
-            forge id = png.decode(b, n);
+            forge id = png.decode(b, n, true);
             if (id < 0) { last_error = "PNG: " + png.last_error; return 0; }
             forge w = png.width(id);
             forge h = png.height(id);
-            forge src: stone = png.img_px[id];
-            forge out = mem.alloc(w * h * 4);
-            forge i = 0;
-            while (i < w * h) { mem.wr32(out, i, mem.rd64(src, i)); i++; }
-            mem.free(src);
+            forge out: stone = png.img_px[id];
             png.img_px[id] = 0;
             return _done(out, w, h, "PNG");
         }

@@ -123,11 +123,100 @@ namespace doc {
     // preservam a composição das demais camadas.
     forge base_limit=128*1024*1024;
     forge _underlay=0; forge _base_top=0; forge _base_count=0;
+    // Em folhas maiores que o orçamento da base RGBA, cada linha guarda
+    // até 15 índices das camadas visíveis abaixo do pincel. Zero indica
+    // linha sem índice. Camadas densas continuam no caminho completo.
+    forge _row_index=0;
+    // Criados antes de repartir a composição entre as threads. As faixas
+    // só leem estes vetores, até que a pilha ou sua aparência mude.
+    forge _row_px: Array<stone> = [];
+    forge _row_op: Array<stone> = [];
+    // Uma composição recém-alocada já é transparente. Não materializar
+    // as linhas vazias ao ativar uma aba esparsa.
+    forge blank_comp=false;
+    // Intervalos conservadores de bytes por camada. Incluem RGB com alfa
+    // zero e acompanham a aba, sem manter uma segunda folha na memória.
+    forge ink_spans: Array<stone> = [];
+    vein forget_spans() -> void {
+        if (ofs_array_len(ink_spans)>0) { ink_spans=[]; }
+    }
+    vein have_spans() -> bool {
+        return count()>0 && ofs_array_len(ink_spans)==2*count();
+    }
+    vein _find_spans() -> void {
+        if (have_spans()) { return; }
+        forge ranges: Array<stone> = [];
+        forge n=bytes(); forge i=0;
+        while (i<count()) {
+            forge px=L_px[i]; forge first=n; forge last=0;
+            // Procurar somente nas duas pontas. Em camadas densas, bastam
+            // as duas comparações das extremidades.
+            forge off=0;
+            while (off<n) {
+                forge len=sys.mini(n-off,131072);
+                if (!sys.blank_block(px+off,len)) { first=off; break; }
+                off=off+len;
+            }
+            off=n;
+            while (off>first) {
+                forge len=sys.mini(off-first,131072);
+                forge src=px+off-len;
+                if (!sys.blank_block(src,len)) { last=off; break; }
+                off=off-len;
+            }
+            ofs_array_push(ranges,first); ofs_array_push(ranges,last);
+            i++;
+        }
+        ink_spans=ranges;
+    }
+    // O índice usa a ordem das camadas visíveis da composição simples.
+    // Linhas com mais de 15 candidatas ficam no caminho geral.
+    vein _seed_rows() -> void {
+        if (_row_index==0) { return; }
+        forge layer=0;
+        while (layer<count()) {
+            forge opacity=sys.clampi(sys.roundi(L_op[layer]*255.0),0,255);
+            if (L_vis[layer]!=0 && opacity>0) {
+                ofs_array_push(_row_px,L_px[layer]); ofs_array_push(_row_op,opacity);
+            }
+            layer++;
+        }
+        if (!have_spans()) { return; }
+        forge stride=width*4; forge y=0;
+        while (y<height) { sys.wr32(_row_index+y*64,0,1); y++; }
+        forge i=0; forge slot=0;
+        while (i<active) {
+            if (L_vis[i]!=0 && sys.roundi(L_op[i]*255.0)>0) {
+                y=ink_spans[2*i]/stride;
+                forge end=(ink_spans[2*i+1]+stride-1)/stride;
+                while (y<end) {
+                    forge line=_row_index+y*64;
+                    forge next=sys.rd32(line,0);
+                    if (next>0 && next<16) {
+                        sys.wr32(line,next,slot); sys.wr32(line,0,next+1);
+                    } else if (next==16) { sys.wr32(line,0,0); }
+                    y++;
+                }
+                slot++;
+            }
+            i++;
+        }
+    }
     vein drop_underlay() -> void {
+        if (_row_index!=0) { sys.free(_row_index); _row_index=0; _row_px=[]; _row_op=[]; }
         if (_underlay!=0) { sys.free(_underlay); _underlay=0; }
         _base_count=0; _base_top=0;
     }
+    // -2 invalida a geração anterior, -1 a mantém íntegra. Um índice
+    // indica que somente aquela camada recebeu retoques desde a gravação.
+    forge draft_layer=-2;
     vein touch_all() -> void {
+        draft_layer=-2;
+        forget_spans();
+        recompose();
+    }
+    // Visibilidade, opacidade e modo de mistura não alteram os pixels.
+    vein recompose() -> void {
         drop_underlay();
         track_capture=false;
         dirty = true;
@@ -139,16 +228,25 @@ namespace doc {
     }
 
     vein touch(x0: stone, y0: stone, x1: stone, y1: stone) -> void {
+        draft_layer=-2;
+        forget_spans();
         drop_underlay();
         touch_ink(x0,y0,x1,y1);
     }
     vein touch_ink(x0: stone, y0: stone, x1: stone, y1: stone) -> void {
-        if (_underlay!=0 && (active!=_base_count-1 || count()!=_base_count || cur()!=_base_top)) { drop_underlay(); }
+        if ((_underlay!=0 || _row_index!=0) && (active!=_base_count-1 || count()!=_base_count || cur()!=_base_top)) { drop_underlay(); }
         forge a = sys.clampi(x0, 0, width);
         forge b = sys.clampi(y0, 0, height);
         forge c = sys.clampi(x1, 0, width);
         forge d = sys.clampi(y1, 0, height);
         if (c <= a || d <= b) { return; }
+        if (draft_layer==-1) { draft_layer=active; }
+        else if (draft_layer!=active) { draft_layer=-2; }
+        if (have_spans() && active>=0 && active<count()) {
+            forge at=active*2;
+            ink_spans[at]=sys.mini(ink_spans[at],(b*width+a)*4);
+            ink_spans[at+1]=sys.maxi(ink_spans[at+1],((d-1)*width+c)*4);
+        }
         if (track_capture) {
             cap_x0=sys.mini(cap_x0,a); cap_y0=sys.mini(cap_y0,b);
             cap_x1=sys.maxi(cap_x1,c); cap_y1=sys.maxi(cap_y1,d);
@@ -170,6 +268,7 @@ namespace doc {
 
     // ── criacao ──────────────────────────────────────────────────────────
     vein _clear_layers() -> void {
+        forget_spans();
         drop_underlay();
         move_end();
         float_commit();
@@ -210,6 +309,8 @@ namespace doc {
     }
 
     vein push_layer(name: obsidian, buf: stone) -> void {
+        draft_layer=-2;
+        forget_spans();
         drop_underlay();
         ofs_array_push(L_name, name);
         ofs_array_push(L_px, buf);
@@ -229,6 +330,14 @@ namespace doc {
 
     vein new_buffer() -> stone { return empty_buffer(bytes()); }
 
+    // Apenas uma alocação nova garante zeros em toda a imagem.
+    // Invalidar a composição ainda não escreve no buffer.
+    vein reset_composite() -> void {
+        comp=new_buffer();
+        blank_comp=true;
+        _comp_stale=false;
+    }
+
     // documento vazio (sem camadas) do tamanho pedido
     vein reset(w: stone, h: stone) -> void {
         timeline.clear();
@@ -242,7 +351,7 @@ namespace doc {
         height = sys.clampi(h, 1, 16384);
         active = 0;
         sys.free(comp);
-        comp = sys.zalloc(bytes());
+        reset_composite();
         touch_all();
     }
 
@@ -258,10 +367,13 @@ namespace doc {
         push_layer("Layer 1", new_buffer());
         active = 1;
         touch_all();
+        ink_spans=[0,bytes(),bytes(),0];
+        if (bg==0) { ink_spans[0]=bytes(); ink_spans[1]=0; }
     }
 
     // ── camadas ─────────────────────────────────────────────────────────
     vein _swap(i: stone, j: stone) -> void {
+        draft_layer=-2;
         forge mark = L_mark[i]; L_mark[i] = L_mark[j]; L_mark[j] = mark;
         forge n = L_name[i];
         L_name[i] = L_name[j];
@@ -269,6 +381,11 @@ namespace doc {
         forge p = L_px[i];
         L_px[i] = L_px[j];
         L_px[j] = p;
+        if (have_spans()) {
+            forge first=ink_spans[2*i]; forge last=ink_spans[2*i+1];
+            ink_spans[2*i]=ink_spans[2*j]; ink_spans[2*i+1]=ink_spans[2*j+1];
+            ink_spans[2*j]=first; ink_spans[2*j+1]=last;
+        }
         forge v = L_vis[i];
         L_vis[i] = L_vis[j];
         L_vis[j] = v;
@@ -340,7 +457,7 @@ namespace doc {
             _swap(idx, idx + 1);
             if (active == idx) { active = idx + 1; }
             else if (active==idx+1) { active=idx; }
-            touch_all();
+            recompose();
         }
     }
 
@@ -349,7 +466,7 @@ namespace doc {
             _swap(idx, idx - 1);
             if (active == idx) { active = idx - 1; }
             else if (active==idx-1) { active=idx; }
-            touch_all();
+            recompose();
         }
     }
 
@@ -361,6 +478,9 @@ namespace doc {
             forge v_px: Array<stone> = [];
             forge v_op: Array<stone> = [];
             forge li = from;
+            if (out==comp && _row_index!=0 && from==0 && to==_base_count) {
+                v_px=_row_px; v_op=_row_op; li=to;
+            }
             if (out==comp && _underlay!=0 && from==0 && to==_base_count) {
                 ofs_array_push(v_px,_underlay); ofs_array_push(v_op,255);
                 li=to-1;
@@ -400,9 +520,15 @@ namespace doc {
                 forge b0 = v_px[0];
                 forge b1 = v_px[1];
                 forge op1 = v_op[1];
+                forge line_bytes=(x1-x0)*4;
                 forge y = y0;
                 while (y < y1) {
                     forge row = y * w;
+                    forge start=(row+x0)*4;
+                    if (line_bytes>=512 && sys.blank_block(b1+start,line_bytes)) {
+                        sys.copy(out+start,b0+start,line_bytes);
+                        y++; continue;
+                    }
                     fracture {
                         forge p_out: *u32 = out as *u32;
                         forge p_b0: *u32 = b0 as *u32;
@@ -444,27 +570,101 @@ namespace doc {
             // Em pilhas grandes o acesso por pixel a centenas de buffers
             // expulsa a linha anterior do cache. Filtre linhas vazias uma
             // vez por faixa, sem alterar a ordem ou o arredondamento.
+            forge indexed=out==comp && _row_index!=0 && from==0 && to==_base_count && nv>=12;
+            forge top_y0=0; forge top_y1=height;
+            if (indexed && have_spans()) {
+                top_y0=ink_spans[2*active]/(w*4);
+                top_y1=(ink_spans[2*active+1]+w*4-1)/(w*4);
+            }
             forge rows: Array<stone> = [];
             if (nv>=12) {
                 forge slot=0;
-                while (slot<nv) { ofs_array_push(rows,0); slot++; }
+                while (slot<sys.mini(nv,16)) { ofs_array_push(rows,0); slot++; }
             }
             forge y = y0;
             while (y < y1) {
                 forge row = y * w;
                 forge used=nv;
                 if (nv>=12) {
+                    forge cache=0; forge saved=0;
+                    if (indexed) { cache=_row_index+y*64; saved=sys.rd32(cache,0); }
                     used=0;
-                    forge slot=0;
-                    while (slot<nv) {
-                        forge src=v_px[slot]+(row+x0)*4;
-                        if (sys.rd32(src,0)!=0 || !sys.solid32(src,(x1-x0)*4)) {
-                            rows[used]=slot; used++;
+                    if (saved>0) {
+                        forge j=1;
+                        while (j<saved) {
+                            forge id=sys.rd32(cache,j);
+                            if (x1-x0<128 || !sys.blank_block(v_px[id]+(row+x0)*4,(x1-x0)*4)) {
+                                rows[used]=id; used++;
+                            }
+                            j++;
                         }
-                        slot++;
+                        // A camada superior pode ganhar tinta a cada amostra.
+                        if (y>=top_y0 && y<top_y1 && (x1-x0<128 || !sys.blank_block(v_px[nv-1]+(row+x0)*4,(x1-x0)*4))) {
+                            rows[used]=nv-1; used++;
+                        }
+                    } else {
+                        forge slot=0;
+                        while (slot<nv) {
+                            forge src=v_px[slot]+(row+x0)*4;
+                            if (sys.rd32(src,0)!=0 || !sys.solid32(src,(x1-x0)*4)) {
+                                if (used==ofs_array_len(rows)) { ofs_array_push(rows,slot); }
+                                else { rows[used]=slot; }
+                                used++;
+                            }
+                            slot++;
+                        }
+                        if (indexed && x0==0 && x1==width) {
+                            forge below=used;
+                            if (below>0 && rows[below-1]==nv-1) { below--; }
+                            if (below<=15) {
+                                slot=0;
+                                while (slot<below) { sys.wr32(cache,slot+1,rows[slot]); slot++; }
+                                sys.wr32(cache,0,below+1);
+                            }
+                        }
                     }
                 }
-                if (used==0) { sys.zero(out+(row+x0)*4,(x1-x0)*4); y++; continue; }
+                if (used==0) {
+                    if (!blank_comp || out!=comp) {
+                        forge dst=out+(row+x0)*4;
+                        forge span=(x1-x0)*4;
+                        // Evite materializar páginas transparentes a cada troca de visibilidade.
+                        if (out!=comp || span<4096 || !sys.blank_block(dst,span)) {
+                            sys.zero(dst,span);
+                        }
+                    }
+                    y++; continue;
+                }
+                // Com uma contribuição a opacidade total, a única
+                // normalização necessária é zerar RGB sob alfa zero.
+                if (nv>=12 && used==1 && v_op[rows[0]]==255) {
+                    forge offset=(row+x0)*4;
+                    forge src=v_px[rows[0]]+offset;
+                    forge len=(x1-x0)*4;
+                    if (len>=512 && (sys.rd32(src,0)>>24)!=0 && sys.solid32(src,len)) {
+                        sys.copy(out+offset,src,len);
+                    } else {
+                        fracture {
+                            forge input=src as *u32;
+                            forge output=(out+offset) as *u32;
+                            forge k=0;
+                            while (k<x1-x0) {
+                                forge value=(*fault_step(input,k)) as stone;
+                                if ((value>>24)==0) { value=0; }
+                                *fault_step(output,k)=value as u32;
+                                k++;
+                            }
+                        }
+                    }
+                    y++; continue;
+                }
+                // Só reutilize a mistura se todas as entradas forem constantes no trecho.
+                forge uniform_row=nv>=12 && x1-x0>=512;
+                forge probe=0;
+                while (uniform_row && probe<used) {
+                    uniform_row=sys.solid32(v_px[rows[probe]]+(row+x0)*4,(x1-x0)*4);
+                    probe++;
+                }
                 fracture {
                     forge p_out: *u32 = out as *u32;
                     forge x = x0;
@@ -499,6 +699,10 @@ namespace doc {
                                 }
                             }
                             l++;
+                        }
+                        if (uniform_row) {
+                            sys.fill32(out+i*4,x1-x0,acc);
+                            break;
                         }
                         *fault_step(p_out, i) = acc as u32;
                         x++;
@@ -565,6 +769,8 @@ namespace doc {
         } else {
             _compose_band(out, from, to, x0, y0, x1, y1, simple);
         }
+        // Todos os trabalhadores já terminaram de consultar blank_comp.
+        if (out==comp) { blank_comp=false; }
     }
 
     // Na redução forte, integrar a área coberta evita perder traços finos.
@@ -575,6 +781,56 @@ namespace doc {
         forge y0 = sys.clampi(sys.floori(y), 0, h - 1);
         forge x1 = sys.mini(sys.ceili(x + span), w);
         forge y1 = sys.mini(sys.ceili(y + span), h);
+        if (span>=6.0 && x1-x0>=4 && y1>y0) {
+            // Apenas as duas extremidades têm cobertura horizontal
+            // fracionária. Acumular o interior em inteiros por linha.
+            forge left=x0+1.0-sys.maxf(x,0.0);
+            forge right=sys.minf(x+span,w*1.0)-(x1-1);
+            forge area=(x1-x0-2+left+right)*(sys.minf(y+span,h*1.0)-sys.maxf(y,0.0));
+            forge alpha=0.0; forge red=0.0; forge green=0.0; forge blue=0.0;
+            forge row=y0;
+            while (row<y1) {
+                forge line=row*w;
+                forge sa=0; forge sr=0; forge sg=0; forge sb=0;
+                fracture {
+                    forge data=buf as *u32;
+                    forge k=line+x0+1;
+                    forge end=line+x1-1;
+                    while (k<end) {
+                        forge c=(*fault_step(data,k)) as stone;
+                        forge opacity=(c>>24)&255;
+                        sa=sa+opacity;
+                        sr=sr+opacity*((c>>16)&255);
+                        sg=sg+opacity*((c>>8)&255);
+                        sb=sb+opacity*(c&255);
+                        k++;
+                    }
+                }
+                forge l=sys.rd32(buf,line+x0); forge rgt=sys.rd32(buf,line+x1-1);
+                if (sa!=0 || l!=0 || rgt!=0) {
+                    forge wy=sys.minf(y+span,row+1.0)-sys.maxf(y,row*1.0);
+                    forge la=left*((l>>24)&255); forge ra=right*((rgt>>24)&255);
+                    alpha=alpha+wy*(sa+la+ra);
+                    red=red+wy*(sr+la*((l>>16)&255)+ra*((rgt>>16)&255));
+                    green=green+wy*(sg+la*((l>>8)&255)+ra*((rgt>>8)&255));
+                    blue=blue+wy*(sb+la*(l&255)+ra*(rgt&255));
+                }
+                row++;
+            }
+            if (alpha<=0.0 || area<=0.0) { return 0; }
+            forge aa=alpha/area; forge rr=red/alpha; forge gg=green/alpha; forge bb=blue/alpha;
+            // Junto ao meio tom, usar a ordem de soma original para que
+            // diferenças de ponto flutuante não mudem o arredondamento.
+            if (!_half(aa) && !_half(rr) && !_half(gg) && !_half(bb)) {
+                return color.argb(sys.roundi(aa),sys.roundi(rr),sys.roundi(gg),sys.roundi(bb));
+            }
+        }
+        return _sample_exact(buf,w,x,y,span,x0,y0,x1,y1);
+    }
+    vein _half(v: crystal) -> bool {
+        return sys.absf(v-floor(v)-0.5)<0.000001;
+    }
+    vein _sample_exact(buf: stone,w: stone,x: crystal,y: crystal,span: crystal,x0: stone,y0: stone,x1: stone,y1: stone) -> stone {
         forge total = 0.0;
         forge a = 0.0;
         forge r = 0.0;
@@ -602,8 +858,8 @@ namespace doc {
     }
 
     vein _prepare_underlay() -> void {
-        if (_underlay!=0 && (count()!=_base_count || active!=count()-1 || cur()!=_base_top)) { drop_underlay(); }
-        if (_underlay!=0 || count()<24 || active!=count()-1 || bytes()>base_limit) { return; }
+        if ((_underlay!=0 || _row_index!=0) && (count()!=_base_count || active!=count()-1 || cur()!=_base_top)) { drop_underlay(); }
+        if (_underlay!=0 || _row_index!=0 || count()<24 || active!=count()-1) { return; }
         forge visible=0; forge i=0;
         while (i<count()) {
             if (L_vis[i]!=0) {
@@ -613,16 +869,54 @@ namespace doc {
             i++;
         }
         if (visible<4) { return; }
+        forge large=bytes()>=8388608 && visible>=24;
+        if (large || bytes()>base_limit) {
+            if (visible>=12 && L_vis[active]!=0 && sys.roundi(L_op[active]*255.0)>0) {
+                if (large) { _find_spans(); }
+                _row_index=sys.zalloc(height*64);
+                _seed_rows();
+                _base_top=cur(); _base_count=count();
+            }
+            return;
+        }
         forge base=sys.alloc(bytes());
         compose_into(base,0,active,0,0,width,height);
         _underlay=base; _base_top=cur(); _base_count=count();
     }
 
+    forge _comp_stale=false;
+
+    // Com duas camadas normais, a composição copia o fundo quando a
+    // camada superior está vazia, inclusive os canais sob alfa zero.
+    // Leitores podem usar o fundo diretamente sem materializar essa cópia.
+    vein view_pixels() -> stone {
+        if (bytes()>=8388608 && count()==2 && have_spans() && ink_spans[2]>=ink_spans[3] &&
+            L_vis[0]!=0 && L_blend[0]==0 && sys.roundi(L_op[0]*255.0)>=255 &&
+            (L_vis[1]==0 || L_blend[1]==0)) {
+            _comp_stale=true;
+            dirty=false;
+            return L_px[0];
+        }
+        return render();
+    }
+
+    // O cache ocupa o espaço de endereços da folha, mas só as páginas da
+    // região composta precisam estar residentes. Leituras da folha inteira
+    // ainda passam por render() enquanto esse cache estiver incompleto.
+    vein view_region(x0: stone,y0: stone,x1: stone,y1: stone) -> stone {
+        if (!_comp_stale || x0>=x1 || y0>=y1 || (x1-x0)*(y1-y0)>=npix()/2) { return view_pixels(); }
+        compose_into(comp,0,count(),x0,y0,x1,y1);
+        dirty=false;
+        return comp;
+    }
+
     // atualiza o cache e devolve o endereco da imagem composta
     vein render() -> stone {
-        if (dirty) {
+        if (dirty || _comp_stale) {
             _prepare_underlay();
-            compose_into(comp, 0, count(), dx0, dy0, dx1, dy1);
+            if (_comp_stale) { compose_into(comp,0,count(),0,0,width,height); }
+            else { compose_into(comp,0,count(),dx0,dy0,dx1,dy1); }
+            _comp_stale=false;
             dirty = false;
         }
         return comp;
@@ -1201,7 +1495,7 @@ namespace doc {
         height = nh;
         clear_selection();
         sys.free(comp);
-        comp = sys.zalloc(bytes());
+        reset_composite();
         touch_all();
     }
 
@@ -1334,7 +1628,7 @@ namespace doc {
         height = nh;
         clear_selection();
         sys.free(comp);
-        comp = sys.zalloc(bytes());
+        reset_composite();
         touch_all();
     }
 

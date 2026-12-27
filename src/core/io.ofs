@@ -48,16 +48,27 @@ namespace io {
     }
 
     // imagem decodificada pelo png.ofs (stone por pixel) -> buffer u32 novo
-    vein _png_to_buf(id: stone) -> stone {
+    vein _png_to_buf(id: stone, spans: Array<stone>, slot: stone) -> stone {
         forge w = png.width(id);
         forge h = png.height(id);
         forge src: stone = png.img_px[id];
-        forge dst = sys.alloc(w * h * 4);
-        forge i = 0;
-        while (i < w * h) {
-            sys.wr32(dst, i, sys.rd64(src, i));
-            i++;
+        forge dst = doc.empty_buffer(w*h*4);
+        // O PNG usa uma palavra de 64 bits por pixel. Ao converter,
+        // preservar também o RGB sob alfa zero, mas deixar páginas vazias
+        // sem escrita e guardar os limites para composição e rascunho.
+        forge first=w*h*4; forge last=0;
+        forge i=0;
+        while (i<w*h) {
+            forge end=sys.mini(w*h,i+1024);
+            if (sys.blank_block(src+i*8,(end-i)*8)) { i=end; continue; }
+            if (last==0) { first=i*4; }
+            last=end*4;
+            while (i<end) {
+                sys.wr32(dst,i,sys.rd64(src,i));
+                i++;
+            }
         }
+        spans[slot]=first; spans[slot+1]=last;
         sys.free(src);
         png.img_px[id] = 0;
         return dst;
@@ -351,6 +362,7 @@ namespace io {
         if (!timeline.prepare(anim,w,h,nl)) { zip.close(); last_error="Animação inválida ou acima do limite"; return false; }
         // Mantenha o documento aberto até validar todas as camadas.
         forge decoded: Array<stone> = [];
+        forge spans: Array<stone> = [];
         i=0;
         while (i<nl) {
             if (checkpoint) {
@@ -379,7 +391,8 @@ namespace io {
                 last_error="Camada ausente ou inválida: "+files[i];
                 return false;
             }
-            ofs_array_push(decoded,_png_to_buf(id));
+            ofs_array_push(spans,0); ofs_array_push(spans,0);
+            ofs_array_push(decoded,_png_to_buf(id,spans,2*i));
             i++;
         }
         doc.reset(w, h);
@@ -424,6 +437,7 @@ namespace io {
         if (ntx == 0) { doc.active_text = -1; }
         loaded_title=title;
         doc.touch_all();
+        if (!checkpoint) { doc.ink_spans=spans; }
         return true;
     }
 
@@ -440,6 +454,7 @@ namespace io {
         doc.push_layer("Layer 1", doc.new_buffer());
         doc.active = 1;
         doc.touch_all();
+        doc.ink_spans=[0,doc.bytes(),doc.bytes(),0];
         return true;
     }
 

@@ -1,0 +1,151 @@
+--- a/ofs/stdlib/gpu_gles.ofs
++++ b/ofs/stdlib/gpu_gles.ofs
+@@ -837,6 +837,20 @@
+         }
+     }
+
++    vein texture_update_region(tex: stone,pixels: stone,x: stone,y: stone,w: stone,h: stone) -> void {
++        forge stride=tex_width(tex);
++        if (!_ok || x<0 || y<0 || w<=0 || h<=0 || x+w>stride || y+h>tex_height(tex)) { return; }
++        flush();
++        forge name=ofs_array_get(_tex_name,tex-1);
++        abyss {
++            _gl_bind_texture(GL_TEXTURE_2D,name);
++            _gl_pixel_store(GL_UNPACK_ALIGNMENT,1);
++            _gl_pixel_store(3314,stride); // GL_UNPACK_ROW_LENGTH (GLES 3)
++            _gl_tex_sub_image(GL_TEXTURE_2D,0,x,y,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels+(y*stride+x)*4);
++            _gl_pixel_store(3314,0);
++        }
++    }
++
+     vein tex_width(tex: stone) -> stone {
+         if (tex < 1 || tex > ofs_array_len(_tex_w)) { return 0; }
+         return ofs_array_get(_tex_w, tex - 1);
+--- a/ofs/stdlib/oal_android.ofs
++++ b/ofs/stdlib/oal_android.ofs
+@@ -210,11 +210,20 @@
+
+ // Desenha o canvas atual na superficie: textura + retangulo cheio + swap.
+ // false = a GPU falhou (o chamador cai para o cpu).
+-vein _present_gpu(rs: stone) -> bool {
++vein _present_gpu(rs: stone,force_full: bool) -> bool {
+     if (oal.pixels == null || oal.width <= 0 || oal.height <= 0) { return true; }
+     forge cv = oal._canvas();
+     forge t0 = gpu._now_us();
+-    _gtex = gpu.canvas_texture(_gobj(), cv, _gtex);
++    forge partial=!force_full && oal.damage_valid && _gkind==gpu.KIND_GLES &&
++        _gtex>0 && gpu_gles.tex_width(_gtex)==cv.width && gpu_gles.tex_height(_gtex)==cv.height &&
++        oal.damage_x>=0 && oal.damage_y>=0 && oal.damage_w>=0 && oal.damage_h>=0 &&
++        oal.damage_x+oal.damage_w<=cv.width && oal.damage_y+oal.damage_h<=cv.height;
++    if (partial) {
++        fracture {
++            gpu_gles.texture_update_region(_gtex,cv.buffer as stone,oal.damage_x,oal.damage_y,oal.damage_w,oal.damage_h);
++        }
++        if (_perf) { _pf_partial++; }
++    } else { _gtex=gpu.canvas_texture(_gobj(),cv,_gtex); }
+     if (_gtex == 0) { return false; }
+     forge lin = rs < 100;
+     if (lin != _gtex_lin) {
+@@ -260,6 +269,7 @@
+
+ // ── medicao (debug.ofs.perf=1): intervalo entre quadros e tempo de desenho ──
+ forge _perf: bool = false;
++forge _pf_partial: stone = 0;
+ forge _pf_n: stone = 0;           // quadros desenhados no segundo
+ forge _pf_us: stone = 0;          // soma do tempo de desenho (us)
+ forge _pf_max: stone = 0;
+@@ -343,7 +353,7 @@
+     if (_iv_cnt > 0) { avg = _iv_sum / _iv_cnt; }
+     forge pavg = 0;
+     if (_pf_n > 0) { pavg = _pf_us / _pf_n; }
+-    oal.log("perf " + backend() + " quadros=" + ofs_stone_to_obsidian(_iv_cnt) + " int_avg_us=" + ofs_stone_to_obsidian(avg) + " int_p99_us=" + ofs_stone_to_obsidian(_ring_p99()) + " int_max_us=" + ofs_stone_to_obsidian(_iv_max) + " >16.7ms=" + ofs_stone_to_obsidian(_iv_over16) + " >33ms=" + ofs_stone_to_obsidian(_iv_over33) + " desenho_n=" + ofs_stone_to_obsidian(_pf_n) + " desenho_avg_us=" + ofs_stone_to_obsidian(pavg) + " desenho_max_us=" + ofs_stone_to_obsidian(_pf_max));
++    oal.log("perf " + backend() + " quadros=" + ofs_stone_to_obsidian(_iv_cnt) + " int_avg_us=" + ofs_stone_to_obsidian(avg) + " int_p99_us=" + ofs_stone_to_obsidian(_ring_p99()) + " int_max_us=" + ofs_stone_to_obsidian(_iv_max) + " >16.7ms=" + ofs_stone_to_obsidian(_iv_over16) + " >33ms=" + ofs_stone_to_obsidian(_iv_over33) + " parcial_n=" + ofs_stone_to_obsidian(_pf_partial) + " desenho_n=" + ofs_stone_to_obsidian(_pf_n) + " desenho_avg_us=" + ofs_stone_to_obsidian(pavg) + " desenho_max_us=" + ofs_stone_to_obsidian(_pf_max));
+     forge nn = _ps_n;
+     if (nn < 1) { nn = 1; }
+     oal.log("perf fases frame_max=" + ofs_stone_to_obsidian(_pm_frame) + " render_max=" + ofs_stone_to_obsidian(_pm_render) + " up_max=" + ofs_stone_to_obsidian(_pm_up) + " dr_max=" + ofs_stone_to_obsidian(_pm_dr) + " fim_max=" + ofs_stone_to_obsidian(_pm_fim) + " fim>16ms=" + ofs_stone_to_obsidian(_pm_over) + " lat_max=" + ofs_stone_to_obsidian(_pm_lat) + " moves_max=" + ofs_stone_to_obsidian(_pm_mv) + " moves_seg=" + ofs_stone_to_obsidian(_ps_mv) + " tot_p99_us=" + ofs_stone_to_obsidian(_p99_de(_tot_ring)) + " tot_max=" + ofs_stone_to_obsidian(_pm_tot) + " tot>16ms=" + ofs_stone_to_obsidian(_pm_tot_over) + " media_render=" + ofs_stone_to_obsidian(_ps_render / nn) + " media_up=" + ofs_stone_to_obsidian(_ps_up / nn) + " media_dr=" + ofs_stone_to_obsidian(_ps_dr / nn) + " media_fim=" + ofs_stone_to_obsidian(_ps_fim / nn) + " media_tot=" + ofs_stone_to_obsidian(_ps_tot / nn));
+@@ -357,6 +367,7 @@
+     _ps_fim = 0;
+     _ps_render = 0;
+     _ps_n = 0;
++    _pf_partial = 0;
+     _pf_n = 0;
+     _pf_us = 0;
+     _pf_max = 0;
+@@ -515,11 +526,19 @@
+             _ps_render = _ps_render + (tf2 - tf1);
+             _ps_n = _ps_n + 1;
+         }
++        // Um toque ainda sem alteração conserva a textura e a medição
++        // de latência até o primeiro quadro efetivamente apresentado.
++        if (dirty && _gpu_on && _gkind==gpu.KIND_GLES && oal.damage_valid &&
++            oal.damage_w==0 && oal.damage_h==0 && _gtex>0 &&
++            gpu_gles.tex_width(_gtex)==oal.width && gpu_gles.tex_height(_gtex)==oal.height) {
++            dirty=false;
++        }
+         if (dirty || android.redraw_needed) {
++            forge force_full=android.redraw_needed;
+             android.redraw_needed = false;
+             forge t0 = gpu._now_us();
+             if (_gpu_on) {
+-                if (!_present_gpu(rs)) {
++                if (!_present_gpu(rs,force_full)) {
+                     _gpu_leave("falha ao desenhar");
+                 }
+             } else if (android.lock()) {
+--- a/ofs/stdlib/oal_runtime.ofs
++++ b/ofs/stdlib/oal_runtime.ofs
+@@ -4153,15 +4153,41 @@
+         return out;
+     }
+
++    forge damage_valid=false;
++    forge damage_x=0; forge damage_y=0; forge damage_w=0; forge damage_h=0;
++    forge _damage_prev_simple=false;
++    forge _damage_offered=false;
++
++    // A tela de desenho usa isto apenas quando conservou o quadro anterior.
++    vein canvas_damage(x: stone,y: stone,w: stone,h: stone) -> void {
++        _damage_offered=true;
++        damage_x=x; damage_y=y; damage_w=w; damage_h=h;
++    }
++
++    vein _damage_simple() -> bool {
++        if (_canvas_full<0 || _bar>=0 || _modal_active || _modal_pending>=0 || _pop_on ||
++            _tr_on || _anim_busy || _sel_open>=0 || _tip_on || _mb_n>0 ||
++            ofs_str_len(_toast_text)>0 || ofs_array_len(_rip)>0 || win_frameless) { return false; }
++        forge i=0;
++        while (i<ofs_array_len(_k)) {
++            forge kind=ofs_array_get(_k,i);
++            if (i!=_canvas_full && kind!=K_ROOT && kind!=K_SPACER) { return false; }
++            i++;
++        }
++        return true;
++    }
++
+     vein render() -> bool {
++        damage_valid=false; _damage_offered=false;
+         if (pixels == null) { return false; }
+         forge pr0 = 0;
+         if (prof) { pr0 = _pr_now(); }
+-        if (_need_build) { _build(); }
++        if (_need_build) { _build(); _damage_prev_simple=false; }
+         _anim_frame();
+         _tip_tick();
+         if (!_dirty) { return false; }
+         if (_ol_on) {
++            _damage_prev_simple=false;
+             oll.render(_canvas());
+             _dirty = false;
+             return true;
+@@ -4276,6 +4302,11 @@
+         }
+         if (_modal_active) { canvas.pop_clip(cv); }
+         if (_tr_on) { _tr_compose(cv); }
++        if (mobile_ui) {
++            forge simple=_damage_simple();
++            damage_valid=_damage_offered && _damage_prev_simple && simple;
++            _damage_prev_simple=simple;
++        }
+         _dirty = false;
+         if (prof) {
+             forge pr4 = _pr_now();

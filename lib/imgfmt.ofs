@@ -11,6 +11,8 @@ claim rift
 attach {png}
 attach {F:mem.ofs}
 
+extern vein memcmp(a: *stone, b: *stone, size: stone) -> i32
+
 namespace imgfmt {
     forge last_error: obsidian = "";
     forge width: stone = 0;
@@ -394,6 +396,27 @@ namespace imgfmt {
         return out;
     }
 
+    vein _qoi_run(px: stone, at: stone, total: stone, pixel: stone) -> stone {
+        // Um opcode aceita até 62 pixels iguais. Comparar com a própria
+        // faixa deslocada evita ler o fundo novamente pixel por pixel.
+        forge limit=total-at;
+        if (limit>62) { limit=62; }
+        if (limit==1 || mem.rd32(px,at+1)!=pixel) { return 1; }
+        if (limit>=8) {
+            fracture {
+                forge start=(px+at*4) as *stone;
+                forge next=(px+(at+1)*4) as *stone;
+                if (memcmp(start,next,(limit-1)*4)==0) { return limit; }
+            }
+        }
+        forge run=2;
+        fracture {
+            forge data=px as *u32;
+            while (run<limit && (*fault_step(data,at+run) as stone)==pixel) { run++; }
+        }
+        return run;
+    }
+
     vein encode_qoi(px: stone, w: stone, h: stone) -> void {
         _begin(w * h * 5 + 32);
         _put_str("qoif");
@@ -405,16 +428,16 @@ namespace imgfmt {
         forge k = 0;
         while (k < 64) { ofs_array_push(idx, 0); k++; }
         forge prev = 4278190080;
-        forge run = 0;
         forge total = w * h;
         forge i = 0;
         while (i < total) {
             forge c = mem.rd32(px, i);
             if (c == prev) {
-                run++;
-                if (run == 62 || i == total - 1) { _put(192 | (run - 1)); run = 0; }
+                forge run=_qoi_run(px,i,total,c);
+                _put(192 | (run-1));
+                i=i+run;
+                continue;
             } else {
-                if (run > 0) { _put(192 | (run - 1)); run = 0; }
                 forge hsh = _qhash(c);
                 if (idx[hsh] == c) {
                     _put(hsh);

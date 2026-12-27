@@ -10,6 +10,8 @@ claim rift
 attach {sha256}
 attach {F:mem.ofs}
 
+extern vein memcmp(a: *stone, b: *stone, size: stone) -> i32
+extern vein memmove(dst: *stone, src: *stone, size: stone) -> *stone
 extern vein ofs_str_len(s: obsidian) -> stone
 extern vein ofs_str_char_at(s: obsidian, idx: stone) -> stone
 
@@ -44,6 +46,12 @@ namespace pngw {
         put8(v >> 16);
         put8(v >> 8);
         put8(v);
+    }
+    vein _set_be32(offset: stone, v: stone) -> void {
+        mem.wr8(ob,offset,v>>24);
+        mem.wr8(ob,offset+1,v>>16);
+        mem.wr8(ob,offset+2,v>>8);
+        mem.wr8(ob,offset+3,v);
     }
     vein put_be16(v: stone) -> void { put8(v >> 8); put8(v); }
     vein put_le32(v: stone) -> void { put8(v); put8(v >> 8); put8(v >> 16); put8(v >> 24); }
@@ -86,12 +94,23 @@ namespace pngw {
         return r;
     }
 
-    // simbolo literal/comprimento no codigo fixo
-    vein _sym(s: stone) -> void {
-        if (s < 144) { _bits(_rev(48 + s, 8), 8); }
-        else if (s < 256) { _bits(_rev(400 + s - 144, 9), 9); }
-        else if (s < 280) { _bits(_rev(s - 256, 7), 7); }
-        else { _bits(_rev(192 + s - 280, 8), 8); }
+    // Os códigos fixos são iguais para todas as imagens.
+    forge _fixed: Array<stone> = [];
+    vein _fixed_init() -> void {
+        if (ofs_array_len(_fixed)>0) { return; }
+        forge code=0;
+        while (code<288) {
+            forge value=code-256; forge bits=7;
+            if (code<144) { value=48+code; bits=8; }
+            else if (code<256) { value=400+code-144; bits=9; }
+            else if (code>=280) { value=192+code-280; bits=8; }
+            ofs_array_push(_fixed,(_rev(value,bits)<<4)|bits);
+            code++;
+        }
+    }
+    vein _sym(symbol: stone) -> void {
+        forge code=_fixed[symbol];
+        _bits(code>>4,code&15);
     }
 
     vein _match(len: stone, dist: stone) -> void {
@@ -105,29 +124,53 @@ namespace pngw {
         if (DEXT[di] > 0) { _bits(dist - DBASE[di], DEXT[di]); }
     }
 
-    // comprime src[0..n) em ob (deflate cru, um bloco fixo)
-    vein deflate(src: stone, n: stone) -> void {
-        _bitbuf = 0;
-        _bitcnt = 0;
-        _bits(1, 1);          // BFINAL
-        _bits(1, 2);          // BTYPE = 01 (fixo)
-        forge HN = 65536;
-        forge head = mem.alloc(HN * 8);
-        forge k = 0;
-        while (k < HN) { mem.wr64(head, k, -1); k++; }
-        forge i = 0;
-        while (i < n) {
+    vein _match_length(src: stone, candidate: stone, at: stone, limit: stone) -> stone {
+        forge matched=0;
+        // Comparações de blocos são válidas também para uma referência
+        // sobreposta. O limite é o fim dos dados disponíveis.
+        if (limit>=16) {
+            fracture {
+                forge left=(src+candidate) as *stone;
+                forge right=(src+at) as *stone;
+                if (memcmp(left,right,8)==0) {
+                    if (memcmp(left,right,limit)==0) { return limit; }
+                    matched=8;
+                }
+            }
+        }
+        while (matched<limit && mem.rd8(src,candidate+matched)==mem.rd8(src,at+matched)) { matched++; }
+        return matched;
+    }
+
+    vein _deflate_begin() -> stone {
+        _fixed_init();
+        _bitbuf=0;
+        _bitcnt=0;
+        _bits(1,1); // BFINAL
+        _bits(1,2); // Huffman fixo em um único bloco
+        forge head=mem.alloc(65536*8);
+        mem.set(head,255,65536*8);
+        return head;
+    }
+
+    // end é a posição absoluta do fim das linhas já filtradas.
+    // Preserve até 257 bytes para que a próxima faixa possa completar
+    // o mesmo casamento de até 258 bytes de uma codificação integral.
+    vein _deflate_rows(src: stone, first: stone, end: stone, head: stone, final: bool) -> stone {
+        forge i=first;
+        forge stop=end-257;
+        if (final) { stop=end; }
+        while (i < stop) {
             forge best = 0;
             forge bdist = 0;
-            if (i + 2 < n) {
+            if (i + 2 < end) {
                 forge h = ((mem.rd8(src, i) << 10) ^ (mem.rd8(src, i + 1) << 5) ^ mem.rd8(src, i + 2)) & 65535;
                 forge cand = mem.rd64(head, h);
                 mem.wr64(head, h, i);
                 if (cand >= 0 && i - cand <= 32768) {
-                    forge maxl = n - i;
+                    forge maxl = end - i;
                     if (maxl > 258) { maxl = 258; }
-                    forge l = 0;
-                    while (l < maxl && mem.rd8(src, cand + l) == mem.rd8(src, i + l)) { l++; }
+                    forge l=_match_length(src,cand,i,maxl);
                     if (l >= 3) {
                         best = l;
                         bdist = i - cand;
@@ -140,7 +183,7 @@ namespace pngw {
                 forge j = 1;
                 while (j < best && j < 16) {
                     forge p = i + j;
-                    if (p + 2 < n) {
+                    if (p + 2 < end) {
                         forge h2 = ((mem.rd8(src, p) << 10) ^ (mem.rd8(src, p + 1) << 5) ^ mem.rd8(src, p + 2)) & 65535;
                         mem.wr64(head, h2, p);
                     }
@@ -152,22 +195,37 @@ namespace pngw {
                 i++;
             }
         }
+        return i;
+    }
+
+    vein _deflate_end(head: stone) -> void {
         _sym(256);
-        if (_bitcnt > 0) { _bits(0, 8 - _bitcnt); }
+        if (_bitcnt>0) { _bits(0,8-_bitcnt); }
         mem.free(head);
     }
 
-    vein adler32(b: stone, n: stone) -> stone {
-        forge a = 1;
-        forge c = 0;
+    vein _adler_update(sum: stone, b: stone, n: stone) -> stone {
+        forge a=sum&65535;
+        forge c=sum>>16;
         forge i = 0;
-        while (i < n) {
-            a = (a + mem.rd8(b, i)) % 65521;
-            c = (c + a) % 65521;
-            i++;
+        fracture {
+            forge data=b as *u8;
+            while (i<n) {
+                forge end=i+5552;
+                if (end>n) { end=n; }
+                while (i<end) {
+                    a=a+(*fault_step(data,i) as stone);
+                    c=c+a;
+                    i++;
+                }
+                a=a%65521;
+                c=c%65521;
+            }
         }
         return (c << 16) | a;
     }
+
+    vein adler32(b: stone, n: stone) -> stone { return _adler_update(1,b,n); }
 
     vein _chunk(tag: obsidian, data: stone, n: stone) -> void {
         put_be32(n);
@@ -177,14 +235,10 @@ namespace pngw {
         put_be32(sha256.crc32_update(0, ob + start, n + 4));
     }
 
-    // codifica buffer u32 ARGB (w x h) como PNG RGBA em ob/ob_len
-    vein encode(px: stone, w: stone, h: stone) -> void {
-        // linhas filtradas (filtro Sub) em RGBA
-        forge rawn = h * (w * 4 + 1);
-        forge raw = mem.alloc(rawn + 8);
-        forge y = 0;
-        while (y < h) {
-            forge ro = y * (w * 4 + 1);
+    vein _filter_rows(raw: stone, px: stone, w: stone, first: stone, last: stone) -> void {
+        forge y=first;
+        while (y < last) {
+            forge ro=(y-first)*(w*4+1);
             mem.wr8(raw, ro, 1);
             forge pr = 0;
             forge pg = 0;
@@ -210,16 +264,42 @@ namespace pngw {
             }
             y++;
         }
-        // zlib = cabecalho + deflate + adler32, montado em ob e copiado
-        out_begin(rawn / 2 + 1024);
-        put8(120);
-        put8(1);
-        deflate(raw, rawn);
-        put_be32(adler32(raw, rawn));
-        mem.free(raw);
-        forge z = ob;
-        forge zn = ob_len;
-        out_begin(zn + 1024);
+    }
+
+    vein _encode_rows(px: stone, w: stone, h: stone) -> void {
+        forge stride=w*4+1;
+        forge rows=65536/stride;
+        if (rows<1) { rows=1; }
+        forge scratch=mem.alloc(32768+257+rows*stride);
+        forge head=_deflate_begin();
+        forge checksum=1;
+        forge y=0; forge processed=0; forge base=0; forge end=0;
+        while (y<h) {
+            forge last=y+rows;
+            if (last>h) { last=h; }
+            forge output=scratch+end-base;
+            forge bytes=(last-y)*stride;
+            _filter_rows(output,px,w,y,last);
+            checksum=_adler_update(checksum,output,bytes);
+            end=end+bytes;
+            processed=_deflate_rows(scratch-base,processed,end,head,last==h);
+            if (last<h && processed>base+32768) {
+                forge keep=processed-32768;
+                fracture { memmove(scratch as *stone,(scratch+keep-base) as *stone,end-keep); }
+                base=keep;
+            }
+            y=last;
+        }
+        _deflate_end(head);
+        put_be32(checksum);
+        mem.free(scratch);
+    }
+
+    // codifica buffer u32 ARGB (w x h) como PNG RGBA em ob/ob_len
+    vein encode(px: stone, w: stone, h: stone) -> void {
+        // Reserve o comprimento do IDAT e escreva o zlib diretamente
+        // no PNG. Guardar offsets mantém as referências válidas se ob crescer.
+        out_begin(65536);
         put8(137); put_str("PNG"); put8(13); put8(10); put8(26); put8(10);
         forge ih = mem.zalloc(16);
         mem.wr8(ih, 0, w >> 24); mem.wr8(ih, 1, w >> 16); mem.wr8(ih, 2, w >> 8); mem.wr8(ih, 3, w);
@@ -227,10 +307,18 @@ namespace pngw {
         mem.wr8(ih, 8, 8);
         mem.wr8(ih, 9, 6);
         _chunk("IHDR", ih, 13);
-        _chunk("IDAT", z, zn);
-        _chunk("IEND", 0, 0);
         mem.free(ih);
-        mem.free(z);
+        forge length_at=ob_len;
+        put_be32(0);
+        put_str("IDAT");
+        forge zlib_at=ob_len;
+        put8(120);
+        put8(1);
+        _encode_rows(px,w,h);
+        forge compressed=ob_len-zlib_at;
+        _set_be32(length_at,compressed);
+        put_be32(sha256.crc32_update(0,ob+zlib_at-4,compressed+4));
+        _chunk("IEND", 0, 0);
     }
 
     vein save(path: obsidian, px: stone, w: stone, h: stone) -> bool {

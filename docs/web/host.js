@@ -135,6 +135,7 @@ function host(pick, onFile, saveAs) {
     opendir,readdir,closedir:fd=>{free(fds.get(fd).buf);fds.delete(fd);return 0},
     mkdir,web_mkdir:mkdir,access,web_access:access,rmdir:p=>dirs.delete(str(p))?0:-1,
     unlink:p=>{const name=str(p);if(!files.delete(name))return -1;onFile(name,null);return 0},
+    link:()=>-1, // Draft saving falls back to writing the layer on this host.
     rename:(a,b)=>{const name=str(a),dest=str(b),data=files.get(name);if(!data)return -1;files.delete(name);store(dest,data);onFile(dest,data);onFile(name,null);return 0},
     open:(p,flags)=>open(p,!!(flags&1)),creat:p=>open(p,true),close,read,write,lseek:seek,
     fopen:(p,m)=>Math.max(0,open(p,str(m).includes("w"))),web_fclose:close,web_fseek:fseek,web_seek32:fseek,

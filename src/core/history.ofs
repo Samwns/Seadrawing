@@ -181,7 +181,7 @@ namespace history {
             doc.height = h;
             doc.clear_selection();
             sys.free(doc.comp);
-            doc.comp = sys.zalloc(w * h * 4);
+            doc.reset_composite();
         }
         forge bytes = w * h * 4;
         forge cursor = blob + 40 + n * 48;
@@ -243,10 +243,13 @@ namespace history {
 
     vein _dispose(b: stone) -> void {
         if (b == 0) { return; }
-        if (sys.rd64(b,3) == -1) {
+        forge kind=sys.rd64(b,3);
+        if (kind == -1 || kind == -5) {
             forge i = 0;
             while (i < sys.rd64(b,4)) {
-                forge ptr=sys.rd64(b,5+i);
+                forge slot=5+i;
+                if (kind == -5) { slot=6+i*2; }
+                forge ptr=sys.rd64(b,slot);
                 if (ptr!=_transparent_tile) { sys.free(ptr); }
                 i++;
             }
@@ -254,12 +257,30 @@ namespace history {
         sys.free(b);
     }
 
+    // Índices dos blocos salvos no traço atual. A ordem de visita é
+    // indiferente porque cada bloco cobre pixels distintos.
+    forge _touched=0;
+    forge _touched_n=0;
+    // Apenas um mapa vazio, sem pixels e fora das pilhas de desfazer/refazer.
+    forge _empty_map: stone = 0;
+    vein _reuse_map(b: stone) -> void {
+        sys.free(_empty_map);
+        _empty_map=b;
+    }
     vein begin_stroke() -> void {
         finish_stroke();
         forge n = ((doc.width+31)/32) * ((doc.height+31)/32);
         _last_tx0=-1;
         pending_bytes = 40+n*8;
-        pending = sys.zalloc(pending_bytes);
+        if (_touched==0) { _touched=sys.alloc(4096); }
+        _touched_n=0;
+        if (_empty_map!=0 && sys.rd64(_empty_map,4)==n) {
+            pending=_empty_map;
+        } else {
+            sys.free(_empty_map);
+            pending=sys.alloc(pending_bytes);
+        }
+        _empty_map=0;
         sys.wr64(pending,0,doc.width);
         sys.wr64(pending,1,doc.height);
         sys.wr64(pending,2,doc.active);
@@ -307,7 +328,11 @@ namespace history {
             forge tx = ax;
             while (tx <= bx) {
                 forge i = ty*cols+tx;
-                if (sys.rd64(pending,5+i) == 0) { sys.wr64(pending,5+i,_tile(i,0,0)); }
+                if (sys.rd64(pending,5+i) == 0) {
+                    sys.wr64(pending,5+i,_tile(i,0,0));
+                    if (_touched_n<1024) { sys.wr32(_touched,_touched_n,i); }
+                    _touched_n++;
+                }
                 tx++;
             }
             ty++;
@@ -323,17 +348,21 @@ namespace history {
     // O bloco -3 alterna os mesmos bytes no desfazer e no refazer. Para áreas
     // grandes ou densas fica o mapa original, limitando o trabalho ao soltar.
     vein _stroke_segments(b: stone) -> stone {
-        if (pending_bytes>1048576 || sys.rd64(b,0)!=doc.width || sys.rd64(b,1)!=doc.height || sys.rd64(b,2)!=doc.active) { return b; }
+        // Mesmo se o índice sozinho ultrapassa 1 MiB, compactar retoques
+        // de até 32 blocos completos. Manter o limite para traços longos.
+        forge tile_bytes=pending_bytes-40-sys.rd64(b,4)*8;
+        if (_touched_n>1024 || (pending_bytes>1048576 && tile_bytes>131072) || sys.rd64(b,0)!=doc.width || sys.rd64(b,1)!=doc.height || sys.rd64(b,2)!=doc.active) { return b; }
         if (_stroke_work==0) { _stroke_work=sys.alloc(_work_limit); }
         forge tmp=_stroke_work;
         sys.copy(tmp,b,32); sys.wr64(tmp,3,-3);
-        forge pos=40; forge cols=(doc.width+31)/32; forge i=0;
+        forge pos=40; forge cols=(doc.width+31)/32; forge k_tile=0;
         forge pixels=doc.cur();
         // 25 bits de posição, 5 de comprimento (1..32), 2 de formato.
         // Para telas maiores a posição ocupa uma palavra separada.
         forge header=4;
         if (doc.npix()>33554432) { header=8; }
-        while (i<sys.rd64(b,4)) {
+        while (k_tile<_touched_n) {
+            forge i=sys.rd32(_touched,k_tile);
             forge old=sys.rd64(b,5+i);
             if (old!=0) {
                 forge x=(i%cols)*32; forge y=(i/cols)*32;
@@ -341,6 +370,9 @@ namespace history {
                 while (y<end) {
                     forge index=y*doc.width+x;
                     forge left=0; forge right=w;
+                    fracture {
+                        if (memcmp((pixels+index*4) as *stone,old as *stone,w*4)==0) { left=w; }
+                    }
                     while (left<w && sys.rd32(pixels,index+left)==sys.rd32(old,left)) { left++; }
                     if (left<w) {
                         while (right>left && sys.rd32(pixels,index+right-1)==sys.rd32(old,right-1)) { right--; }
@@ -394,21 +426,53 @@ namespace history {
                     old=old+w*4; y++;
                 }
             }
-            i++;
+            k_tile++;
         }
         sys.wr64(tmp,4,pos);
         forge compact=sys.clone(tmp,pos);
         if (tmp!=_stroke_work) { sys.free(tmp); }
-        _dispose(b); pending_bytes=pos;
+        k_tile=0;
+        while (k_tile<_touched_n) {
+            forge slot=5+sys.rd32(_touched,k_tile);
+            forge tile=sys.rd64(b,slot);
+            if (tile!=_transparent_tile) { sys.free(tile); }
+            sys.wr64(b,slot,0);
+            k_tile++;
+        }
+        _reuse_map(b); pending_bytes=pos;
         return compact;
+    }
+
+    // Traços longos em folhas grandes: guardar pares (índice, bloco)
+    // em vez de manter uma entrada para cada bloco vazio da folha.
+    vein _sparse_map(b: stone) -> stone {
+        forge count=sys.rd64(b,4);
+        if (_touched_n>1024 || _touched_n*2>=count) { return b; }
+        forge list=sys.alloc(40+_touched_n*16);
+        if (list==0) { return b; }
+        sys.copy(list,b,24);
+        sys.wr64(list,3,-5);
+        sys.wr64(list,4,_touched_n);
+        forge k=0;
+        while (k<_touched_n) {
+            forge index=sys.rd32(_touched,k);
+            sys.wr64(list,5+k*2,index);
+            sys.wr64(list,6+k*2,sys.rd64(b,5+index));
+            sys.wr64(b,5+index,0);
+            k++;
+        }
+        pending_bytes=pending_bytes-count*8+_touched_n*16;
+        _reuse_map(b);
+        return list;
     }
 
     vein finish_stroke() -> bool {
         if (pending == 0) { return false; }
         forge b = pending;
         pending = 0;
-        if (pending_bytes == 40+sys.rd64(b,4)*8) { _dispose(b); return false; }
+        if (pending_bytes == 40+sys.rd64(b,4)*8) { _reuse_map(b); return false; }
         b=_stroke_segments(b);
+        if (sys.rd64(b,3)==-1) { b=_sparse_map(b); }
         if (pending_bytes==40) { _dispose(b); return false; }
         _clear_redo();
         while (ofs_array_len(U_blob)>0 && (ofs_array_len(U_blob)>=max_steps || _total()+pending_bytes>budget)) { _drop_oldest(); }
@@ -441,6 +505,7 @@ namespace history {
     }
 
     vein clear() -> void {
+        sys.free(_empty_map); _empty_map=0;
         _dispose(pending); pending = 0;
         _clear_redo();
         forge i = 0;
@@ -476,7 +541,7 @@ namespace history {
     // Acrescentar uma camada transparente não altera os pixels anteriores.
     // Ao desfazer, comprima somente a camada removida para permitir refazê-la.
     vein push_blank_layer() -> void {
-        if (doc.count()<12 || doc.sel!=0 || doc.text_count()!=0) { push(); return; }
+        if ((doc.count()<12 && doc.bytes()<8388608) || doc.sel!=0 || doc.text_count()!=0) { push(); return; }
         finish_stroke(); _clear_redo();
         forge n=doc.count(); forge size=48+n*4;
         while (ofs_array_len(U_blob)>0 && (ofs_array_len(U_blob)>=max_steps || _total()+size>budget)) { _drop_oldest(); }
@@ -578,18 +643,21 @@ namespace history {
                 forge x=index%doc.width; forge y=index/doc.width;
                 ax=sys.mini(ax,x); ay=sys.mini(ay,y); bx=sys.maxi(bx,x+n/4); by=sys.maxi(by,y+1);
             }
-            sys.free(tmp); doc.touch(ax,ay,bx,by); return true;
+            sys.free(tmp); doc.touch_ink(ax,ay,bx,by); return true;
         }
-        if (sys.rd64(b,3) == -1) {
+        forge kind=sys.rd64(b,3);
+        if (kind == -1 || kind == -5) {
             forge row = sys.alloc(128);
             forge j = 0;
+            forge cols=(doc.width+31)/32;
             while (j < sys.rd64(b,4)) {
-                forge saved = sys.rd64(b,5+j);
+                forge index=j; forge slot=5+j;
+                if (kind == -5) { index=sys.rd64(b,5+j*2); slot=6+j*2; }
+                forge saved = sys.rd64(b,slot);
                 if (saved != 0) {
-                    sys.wr64(b,5+j,_tile(j,saved,row));
-                    forge cols=(doc.width+31)/32;
-                    forge x=(j%cols)*32; forge y=(j/cols)*32;
-                    doc.touch(x,y,x+32,y+32);
+                    sys.wr64(b,slot,_tile(index,saved,row));
+                    forge x=(index%cols)*32; forge y=(index/cols)*32;
+                    doc.touch_ink(x,y,x+32,y+32);
                 }
                 j++;
             }

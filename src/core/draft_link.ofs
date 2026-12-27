@@ -1,0 +1,4 @@
+// Fallback para sistemas sem compartilhamento de arquivos do rascunho.
+namespace draft_link {
+    vein reuse(source: obsidian, target: obsidian) -> bool { return false; }
+}

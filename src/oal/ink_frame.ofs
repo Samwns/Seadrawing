@@ -2,6 +2,16 @@
 // apenas os pixels alterados e apagar o cursor anterior. Se houver sobreposição,
 // deixar o caminho normal redesenhar os controles e o conteúdo completo.
 namespace sd {
+    // A mesma distância inicia o traço em qualquer direção.
+    vein _brush_moved(dx: stone,dy: stone,radius: stone) -> bool {
+        return dx*dx+dy*dy>=radius*radius;
+    }
+    // Duas amostras sucessivas avançando na mesma direção confirmam o
+    // movimento antes do limiar normal. Ignore tremores e eventos repetidos.
+    vein _ink_advancing(px: stone,py: stone,dx: stone,dy: stone,radius: stone) -> bool {
+        if (px*(dx-px)+py*(dy-py)<=0) { return false; }
+        return _brush_moved(dx,dy,sys.maxi(2,(radius+1)/2));
+    }
     forge _ink_dst: *stone=null;
     forge _ink_rx=0; forge _ink_ry=0; forge _ink_stride=0;
     forge _ink_x=0; forge _ink_y=0; forge _ink_r=0;
@@ -9,11 +19,20 @@ namespace sd {
     // O backend X11 pode enviar à janela o mesmo recorte já atualizado.
     forge _ink_update=false;
     forge _ink_l=0; forge _ink_t=0; forge _ink_right=0; forge _ink_bottom=0;
+    forge _ink_waiting=false;
+    forge _ink_from_idle=false;
+    forge _ink_tool=-1;
     forge _ink_layer=0; forge _ink_size=0.0; forge _ink_color=0;
     forge _ink_refresh=0; forge _ink_focus=false;
-    vein _ink_plain() -> bool {
-        if (!stroke_active || (tool!=T_BRUSH && tool!=T_ERASER) || tool!=stroke_tool || doc.pixel_art) { return false; }
-        if (!hud_visible || map_open || tut_studio_on || replay_active || doc.sel!=0 || doc.text_count()>0 || ref_buf!=0 || tile_preview) { return false; }
+    // A ferramenta identifica a soltura ainda por apresentar. A versão
+    // continua válida para acumular traços até a captura do timelapse.
+    forge _ink_end_version=-1;
+    forge _ink_end_tool=-1;
+    forge _ink_end_refresh=false;
+    vein _ink_plain(allow_idle: bool=false) -> bool {
+        if (!allow_idle && (!stroke_active || tool!=stroke_tool)) { return false; }
+        if ((tool!=T_BRUSH && tool!=T_ERASER) || doc.pixel_art) { return false; }
+        if (!hud_visible || project_closing || map_open || tut_studio_on || replay_active || doc.sel!=0 || doc.text_count()>0 || ref_buf!=0 || tile_preview) { return false; }
         if (ui_drag!=0 || lp_active || pinch_on || hold_z || hold_space || _tf_on || _td_open || _fonts_open || pc_menu_open>=0 || pc_fx_open || pop!=0 || bal_vis!=0 || blend_open || blend_progress>0.0) { return false; }
         if (oal._tr_on || oal._tip_on || sys.len(oal._toast_text)>0) { return false; }
         if (focus_mode) { return oal.mobile_ui && focus_owner<0 && focus_drag==0; }
@@ -48,18 +67,33 @@ namespace sd {
         if (oal.mobile_ui) { return 0; }
         return sys.ceili(sys.clampf(brush.size*zoom/2.0,3.0,260.0))+oal.dp(10)+5;
     }
+    vein _ink_phone() -> bool {
+        return oal.mobile_ui && !is_desktop_ui() && !focus_mode;
+    }
+    // O quadro em repouso é elegível apenas até o próximo toque.
+    // Um pedido de redesenho da interface invalida seu uso inicial.
+    vein _ink_start() -> void {
+        if (!_ink_waiting || !_ink_phone() || oal._dirty || !_vp_valid || _vp_ver!=doc.version ||
+            _ink_tool!=tool || _ink_layer!=doc.active || !_ink_plain(true)) { _ink_dst=null; }
+        _ink_from_idle=_ink_dst!=null;
+        _ink_waiting=false;
+    }
     vein _ink_keep(cv: Canvas,rx: stone,ry: stone) -> void {
         _ink_dst=null;
-        if (!_ink_plain() || !_vp_valid || rx<0 || ry<0 || rx+vp_w>cv.width || ry+vp_h>cv.height) { return; }
+        _ink_from_idle=false;
+        _ink_waiting=false;
+        forge waiting=_ink_phone() && !stroke_active;
+        if (!_ink_plain(waiting) || !_vp_valid || rx<0 || ry<0 || rx+vp_w>cv.width || ry+vp_h>cv.height) { return; }
         _ink_r=_ink_cursor_r(); _ink_x=cur_mx-rx; _ink_y=cur_my-ry;
         if (!_ink_clear(_ink_x-_ink_r,_ink_y-_ink_r,_ink_x+_ink_r,_ink_y+_ink_r)) { return; }
         _ink_dst=cv.buffer; _ink_rx=rx; _ink_ry=ry; _ink_stride=cv.width;
+        _ink_waiting=waiting; _ink_tool=tool;
         _ink_size=brush.size; _ink_layer=doc.active; _ink_color=fg;
         _ink_focus=focus_mode;
         _ink_refresh=sys.now_ms()+120;
         // No celular sem cursor nem miniatura ao vivo, basta atualizar o
         // restante da interface ao soltar ou ao cruzar algum controle.
-        if (oal.mobile_ui && !is_desktop_ui()) { _ink_refresh=sys.now_ms()+500; }
+        if (_ink_phone()) { _ink_refresh=0; }
     }
     vein _ink_copy(cv: Canvas,x0: stone,y0: stone,x1: stone,y1: stone) -> void {
         if (x0>=x1 || y0>=y1) { return; }
@@ -75,16 +109,48 @@ namespace sd {
     }
     vein _ink_present(cv: Canvas,x0: stone,y0: stone,x1: stone,y1: stone) -> bool {
         if (_ink_dst==null || _ink_dst!=cv.buffer || _ink_stride!=cv.width || _ink_rx!=vp_x || _ink_ry!=vp_y) { return false; }
-        if (sys.now_ms()>=_ink_refresh || _ink_focus!=focus_mode || doc.active!=_ink_layer || brush.size!=_ink_size || fg!=_ink_color || !_ink_plain()) { return false; }
+        // O primeiro contato do dedo aguarda o limiar de movimento.
+        // Enquanto a obra e a interface elegível são as mesmas, a prova
+        // do quadro anterior continua válida para o início da pincelada.
+        if (_ink_waiting && pending_brush && !stroke_active && x0>=x1 &&
+            _ink_phone() && _ink_tool==tool && doc.active==_ink_layer &&
+            brush.size==_ink_size && fg==_ink_color && _ink_plain(true)) {
+            // O dedo ainda não moveu o pincel. Conserve a textura pronta
+            // sem reenviar a mesma tela ao compositor do Android.
+            oal.canvas_damage(0,0,0,0);
+            return true;
+        }
+        forge finishing=!stroke_active && oal.mobile_ui && !is_desktop_ui() && _ink_due>=0 && _ink_end_version==doc.version && tool==_ink_end_tool;
+        if ((_ink_refresh>0 && sys.now_ms()>=_ink_refresh) || _ink_focus!=focus_mode || doc.active!=_ink_layer || brush.size!=_ink_size || fg!=_ink_color || !_ink_plain(finishing)) { return false; }
         if (!_ink_clear(x0,y0,x1,y1)) { return false; }
         forge x=cur_mx-vp_x; forge y=cur_my-vp_y; forge r=_ink_cursor_r();
         if (r!=_ink_r || !_ink_clear(x-r,y-r,x+r,y+r)) { return false; }
         if (r>0) { _ink_copy(cv,_ink_x-r,_ink_y-r,_ink_x+r,_ink_y+r); }
         _ink_copy(cv,x0,y0,x1,y1);
+        if (finishing) {
+            _ink_end_tool=-1;
+            // Se todos os quadros partiram da interface em repouso, apenas
+            // o papel mudou. A última cópia já está pronta para outro toque.
+            if (_ink_from_idle && _ink_phone() && _ink_thumb_sz==0 && _ink_tool==tool && _vp_ver==doc.version) {
+                _ink_waiting=true;
+            } else {
+                _ink_dst=null;
+                _ink_end_refresh=true;
+            }
+            _ink_from_idle=false;
+        }
         if (_ink_thumb_sz>0) {
             canvas.push_clip(cv,_ink_thumb_x,_ink_thumb_y,_ink_thumb_sz,_ink_thumb_sz);
             _paint_layer_thumb(cv,doc.active,_ink_thumb_x,_ink_thumb_y,_ink_thumb_sz,_ink_thumb_sz);
             canvas.pop_clip(cv);
+        }
+        if (oal.mobile_ui && r==0 && _ink_thumb_sz==0) {
+            if (x0<x1 && y0<y1) {
+                oal.canvas_damage(vp_x+x0,vp_y+y0,x1-x0,y1-y0);
+            } else {
+                // Sem cursor, miniatura ou pixels novos, a textura continua válida.
+                oal.canvas_damage(0,0,0,0);
+            }
         }
         if (r>0) {
             _ink_l=sys.mini(x,_ink_x)-r; _ink_t=sys.mini(y,_ink_y)-r;

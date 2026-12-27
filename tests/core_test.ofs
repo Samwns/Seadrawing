@@ -332,6 +332,24 @@ core main() {
         i++;
     }
     check("PNG rele identico (encoder deflate + decoder png.ofs)", same);
+    {
+        // A largura ímpar cruza os limites das faixas de compressão.
+        forge w=287; forge h=201; forge n=w*h; forge pixels=sys.alloc(n*4);
+        forge j=0;
+        while (j<n) {
+            forge value=(j%w*357913941)&4294967295;
+            if (j%1717<14) { value=1122867; }
+            sys.wr32(pixels,j,value);
+            j++;
+        }
+        forge saved=io.save_png("png-faixas.png",pixels,w,h);
+        forge read=io.load_image("png-faixas.png");
+        forge equal=false;
+        fracture { equal=read!=0 && memcmp(read as *stone,pixels as *stone,n*4)==0; }
+        check("PNG por faixas preserva as bordas, alfa e RGB invisível",saved && equal && io.img_w==w && io.img_h==h);
+        sys.free(read); sys.free(pixels);
+    }
+
 
     // ── BMP ──
     check("BMP grava", io.save_bmp("t_out.bmp", flat, doc.width, doc.height));
@@ -476,6 +494,22 @@ core main() {
     check("QOI sem perda (Timelapse .sdtl) codifica e decodifica pixels exatos",
         qok && imgfmt.width == 64 && imgfmt.height == 48 && qp0 == color.argb(255, 250, 214, 38) && qp1 == color.argb(255, 42, 118, 240));
 
+    {
+        forge pixels=sys.alloc(7*37*4);
+        // O fundo inclui preto inicial do QOI e RGB não preto sob alfa 0.
+        sys.fill32(pixels,62,4278190080);
+        sys.fill32(pixels+62*4,63,16723712);
+        sys.fill32(pixels+125*4,61,2147483903);
+        sys.fill32(pixels+186*4,73,4294278399);
+        sys.wr32(pixels,258,4280352032);
+        imgfmt.encode_qoi(pixels,37,7);
+        forge decoded=imgfmt.decode_qoi(imgfmt.ob,imgfmt.ob_len);
+        forge equal=false;
+        fracture { equal=decoded!=0 && memcmp(pixels as *stone,decoded as *stone,7*37*4)==0; }
+        check("QOI conserva runs de 61 a 63 pixels, alfa e último pixel",equal && imgfmt.width==37 && imgfmt.height==7);
+        sys.free(pixels); sys.free(decoded); mem.free(imgfmt.ob); imgfmt.ob=0;
+    }
+
     // selecao Laco Livre (poligono scanline), Cortar/Colar e Mover apenas selecao
     doc.create(80, 80, color.argb(255, 255, 255, 255));
     forge red = color.argb(255, 220, 40, 40);
@@ -518,6 +552,24 @@ core main() {
         ay++;
     }
     check("Anti-aliasing subpixel do pincel suaviza bordas (aa_mid=" + aa_mid + ")", aa_mid >= 24);
+    {
+        // Compare a faixa opaca com a cobertura radial, inclusive no recorte da folha.
+        sys.zero(doc.cur(),doc.bytes());
+        brush.stamp(3.25,31.75,1.0);
+        forge exact=true; forge i=0;
+        while (i<doc.npix()) {
+            forge dx=(i%64)+0.5-3.25;
+            forge dy=(i/64)+0.5-31.75;
+            forge dist=sys.sqrt(dx*dx+dy*dy);
+            forge u=sys.clampf((dist-7.2)/1.35,0.0,1.0);
+            forge opacity=1.0-u*u*(3.0-2.0*u);
+            forge alpha=(opacity*255.0) as stone;
+            if (opacity>=0.996) { alpha=255; }
+            if (color.a(sys.rd32(doc.cur(),i))!=alpha) { exact=false; }
+            i++;
+        }
+        check("miolo e borda do pincel de 16 px preservam a cobertura subpixel",exact);
+    }
 
     // sistema de pressao & inclinacao (stylus.ofs)
     stylus.curve = 1.0;
@@ -937,6 +989,20 @@ core main() {
             check("cache de 25 camadas confere com a composição direta",doc._underlay!=0 && pos==doc.npix());
             pass++;
         }
+        doc.base_limit=1; doc.touch_all(); doc.render();
+        check("índice mantém caminho completo em linha densa",doc._row_index!=0 && sys.rd32(doc._row_index+64*64,0)==0);
+        sys.wr32(doc.cur(),40,2161234567); doc.touch_ink(40,0,41,1);
+        doc.compose_into(direct,0,25,0,0,77,65);
+        check("linha esparsa inclui tinta nova e preserva a base",sys.rd32(doc.render(),40)==sys.rd32(direct,40) && sys.rd32(doc._row_index,0)>0);
+        sys.wr32(doc.L_px[3],40,4294967295); doc.touch(40,0,41,1);
+        doc.compose_into(direct,0,25,0,0,77,65);
+        check("alteração inferior invalida o índice",doc._row_index==0 && sys.rd32(doc.render(),40)==sys.rd32(direct,40));
+        doc.touch_all(); doc._find_spans(); doc.render();
+        doc.compose_into(direct,0,25,0,0,77,65);
+        forge rowpos=0;
+        while (rowpos<doc.npix() && sys.rd32(direct,rowpos)==sys.rd32(doc.comp,rowpos)) { rowpos++; }
+        check("índice pré-calculado preserva a composição densa",rowpos==doc.npix());
+        doc.base_limit=128*1024*1024; doc.touch_all();
         sys.free(direct);
         doc.select_layer(4,true);
         history.push_blank_layer();
@@ -948,6 +1014,171 @@ core main() {
         history.clear();
     }
 
+    {
+        doc.create(513,1025,0);
+        while (doc.count()<26) { doc.add_layer("Teste"); }
+        doc.L_vis[3]=0; doc.L_op[4]=0.0; doc.L_op[8]=0.62;
+        sys.wr32(doc.L_px[3],8,4281925736);
+        sys.wr32(doc.L_px[8],doc.npix()-2,4294500000);
+        sys.wr32(doc.L_px[9],0,128);
+        doc.touch_all();
+        doc.base_limit=1; doc._find_spans(); doc.render();
+        check("faixas incluem RGB sem alfa e pulam camadas vazias",doc.ink_spans[19]>0 && doc.ink_spans[21]==0 && doc.ink_spans[16]>0);
+        forge plain=doc.new_buffer();
+        sys.wr32(doc.cur(),doc.npix()-2,1890123456); doc.touch_ink(511,1024,512,1025);
+        doc.render(); doc.compose_into(plain,0,doc.count(),0,0,513,1025);
+        forge x=0;
+        while (x<doc.npix() && sys.rd32(plain,x)==sys.rd32(doc.comp,x)) { x++; }
+        check("índice de faixas respeita opacidade, visibilidade e última linha",x==doc.npix());
+        sys.free(plain); doc.base_limit=128*1024*1024; doc.touch_all();
+    }
+
+    {
+        doc.create(1025,1025,0); history.clear();
+        forge px=doc.cur();
+        check("bloco vazio alinhado",sys.blank_block(px,1048576));
+        sys.wr32(px,262143,42);
+        check("RGB escondido no fim do bloco",!sys.blank_block(px,1048576));
+        sys.wr32(px,262143,0);
+        history.begin_stroke();
+        history.before_stamp(1024,1024,1024,1024);
+        sys.wr32(px,doc.npix()-1,4281728014);
+        history.before_stamp(0,0,0,0); sys.wr32(px,0,4278333344);
+        history.before_stamp(1024,1024,1024,1024); sys.wr32(px,doc.npix()-1,4294967295);
+        check("blocos fora de ordem sem duplicar a borda",history.finish_stroke() && history._touched_n==2);
+        check("desfaz as duas pontas",history.undo() && sys.rd32(px,0)==0 && sys.rd32(px,doc.npix()-1)==0);
+        check("refaz as duas pontas",history.redo() && sys.rd32(px,0)==4278333344 && sys.rd32(px,doc.npix()-1)==4294967295);
+        forge index_map=history._empty_map;
+        history.begin_stroke();
+        check("reutiliza índice sem blocos da pincelada anterior",index_map!=0 && history.pending==index_map && sys.blank_block(history.pending+40,history.pending_bytes-40));
+        history.before_stamp(0,0,0,0); sys.wr32(px,0,4294967295);
+        check("sobreposição restaura a cor anterior",history.finish_stroke() && history.undo() && sys.rd32(px,0)==4278333344);
+        history.begin_stroke();
+        check("traço vazio mantém refazer",!history.finish_stroke() && history.redo() && sys.rd32(px,0)==4294967295);
+        history.clear();
+        check("limpar histórico libera índice",history._empty_map==0);
+    }
+    {
+        doc.create(16384,8192,0);
+        history.begin_stroke();
+        history.before_stamp(16383,8191,16383,8191);
+        sys.wr32(doc.cur(),doc.npix()-1,4294967295);
+        check("traço isolado em folha grande usa segmento compacto",history.finish_stroke() && history.U_size[0]<128);
+        check("último bloco em folha grande preserva desfazer e refazer",history.undo() && sys.rd32(doc.cur(),doc.npix()-1)==0 && history.redo() && sys.rd32(doc.cur(),doc.npix()-1)==4294967295);
+        history.begin_stroke();
+        history.before_stamp(16383,8191,16383,8191);
+        sys.wr32(doc.cur(),doc.npix()-1,4278190335);
+        history.before_stamp(0,0,1055,31);
+        sys.wr32(doc.cur(),0,4294967295);
+        check("traço longo guarda só 34 pares de índice e bloco",history.finish_stroke() && history._empty_map!=0 && sys.rd64(history.U_blob[1],3)==-5 && history.U_size[1]==40+34*(4096+16));
+        history.begin_stroke();
+        check("índice reciclado não retém ponteiros do traço longo",sys.blank_block(history.pending+40,history.pending_bytes-40));
+        history.finish_stroke();
+        check("desfazer esparso restaura cor e transparência nas duas pontas",history.undo() && sys.rd32(doc.cur(),0)==0 && sys.rd32(doc.cur(),doc.npix()-1)==4294967295);
+        check("refazer esparso preserva os blocos fora de ordem",history.redo() && sys.rd32(doc.cur(),0)==4294967295 && sys.rd32(doc.cur(),doc.npix()-1)==4278190335);
+        doc.create(33,32,0);
+        history.begin_stroke();
+        check("mudar dimensões redimensiona o índice",sys.rd64(history.pending,4)==2 && history.pending_bytes==56);
+        history.clear();
+    }
+    {
+        doc.create(257,127,0);
+        while (doc.count()<12) { doc.add_layer("Vazia"); }
+        sys.wr32(doc.cur(),doc.npix()-1,4294967295);
+        sys.wr32(doc.L_px[4],2048,4278190335);
+        doc.touch_all();
+        check("projeto esparso salvo e reaberto",io.save_project("faixas.sdraw") && io.load_project("faixas.sdraw"));
+        check("importação indexa páginas e conserva a cauda parcial",doc.have_spans() && doc.ink_spans[7]==0 && doc.ink_spans[8]==8192 && doc.ink_spans[23]==doc.bytes() && sys.rd32(doc.cur(),doc.npix()-1)==4294967295);
+    }
+    {
+        doc.create(2048,1024,0);
+        forge base=doc.L_px[0];
+        sys.wr32(base,0,123);
+        sys.wr32(base,doc.npix()-1,4279383126);
+        forge borrowed=doc.view_pixels();
+        check("prévia grande reutiliza fundo sem copiar o RGB transparente",borrowed==base && sys.rd32(borrowed,0)==123 && sys.rd32(doc.comp,doc.npix()-1)==0);
+        forge exported=text.composite();
+        text.release_composite(exported);
+        check("exportação sem texto preserva o buffer emprestado",exported==base && sys.rd32(base,doc.npix()-1)==4279383126);
+        forge label=doc.add_text("Sea",12.0,12.0,-1.0,-1.0);
+        forge with_text=text.composite();
+        forge baked=false;
+        fracture { baked=memcmp(with_text as *stone,base as *stone,doc.bytes())!=0; }
+        check("exportação de texto desenha numa cópia e mantém o objeto editável",with_text!=base && baked && doc.text_count()==1 && sys.rd32(base,0)==123);
+        text.release_composite(with_text);
+        doc.remove_text(label);
+        sys.wr32(doc.cur(),3072,4294901760);
+        doc.touch_ink(1024,1,1025,2);
+        forge patch=doc.view_region(1016,0,1040,16);
+        check("primeiro traço compõe só a região amostrada",patch==doc.comp && doc._comp_stale && sys.rd32(patch,3072)==4294901760 && sys.rd32(patch,doc.npix()-1)==0);
+        forge mixed=doc.view_pixels();
+        check("primeira pincelada recompõe o fundo inteiro após a prévia direta",mixed==doc.comp && sys.rd32(mixed,0)==123 && sys.rd32(mixed,3072)==4294901760 && sys.rd32(mixed,doc.npix()-1)==4279383126);
+    }
+    {
+        doc.create(1024,128,0); doc.base_limit=1;
+        while (doc.count()<14) { doc.add_layer("Vazia"); }
+        sys.wr32(doc.cur(),1024*48+1023,4294901760);
+        doc.touch_all();
+        check("invalidação preserva composição recém-alocada",doc.blank_comp);
+        doc.compose_into(doc.comp,0,doc.count(),0,48,1024,49);
+        check("primeira escrita parcial invalida a garantia de zeros",!doc.blank_comp && sys.rd32(doc.comp,1024*48+1023)==4294901760);
+        doc.L_vis[doc.active]=0; doc.recompose();
+        check("ocultar limpa a linha composta parcialmente",sys.rd32(doc.render(),1024*48+1023)==0);
+        doc.base_limit=128*1024*1024;
+    }
+    {
+        doc.create(641,157,0); doc.base_limit=1;
+        while (doc.count()<40) { doc.add_layer("Pilha"); }
+        forge j=0;
+        while (j<40) {
+            sys.fill32(doc.L_px[j]+(j%3)*641*4,641,1430011200+j);
+            sys.wr32(doc.L_px[j],641*5+87,2147483648+j);
+            j++;
+        }
+        sys.fill32(doc.L_px[5]+641*50*4,641,2882412345);
+        sys.wr32(doc.L_px[7],641*150+1,12);
+        doc.touch_all(); doc._find_spans();
+        forge reference=doc.new_buffer(); forge same_rows=true; forge round=0;
+        while (round<3) {
+            doc.render();
+            doc.compose_into(reference,0,40,0,0,320,157);
+            doc.compose_into(reference,0,40,320,0,641,157);
+            fracture { if (memcmp(doc.comp as *stone,reference as *stone,doc.bytes())!=0) { same_rows=false; } }
+            doc.L_vis[5]=0; doc.L_op[3]=0.28; doc.recompose();
+            if (round==1) { sys.wr32(doc.cur(),641*151+42,4294967295); doc.touch_ink(42,151,43,152); }
+            round++;
+        }
+        check("índice e composição completa são idênticos em linhas mistas e densas",same_rows && doc.have_spans());
+        doc.touch_all(); sys.free(reference); doc.base_limit=128*1024*1024;
+    }
+    {
+        forge sample=sys.alloc(93*59*4);
+        forge j=0;
+        while (j<93*59) {
+            if (j%7>2) { sys.wr32(sample,j,(j*268435459)&4294967295); }
+            j++;
+        }
+        j=0; forge exact=true;
+        while (j<1800 && exact) {
+            forge x=(j*37%384)*0.25-4.0; forge y=(j*61%315)*0.2-4.0;
+            forge span=6.0+(j%47)*0.37;
+            forge ref=doc._sample_exact(sample,93,x,y,span,sys.maxi(0,sys.floori(x)),sys.maxi(0,sys.floori(y)),sys.mini(93,sys.ceili(x+span)),sys.mini(59,sys.ceili(y+span)));
+            exact=doc.sample_box(sample,93,59,x,y,span)==ref;
+            j++;
+        }
+        check("redução de área preserva alfa e RGB em 1800 recortes",exact);
+        sys.free(sample);
+    }
+    {
+        doc.create(129,65,0);
+        check("nova tela transparente já tem faixas vazias",doc.have_spans() && doc.ink_spans[1]==0 && doc.ink_spans[3]==0);
+        sys.wr32(doc.cur(),doc.npix()-1,4294967295);
+        doc.touch_ink(128,64,129,65);
+        doc.move_layer_down(1);
+        check("reordenar acompanha as faixas da camada",doc.have_spans() && doc.ink_spans[0]==doc.bytes()-4 && doc.ink_spans[1]==doc.bytes() && doc.ink_spans[3]==0);
+        sys.fill32(doc.cur()+4,doc.npix()-2,0);
+        check("limpar faixa não sobrescreve os pixels externos",sys.rd32(doc.cur(),doc.npix()-1)==4294967295);
+    }
     if (falhas > 0) {
         echo("" + falhas + " falha(s)");
         sys.write_text("t_status.txt", "fail");

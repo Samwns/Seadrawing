@@ -406,18 +406,22 @@ namespace text {
 
     // Saída emprestada sem texto, cópia temporária quando há objetos editáveis.
     vein composite() -> stone {
-        forge result=doc.render();
+        forge source=doc.view_pixels();
+        forge result=source;
         forge i=0;
         while (i<doc.text_count()) {
             if (doc.T_visible[i]!=0 && doc.T_opacity[i]>0.0) {
-                if (result==doc.comp) { result=sys.clone(doc.comp,doc.bytes()); }
+                if (result==source) { result=sys.clone(source,doc.bytes()); }
                 composite_into(i,result);
             }
             i++;
         }
         return result;
     }
-    vein release_composite(buf: stone) -> void { if (buf!=doc.comp) { sys.free(buf); } }
+    vein release_composite(buf: stone) -> void {
+        if (buf==doc.comp || (doc.count()==2 && buf==doc.L_px[0])) { return; }
+        sys.free(buf);
+    }
 
     vein raster_layer(t: stone) -> void {
         if (t<0 || t>=doc.text_count()) { return; }

@@ -73,6 +73,16 @@ namespace sys {
         fracture { return memcmp(src as *stone,(src+4) as *stone,bytes-4)==0; }
     }
 
+    // Comparação alinhada para pular grandes áreas transparentes.
+    // Conferir o prefixo evita confundir um padrão repetido com zeros.
+    vein blank_block(src: stone, bytes: stone) -> bool {
+        if (bytes<=0) { return true; }
+        if (rd32(src,0)!=0) { return false; }
+        if (bytes<=64) { return solid32(src,bytes); }
+        if (!solid32(src,64)) { return false; }
+        fracture { return memcmp(src as *stone,(src+64) as *stone,bytes-64)==0; }
+    }
+
     vein zero(dst: stone, n: stone) -> void {
         if (n <= 0) { return; }
         fracture { memset(dst as *stone, 0 as i32, n); }
@@ -134,10 +144,16 @@ namespace sys {
 
     // preenche n palavras u32 com v
     vein fill32(b: stone, n: stone, v: stone) -> void {
-        forge i = 0;
-        while (i < n) {
-            wr32(b, i, v);
-            i++;
+        if (n<=0) { return; }
+        if ((v & 4294967295)==0) { zero(b,n*4); return; }
+        fracture {
+            forge dst=b as *u32;
+            forge value=(v & 4294967295) as u32;
+            forge i=0;
+            while (i<n) {
+                *fault_step(dst,i)=value;
+                i++;
+            }
         }
     }
 

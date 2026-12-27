@@ -1,0 +1,42 @@
+// Detecta buffers de transição com dimensões antigas, inclusive no Windows.
+// O teste usa a OAL real, sem abrir uma janela ou acessar projetos.
+claim rift, abyss
+attach {F:../../seadrawing.oal}
+
+forge failures=0;
+vein verify(label: obsidian, ok: bool) -> void {
+    if (ok) { echo("OK "+label); }
+    else { echo("FALHA "+label); failures++; }
+}
+
+core main() {
+    _oal_app_aberta=true;
+    oal.mobile_ui=false;
+    forge kind=1;
+    while (kind<=3) {
+        oal.resize(780,450);
+        oal.app_transition(kind,120,1);
+        oal._tr_begin(1,-1);
+        verify("transição começa no tamanho atual "+kind,oal._tr_on && oal._tr_old!=null && oal._tr_new!=null);
+        verify("mesmo tamanho mantém a animação "+kind,!oal.resize(780,450) && oal._tr_on);
+        oal._tr_compose(oal.cv());
+        oal.resize(1200,800);
+        verify("expandir a janela libera os quadros "+kind,!oal._tr_on && oal._tr_old==null && oal._tr_new==null);
+        oal._tr_begin(1,-1);
+        verify("janela maior aceita outra transição "+kind,oal._tr_on);
+        oal.resize(600,850);
+        verify("mudança de orientação libera os quadros "+kind,!oal._tr_on && oal._tr_old==null && oal._tr_new==null);
+        kind++;
+    }
+    oal.resize(780,450);
+    oal.screen=sd.S_SPLASH;
+    sd.tut_home_done=true; sd._auto_active=true;
+    oal.screen_transition(sd.S_INICIO,1,120,1);
+    sd.skip_splash();
+    verify("encerrar a splash mantém a janela principal sem buffers antigos",oal.screen==sd.S_INICIO && !oal._tr_on && oal._tr_old==null && oal._tr_new==null);
+    oal.resize(1200,800);
+    oal._tr_begin(1,-1);
+    verify("transições normais continuam ativas",oal._tr_on);
+    oal._tr_end();
+    echo("Falhas: "+failures);
+}

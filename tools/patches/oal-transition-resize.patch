@@ -1,0 +1,71 @@
+diff --git a/ofs/stdlib/oal_runtime.ofs b/ofs/stdlib/oal_runtime.ofs
+index 4f11bba..d1f4634 100644
+--- a/ofs/stdlib/oal_runtime.ofs
++++ b/ofs/stdlib/oal_runtime.ofs
+@@ -426,6 +426,8 @@ namespace oal {
+
+     vein resize(w: stone, h: stone) -> bool {
+         if (w == width && h == height && pixels != null) { return false; }
++        // A transição guarda quadros no tamanho anterior da janela.
++        _tr_end();
+         forge was_portrait = is_portrait();
+         forge had = pixels != null;
+         if (pixels != null) { ofs_free(pixels); }
+@@ -3219,6 +3221,8 @@ namespace oal {
+     forge _tr_ms: stone = 0;
+     forge _tr_ease: stone = 2;
+     forge _tr_t0: stone = 0;
++    forge _tr_w: stone = 0;
++    forge _tr_h: stone = 0;
+     forge _tr_old: *stone = null;          // quadro da tela de origem
+     forge _tr_new: *stone = null;          // quadro da tela de destino (copia)
+     forge _fxr_x: stone = 0;               // saida de _fx_geom
+@@ -3811,14 +3815,12 @@ namespace oal {
+         }
+         if (kind <= 0 || ms <= 0 || pixels == null || width <= 0 || height <= 0) { return; }
+         _tr_end();
+-        forge n = width * height;
+         _tr_old = canvas.alloc_pixels(width, height);
+         _tr_new = canvas.alloc_pixels(width, height);
+-        forge i = 0;
+-        while (i < n) {
+-            canvas.write_px(_tr_old, i, canvas.read_px(pixels, i));
+-            i++;
+-        }
++        if (_tr_old == null || _tr_new == null) { _tr_end(); return; }
++        _tr_w = width;
++        _tr_h = height;
++        memcpy(_tr_old, pixels, width * height * 4);
+         _tr_kind = kind;
+         _tr_ms = ms;
+         _tr_ease = ease;
+@@ -3831,6 +3833,8 @@ namespace oal {
+
+     vein _tr_end() -> void {
+         _tr_on = false;
++        _tr_w = 0;
++        _tr_h = 0;
+         if (_tr_old != null) {
+             ofs_free(_tr_old);
+             _tr_old = null;
+@@ -3843,15 +3847,15 @@ namespace oal {
+
+     // Quadro da transicao: pixels tem a tela nova; compoe com a antiga.
+     vein _tr_compose(cv: Canvas) -> void {
+-        if (_tr_old == null || _tr_new == null) { return; }
++        if (_tr_old == null || _tr_new == null || pixels == null || _tr_w != width || _tr_h != height) {
++            _tr_end();
++            return;
++        }
+         forge w = width;
+         forge h = height;
+         forge n = w * h;
+         forge i = 0;
+-        while (i < n) {
+-            canvas.write_px(_tr_new, i, canvas.read_px(pixels, i));
+-            i++;
+-        }
++        memcpy(_tr_new, pixels, n * 4);
+         forge e = _ease(_tr_ease, (_frame_now - _tr_t0) * 1000 / _tr_ms);
+         if (e < 0) { e = 0; }
+         if (e > 1000) { e = 1000; }

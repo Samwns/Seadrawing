@@ -17,6 +17,9 @@ vein start(w: stone,h: stone,title: obsidian) -> void {
 }
 core main() {
     _oal_app_aberta=true; oal.screen=sd.S_ESTUDIO;
+    verify("pincel automático segue a tela em Economia",sd._motion_limit(0,true,true,true)==0 && sd._motion_limit(0,true,false,true)==0);
+    verify("respeita limite explícito no traço",sd._motion_limit(60,true,true,true)==60 && sd._motion_limit(120,true,true,true)==120);
+    verify("gestos mantêm o limite de economia",sd._motion_limit(0,true,true,false)==30 && sd._motion_limit(0,false,true,false)==90);
     verify("limite removido volta para automático",sd._gesture_limit(300)==0 && sd._gesture_limit(0)==0);
     verify("mantém os limites de gestos válidos",sd._gesture_limit(30)==30 && sd._gesture_limit(60)==60 && sd._gesture_limit(90)==90 && sd._gesture_limit(120)==120);
     sd._low_ram=true;
@@ -415,6 +418,20 @@ core main() {
         sys.free(patch); sys.free(entire); doc.touch_all();
         verify("alteração global invalida a captura incremental",sd._tl_patch_base()==0);
         sd._tl_clear();
+        start(3072,1200,"Captura com composição parcial");
+        sd._tl_clear(); sd._tl_capture(true);
+        doc.begin_capture_region();
+        sys.fill32(doc.cur()+(3072*350+1500)*4,151,4294901760);
+        doc.touch_ink(1500,350,1651,351);
+        forge prior=sd._tl_patch_base();
+        forge partial=sd._render_tl_frame_q(sd._tl_fw,sd._tl_fh,true,prior);
+        forge incomplete=doc._comp_stale;
+        forge full_frame=sd._render_tl_frame(sd._tl_fw,sd._tl_fh);
+        forge same_frame=false;
+        fracture { same_frame=memcmp(partial as *stone,full_frame as *stone,sd._tl_fw*sd._tl_fh*4)==0; }
+        verify("timelapse recompõe o recorte e preserva o quadro completo",prior!=0 && incomplete && same_frame);
+        sys.free(partial); sys.free(full_frame);
+        sd._tl_clear();
         sd._project_dispose(); sd.projects=[]; sd.project_idx=-1;
         oal.mobile_ui=true; sd._low_ram=true; sd._session_init();
         start(63,51,"Pequena");
@@ -439,6 +456,85 @@ core main() {
         verify("restaura faixa intermediária e pixel final",doc.width==601 && doc.count()==12 && sys.rd32(doc.L_px[3],40003)==4290100112 && sys.rd32(doc.cur(),doc.npix()-1)==123456);
         sd._project_switch(0); sd._project_switch(idx);
         verify("reutiliza índice da geração correta",doc.width==601 && sys.rd32(doc.cur(),doc.npix()-1)==123456);
+        sys.wr32(doc.cur(),0,4282222333); doc.touch_ink(0,0,1,1);
+        sd._project_switch(0); sd._project_switch(idx);
+        verify("traço expande a faixa sem eliminar o último pixel",sys.rd32(doc.cur(),0)==4282222333 && sys.rd32(doc.cur(),doc.npix()-1)==123456);
+        verify("outras camadas sobrevivem à nova geração",sys.rd32(doc.L_px[3],40003)==4290100112 && sys.solid32(doc.L_px[5],doc.bytes()));
+        sys.wr32(doc.L_px[3],doc.npix()-1,123); doc.touch_all();
+        sd._project_switch(0); sd._project_switch(idx);
+        verify("alteração global recalcula até RGB sem alfa",sys.rd32(doc.L_px[3],doc.npix()-1)==123 && sys.rd32(doc.L_px[3],40003)==4290100112);
+        sd.layer_add();
+        verify("nova camada tem faixa vazia sem invalidar as demais",doc.have_spans() && doc.ink_spans[doc.active*2+1]==0);
+        sys.wr32(doc.cur(),8,4282444130); doc.touch_ink(8,0,9,1);
+        sd._project_switch(0); sd._project_switch(idx);
+        verify("pincel na nova camada sobrevive à troca",sys.rd32(doc.cur(),8)==4282444130);
+        start(257,131,"Compacta");
+        while (doc.count()<24) { doc.add_layer("Bloco"); }
+        forge compact_idx=sd.project_idx;
+        forge old_bytes=sd._cache_bytes;
+        sys.fill32(doc.L_px[1],doc.npix(),4280351234);
+        sys.fill32(doc.L_px[2],8192,4280351234);
+        sys.fill32(doc.L_px[2]+32768,4096,4280351235);
+        sys.wr32(doc.L_px[7],8191,19);
+        sys.wr32(doc.cur(),doc.npix()-1,4294967295); doc.touch_all();
+        sd._project_switch(0);
+        forge compact: ProjectTab=sd.projects[compact_idx];
+        verify("cache compacto não substitui o arquivo",compact.swap_cache!=0 && compact.doc_L_px[7]==0 && fs.size(compact.swap_dir+"/7.rgba")==257*131*4);
+        verify("faixa uniforme inclui o bloco final parcial",compact.swap_cache!=0 && sys.rd32(compact.swap_cache+4,2)==257*131*4);
+        sd._project_switch(compact_idx);
+        verify("faixas adjacentes preservam a mudança de cor e o espaço vazio",sys.rd32(doc.L_px[2],8191)==4280351234 && sys.rd32(doc.L_px[2],8192)==4280351235 && sys.rd32(doc.L_px[2],12288)==0);
+        verify("cache restaura faixa, RGB transparente e último pixel",sys.rd32(doc.L_px[1],9000)==4280351234 && sys.rd32(doc.L_px[7],8191)==19 && sys.rd32(doc.cur(),doc.npix()-1)==4294967295);
+        sys.wr32(doc.cur(),1,4278190081); doc.touch_ink(1,0,2,1);
+        sd._project_switch(0); sd._project_switch(compact_idx);
+        verify("geração nova não reutiliza traço antigo",sys.rd32(doc.cur(),1)==4278190081 && sys.rd32(doc.cur(),doc.npix()-1)==4294967295);
+        forge committed=sd._draft+"/"+sd._generation(sd._draft);
+        forge probe=sd._draft+"/shared-probe";
+        forge supports_reuse=draft_link.reuse(committed+"/0.rgba",probe);
+        if (supports_reuse) { fs.remove(probe); }
+        forge expected_reuse=0;
+        if (supports_reuse) { expected_reuse=23; }
+        verify("editar uma camada mantém arquivos e cache",sd._reused_layers==expected_reuse && sd._draft_cache!=0 && sys.rd32(doc.L_px[7],8191)==19);
+        sys.wr32(doc.cur(),10,4278190100); doc.touch_ink(10,0,11,1);
+        verify("prepara nova geração sem publicar",sd._draft_step(false) && ((sd._reused_layers==1)==supports_reuse));
+        doc.select_layer(0,false);
+        sys.wr32(doc.cur(),0,4294967295); doc.touch_ink(0,0,1,1);
+        verify("duas camadas editadas cancelam reutilização",doc.draft_layer==-2);
+        sd._draft_step(false);
+        forge previous=io.read_draft(committed+"/0.rgba",doc.bytes());
+        verify("recomeçar escrita mantém o rascunho anterior intacto",previous!=0 && sys.rd32(previous,0)==0);
+        sys.free(previous);
+        sd._draft_step(true);
+        sd._project_switch(0); sd._project_switch(compact_idx);
+        verify("novo rascunho reabre as duas alterações",sys.rd32(doc.L_px[0],0)==4294967295 && sys.rd32(doc.L_px[23],10)==4278190100);
+        doc.select_layer(23,false);
+        forge dense=0;
+        while (dense<14) {
+            forge k=0;
+            while (k<doc.npix()) { sys.wr32(doc.L_px[dense],k,k+1000+dense); k++; }
+            dense++;
+        }
+        doc.touch_all(); sd._project_switch(0);
+        forge full: ProjectTab=sd.projects[compact_idx];
+        verify("excesso de memória usa apenas o rascunho",full.swap_cache==0 && full.doc_L_px[0]==0 && sd._cache_bytes==old_bytes);
+        sd._project_switch(compact_idx);
+        verify("restauração do disco após exceder orçamento",sys.rd32(doc.L_px[10],800)==1810 && sys.rd32(doc.cur(),1)==4278190081);
+        start(240,240,"Detalhe");
+        sd.lp_t0=100; sd._lp_check=100;
+        verify("pausa do sistema não ativa o conta-gotas imediatamente",!sd._picker_due(950));
+        verify("pressão longa continua disponível após pausa",sd._picker_due(966));
+        sd.stroke_active=true; sd.stroke_tool=sd.T_BRUSH; sd.stroke_pushed_hist=true;
+        sd.stroke_t0=sys.now_ms()-900; sd._tl_stroke_base=ofs_array_len(sd.TL_ptr);
+        history.begin_stroke(); history.before_stamp(0,0,1,1);
+        sys.wr32(doc.cur(),0,4294967295); doc.touch_ink(0,0,1,1);
+        sd._cancel_recent_stroke(true);
+        verify("conta-gotas atrasado não deixa ponto no desenho",sys.rd32(doc.cur(),0)==0 && history.undo_count()==0);
+        sd._tl_clear(); sd._tl_capture(true);
+        forge nframes=ofs_array_len(sd.TL_ptr);
+        sys.wr32(doc.cur(),1,4278190080); doc.touch_ink(1,0,2,1);
+        sd._tl_capture(true);
+        verify("timelapse mantém um pixel entre amostras",ofs_array_len(sd.TL_ptr)==nframes+1);
+        sd._tl_capture(true);
+        verify("timelapse descarta só quadros realmente iguais",ofs_array_len(sd.TL_ptr)==nframes+1);
         fs.remove_all(tmp);
     }
     {
@@ -460,6 +556,81 @@ core main() {
         verify("ignora pré-lançamento",!sd._release_asset("v1.2.3","windows-x64.exe"));
         json.parse("{"+asset+"x"+sys.sub(digest,1,63)+"\"}]}");
         verify("bloqueia hash inválido",!sd._release_asset("v1.2.3","windows-x64.exe") && sd.update_size==0);
+    }
+    {
+        start(320,512,"Primeiro traço");
+        oal.mobile_ui=true; oal._dirty=false; oal._tr_on=false; oal._tip_on=false; oal._toast_text="";
+        sd.hud_visible=true; sd.focus_mode=false; sd.tablet_mode=2;
+        sd.vp_x=0; sd.vp_y=0;
+        sd.tip_t=0.0; sd.sliders_dir=0; sd.tut_studio_on=false;
+        sd.pc_menu_open=-1; sd.project_closing=false; sd._vp_valid=true; sd._vp_ver=doc.version;
+        sd.stroke_active=false; sd.pending_brush=false;
+        forge cv=canvas.create(sd.vp_w,sd.vp_h);
+        sd._ink_keep(cv,0,0);
+        verify("quadro pronto do celular pode preparar o primeiro traço",sd._ink_waiting && sd._ink_dst==cv.buffer);
+        verify("limiar circular do pincel e conta-gotas",sd._brush_moved(3,-4,5) && sd._brush_moved(5,0,5) && !sd._brush_moved(2,3,5));
+        verify("dois avanços confirmam o traço",sd._ink_advancing(1,0,2,0,3) && sd._ink_advancing(-1,1,-2,2,4));
+        verify("tremor, retorno e toque parado aguardam o gesto",!sd._ink_advancing(0,0,2,0,3) && !sd._ink_advancing(1,0,-2,0,3) && !sd._ink_advancing(2,0,2,0,3));
+        oal._damage_offered=false;
+        sd.pending_brush=true;
+        verify("toque parado conserva o quadro pronto",sd._ink_present(cv,0,0,0,0));
+        verify("toque parado não pede outra cópia da textura",oal._damage_offered && oal.damage_w==0 && oal.damage_h==0);
+        sd.pending_brush=false;
+        sd._ink_start();
+        verify("primeira pincelada aproveita o quadro pronto",!sd._ink_waiting && sd._ink_dst==cv.buffer);
+        forge previous_tool=sd.stroke_tool;
+        sd.stroke_active=true; sd.stroke_tool=sd.tool;
+        oal._damage_offered=false;
+        verify("pausa no traço conserva a textura",sd._ink_present(cv,0,0,0,0) && oal._damage_offered && oal.damage_w==0 && oal.damage_h==0);
+        forge saved_pixels=sd._vp_buf;
+        forge paper=canvas.create(sd.vp_w,sd.vp_h);
+        sd._vp_buf=paper.buffer;
+        forge mid_x=sd.vp_w/2; forge mid_y=sd.vp_h/2;
+        forge mid_idx=mid_y*sd.vp_w+mid_x;
+        canvas.write_px(paper.buffer,mid_idx,4294901760);
+        oal._damage_offered=false;
+        verify("retomar o traço envia somente o novo pixel",sd._ink_present(cv,mid_x,mid_y,mid_x+1,mid_y+1) && oal._damage_offered && oal.damage_w==1 && oal.damage_h==1 && canvas.read_px(cv.buffer,mid_idx)==4294901760);
+        sd._vp_buf=saved_pixels; canvas.destroy(paper);
+        sd.stroke_active=false;
+        sd._ink_due=sys.now_ms()+90; sd._ink_end_tool=sd.tool; sd._ink_end_version=doc.version;
+        sd._ink_end_refresh=false;
+        verify("soltar sobre o papel conserva a interface em repouso",sd._ink_present(cv,0,0,0,0) && sd._ink_waiting && !sd._ink_end_refresh);
+        verify("soltura consumida preserva a versão da captura",sd._ink_end_version==doc.version && !sd._ink_present(cv,0,0,0,0));
+        sd._ink_start();
+        verify("traço seguinte reutiliza a última apresentação",sd._ink_dst==cv.buffer && sd._ink_from_idle);
+        sd.stroke_active=true; sd._ink_keep(cv,0,0);
+        sd.stroke_active=false; sd._ink_end_tool=sd.tool;
+        verify("interface reconstruída durante o traço pede atualização ao soltar",sd._ink_present(cv,0,0,0,0) && sd._ink_end_refresh && !sd._ink_waiting);
+        sd._ink_end_refresh=false; sd._ink_due=-1; sd._ink_end_version=-1;
+        sd.stroke_tool=previous_tool;
+        sd._ink_keep(cv,0,0); oal._dirty=true; sd._ink_start();
+        verify("alteração pendente da interface invalida o quadro",sd._ink_dst==null);
+        oal._dirty=false; sd._ink_keep(cv,0,0); doc.version++; sd._ink_start();
+        verify("alteração na obra invalida o quadro anterior",sd._ink_dst==null);
+        canvas.destroy(cv);
+    }
+    {
+        start(1920,1080,"Captura no celular");
+        oal.mobile_ui=true; sd.perf_mode=1; sd._tl_clear();
+        sd._tl_capture(true);
+        doc.begin_capture_region();
+        sys.wr32(doc.cur(),1920*320+213,4292114844); doc.touch_ink(212,320,215,322);
+        sys.wr32(doc.cur(),1920*347+240,4283362859); doc.touch_ink(238,346,242,349);
+        forge base=sd._tl_patch_base();
+        forge patch=sd._render_tl_frame_q(sd._tl_fw,sd._tl_fh,true,base);
+        forge full=sd._render_tl_frame(sd._tl_fw,sd._tl_fh);
+        forge same=false;
+        fracture { same=memcmp(patch as *stone,full as *stone,sd._tl_fw*sd._tl_fh*4)==0; }
+        verify("timelapse móvel preserva os dois traços, pixel por pixel",base!=0 && same &&
+            sys.rd32(full,60*sd._tl_fw+40)==4292114844 && sys.rd32(full,65*sd._tl_fw+45)==4283362859);
+        sys.free(patch); sys.free(full);
+        sd.perf_mode=0;
+        verify("mudar qualidade invalida a base do timelapse móvel",sd._tl_patch_base()==0);
+        sd.perf_mode=1;
+        sys.wr32(doc.cur(),1920*350+500,4294967295); doc.touch_ink(500,350,501,351);
+        forge x1=doc.dx1;
+        sd._ink_due=1; sd._mobile_idle(sys.now_ms());
+        verify("captura antes da pintura mantém a região pendente no visor",doc.dirty && doc.dx1==x1 && sd._ink_due<0);
     }
     echo("Falhas: "+failures);
 }

@@ -4,6 +4,7 @@ monolith ProjectTab {
     draft_dir: obsidian
     draft_current: bool
     swap_dir: obsidian
+    swap_cache: stone
     swap_spans: Array<stone>
     doc_L_name: Array<obsidian>
     doc_L_px: Array<stone>
@@ -119,6 +120,12 @@ namespace sd {
         p.swap_dir=_session_suspend(); p.draft_dir=_draft;
         p.draft_current=_draft_done && _draft_version==doc.version;
         if (p.draft_current) { p.swap_spans=_draft_spans; }
+        else if (doc.have_spans()) { p.swap_spans=doc.ink_spans; }
+        doc.ink_spans=[];
+        if (p.draft_current && sys.len(p.swap_dir)>0) {
+            p.swap_cache=_draft_cache; _draft_cache=0;
+        }
+        _cache_release();
         if (sys.len(p.swap_dir)>0) {
             forge li=0;
             while (li<doc.count()) {
@@ -252,6 +259,7 @@ namespace sd {
     }
 
     vein _project_dispose() -> void {
+        _cache_release();
         history.clear(); timeline.clear();
         doc._clear_layers(); doc._clear_texts(); doc.clear_selection();
         doc.drop_underlay(); sys.free(doc.comp); doc.comp=0; doc.width=0; doc.height=0;
@@ -262,7 +270,8 @@ namespace sd {
     vein _project_restore(idx: stone) -> void {
         if (idx<0 || idx>=ofs_array_len(projects)) { return; }
         forge p: ProjectTab=projects[idx];
-        if (sys.len(p.swap_dir)>0) {
+        forge cached=p.swap_cache!=0 && _cache_restore(p.swap_cache,p.doc_L_px,p.doc_width*p.doc_height*4);
+        if (!cached && sys.len(p.swap_dir)>0) {
             forge li=0; forge bytes=p.doc_width*p.doc_height*4;
             while (li<ofs_array_len(p.doc_L_px)) {
                 forge file=p.swap_dir+"/"+sys.itos(li)+".rgba";
@@ -281,6 +290,7 @@ namespace sd {
                 p.doc_L_px[li]=ptr; li++;
             }
         }
+        _draft_cache=p.swap_cache;
         _draft_spans=p.swap_spans;
         _draft=p.draft_dir; _draft_next=""; _draft_due=-1;
         project_idx=idx;
@@ -378,11 +388,12 @@ namespace sd {
         brush.size = p.brush_size;
         forge vacant: ProjectTab;
         projects[idx]=vacant;
-        doc.comp=sys.zalloc(doc.bytes());
+        doc.reset_composite();
         doc.touch_all(); doc_open=true;
+        doc.ink_spans=_copy_draft_spans(p.swap_spans);
         // Após falha de escrita só a cópia em RAM contém as últimas alterações.
         _draft_done=p.draft_current; _draft_version=-1;
-        if (_draft_done) { _draft_version=doc.version; }
+        if (_draft_done) { _draft_version=doc.version; if (sys.len(p.swap_dir)>0) { doc.draft_layer=-1; } }
         _text_new=false; _text_tap=false;
         _vp_valid=false; _fxp_ver=-1; txt_saved=false; move_outline=false;
         if (tool==T_TEXT && doc.active_text>=0) { _txt_sync_from_doc(doc.active_text); }
