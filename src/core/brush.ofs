@@ -132,26 +132,39 @@ namespace brush {
             _smp_a = sys.clampf(sa / tw, 0.0, 1.0);
             return;
         }
-        // se a camada ativa estiver vazia nesse ponto, olha camadas visiveis abaixo
-        // (ex.: Background) para misturar sem puxar preto transparente
-        forge li = doc.active - 1;
-        if (preview_buf != 0) { li = -1; }
-        while (li >= 0) {
-            if (doc.L_vis[li] != 0) {
-                forge lb = doc.L_px[li];
-                forge cx = sys.clampi(sys.roundi(x), 0, w - 1);
-                forge cy = sys.clampi(sys.roundi(y), 0, h - 1);
-                forge px2 = sys.rd32(lb, cy * w + cx);
-                forge a2 = ((px2 >> 24) & 255) / 255.0;
-                if (a2 > 0.05) {
-                    _smp_r = ((px2 >> 16) & 255) * 1.0;
-                    _smp_g = ((px2 >> 8) & 255) * 1.0;
-                    _smp_b = (px2 & 255) * 1.0;
-                    _smp_a = a2 * 0.65;
+        // se a camada ativa estiver vazia nesse ponto, usa o underlay cacheado em O(1)
+        // ou olha camadas visiveis abaixo (sem acordar camadas frias desnecessariamente)
+        if (preview_buf == 0) {
+            forge cx = sys.clampi(sys.roundi(x), 0, w - 1);
+            forge cy = sys.clampi(sys.roundi(y), 0, h - 1);
+            if (doc._underlay != 0 && doc._base_active == doc.active) {
+                forge pxu = sys.rd32(doc._underlay, cy * w + cx);
+                forge au = ((pxu >> 24) & 255) / 255.0;
+                if (au > 0.05) {
+                    _smp_r = ((pxu >> 16) & 255) * 1.0;
+                    _smp_g = ((pxu >> 8) & 255) * 1.0;
+                    _smp_b = (pxu & 255) * 1.0;
+                    _smp_a = au * 0.65;
                     return;
                 }
+            } else {
+                forge li = doc.active - 1;
+                while (li >= 0) {
+                    if (doc.L_vis[li] != 0) {
+                        forge lb = doc.px(li);
+                        forge px2 = sys.rd32(lb, cy * w + cx);
+                        forge a2 = ((px2 >> 24) & 255) / 255.0;
+                        if (a2 > 0.05) {
+                            _smp_r = ((px2 >> 16) & 255) * 1.0;
+                            _smp_g = ((px2 >> 8) & 255) * 1.0;
+                            _smp_b = (px2 & 255) * 1.0;
+                            _smp_a = a2 * 0.65;
+                            return;
+                        }
+                    }
+                    li--;
+                }
             }
-            li--;
         }
         _smp_r = color.r(col) * 1.0;
         _smp_g = color.g(col) * 1.0;
@@ -325,20 +338,17 @@ namespace brush {
                                     } else {
                                         forge o = (*dp) as stone;
                                         forge oa_i = (o >> 24) & 255;
-                                        forge sa = ca_eff;
+                                        forge sa_i = sys.clampi((ca_eff * 255.0) as stone, 0, 255);
                                         if (oa_i == 0) {
-                                            forge out_a = sys.clampi((sa * 255.0) as stone, 0, 255);
-                                            *dp = ((out_a << 24) | (cr_i << 16) | (cg_i << 8) | cb_i) as u32;
+                                            *dp = ((sa_i << 24) | (cr_i << 16) | (cg_i << 8) | cb_i) as u32;
+                                        } else if (oa_i == 255) {
+                                            forge inv = 255 - sa_i;
+                                            forge nr = (cr_i * sa_i + ((o >> 16) & 255) * inv) / 255;
+                                            forge ng = (cg_i * sa_i + ((o >> 8) & 255) * inv) / 255;
+                                            forge nb = (cb_i * sa_i + (o & 255) * inv) / 255;
+                                            *dp = (4278190080 | (nr << 16) | (ng << 8) | nb) as u32;
                                         } else {
-                                            forge oa = oa_i / 255.0;
-                                            forge k = oa * (1.0 - sa);
-                                            forge outa = sa + k;
-                                            forge inv_den = 1.0 / outa;
-                                            forge nr = (cr * sa + ((o >> 16) & 255) * k) * inv_den;
-                                            forge ng = (cg * sa + ((o >> 8) & 255) * k) * inv_den;
-                                            forge nb = (cb * sa + (o & 255) * k) * inv_den;
-                                            *dp = (color.argb((sys.clampf(outa, 0.0, 1.0) * 255.0) as stone,
-                                                sys.clampi(nr as stone, 0, 255), sys.clampi(ng as stone, 0, 255), sys.clampi(nb as stone, 0, 255))) as u32;
+                                            *dp = (color.over(o, (sa_i << 24) | (cr_i << 16) | (cg_i << 8) | cb_i)) as u32;
                                         }
                                     }
                                 } else {
@@ -349,25 +359,25 @@ namespace brush {
                                         forge o = (*dp) as stone;
                                         forge oa_i = (o >> 24) & 255;
                                         if (eraser) {
-                                            forge na = sys.maxf((oa_i / 255.0) - ca_eff * alpha, 0.0);
-                                            *dp = ((o & 16777215) | (((na * 255.0) as stone) << 24)) as u32;
+                                            forge na_i = oa_i - ((ca_eff * alpha * 255.0) as stone);
+                                            if (na_i < 0) { na_i = 0; }
+                                            *dp = ((o & 16777215) | (na_i << 24)) as u32;
                                         } else {
-                                            forge sa = ca_eff * alpha;
-                                            if (sa >= 0.996) {
+                                            forge sa_i = sys.clampi((ca_eff * alpha * 255.0) as stone, 0, 255);
+                                            if (sa_i >= 254) {
                                                 *dp = solid_px;
-                                            } else if (oa_i == 0) {
-                                                forge out_a = sys.clampi((sa * 255.0) as stone, 0, 255);
-                                                *dp = ((out_a << 24) | (cr_i << 16) | (cg_i << 8) | cb_i) as u32;
-                                            } else {
-                                                forge oa = oa_i / 255.0;
-                                                forge k = oa * (1.0 - sa);
-                                                forge outa = sa + k;
-                                                forge inv_den = 1.0 / outa;
-                                                forge nr = (cr * sa + ((o >> 16) & 255) * k) * inv_den;
-                                                forge ng = (cg * sa + ((o >> 8) & 255) * k) * inv_den;
-                                                forge nb = (cb * sa + (o & 255) * k) * inv_den;
-                                                *dp = (color.argb((sys.clampf(outa, 0.0, 1.0) * 255.0) as stone,
-                                                    sys.clampi(nr as stone, 0, 255), sys.clampi(ng as stone, 0, 255), sys.clampi(nb as stone, 0, 255))) as u32;
+                                            } else if (sa_i > 0) {
+                                                if (oa_i == 0) {
+                                                    *dp = ((sa_i << 24) | (cr_i << 16) | (cg_i << 8) | cb_i) as u32;
+                                                } else if (oa_i == 255) {
+                                                    forge inv = 255 - sa_i;
+                                                    forge nr = (cr_i * sa_i + ((o >> 16) & 255) * inv) / 255;
+                                                    forge ng = (cg_i * sa_i + ((o >> 8) & 255) * inv) / 255;
+                                                    forge nb = (cb_i * sa_i + (o & 255) * inv) / 255;
+                                                    *dp = (4278190080 | (nr << 16) | (ng << 8) | nb) as u32;
+                                                } else {
+                                                    *dp = (color.over(o, (sa_i << 24) | (cr_i << 16) | (cg_i << 8) | cb_i)) as u32;
+                                                }
                                             }
                                         }
                                     }
@@ -917,7 +927,7 @@ namespace presets {
         forge w = io.be32(b, 8);
         forge h = io.be32(b, 12);
         forge bpp = io.be32(b, 16);
-        if (w <= 0 || h <= 0 || (bpp != 1 && bpp != 4) || hs + w * h * bpp > n) { return -1; }
+        if (w <= 0 || h <= 0 || (bpp != 1 && bpp != 4) || hs + w * h * bpp > n) { sys.free(b); return -1; }
         forge nm = "";
         if (hs > 28) {
             forge nb = sys.zalloc(hs - 28 + 1);
@@ -932,6 +942,7 @@ namespace presets {
             else { sys.wr8(m, i, sys.rd8(b, hs + i * 4 + 3)); }
             i++;
         }
+        sys.free(b);
         forge k = add("gbr_" + sys.now_ms(), nm, "Personalizados", sys.clampf(sys.maxi(w, h) * 1.0, 4.0, 256.0), 0.8, 1.0, 0.1, 1.0, 0.0, 9);
         P_stamp[k] = m;
         P_stw[k] = w;

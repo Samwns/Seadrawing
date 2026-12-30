@@ -6,6 +6,8 @@ monolith ProjectTab {
     swap_dir: obsidian
     swap_cache: stone
     swap_spans: Array<stone>
+    tl_swap_file: obsidian
+    sel_swap_file: obsidian
     doc_L_name: Array<obsidian>
     doc_L_px: Array<stone>
     doc_L_vis: Array<stone>
@@ -14,6 +16,11 @@ monolith ProjectTab {
     doc_L_lock: Array<stone>
     doc_L_fx: Array<stone>
     doc_L_mark: Array<stone>
+    doc_L_packed: Array<stone>
+    doc_L_packed_sz: Array<stone>
+    doc_L_disk: Array<obsidian>
+    doc_L_thumb: Array<stone>
+    doc_L_thumb_dirty: Array<stone>
     doc_T_text: Array<obsidian>
     doc_T_x: Array<crystal>
     doc_T_y: Array<crystal>
@@ -129,7 +136,38 @@ namespace sd {
         if (sys.len(p.swap_dir)>0) {
             forge li=0;
             while (li<doc.count()) {
-                sys.free(doc.L_px[li]); doc.L_px[li]=0; li++;
+                sys.free(doc.L_px[li]); doc.L_px[li]=0;
+                doc._free_cold_meta(li);
+                li++;
+            }
+        }
+        // No celular, tambem descarrega timelapse e selecao da aba suspensa para zerar RAM inativa.
+        p.tl_swap_file = "";
+        if (oal.mobile_ui && ofs_array_len(TL_ptr) > 0 && sys.len(_draft) > 0) {
+            _mkdir_p(_draft);
+            forge tlf = _draft + "/timelapse.sdtl";
+            if (_tl_save_path(tlf)) {
+                _tl_free_ram();
+                p.tl_swap_file = tlf;
+            }
+        }
+        p.sel_swap_file = "";
+        if (oal.mobile_ui && doc.sel != 0 && sys.len(_draft) > 0 && doc.npix() > 0) {
+            _mkdir_p(_draft);
+            forge self = _draft + "/sel.pak";
+            forge tail = doc.npix() % 4;
+            forge aligned = doc.npix() - tail;
+            forge pk_sz = sys.pack_blocks(doc.sel, 0, aligned);
+            forge pk_buf = sys.alloc(pk_sz + tail);
+            if (pk_buf != 0) {
+                sys.pack_blocks(doc.sel, pk_buf, aligned);
+                if (tail > 0) { sys.copy(pk_buf + pk_sz, doc.sel + aligned, tail); }
+                if (sys.write_file(self, pk_buf, pk_sz + tail)) {
+                    sys.free(doc.sel);
+                    doc.sel = 0;
+                    p.sel_swap_file = self;
+                }
+                sys.free(pk_buf);
             }
         }
         _draft_spans=[];
@@ -142,6 +180,11 @@ namespace sd {
         p.doc_L_lock = doc.L_lock;
         p.doc_L_fx = doc.L_fx;
         p.doc_L_mark = doc.L_mark;
+        p.doc_L_packed = doc.L_packed;
+        p.doc_L_packed_sz = doc.L_packed_sz;
+        p.doc_L_disk = doc.L_disk;
+        p.doc_L_thumb = doc.L_thumb;
+        p.doc_L_thumb_dirty = doc.L_thumb_dirty;
         p.doc_T_text = doc.T_text;
         p.doc_T_x = doc.T_x;
         p.doc_T_y = doc.T_y;
@@ -235,6 +278,11 @@ namespace sd {
         doc.L_lock = [];
         doc.L_fx = [];
         doc.L_mark = [];
+        doc.L_packed = [];
+        doc.L_packed_sz = [];
+        doc.L_disk = [];
+        doc.L_thumb = [];
+        doc.L_thumb_dirty = [];
         history.U_blob = [];
         history.U_size = [];
         history.U_names = [];
@@ -273,6 +321,7 @@ namespace sd {
         forge cached=p.swap_cache!=0 && _cache_restore(p.swap_cache,p.doc_L_px,p.doc_width*p.doc_height*4);
         if (!cached && sys.len(p.swap_dir)>0) {
             forge li=0; forge bytes=p.doc_width*p.doc_height*4;
+            forge res_bytes=0; forge budget=doc.layer_ram_budget;
             while (li<ofs_array_len(p.doc_L_px)) {
                 forge file=p.swap_dir+"/"+sys.itos(li)+".rgba";
                 forge begin=0; forge end=bytes;
@@ -282,11 +331,50 @@ namespace sd {
                 }
                 forge ptr=io.read_draft(file,bytes,begin,end);
                 if (ptr==0) {
-                    while (li>0) { li--; sys.free(p.doc_L_px[li]); p.doc_L_px[li]=0; }
+                    while (li>0) {
+                        li--;
+                        sys.free(p.doc_L_px[li]); p.doc_L_px[li]=0;
+                        if (li<ofs_array_len(p.doc_L_packed) && p.doc_L_packed[li]!=0) {
+                            sys.free(p.doc_L_packed[li]); p.doc_L_packed[li]=0; p.doc_L_packed_sz[li]=0;
+                        }
+                        if (li<ofs_array_len(p.doc_L_disk) && sys.len(p.doc_L_disk[li])>0) {
+                            sys.remove_file(p.doc_L_disk[li]); p.doc_L_disk[li]="";
+                        }
+                    }
                     oal.toast("Não foi possível restaurar a aba. O rascunho foi mantido.");
                     if (project_idx>=0 && idx!=project_idx) { _project_restore(project_idx); }
                     return;
                 }
+                // Evita pico de RAM ao restaurar abas com muitas camadas sob orcamento movel.
+                forge keep_hot = budget<=0 || li==p.doc_active || (li<ofs_array_len(p.doc_L_mark) && p.doc_L_mark[li]!=0) || (p.doc_L_vis[li]!=0 && res_bytes+bytes<=budget);
+                if (!keep_hot && li<ofs_array_len(p.doc_L_packed)) {
+                    forge psz = sys.pack_blocks(ptr, 0, bytes);
+                    forge pk = sys.alloc(psz);
+                    if (pk!=0) {
+                        sys.pack_blocks(ptr, pk, bytes);
+                        if (sys.len(doc.cold_swap_dir)>0 && psz>bytes/2) {
+                            doc._cold_serial++;
+                            forge cpath = doc.cold_swap_dir + "/cl_" + sys.itos(sys.now_ms()) + "_" + sys.itos(doc._cold_serial) + ".pak";
+                            if (sys.write_file(cpath, pk, psz)) {
+                                sys.free(pk);
+                                p.doc_L_disk[li] = cpath;
+                                sys.free(ptr);
+                                ptr = 0;
+                            } else {
+                                p.doc_L_packed[li] = pk;
+                                p.doc_L_packed_sz[li] = psz;
+                                sys.free(ptr);
+                                ptr = 0;
+                            }
+                        } else {
+                            p.doc_L_packed[li] = pk;
+                            p.doc_L_packed_sz[li] = psz;
+                            sys.free(ptr);
+                            ptr = 0;
+                        }
+                    }
+                }
+                if (ptr!=0) { res_bytes=res_bytes+bytes; }
                 p.doc_L_px[li]=ptr; li++;
             }
         }
@@ -302,6 +390,11 @@ namespace sd {
         doc.L_lock = p.doc_L_lock;
         doc.L_fx = p.doc_L_fx;
         doc.L_mark = p.doc_L_mark;
+        doc.L_packed = p.doc_L_packed;
+        doc.L_packed_sz = p.doc_L_packed_sz;
+        doc.L_disk = p.doc_L_disk;
+        doc.L_thumb = p.doc_L_thumb;
+        doc.L_thumb_dirty = p.doc_L_thumb_dirty;
         doc.T_text = p.doc_T_text;
         doc.T_x = p.doc_T_x;
         doc.T_y = p.doc_T_y;
@@ -389,7 +482,26 @@ namespace sd {
         forge vacant: ProjectTab;
         projects[idx]=vacant;
         doc.reset_composite();
+        // Restaura mascara de selecao e timelapse descarregados da aba.
+        if (doc.sel == 0 && sys.len(p.sel_swap_file) > 0 && doc.npix() > 0) {
+            forge sb = sys.read_file(p.sel_swap_file);
+            if (sb != 0) {
+                forge slen = sys.last_len;
+                doc.sel = sys.zalloc(doc.npix());
+                if (doc.sel != 0) {
+                    forge tail = doc.npix() % 4;
+                    forge aligned = doc.npix() - tail;
+                    forge used = sys.unpack_blocks(sb, doc.sel, aligned);
+                    if (tail > 0 && used + tail <= slen) { sys.copy(doc.sel + aligned, sb + used, tail); }
+                }
+                sys.free(sb);
+            }
+        }
+        if (ofs_array_len(TL_ptr) == 0 && sys.len(p.tl_swap_file) > 0) {
+            _tl_load_path(p.tl_swap_file);
+        }
         doc.touch_all(); doc_open=true;
+        if (doc.layer_ram_budget > 0) { doc.evict_cold_layers(false); }
         doc.ink_spans=_copy_draft_spans(p.swap_spans);
         // Após falha de escrita só a cópia em RAM contém as últimas alterações.
         _draft_done=p.draft_current; _draft_version=-1;
@@ -463,7 +575,7 @@ namespace sd {
         forge i=project_idx;
         while (i+1<ofs_array_len(projects)) { projects[i]=projects[i+1]; i++; }
         ofs_array_pop(projects);
-        if (oal.mobile_ui) { history.budget=144*1024*1024/sys.maxi(1,ofs_array_len(projects)); }
+        if (oal.mobile_ui) { history.budget=_mobile_hist_budget()/sys.maxi(1,ofs_array_len(projects)); }
         project_idx=sys.mini(project_idx,ofs_array_len(projects)-1);
         if (project_idx<0) {
             project_closing=false;

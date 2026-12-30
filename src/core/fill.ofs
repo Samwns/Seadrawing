@@ -14,41 +14,97 @@ namespace fill {
     }
 
     // marca em 'mask' (u8) os pixels conectados a (x, y) parecidos com ele em 'src'
+    // Scanline span flood fill: pilha compacta (KB em vez de w*h*4 MB) preservando bordas (3).
     vein region(src: stone, x: stone, y: stone, tol: stone, mask: stone) -> stone {
         forge w = doc.width;
         forge h = doc.height;
+        if (src == 0 || mask == 0 || x < 0 || y < 0 || x >= w || y >= h) { return 0; }
         forge target = sys.rd32(src, y * w + x);
-        forge stack = sys.alloc(w * h * 4 + 64);
+        if (sys.rd8(mask, y * w + x) != 0) { return 0; }
+        forge cap = 4096;
+        forge sx_buf = sys.alloc(cap * 4);
+        forge sy_buf = sys.alloc(cap * 4);
+        if (sx_buf == 0 || sy_buf == 0) { sys.free(sx_buf); sys.free(sy_buf); return 0; }
         forge sp = 0;
-        sys.wr32(stack, sp, y * w + x);
+        sys.wr32(sx_buf, sp, x);
+        sys.wr32(sy_buf, sp, y);
         sp++;
-        sys.wr8(mask, y * w + x, 2);
         forge count = 0;
         while (sp > 0) {
             sp--;
-            forge i = sys.rd32(stack, sp);
-            if (_match(sys.rd32(src, i), target, tol)) {
-                sys.wr8(mask, i, 1);
-                count++;
-                forge cx = i % w;
-                forge cy = i / w;
-                if (cx + 1 < w) {
-                    if (sys.rd8(mask, i + 1) == 0) { sys.wr8(mask, i + 1, 2); sys.wr32(stack, sp, i + 1); sp++; }
+            forge cx = sys.rd32(sx_buf, sp);
+            forge cy = sys.rd32(sy_buf, sp);
+            forge row = cy * w;
+            if (sys.rd8(mask, row + cx) != 0) { continue; }
+            if (!_match(sys.rd32(src, row + cx), target, tol)) {
+                sys.wr8(mask, row + cx, 3);
+                continue;
+            }
+            // Expande o segmento horizontal [xl..xr]
+            forge xl = cx;
+            while (xl > 0) {
+                forge prev = sys.rd8(mask, row + xl - 1);
+                if (prev != 0) { break; }
+                if (_match(sys.rd32(src, row + xl - 1), target, tol)) { xl--; }
+                else { sys.wr8(mask, row + xl - 1, 3); break; }
+            }
+            forge xr = cx;
+            while (xr + 1 < w) {
+                forge nxt = sys.rd8(mask, row + xr + 1);
+                if (nxt != 0) { break; }
+                if (_match(sys.rd32(src, row + xr + 1), target, tol)) { xr++; }
+                else { sys.wr8(mask, row + xr + 1, 3); break; }
+            }
+            // Marca o segmento inteiro como preenchido (1)
+            sys.fill_bytes(mask + row + xl, xr - xl + 1, 1);
+            count = count + (xr - xl + 1);
+            // Examina linhas acima e abaixo do segmento, empilhando apenas 1 semente por trecho
+            forge dir = -1;
+            while (dir <= 1) {
+                forge ny = cy + dir;
+                if (ny >= 0 && ny < h) {
+                    forge nrow = ny * w;
+                    forge in_span = false;
+                    forge xx = xl;
+                    while (xx <= xr) {
+                        forge mv = sys.rd8(mask, nrow + xx);
+                        if (mv == 0) {
+                            if (_match(sys.rd32(src, nrow + xx), target, tol)) {
+                                if (!in_span) {
+                                    if (sp >= cap) {
+                                        forge ncap = cap * 2;
+                                        forge nx = sys.alloc(ncap * 4);
+                                        forge nyb = sys.alloc(ncap * 4);
+                                        if (nx != 0 && nyb != 0) {
+                                            sys.copy(nx, sx_buf, cap * 4);
+                                            sys.copy(nyb, sy_buf, cap * 4);
+                                            sys.free(sx_buf); sys.free(sy_buf);
+                                            sx_buf = nx; sy_buf = nyb; cap = ncap;
+                                        } else {
+                                            sys.free(nx); sys.free(nyb);
+                                            break;
+                                        }
+                                    }
+                                    sys.wr32(sx_buf, sp, xx);
+                                    sys.wr32(sy_buf, sp, ny);
+                                    sp++;
+                                    in_span = true;
+                                }
+                            } else {
+                                sys.wr8(mask, nrow + xx, 3);
+                                in_span = false;
+                            }
+                        } else {
+                            in_span = false;
+                        }
+                        xx++;
+                    }
                 }
-                if (cx > 0) {
-                    if (sys.rd8(mask, i - 1) == 0) { sys.wr8(mask, i - 1, 2); sys.wr32(stack, sp, i - 1); sp++; }
-                }
-                if (cy + 1 < h) {
-                    if (sys.rd8(mask, i + w) == 0) { sys.wr8(mask, i + w, 2); sys.wr32(stack, sp, i + w); sp++; }
-                }
-                if (cy > 0) {
-                    if (sys.rd8(mask, i - w) == 0) { sys.wr8(mask, i - w, 2); sys.wr32(stack, sp, i - w); sp++; }
-                }
-            } else {
-                sys.wr8(mask, i, 3);
+                dir = dir + 2;
             }
         }
-        sys.free(stack);
+        sys.free(sx_buf);
+        sys.free(sy_buf);
         return count;
     }
 

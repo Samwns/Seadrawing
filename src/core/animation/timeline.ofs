@@ -81,7 +81,7 @@ namespace timeline {
             forge ptr=0;
             if (old>=0) { ptr=cells[old]; }
             forge change=0;
-            if (!_same(doc.L_px[i],ptr)) {
+            if (!_same(doc.px(i),ptr)) {
                 change=1;
                 if (old<0 || refs[old]>1) { change=2; extra++; }
             }
@@ -92,10 +92,10 @@ namespace timeline {
         i=0;
         while (i<tracks) {
             forge pos=current*tracks+i;
-            if (changes[i]==1) { sys.copy(cells[slots[pos]],doc.L_px[i],doc.bytes()); }
+            if (changes[i]==1) { sys.copy(cells[slots[pos]],doc.px(i),doc.bytes()); }
             if (changes[i]==2) {
                 slots[pos]=ofs_array_len(cells);
-                ofs_array_push(cells,sys.clone(doc.L_px[i],doc.bytes()));
+                ofs_array_push(cells,sys.clone(doc.px(i),doc.bytes()));
             }
             i++;
         }
@@ -118,8 +118,9 @@ namespace timeline {
         forge i=0;
         while (i<tracks) {
             forge id=slots[idx*tracks+i];
-            if (id<0) { sys.zero(doc.L_px[i],doc.bytes()); }
-            else { sys.copy(doc.L_px[i],cells[id],doc.bytes()); }
+            forge dst_l=doc.px(i);
+            if (id<0) { sys.zero(dst_l,doc.bytes()); }
+            else { sys.copy(dst_l,cells[id],doc.bytes()); }
             i++;
         }
         doc.touch_all();

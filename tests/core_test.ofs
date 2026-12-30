@@ -1179,6 +1179,221 @@ core main() {
         sys.fill32(doc.cur()+4,doc.npix()-2,0);
         check("limpar faixa não sobrescreve os pixels externos",sys.rd32(doc.cur(),doc.npix()-1)==4294967295);
     }
+
+    // ── Regressao das otimizacoes Android / composicao / paging / undo / fill ──
+    {
+        // 1. Paridade dos 14 modos de mesclagem inteiros vs referencia float
+        forge samples: Array<stone> = [0, 37, 128, 200, 255];
+        forge blend_ok = true;
+        forge bm = 0;
+        while (bm < 14 && blend_ok) {
+            forge si = 0;
+            while (si < 5 && blend_ok) {
+                forge di = 0;
+                while (di < 5 && blend_ok) {
+                    forge sv = samples[si]; forge dv = samples[di];
+                    forge got = color.blend_u8(bm, sv, dv);
+                    forge ref = sys.clampi(sys.roundi(color.blend_channel(bm, (sv * 1.0) / 255.0, (dv * 1.0) / 255.0) * 255.0), 0, 255);
+                    if (sys.absi(got - ref) > 2) { blend_ok = false; }
+                    di++;
+                }
+                si++;
+            }
+            bm++;
+        }
+        forge ov_mul = color.blend_over_u8(color.argb(255, 200, 150, 100), color.argb(255, 128, 200, 255), 128, color.MULTIPLY);
+        forge ov_opq = color.blend_over_u8(color.argb(255, 10, 20, 30), color.argb(255, 90, 180, 240), 255, color.NORMAL);
+        check("14 modos de mesclagem inteiros batem com referencia float",
+            blend_ok && ov_opq == color.argb(255, 90, 180, 240) && color.a(ov_mul) == 255 && color.r(ov_mul) < 200 && color.r(ov_mul) > 100);
+    }
+
+    {
+        // 2. Cache underlay + overlay em 3 camadas e em camada intermediaria (Normal e com blend modes)
+        // 2a. 3 camadas normais (ativa no meio): ativa underlay + overlay simultaneos
+        doc.create(64, 48, color.argb(255, 240, 240, 240));
+        doc.add_layer("Topo");
+        sys.fill32(doc.L_px[2], doc.npix(), color.argb(200, 120, 180, 240));
+        doc.select_layer(1, false);
+        sys.fill32(doc.cur(), 64 * 20, color.argb(220, 220, 60, 60));
+        doc.touch_all();
+        forge c3 = doc.render();
+        forge ref3 = doc.new_buffer();
+        doc.compose_into(ref3, 0, doc.count(), 0, 0, 64, 48);
+        forge eq3 = false;
+        fracture { eq3 = memcmp(c3 as *stone, ref3 as *stone, doc.bytes()) == 0; }
+        forge has_both3 = doc._underlay != 0 && doc._overlay != 0 && doc._base_active == 1;
+        // Tinta incremental na camada do meio deve bater bit a bit com composicao direta
+        sys.wr32(doc.cur(), 30 * 64 + 32, color.argb(255, 40, 200, 90));
+        doc.touch_ink(32, 30, 33, 31);
+        c3 = doc.render();
+        doc.compose_into(ref3, 0, doc.count(), 0, 0, 64, 48);
+        forge eq3_inc = false;
+        fracture { eq3_inc = memcmp(c3 as *stone, ref3 as *stone, doc.bytes()) == 0; }
+        sys.free(ref3);
+        check("cache underlay+overlay em 3 camadas normais (meio) bate bit a bit", has_both3 && eq3 && eq3_inc);
+
+        // 2b. 10 camadas (ativa no meio = 4): Multiply abaixo + Normal acima -> underlay e overlay ambos ativos
+        doc.create(48, 48, color.argb(255, 250, 250, 250));
+        while (doc.count() < 10) { doc.add_layer("L" + sys.itos(doc.count())); }
+        doc.L_blend[2] = color.MULTIPLY;
+        doc.L_op[3] = 0.6; doc.L_op[7] = 0.5;
+        forge li = 1;
+        while (li < 10) {
+            sys.wr32(doc.px(li), (li * 13) % (48 * 48), color.argb(190, 40 + li * 20, 220 - li * 15, 100 + li * 10));
+            sys.wr32(doc.px(li), 24 * 48 + 24, color.argb(140, 30 + li * 22, 80 + li * 12, 230 - li * 18));
+            li++;
+        }
+        doc.select_layer(4, false);
+        doc.touch_all();
+        forge c10 = doc.render();
+        forge ref10 = doc.new_buffer();
+        doc.compose_into(ref10, 0, 10, 0, 0, 48, 48);
+        forge maxd10 = 0; forge pi = 0;
+        while (pi < doc.npix()) {
+            forge pa = sys.rd32(c10, pi); forge pb = sys.rd32(ref10, pi);
+            maxd10 = sys.maxi(maxd10, sys.absi(color.a(pa) - color.a(pb)));
+            maxd10 = sys.maxi(maxd10, sys.absi(color.r(pa) - color.r(pb)));
+            maxd10 = sys.maxi(maxd10, sys.absi(color.g(pa) - color.g(pb)));
+            maxd10 = sys.maxi(maxd10, sys.absi(color.b(pa) - color.b(pb)));
+            pi++;
+        }
+        forge both10 = doc._underlay != 0 && doc._overlay != 0 && doc._base_active == 4;
+        sys.wr32(doc.cur(), 24 * 48 + 24, color.argb(255, 255, 10, 10));
+        doc.touch_ink(24, 24, 25, 25);
+        c10 = doc.render();
+        doc.compose_into(ref10, 0, 10, 0, 0, 48, 48);
+        forge maxd10_inc = 0; pi = 0;
+        while (pi < doc.npix()) {
+            forge pa = sys.rd32(c10, pi); forge pb = sys.rd32(ref10, pi);
+            maxd10_inc = sys.maxi(maxd10_inc, sys.absi(color.a(pa) - color.a(pb)));
+            maxd10_inc = sys.maxi(maxd10_inc, sys.absi(color.r(pa) - color.r(pb)));
+            maxd10_inc = sys.maxi(maxd10_inc, sys.absi(color.g(pa) - color.g(pb)));
+            maxd10_inc = sys.maxi(maxd10_inc, sys.absi(color.b(pa) - color.b(pb)));
+            pi++;
+        }
+        // 2c. Blend modes acima da ativa (Screen/Overlay): mantem underlay e compoe topo com blend exato
+        doc.L_blend[6] = color.SCREEN; doc.L_blend[8] = color.OVERLAY;
+        doc.recompose();
+        c10 = doc.render();
+        doc.compose_into(ref10, 0, 10, 0, 0, 48, 48);
+        forge eq10_top = false;
+        fracture { eq10_top = memcmp(c10 as *stone, ref10 as *stone, doc.bytes()) == 0; }
+        forge top_guard = doc._underlay != 0 && doc._overlay == 0;
+        sys.free(ref10);
+        check("cache underlay+overlay com 10 camadas (meio + blend modes, diff<=" + sys.itos(sys.maxi(maxd10, maxd10_inc)) + ") e exato",
+            both10 && maxd10 <= 2 && maxd10_inc <= 2 && top_guard && eq10_top);
+    }
+
+    {
+        // 3. Virtualizacao de camadas frias (L2 RAM comprimida + L3 disco + miniatura 48x48)
+        forge cdir = "t_cold_swap";
+        mkdir(cdir, 493 as i32);
+        doc.cold_swap_dir = cdir;
+        doc.create(64, 64, color.argb(255, 255, 255, 255));
+        while (doc.count() < 8) { doc.add_layer("Cold " + sys.itos(doc.count())); }
+        forge li = 1;
+        while (li < 8) {
+            sys.fill32(doc.px(li), doc.npix(), color.argb(255, li * 30, 200 - li * 20, 90 + li * 15));
+            li++;
+        }
+        // Camada 1 parcialmente desenhada (blocos > 1 KiB e < metade da camada): fica L2 no normal e vai p/ L3 no trim agressivo
+        forge k1 = 0;
+        while (k1 < 1024) { sys.wr32(doc.px(1), k1, color.argb(255, (k1 * 7) & 255, 180, 105)); k1++; }
+        // Camada 2 densa (ruido) para forcar despejo L3 direto em disco
+        forge k = 0;
+        while (k < doc.npix()) { sys.wr32(doc.px(2), k, ((k * 2654435761) & 16777215) | 4278190080); k++; }
+        doc.L_vis[3] = 0;
+        doc.select_layer(7, false);
+        doc.layer_ram_budget = 64 * 64 * 4 * 3;
+        doc.evict_cold_layers(false);
+        forge under_budget = doc.resident_layer_bytes() <= doc.layer_ram_budget;
+        forge hidden_evicted = doc.L_px[3] == 0 && (doc.L_packed[3] != 0 || sys.len(doc.L_disk[3]) > 0);
+        forge dense_on_disk = doc.L_px[2] == 0 && sys.len(doc.L_disk[2]) > 0;
+        forge active_hot = doc.L_px[7] != 0;
+        // Miniatura 48x48 de camada fria nao acorda permanentemente a camada
+        forge th3 = doc.thumb_of(3);
+        forge th_ok = th3 != 0 && color.r(sys.rd32(th3, 24 * 48 + 24)) == 90 && doc.L_px[3] == 0;
+        // Trim agressivo despeja blocos L2 > 1 KiB para disco L3
+        doc.evict_cold_layers(true);
+        forge disk_file = doc.L_disk[2];
+        forge agg_ok = doc.L_px[1] == 0 && sys.len(doc.L_disk[1]) > 0 && doc.L_packed[1] == 0 && sys.exists(disk_file);
+        // Restauracao transparente devolve pixels exatos de camadas frias (L2 e L3)
+        forge p1_ok = sys.rd32(doc.px(1), 100) == color.argb(255, (100 * 7) & 255, 180, 105);
+        forge p2_ok = sys.rd32(doc.px(2), 1234) == (((1234 * 2654435761) & 16777215) | 4278190080);
+        forge p3_ok = sys.rd32(doc.px(3), 500) == color.argb(255, 90, 140, 135);
+        doc.layer_ram_budget = 0;
+        doc.create(16, 16, 0);
+        forge cleaned = !sys.exists(disk_file);
+        doc.cold_swap_dir = "";
+        check("camadas frias (L2 pack, L3 disco, miniaturas e restauracao) respeitam orcamento sem perda",
+            under_budget && hidden_evicted && dense_on_disk && active_hot && th_ok && agg_ok && p1_ok && p2_ok && p3_ok && cleaned);
+    }
+
+    {
+        // 4. Historico leve: push_layer_meta, push_layer_swaps e push_layer_pixels
+        history.clear();
+        doc.create(64, 64, color.argb(255, 255, 255, 255));
+        while (doc.count() < 8) { doc.add_layer("H" + sys.itos(doc.count())); }
+        sys.fill32(doc.px(3), doc.npix(), color.argb(255, 10, 200, 30));
+        sys.fill32(doc.px(4), doc.npix(), color.argb(255, 200, 20, 40));
+        doc.select_layer(4, false);
+
+        // Metadados (zero pixels)
+        history.push_layer_meta();
+        doc.L_blend[4] = color.MULTIPLY;
+        doc.L_vis[4] = 0;
+        doc.L_op[4] = 0.4;
+        doc.L_lock[4] = 1;
+        forge meta_sz = history._total();
+        forge meta_undo = history.undo() && doc.L_blend[4] == color.NORMAL && doc.L_vis[4] == 1 && doc.L_op[4] > 0.99 && doc.L_lock[4] == 0;
+        forge meta_redo = history.redo() && doc.L_blend[4] == color.MULTIPLY && doc.L_vis[4] == 0 && doc.L_op[4] < 0.45 && doc.L_lock[4] == 1;
+        check("undo/redo de metadados usa zero pixels e restaura estado (" + meta_sz + " B)",
+            meta_sz < 512 && meta_undo && meta_redo);
+
+        // Reordenacao por lista de trocas (zero pixels)
+        history.clear();
+        forge sa: Array<stone> = [3];
+        forge sb: Array<stone> = [4];
+        history.push_layer_swaps(sa, sb, 4, doc.L_mark);
+        doc._swap(3, 4);
+        doc.active = 3;
+        forge swap_sz = history._total();
+        forge swap_undo = history.undo() && doc.active == 4 && sys.rd32(doc.px(4), 0) == color.argb(255, 200, 20, 40) && sys.rd32(doc.px(3), 0) == color.argb(255, 10, 200, 30);
+        forge swap_redo = history.redo() && doc.active == 3 && sys.rd32(doc.px(3), 0) == color.argb(255, 200, 20, 40) && sys.rd32(doc.px(4), 0) == color.argb(255, 10, 200, 30);
+        check("undo/redo de reordenacao guarda apenas pares de troca (" + swap_sz + " B)",
+            swap_sz < 512 && swap_undo && swap_redo);
+
+        // Pixels de camada unica
+        history.clear();
+        history.push_layer_pixels(3);
+        sys.fill32(doc.px(3), doc.npix(), color.argb(255, 99, 88, 77));
+        forge one_sz = history._total();
+        forge one_undo = history.undo() && sys.rd32(doc.px(3), 10) == color.argb(255, 200, 20, 40);
+        forge one_redo = history.redo() && sys.rd32(doc.px(3), 10) == color.argb(255, 99, 88, 77);
+        check("undo/redo de camada unica comprime apenas uma camada (" + one_sz + " B)",
+            one_sz < 2048 && one_undo && one_redo);
+        history.clear();
+    }
+
+    {
+        // 5. Flood fill scanline em forma concava com ilha interna e borda AA
+        doc.create(64, 64, color.argb(255, 255, 255, 255));
+        forge wall = color.argb(255, 20, 20, 20);
+        // Caixa externa 8..56 com barra central formando um U concavo e ilha interna
+        shapes.rect(8.0, 8.0, 56.0, 56.0, wall, 2.0, false);
+        shapes.rect(28.0, 8.0, 34.0, 40.0, wall, 1.0, true);
+        shapes.rect(14.0, 16.0, 20.0, 22.0, wall, 1.0, true);
+        forge green = color.argb(255, 40, 210, 80);
+        fill.flood(12, 12, green, 16);
+        forge left_arm = sys.rd32(doc.cur(), 12 * 64 + 12) == green;
+        forge right_arm = sys.rd32(doc.cur(), 12 * 64 + 46) == green;
+        forge bottom_bridge = sys.rd32(doc.cur(), 48 * 64 + 32) == green;
+        forge island_safe = sys.rd32(doc.cur(), 19 * 64 + 17) == wall;
+        forge outside_safe = sys.rd32(doc.cur(), 2 * 64 + 2) == 0;
+        check("flood fill scanline preenche cavidade concava e preserva ilha/exterior",
+            left_arm && right_arm && bottom_bridge && island_safe && outside_safe);
+    }
+
     if (falhas > 0) {
         echo("" + falhas + " falha(s)");
         sys.write_text("t_status.txt", "fail");

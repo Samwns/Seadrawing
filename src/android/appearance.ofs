@@ -62,6 +62,7 @@ namespace mobile_ui {
         return nj.call(e,android.jni_activity(),"getWindowManager","()Landroid/view/WindowManager;",0,0);
     }
     forge cancel_pending=false;
+    forge trim_level: stone = 0;
     forge field_view: stone = 0;
     forge last_x = -1;
     forge last_y = -1;
@@ -140,4 +141,9 @@ vein Java_com_samwns_seadrawing_StudioActivity_onKey(e: stone,act: stone,view: s
         oal.set_animating(true);
     }
     return true;
+}
+
+vein Java_com_samwns_seadrawing_StudioActivity_onTrim(e: stone,act: stone,level: stone) -> void {
+    if (level > mobile_ui.trim_level) { mobile_ui.trim_level = level; }
+    oal.set_animating(true);
 }

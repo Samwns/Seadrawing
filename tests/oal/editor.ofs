@@ -632,5 +632,54 @@ core main() {
         sd._ink_due=1; sd._mobile_idle(sys.now_ms());
         verify("captura antes da pintura mantém a região pendente no visor",doc.dirty && doc.dx1==x1 && sd._ink_due<0);
     }
+    {
+        // Otimizacoes de viewport rotacionado, cobertura sem sombra fora dos limites, trim e despejo total de aba
+        start(256,256,"Rotacao");
+        sys.fill32(doc.cur(),doc.npix(),color.argb(255,60,150,240));
+        doc.touch_all(); doc.render();
+        sd.vp_w=128; sd.vp_h=128; sd.vp_x=0; sd.vp_y=0;
+        sd.zoom=2.0; sd.view_rot=0.6; sd.pan_x=0.0; sd.pan_y=0.0;
+        sd._update_origin();
+        forge covers_in = sd._rot_covers_vp(128,128);
+        forge cv = canvas.create(128,128);
+        sd._vp_valid=false;
+        sd._paint_paper(cv,0,0,128,128);
+        forge mid_in = canvas.read_px(cv.buffer,64*128+64);
+        sd.zoom=0.25; sd._update_origin();
+        forge covers_out = sd._rot_covers_vp(128,128);
+        sd._vp_valid=false;
+        sd._paint_paper(cv,0,0,128,128);
+        forge mid_out = canvas.read_px(cv.buffer,64*128+64);
+        canvas.destroy(cv);
+        forge exp_r = 60; forge exp_b = 240;
+        if (canvas.rgba_order()) { exp_r = 240; exp_b = 60; }
+        verify("folha rotacionada detecta cobertura total e renderiza sem erro de recorte",
+            covers_in && !covers_out && color.r(mid_in)==exp_r && color.b(mid_in)==exp_b && color.r(mid_out)==exp_r && color.b(mid_out)==exp_b);
+        sd.view_rot=0.0; sd.zoom=1.0;
+
+        // Despejo completo de aba inativa no celular (pixels + timelapse + selecao) e onTrimMemory
+        forge tmp2="/tmp/seadrawing-opt-"+sys.itos(sys.now_ms());
+        sd._mkdir_p(tmp2);
+        sd.prefs_dir=tmp2;
+        oal.mobile_ui=true; sd._low_ram=true; sd._session_init();
+        sd._project_dispose(); sd.projects=[]; sd.project_idx=-1;
+        start(96,96,"AbaSpill");
+        doc.select_rect(12,12,48,48);
+        sd._tl_clear(); sd._tl_capture(true);
+        sys.fill32(doc.cur(),96*20,color.argb(255,220,40,80));
+        doc.touch_all(); sd._tl_capture(true);
+        forge tl_n = ofs_array_len(sd.TL_ptr);
+        start(64,64,"AbaFrente");
+        forge sp: ProjectTab = sd.projects[0];
+        verify("aba inativa no celular despeja timelapse e selecao para disco",
+            tl_n>=2 && sys.len(sp.tl_swap_file)>0 && ofs_array_len(sp.TL_ptr)==0 && sys.len(sp.sel_swap_file)>0 && sp.doc_sel==0);
+        sd._project_switch(0);
+        verify("restaurar aba recupera mascara de selecao e timelapse exatos",
+            doc.sel!=0 && doc.selected(20,20) && !doc.selected(2,2) && ofs_array_len(sd.TL_ptr)==tl_n);
+        sd._trim_memory(80);
+        verify("trim critico libera caches temporarios sem corromper documento",
+            doc._underlay==0 && sd._vp_buf==null && sd._fxp_src==0 && doc.width==96 && sys.rd32(doc.cur(),0)==color.argb(255,220,40,80));
+        fs.remove_all(tmp2);
+    }
     echo("Falhas: "+failures);
 }

@@ -6,6 +6,8 @@ attach {F:splash_resource.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
+    vein total_ram_mb() -> stone { return 0; }
+    vein take_trim_level() -> stone { return 0; }
     vein low_ram_device() -> bool { return false; }
     vein has_gallery() -> bool { return false; }
     vein publish_image(name: obsidian,mime: obsidian,downloads: bool,buf: stone,n: stone) -> obsidian { return ""; }

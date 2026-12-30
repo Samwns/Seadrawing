@@ -2,6 +2,7 @@
 // Base de todos os outros modulos. Buffers de pixels sao enderecos (stone)
 // de blocos u32 no formato 0xAARRGGBB.
 claim rift
+attach {fs_sys}
 
 extern vein ofs_alloc(size: stone) -> *stone
 extern vein ofs_free(ptr: *stone) -> void
@@ -46,12 +47,16 @@ namespace sys {
 
     // ── memoria ─────────────────────────────────────────────────────────
     vein alloc(n: stone) -> stone {
+        if (n < 0) { return 0; }
         forge p: *stone = ofs_alloc(n + 8);
+        if (p == null) { return 0; }
         fracture { return p as stone; }
     }
 
     vein zalloc(n: stone) -> stone {
+        if (n < 0) { return 0; }
         forge p: *stone = ofs_alloc(n + 8);
+        if (p == null) { return 0; }
         memset(p, 0 as i32, n + 8);
         fracture { return p as stone; }
     }
@@ -89,9 +94,58 @@ namespace sys {
     }
 
     vein clone(src: stone, n: stone) -> stone {
+        if (src == 0 || n <= 0) { return 0; }
         forge d = alloc(n);
+        if (d == 0) { return 0; }
         copy(d, src, n);
         return d;
+    }
+
+    // Compressao rapida sem perdas por blocos de 512 bytes (compartilhada por historico e camadas frias).
+    // dst=0 mede o tamanho exato antes da alocacao. Camada uniforme ocupa apenas 8 bytes.
+    vein pack_blocks(src: stone, dst: stone, bytes: stone) -> stone {
+        if (src == 0 || bytes <= 0) { return 0; }
+        if (solid32(src, bytes)) {
+            if (dst != 0) { wr32(dst, 0, 1); wr32(dst, 1, rd32(src, 0)); }
+            return 8;
+        }
+        if (dst != 0) { wr32(dst, 0, 0); }
+        forge pos = 4; forge off = 0;
+        while (off < bytes) {
+            forge n = mini(512, bytes - off);
+            if (solid32(src + off, n)) {
+                if (dst != 0) { wr32(dst + pos, 0, 1); wr32(dst + pos, 1, rd32(src + off, 0)); }
+                pos = pos + 8;
+            } else {
+                if (dst != 0) { wr32(dst + pos, 0, 0); copy(dst + pos + 4, src + off, n); }
+                pos = pos + 4 + n;
+            }
+            off = off + n;
+        }
+        return pos;
+    }
+
+    vein unpack_blocks(src: stone, dst: stone, bytes: stone) -> stone {
+        if (src == 0 || dst == 0 || bytes <= 0) { return 0; }
+        if (rd32(src, 0) == 1) {
+            forge c = rd32(src, 1);
+            if (c != 0) { fill32(dst, bytes / 4, c); }
+            return 8;
+        }
+        forge pos = 4; forge off = 0;
+        while (off < bytes) {
+            forge n = mini(512, bytes - off);
+            if (rd32(src + pos, 0) == 1) {
+                forge c = rd32(src + pos, 1);
+                if (c != 0) { fill32(dst + off, n / 4, c); }
+                pos = pos + 8;
+            } else {
+                copy(dst + off, src + pos + 4, n);
+                pos = pos + 4 + n;
+            }
+            off = off + n;
+        }
+        return pos;
     }
 
     vein rd32(b: stone, i: stone) -> stone {
@@ -355,6 +409,11 @@ namespace sys {
         if (f == null) { return false; }
         fclose(f);
         return true;
+    }
+
+    vein remove_file(path: obsidian) -> void {
+        if (len(path) == 0) { return; }
+        fs_sys.remove_file(path);
     }
 
     // roda um comando e devolve a primeira linha da saida (sem \n)

@@ -18,55 +18,28 @@ namespace history {
     // ocupa 8 bytes. Nas demais, cada bloco de até 128 pixels guarda uma
     // cor ou os bytes originais. O formato é privado do histórico em RAM.
     vein _pack_pixels(src: stone,dst: stone,bytes: stone) -> stone {
-        if (bytes==0) { return 0; }
-        if (sys.solid32(src,bytes)) {
-            if (dst!=0) { sys.wr32(dst,0,1); sys.wr32(dst,1,sys.rd32(src,0)); }
-            return 8;
-        }
-        if (dst!=0) { sys.wr32(dst,0,0); }
-        forge pos=4; forge off=0;
-        while (off<bytes) {
-            forge n=sys.mini(512,bytes-off);
-            if (sys.solid32(src+off,n)) {
-                if (dst!=0) { sys.wr32(dst+pos,0,1); sys.wr32(dst+pos,1,sys.rd32(src+off,0)); }
-                pos=pos+8;
-            } else {
-                if (dst!=0) { sys.wr32(dst+pos,0,0); sys.copy(dst+pos+4,src+off,n); }
-                pos=pos+4+n;
-            }
-            off=off+n;
-        }
-        return pos;
+        return sys.pack_blocks(src, dst, bytes);
     }
 
     vein _unpack_pixels(src: stone,dst: stone,bytes: stone) -> stone {
-        if (bytes==0) { return 0; }
-        if (sys.rd32(src,0)==1) {
-            forge c=sys.rd32(src,1);
-            if (c!=0) { sys.fill32(dst,bytes/4,c); }
-            return 8;
+        return sys.unpack_blocks(src, dst, bytes);
+    }
+
+    vein _alloc_hist(sz: stone) -> stone {
+        forge b = sys.alloc(sz);
+        if (b == 0 && ofs_array_len(U_blob) > 0) {
+            _drop_oldest();
+            b = sys.alloc(sz);
         }
-        forge pos=4; forge off=0;
-        while (off<bytes) {
-            forge n=sys.mini(512,bytes-off);
-            if (sys.rd32(src+pos,0)==1) {
-                forge c=sys.rd32(src+pos,1);
-                if (c!=0) { sys.fill32(dst+off,n/4,c); }
-                pos=pos+8;
-            } else {
-                sys.copy(dst+off,src+pos+4,n);
-                pos=pos+4+n;
-            }
-            off=off+n;
-        }
-        return pos;
+        return b;
     }
 
     vein _snap(size: stone) -> stone {
         forge n = doc.count();
         forge bytes = doc.bytes();
         forge hdr = 40 + n * 48;
-        forge blob = sys.alloc(size);
+        forge blob = _alloc_hist(size);
+        if (blob == 0) { return 0; }
         sys.wr64(blob,4+n*6,0);
         if (doc.sel != 0) { sys.wr64(blob,4+n*6,sys.maxi(1,doc.sel_kind)); }
         forge cursor=blob+hdr;
@@ -82,7 +55,9 @@ namespace history {
             sys.wr64(blob, 7 + i * 6, (doc.L_op[i] * 1000000.0) as stone);
             sys.wr64(blob, 8 + i * 6, doc.L_fx[i]);
             sys.wr64(blob, 9 + i * 6, doc.L_mark[i]);
-            cursor=cursor+_pack_pixels(doc.L_px[i],cursor,bytes);
+            forge was_cold = doc.L_px[i] == 0;
+            cursor=cursor+_pack_pixels(doc.px(i),cursor,bytes);
+            if (was_cold && doc.layer_ram_budget > 0) { doc.evict_layer(i, false); }
             i++;
         }
         if (doc.sel!=0) {
@@ -97,7 +72,16 @@ namespace history {
     vein _snap_size() -> stone {
         forge size = 40 + doc.count() * 48;
         forge i=0;
-        while (i<doc.count()) { size=size+_pack_pixels(doc.L_px[i],0,doc.bytes()); i++; }
+        while (i<doc.count()) {
+            if (doc.L_px[i] == 0 && doc.L_packed[i] != 0 && doc.L_packed_sz[i] > 0) {
+                size = size + doc.L_packed_sz[i];
+            } else {
+                forge was_cold = doc.L_px[i] == 0;
+                size = size + _pack_pixels(doc.px(i), 0, doc.bytes());
+                if (was_cold && doc.layer_ram_budget > 0) { doc.evict_layer(i, false); }
+            }
+            i++;
+        }
         if (doc.sel!=0) {
             forge tail=doc.npix()%4;
             size=size+_pack_pixels(doc.sel,0,doc.npix()-tail)+tail;
@@ -528,7 +512,7 @@ namespace history {
         forge i = 0;
         while (i < ofs_array_len(doc.move_src)) {
             if (doc.move_src[i] != 0) {
-                forge b = doc.move_src[i]; doc.move_src[i] = doc.L_px[i]; doc.L_px[i] = b;
+                forge b = doc.move_src[i]; doc.move_src[i] = doc.px(i); doc.L_px[i] = b;
             }
             i++;
         }
@@ -556,13 +540,13 @@ namespace history {
         forge n=sys.rd64(b,4);
         if (doc.count()!=n+1 || doc.width!=sys.rd64(b,0) || doc.height!=sys.rd64(b,1)) { return false; }
         forge hdr=48+n*4;
-        forge size=hdr+32+_pack_pixels(doc.L_px[n],0,doc.bytes());
+        forge size=hdr+32+_pack_pixels(doc.px(n),0,doc.bytes());
         forge r=sys.alloc(size); sys.copy(r,b,hdr);
         forge meta=r+hdr;
         sys.wr32(meta,0,doc.L_vis[n]); sys.wr32(meta,1,doc.L_lock[n]);
         sys.wr32(meta,2,doc.L_blend[n]); sys.wr32(meta,3,doc.L_fx[n]);
         sys.wr32(meta,4,sys.roundi(doc.L_op[n]*1000000.0));
-        _pack_pixels(doc.L_px[n],meta+32,doc.bytes());
+        _pack_pixels(doc.px(n),meta+32,doc.bytes());
         ofs_array_push(R_blob,r); ofs_array_push(R_size,size); ofs_array_push(R_names,doc.L_name[n]);
         doc.remove_layer(n); doc.active=sys.rd64(b,2);
         forge i=0;
@@ -585,13 +569,180 @@ namespace history {
         return true;
     }
 
+    // Metadados de camadas (visibilidade, opacidade, blend, trava alfa): ~48B/camada, ZERO pixels! (kind = -6)
+    vein push_layer_meta() -> void {
+        finish_stroke();
+        _clear_redo();
+        forge n = doc.count();
+        forge sz = 40 + n * 48;
+        while (ofs_array_len(U_blob) > 0 && (ofs_array_len(U_blob) >= max_steps || _total() + sz > budget)) { _drop_oldest(); }
+        forge b = _alloc_hist(sz);
+        if (b == 0) { return; }
+        sys.wr64(b, 0, doc.width);
+        sys.wr64(b, 1, doc.height);
+        sys.wr64(b, 2, doc.active);
+        sys.wr64(b, 3, -6);
+        sys.wr64(b, 4, n);
+        forge i = 0;
+        while (i < n) {
+            sys.wr64(b, 5 + i * 6, doc.L_vis[i]);
+            sys.wr64(b, 6 + i * 6, doc.L_blend[i]);
+            sys.wr64(b, 7 + i * 6, doc.L_lock[i]);
+            sys.wr64(b, 8 + i * 6, (doc.L_op[i] * 1000000.0) as stone);
+            sys.wr64(b, 9 + i * 6, doc.L_fx[i]);
+            sys.wr64(b, 10 + i * 6, doc.L_mark[i]);
+            i++;
+        }
+        ofs_array_push(U_blob, b);
+        ofs_array_push(U_size, sz);
+        ofs_array_push(U_names, "");
+    }
+
+    vein _swap_layer_meta(b: stone) -> bool {
+        forge n = sys.rd64(b, 4);
+        if (doc.count() != n || doc.width != sys.rd64(b, 0) || doc.height != sys.rd64(b, 1)) { return false; }
+        forge old_act = doc.active;
+        doc.active = sys.clampi(sys.rd64(b, 2), 0, n - 1);
+        sys.wr64(b, 2, old_act);
+        forge i = 0;
+        while (i < n) {
+            forge v = doc.L_vis[i]; doc.L_vis[i] = sys.rd64(b, 5 + i * 6); sys.wr64(b, 5 + i * 6, v);
+            forge bl = doc.L_blend[i]; doc.L_blend[i] = sys.rd64(b, 6 + i * 6); sys.wr64(b, 6 + i * 6, bl);
+            forge lk = doc.L_lock[i]; doc.L_lock[i] = sys.rd64(b, 7 + i * 6); sys.wr64(b, 7 + i * 6, lk);
+            forge op = (doc.L_op[i] * 1000000.0) as stone; doc.L_op[i] = sys.rd64(b, 8 + i * 6) / 1000000.0; sys.wr64(b, 8 + i * 6, op);
+            forge fx = doc.L_fx[i]; doc.L_fx[i] = sys.rd64(b, 9 + i * 6); sys.wr64(b, 9 + i * 6, fx);
+            forge mk = doc.L_mark[i]; doc.L_mark[i] = sys.rd64(b, 10 + i * 6); sys.wr64(b, 10 + i * 6, mk);
+            i++;
+        }
+        doc.ensure_layer(doc.active);
+        doc.recompose();
+        return true;
+    }
+
+    // Reordenacao de camadas sem copiar nenhum pixel (kind = -8): guarda pares (a, b) de swaps.
+    vein push_layer_swaps(swaps_a: Array<stone>, swaps_b: Array<stone>, prev_active: stone, prev_marks: Array<stone>) -> void {
+        finish_stroke();
+        _clear_redo();
+        forge ns = ofs_array_len(swaps_a);
+        forge n = doc.count();
+        forge sz = 48 + (n + ns * 2) * 4;
+        while (ofs_array_len(U_blob) > 0 && (ofs_array_len(U_blob) >= max_steps || _total() + sz > budget)) { _drop_oldest(); }
+        forge b = _alloc_hist(sz);
+        if (b == 0) { return; }
+        sys.wr64(b, 0, doc.width);
+        sys.wr64(b, 1, doc.height);
+        sys.wr64(b, 2, prev_active);
+        sys.wr64(b, 3, -8);
+        sys.wr64(b, 4, n);
+        sys.wr64(b, 5, ns);
+        forge i = 0;
+        while (i < n) {
+            forge mk = 0;
+            if (i < ofs_array_len(prev_marks)) { mk = prev_marks[i]; }
+            sys.wr32(b + 48, i, mk);
+            i++;
+        }
+        forge base = b + 48 + n * 4;
+        i = 0;
+        while (i < ns) {
+            sys.wr32(base, i * 2, swaps_a[i]);
+            sys.wr32(base, i * 2 + 1, swaps_b[i]);
+            i++;
+        }
+        ofs_array_push(U_blob, b);
+        ofs_array_push(U_size, sz);
+        ofs_array_push(U_names, "");
+    }
+
+    vein _apply_layer_swaps(b: stone, reverse: bool) -> bool {
+        forge n = sys.rd64(b, 4);
+        forge ns = sys.rd64(b, 5);
+        if (doc.count() != n || doc.width != sys.rd64(b, 0) || doc.height != sys.rd64(b, 1)) { return false; }
+        forge base = b + 48 + n * 4;
+        if (reverse) {
+            forge i = ns - 1;
+            while (i >= 0) { doc._swap(sys.rd32(base, i * 2), sys.rd32(base, i * 2 + 1)); i--; }
+        } else {
+            forge i = 0;
+            while (i < ns) { doc._swap(sys.rd32(base, i * 2), sys.rd32(base, i * 2 + 1)); i++; }
+        }
+        forge old_act = doc.active;
+        doc.active = sys.clampi(sys.rd64(b, 2), 0, n - 1);
+        sys.wr64(b, 2, old_act);
+        forge j = 0;
+        while (j < n) {
+            forge mk = doc.L_mark[j];
+            doc.L_mark[j] = sys.rd32(b + 48, j);
+            sys.wr32(b + 48, j, mk);
+            j++;
+        }
+        doc.ensure_layer(doc.active);
+        doc.recompose();
+        return true;
+    }
+
+    // Snapshot comprimido de UMA unica camada (balde, filtros, formas, limpar, preencher): kind = -7.
+    vein push_layer_pixels(idx: stone) -> void {
+        if (idx < 0 || idx >= doc.count()) { push(); return; }
+        finish_stroke();
+        _clear_redo();
+        forge src = doc.px(idx);
+        forge pk_sz = _pack_pixels(src, 0, doc.bytes());
+        forge sz = 48 + pk_sz;
+        while (ofs_array_len(U_blob) > 0 && (ofs_array_len(U_blob) >= max_steps || _total() + sz > budget)) { _drop_oldest(); }
+        forge b = _alloc_hist(sz);
+        if (b == 0) { return; }
+        sys.wr64(b, 0, doc.width);
+        sys.wr64(b, 1, doc.height);
+        sys.wr64(b, 2, idx);
+        sys.wr64(b, 3, -7);
+        sys.wr64(b, 4, doc.L_fx[idx]);
+        sys.wr64(b, 5, pk_sz);
+        _pack_pixels(src, b + 48, doc.bytes());
+        ofs_array_push(U_blob, b);
+        ofs_array_push(U_size, sz);
+        ofs_array_push(U_names, "");
+    }
+
+    vein _swap_layer_pixels(b: stone, to_redo: bool) -> bool {
+        forge idx = sys.rd64(b, 2);
+        if (sys.rd64(b, 0) != doc.width || sys.rd64(b, 1) != doc.height || idx < 0 || idx >= doc.count()) { return false; }
+        forge cur_px = doc.px(idx);
+        forge cur_sz = _pack_pixels(cur_px, 0, doc.bytes());
+        forge nb = _alloc_hist(48 + cur_sz);
+        if (nb == 0) { return false; }
+        sys.wr64(nb, 0, doc.width);
+        sys.wr64(nb, 1, doc.height);
+        sys.wr64(nb, 2, idx);
+        sys.wr64(nb, 3, -7);
+        sys.wr64(nb, 4, doc.L_fx[idx]);
+        sys.wr64(nb, 5, cur_sz);
+        _pack_pixels(cur_px, nb + 48, doc.bytes());
+        doc.L_fx[idx] = sys.rd64(b, 4);
+        sys.zero(cur_px, doc.bytes());
+        _unpack_pixels(b + 48, cur_px, doc.bytes());
+        doc.active = idx;
+        doc.touch_all();
+        if (to_redo) {
+            ofs_array_pop(U_blob); ofs_array_pop(U_size); ofs_array_pop(U_names);
+            ofs_array_push(R_blob, nb); ofs_array_push(R_size, 48 + cur_sz); ofs_array_push(R_names, "");
+        } else {
+            ofs_array_pop(R_blob); ofs_array_pop(R_size); ofs_array_pop(R_names);
+            ofs_array_push(U_blob, nb); ofs_array_push(U_size, 48 + cur_sz); ofs_array_push(U_names, "");
+        }
+        sys.free(b);
+        return true;
+    }
+
     vein push() -> void {
         finish_stroke();
         _clear_redo();
         while (ofs_array_len(U_blob) >= max_steps) { _drop_oldest(); }
         forge sz = _snap_size();
         while (ofs_array_len(U_blob) > 0 && _total() + sz > budget) { _drop_oldest(); }
-        ofs_array_push(U_blob, _snap(sz));
+        forge b = _snap(sz);
+        if (b == 0) { return; }
+        ofs_array_push(U_blob, b);
         ofs_array_push(U_size, sz);
         ofs_array_push(U_names, _names());
     }
@@ -602,7 +753,8 @@ namespace history {
         _clear_redo();
         forge sz=40+doc.bytes();
         while (ofs_array_len(U_blob)>0 && (ofs_array_len(U_blob)>=max_steps || _total()+sz>budget)) { _drop_oldest(); }
-        forge b=sys.alloc(sz);
+        forge b=_alloc_hist(sz);
+        if (b == 0) { return; }
         sys.wr64(b,0,doc.width); sys.wr64(b,1,doc.height);
         sys.wr64(b,2,doc.active); sys.wr64(b,3,0);
         sys.wr64(b,4,doc.L_fx[doc.active]);
@@ -681,8 +833,22 @@ namespace history {
         finish_stroke();
         forge n = ofs_array_len(U_blob);
         if (n == 0) { return false; }
-        if (sys.rd64(U_blob[n-1],3)==-4) { return _undo_add(U_blob[n-1]); }
-        if (sys.rd64(U_blob[n-1],3)==-2) {
+        forge kind = sys.rd64(U_blob[n-1],3);
+        if (kind==-4) { return _undo_add(U_blob[n-1]); }
+        if (kind==-6) {
+            if (!_swap_layer_meta(U_blob[n-1])) { return false; }
+            forge mb: stone = ofs_array_pop(U_blob); forge ms: stone = ofs_array_pop(U_size); ofs_array_pop(U_names);
+            ofs_array_push(R_blob,mb); ofs_array_push(R_size,ms); ofs_array_push(R_names,"");
+            return true;
+        }
+        if (kind==-7) { return _swap_layer_pixels(U_blob[n-1], true); }
+        if (kind==-8) {
+            if (!_apply_layer_swaps(U_blob[n-1], true)) { return false; }
+            forge sb: stone = ofs_array_pop(U_blob); forge ss: stone = ofs_array_pop(U_size); ofs_array_pop(U_names);
+            ofs_array_push(R_blob,sb); ofs_array_push(R_size,ss); ofs_array_push(R_names,"");
+            return true;
+        }
+        if (kind==-2) {
             forge text_blob: stone = ofs_array_pop(U_blob);
             forge state: obsidian = ofs_array_pop(U_names);
             ofs_array_pop(U_size);
@@ -691,7 +857,7 @@ namespace history {
             _restore_text(state);
             return true;
         }
-        if (sys.rd64(U_blob[n-1],3)<=0) {
+        if (kind<=0) {
             if (!_swap_paint(U_blob[n-1])) { return false; }
             forge paint: stone=ofs_array_pop(U_blob);
             forge sz: stone=ofs_array_pop(U_size); ofs_array_pop(U_names);
@@ -699,9 +865,12 @@ namespace history {
             return true;
         }
         forge snapshot_size=_snap_size();
-        ofs_array_push(R_blob, _snap(snapshot_size));
-        ofs_array_push(R_size, snapshot_size);
-        ofs_array_push(R_names, _names());
+        forge sb2 = _snap(snapshot_size);
+        if (sb2 != 0) {
+            ofs_array_push(R_blob, sb2);
+            ofs_array_push(R_size, snapshot_size);
+            ofs_array_push(R_names, _names());
+        }
         forge b: stone = ofs_array_pop(U_blob);
         ofs_array_pop(U_size);
         forge nm: obsidian = ofs_array_pop(U_names);
@@ -714,8 +883,22 @@ namespace history {
         finish_stroke();
         forge n = ofs_array_len(R_blob);
         if (n == 0) { return false; }
-        if (sys.rd64(R_blob[n-1],3)==-4) { return _redo_add(R_blob[n-1]); }
-        if (sys.rd64(R_blob[n-1],3)==-2) {
+        forge kind = sys.rd64(R_blob[n-1],3);
+        if (kind==-4) { return _redo_add(R_blob[n-1]); }
+        if (kind==-6) {
+            if (!_swap_layer_meta(R_blob[n-1])) { return false; }
+            forge mb: stone = ofs_array_pop(R_blob); forge ms: stone = ofs_array_pop(R_size); ofs_array_pop(R_names);
+            ofs_array_push(U_blob,mb); ofs_array_push(U_size,ms); ofs_array_push(U_names,"");
+            return true;
+        }
+        if (kind==-7) { return _swap_layer_pixels(R_blob[n-1], false); }
+        if (kind==-8) {
+            if (!_apply_layer_swaps(R_blob[n-1], false)) { return false; }
+            forge sb: stone = ofs_array_pop(R_blob); forge ss: stone = ofs_array_pop(R_size); ofs_array_pop(R_names);
+            ofs_array_push(U_blob,sb); ofs_array_push(U_size,ss); ofs_array_push(U_names,"");
+            return true;
+        }
+        if (kind==-2) {
             forge text_blob: stone = ofs_array_pop(R_blob);
             forge state: obsidian = ofs_array_pop(R_names);
             ofs_array_pop(R_size);
@@ -724,7 +907,7 @@ namespace history {
             _restore_text(state);
             return true;
         }
-        if (sys.rd64(R_blob[n-1],3)<=0) {
+        if (kind<=0) {
             if (!_swap_paint(R_blob[n-1])) { return false; }
             forge paint: stone=ofs_array_pop(R_blob);
             forge sz: stone=ofs_array_pop(R_size); ofs_array_pop(R_names);
@@ -732,9 +915,12 @@ namespace history {
             return true;
         }
         forge snapshot_size=_snap_size();
-        ofs_array_push(U_blob, _snap(snapshot_size));
-        ofs_array_push(U_size, snapshot_size);
-        ofs_array_push(U_names, _names());
+        forge sb2 = _snap(snapshot_size);
+        if (sb2 != 0) {
+            ofs_array_push(U_blob, sb2);
+            ofs_array_push(U_size, snapshot_size);
+            ofs_array_push(U_names, _names());
+        }
         forge b: stone = ofs_array_pop(R_blob);
         ofs_array_pop(R_size);
         forge nm: obsidian = ofs_array_pop(R_names);

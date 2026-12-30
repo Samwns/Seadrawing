@@ -24,8 +24,26 @@ sed -e 's/android:hasCode="false"/android:hasCode="true"/' \
 grep -q 'android:name=".StudioActivity"' "$work/AndroidManifest.xml"
 "$bt/aapt2" link -o "$work/app.apk" --manifest "$work/AndroidManifest.xml" -I "$jar" "$out/res.zip" "$work/notification.zip"
 (cd "$work" && zip -q app.apk classes.dex)
-(cd "$out" && zip -qr "$work/app.apk" assets)
-(cd "$out/apk" && zip -q -0 -r "$work/app.apk" lib)
+# Empacota apenas assets realmente lidos em tempo de execucao no Android:
+# os SVGs usados no seadrawing.oal ja sao embutidos no binario pelo oalc (oal.svg_add),
+# assets/icons/ e icon_64.png sao exclusivos do desktop X11, e o icone do launcher ja
+# vai compilado em res/mipmap/ic_launcher.png.
+cp -a "$out/assets" "$work/assets"
+rm -rf "$work/assets/icons" "$work/assets/icon_64.png"
+rm -f "$work/assets/"*.svg
+if [[ -f "$work/assets/icon_crop.png" ]]; then
+    rm -f "$work/assets/icon_512.png"
+fi
+(cd "$work" && zip -qr "$work/app.apk" assets)
+# Remove .symtab/.strtab/debug mortos do .so sem tocar .dynsym (JNI/NativeActivity)
+# e preserva copia sem strip em $out/apk/lib para depuracao local.
+cp -a "$out/apk/lib" "$work/lib"
+stripper=$(find "$sdk/ndk" -path '*/toolchains/llvm/prebuilt/*/bin/llvm-strip' 2>/dev/null | sort -V | tail -1 || true)
+[[ -x "${stripper:-}" ]] || stripper=$(command -v llvm-strip || true)
+if [[ -x "${stripper:-}" ]]; then
+    find "$work/lib" -name '*.so' -exec "$stripper" --strip-unneeded {} +
+fi
+(cd "$work" && zip -q -0 -r "$work/app.apk" lib)
 "$bt/zipalign" -f -P 16 4 "$work/app.apk" "$dest"
 
 # Validate the APK itself. Network-constrained jobs require ACCESS_NETWORK_STATE

@@ -56,6 +56,13 @@ namespace entry {
         forge setup=text("setup");
         forge super_resume=method(base,resume,empty);
         forge setup_call=method(me,setup,empty);
+        forge trim_mem=text("onTrimMemory");
+        forge trim_sig=text("(I)V");
+        forge super_trim=method(base,trim_mem,trim_sig);
+        forge on_trim=text("onTrim");
+        forge trim_call=method(me,on_trim,trim_sig);
+        forge low_mem=text("onLowMemory");
+        forge super_low=method(base,low_mem,empty);
         forge start=text("onStartJob");
         forge stop=text("onStopJob");
         forge job=text("(Landroid/app/job/JobParameters;)Z");
@@ -100,7 +107,8 @@ namespace entry {
             u2(3); member(1,context,obj,0); member(1,params,obj,0); member(1,result,obj,0);
         } else { u2(0); }
         if (worker) { u2(2); }
-        else if (kind==STUDIO || kind==PICKER) { u2(5); }
+        else if (kind==STUDIO) { u2(8); }
+        else if (kind==PICKER) { u2(5); }
         else if (kind==PROVIDER) { u2(9); }
         else { u2(4); }
         member(1,ctor,empty,1); body(code,5,1);
@@ -113,8 +121,15 @@ namespace entry {
             member(4,resume,empty,1); body(code,9,1);
             byte(42); byte(183); u2(super_resume);
             byte(42); byte(182); u2(setup_call); byte(177); end_body();
+            member(1,trim_mem,trim_sig,1); body(code,11,2,2);
+            byte(42); byte(27); byte(183); u2(super_trim);
+            byte(42); byte(27); byte(182); u2(trim_call); byte(177); end_body();
+            member(1,low_mem,empty,1); body(code,11,1,2);
+            byte(42); byte(183); u2(super_low);
+            byte(42); byte(16); byte(80); byte(182); u2(trim_call); byte(177); end_body();
             member(257,setup,empty,0);
             member(257,on_key,key_sig,0);
+            member(257,on_trim,trim_sig,0);
         } else if (kind==JOB) {
             member(257,start,job,0); member(257,stop,job,0);
         } else if (kind==PROVIDER) {

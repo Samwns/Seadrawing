@@ -12,8 +12,38 @@ attach {F:fs.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace asset_io {
+    forge _ram_mb: stone = -1;
+    // Le a RAM total real em /proc/meminfo (isLowRamDevice retorna false em aparelhos de 3-4 GB nao-Go).
+    vein total_ram_mb() -> stone {
+        if (_ram_mb >= 0) { return _ram_mb; }
+        _ram_mb = 0;
+        forge txt = sys.read_text("/proc/meminfo");
+        if (sys.len(txt) == 0) { return 0; }
+        forge lines = sys.split_lines(txt);
+        forge i = 0;
+        while (i < ofs_array_len(lines)) {
+            if (sys.starts_with(lines[i], "MemTotal:")) {
+                forge parts = sys.words(lines[i]);
+                if (ofs_array_len(parts) >= 2) {
+                    _ram_mb = sys.to_int(parts[1]) / 1024;
+                }
+                break;
+            }
+            i++;
+        }
+        return _ram_mb;
+    }
+
+    vein take_trim_level() -> stone {
+        forge lvl = mobile_ui.trim_level;
+        mobile_ui.trim_level = 0;
+        return lvl;
+    }
+
     // Consultar uma vez na inicialização, fora do caminho do pincel.
     vein low_ram_device() -> bool {
+        forge mb = total_ram_mb();
+        if (mb > 0 && mb <= 3200) { return true; }
         abyss {
             forge e=android.jni_env();
             if (e==0) { return false; }

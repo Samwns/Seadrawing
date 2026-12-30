@@ -147,7 +147,7 @@ namespace plugins {
         forge i = 0;
         while (i < doc.count()) {
             forge nm = dir + "/" + i + "_" + doc.L_name[i] + ".png";
-            if (io.save_png(nm, doc.L_px[i], doc.width, doc.height)) { n++; }
+            if (io.save_png(nm, doc.px(i), doc.width, doc.height)) { n++; }
             i++;
         }
         return n;

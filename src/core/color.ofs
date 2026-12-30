@@ -158,6 +158,79 @@ namespace color {
         return s;
     }
 
+    // canal 0..255 em inteiros (evita float64 na composicao de camadas no celular)
+    vein blend_u8(m: stone, s: stone, d: stone) -> stone {
+        if (m == 0) { return s; }
+        if (m == 1) { return (s * d + 127) / 255; }
+        if (m == 2) { return 255 - ((255 - s) * (255 - d) + 127) / 255; }
+        if (m == 3) {
+            if (d < 128) { return (2 * s * d + 127) / 255; }
+            return 255 - (2 * (255 - s) * (255 - d) + 127) / 255;
+        }
+        if (m == 4) { if (s < d) { return s; } return d; }
+        if (m == 5) { if (s > d) { return s; } return d; }
+        if (m == 6) {
+            if (s >= 255) { return 255; }
+            forge v = (d * 255) / (255 - s);
+            if (v > 255) { return 255; }
+            return v;
+        }
+        if (m == 7) {
+            if (s <= 0) { return 0; }
+            forge v = ((255 - d) * 255) / s;
+            if (v >= 255) { return 0; }
+            return 255 - v;
+        }
+        if (m == 8) {
+            if (s < 128) { return (2 * s * d + 127) / 255; }
+            return 255 - (2 * (255 - s) * (255 - d) + 127) / 255;
+        }
+        if (m == 9) {
+            forge v = (((255 - 2 * s) * d * d) / 255 + 2 * s * d + 127) / 255;
+            if (v < 0) { return 0; }
+            if (v > 255) { return 255; }
+            return v;
+        }
+        if (m == 10) { if (s >= d) { return s - d; } return d - s; }
+        if (m == 11) { return s + d - (2 * s * d + 127) / 255; }
+        if (m == 12) { forge v = s + d; if (v > 255) { return 255; } return v; }
+        if (m == 13) { forge v = d - s; if (v < 0) { return 0; } return v; }
+        return s;
+    }
+
+    // Mistura um pixel src (alfa ja multiplicado por opacidade: sa 0..255) sobre dst usando modo m (0..13) em inteiros.
+    vein blend_over_u8(dst: stone, src: stone, sa: stone, m: stone) -> stone {
+        if (sa <= 0) { return dst; }
+        forge da = (dst >> 24) & 255;
+        if (da == 0) { return (src & 16777215) | (sa << 24); }
+        forge sr = (src >> 16) & 255;
+        forge sg = (src >> 8) & 255;
+        forge sb = src & 255;
+        forge dr = (dst >> 16) & 255;
+        forge dg = (dst >> 8) & 255;
+        forge db = dst & 255;
+        forge br = blend_u8(m, sr, dr);
+        forge bg = blend_u8(m, sg, dg);
+        forge bb = blend_u8(m, sb, db);
+        if (da >= 255) {
+            if (sa >= 255) { return 4278190080 | (br << 16) | (bg << 8) | bb; }
+            forge inv = 255 - sa;
+            forge r = (br * sa + dr * inv) / 255;
+            forge g = (bg * sa + dg * inv) / 255;
+            forge b = (bb * sa + db * inv) / 255;
+            return 4278190080 | (r << 16) | (g << 8) | b;
+        }
+        forge k1 = sa * (255 - da);
+        forge k2 = sa * da;
+        forge k3 = da * (255 - sa);
+        forge oa = k1 + k2 + k3;
+        if (oa <= 0) { return 0; }
+        forge orr = (k1 * sr + k2 * br + k3 * dr) / oa;
+        forge og = (k1 * sg + k2 * bg + k3 * dg) / oa;
+        forge ob = (k1 * sb + k2 * bb + k3 * db) / oa;
+        return (((oa + 127) / 255) << 24) | (orr << 16) | (og << 8) | ob;
+    }
+
     // "over" simples (Normal) em inteiros: src sobre dst, alfa do src ja modulado
     vein over(dst: stone, src: stone) -> stone {
         forge sa = a(src);

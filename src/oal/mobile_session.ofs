@@ -122,6 +122,8 @@ namespace sd {
         if (!oal.mobile_ui || sys.len(prefs_dir)==0) { return; }
         _draft_root=prefs_dir+"/session";
         if (!_dir_writable(_draft_root)) { _draft_root=""; return; }
+        forge cold_dir = _draft_root + "/cold";
+        if (_dir_writable(cold_dir)) { doc.cold_swap_dir = cold_dir; }
         _drafts=[];
         forge files=fs.list(_draft_root);
         forge i=0;
@@ -210,7 +212,8 @@ namespace sd {
             }
             forge f=fopen(path,mode);
             if (f==null) { return _draft_failure(); }
-            forge ptr=doc.L_px[_draft_row]+_draft_offset;
+            forge was_cold = doc.L_px[_draft_row] == 0;
+            forge ptr=doc.px(_draft_row)+_draft_offset;
             // Pular páginas zeradas em pilhas grandes. O arquivo ainda
             // tem o comprimento original e é lido por versões anteriores.
             forge off=skip; forge next=0; forge ok=true;
@@ -250,6 +253,7 @@ namespace sd {
             _draft_offset=_draft_offset+n;
             if (_draft_offset==doc.bytes()) {
                 if (fs.size(path)!=doc.bytes()) { return _draft_failure(); }
+                if (was_cold && doc.layer_ram_budget > 0) { doc.evict_layer(_draft_row, false); }
                 _draft_offset=0; _draft_row++;
             }
             if (!flush && _draft_row<doc.count()) { return true; }
@@ -297,7 +301,7 @@ namespace sd {
         // folhas de 1080 × 1080 com duas camadas. O histórico fica na aba.
         // Em pouca RAM, descarregue também as abas pequenas. Sem um
         // checkpoint válido, a aba continua residente com todo o histórico.
-        forge spill=_low_ram || doc.bytes()*doc.count()>=8388608 || ofs_array_len(projects)>=3;
+        forge spill=_low_ram || doc.bytes()*doc.count()>=8388608 || ofs_array_len(projects)>=2;
         if (!_draft_done || _draft_version!=doc.version || (spill && sys.len(_generation(_draft))==0)) {
             _draft_done=false; _draft_step(true);
         }
@@ -308,7 +312,7 @@ namespace sd {
     }
     vein _budget_tabs(n: stone) -> void {
         if (!oal.mobile_ui) { return; }
-        history.budget=144*1024*1024/sys.maxi(1,n);
+        history.budget=_mobile_hist_budget()/sys.maxi(1,n);
         // Usa o mesmo descarte de blocos do histórico ativo para as abas inativas.
         forge ub=history.U_blob; forge us=history.U_size; forge un=history.U_names;
         forge rb=history.R_blob; forge rs=history.R_size; forge rn=history.R_names;

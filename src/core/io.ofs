@@ -133,7 +133,7 @@ namespace io {
         psd.begin(doc.width, doc.height);
         forge i = 0;
         while (i < doc.count()) {
-            psd.add_layer(doc.L_name[i], doc.L_px[i], sys.roundi(doc.L_op[i] * 255.0), doc.L_vis[i] != 0, PSD_KEYS[sys.clampi(doc.L_blend[i], 0, 13)]);
+            psd.add_layer(doc.L_name[i], doc.px(i), sys.roundi(doc.L_op[i] * 255.0), doc.L_vis[i] != 0, PSD_KEYS[sys.clampi(doc.L_blend[i], 0, 13)]);
             i++;
         }
         // PSD grava a aparência em uma camada separada. O projeto original segue editável.
@@ -228,10 +228,12 @@ namespace io {
         forge ok=true;
         forge i = 0;
         while (i < doc.count() && ok) {
-            encode_png(doc.L_px[i], doc.width, doc.height);
+            forge was_cold = doc.L_px[i] == 0;
+            encode_png(doc.px(i), doc.width, doc.height);
             ok=ob!=0 && ob_len>0 && zip.add_bytes("layers/layer_" + i + ".png", ob, ob_len);
             sys.free(ob);
             ob = 0;
+            if (was_cold && doc.layer_ram_budget > 0) { doc.evict_layer(i, false); }
             i++;
         }
         if (ok) { ok=timeline.save_cells(); }

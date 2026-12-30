@@ -423,7 +423,7 @@ namespace panels {
         forge h = 54;
         if (act) { gfx.rrect(x, y, w, h, 5, gui.C_hover); } else { gfx.rrect(x, y, w, h, 5, gui.C_base); }
         // miniatura
-        forge tb = doc.L_px[li];
+        forge tb = doc.px(li);
         forge ts = 40;
         forge yy = 0;
         while (yy < ts) {
