@@ -29,13 +29,13 @@ namespace sd {
     }
     vein _news_title(i: stone) -> obsidian {
         if (oal.mobile_ui) {
-            if (i==0) { return tr("Galeria do Android","Android gallery","Galería de Android","Galerie Android","Android-Galerie","Galleria Android"); }
-            if (i==1) { return tr("Compartilhamento","Sharing","Compartir","Partage","Teilen","Condivisione"); }
-            if (i==2) { return tr("Pincel e memória","Brush and memory","Pincel y memoria","Pinceau et mémoire","Pinsel und Speicher","Pennello e memoria"); }
-            return tr("Tela centralizada","Centered canvas","Lienzo centrado","Toile centrée","Zentrierte Leinwand","Tela centrata");
+            if (i==0) { return tr("Mais leve em qualquer celular","Lighter on any phone","Más ligero en cualquier móvil","Plus léger sur tout mobile","Leichter auf jedem Handy","Più leggero su ogni telefono"); }
+            if (i==1) { return tr("Zoom, giro e camadas fluidos","Smooth zoom, rotate and layers","Zoom, giro y capas fluidos","Zoom, rotation et calques fluides","Flüssiges Zoomen, Drehen und Ebenen","Zoom, rotazione e livelli fluidi"); }
+            if (i==2) { return tr("Mais abas sem fechar sozinho","More tabs without crashing","Más pestañas sin cierres","Plus d’onglets sans crash","Mehr Tabs ohne Absturz","Più schede senza chiusure"); }
+            return tr("APK menor e atualizações de fix","Smaller APK and fix updates","APK menor y fixes","APK réduit et correctifs","Kleinere APK und Fix-Updates","APK ridotto e aggiornamenti fix");
         }
-        if (i==0) { return tr("Pincel e histórico","Brush and undo","Pincel e historial","Pinceau et historique","Pinsel und Verlauf","Pennello e cronologia"); }
-        if (i==1 && !web_host) { return tr("Atualizações no PC","Desktop updates","Actualizaciones en PC","Mises à jour sur PC","Desktop-Updates","Aggiornamenti su PC"); }
+        if (i==0) { return tr("Composição e mesclagem mais rápidas","Faster compositing and blending","Composición y fusión más rápidas","Composition et fusion plus rapides","Schnellere Ebenen und Mischmodi","Composizione e fusione più rapide"); }
+        if (i==1 && !web_host) { return tr("Atualizações de fix no PC","Fix updates on desktop","Actualizaciones de fix en PC","Correctifs sur PC","Fix-Updates am PC","Aggiornamenti fix su PC"); }
         if (i==1) { return tr("Camadas de texto editáveis","Editable text layers","Capas de texto editables","Calques de texte modifiables","Bearbeitbare Textebenen","Livelli di testo modificabili"); }
         if (i==2) { return tr("Vários desenhos em abas","Project tabs","Proyectos en pestañas","Projets en onglets","Projekte in Tabs","Progetti in schede"); }
         if (i==3) { return tr("Mais espaço para desenhar","More room to draw","Más espacio para dibujar","Plus de place pour dessiner","Mehr Platz zum Zeichnen","Più spazio per disegnare"); }
@@ -43,13 +43,13 @@ namespace sd {
     }
     vein _news_detail(i: stone) -> obsidian {
         if (oal.mobile_ui) {
-            if (i==0) { return tr("Salve em PNG, JPEG ou WebP.","Save as PNG, JPEG or WebP.","Guarda PNG, JPEG o WebP.","Enregistrez en PNG, JPEG ou WebP.","Als PNG, JPEG oder WebP sichern.","Salva in PNG, JPEG o WebP."); }
-            if (i==1) { return tr("Abra ou compartilhe ao exportar.","Open or share after export.","Abre o comparte al exportar.","Ouvrez ou partagez après export.","Nach Export öffnen oder teilen.","Apri o condividi dopo l’esportazione."); }
-            if (i==2) { return tr("Traços com histórico mais leve.","Strokes use less undo memory.","Menos memoria para deshacer.","Historique plus léger.","Kompakterer Verlauf.","Cronologia più leggera."); }
-            return tr("Toque no zoom para centralizar.","Tap zoom to center the canvas.","Toca el zoom para centrar.","Touchez le zoom pour centrer.","Zum Zentrieren auf Zoom tippen.","Tocca lo zoom per centrare.");
+            if (i==0) { return tr("Camadas inativas compactam e vão para o disco.","Inactive layers compress and page to disk.","Las capas inactivas se comprimen al disco.","Les calques inactifs se compressent sur disque.","Inaktive Ebenen werden auf Speicher ausgelagert.","I livelli inattivi vengono compressi su disco."); }
+            if (i==1) { return tr("Pinça, rotação e 14 modos de mesclagem otimizados.","Optimized pinch, rotation and 14 blend modes.","Pellizco, giro y 14 modos optimizados.","Zoom, rotation et 14 modes optimisés.","Optimiertes Zoomen, Drehen und 14 Mischmodi.","Zoom, rotazione e 14 metodi ottimizzati."); }
+            if (i==2) { return tr("Abas inativas liberam RAM e respondem ao sistema.","Inactive tabs free RAM and honor memory trims.","Las pestañas liberan RAM ante poca memoria.","Les onglets libèrent la RAM sous pression.","Inaktive Tabs geben RAM bei Druck frei.","Le schede inattive liberano RAM."); }
+            return tr("Menos espaço ocupado e suporte a revisões de fix.","Smaller download and 5-part fix updates.","Descarga menor y avisos de correcciones.","APK allégé et suivi des correctifs.","Kleineres Paket und Fix-Updates.","APK più leggero e avvisi per fix.");
         }
-        if (i==0) { return tr("O pincel atualiza a área do traço e compacta o histórico.","The brush redraws the stroke area and compresses undo data.","El pincel actualiza la zona del trazo y comprime el historial.","Le pinceau rafraîchit la zone du trait et compresse l’historique.","Der Pinsel zeichnet lokal und komprimiert den Verlauf.","Il pennello aggiorna la zona del tratto e comprime la cronologia."); }
-        if (i==1 && !web_host) { return tr("Baixe e instale pela tela de atualizações.","Download and install from the Updates screen.","Descarga e instala desde Actualizaciones.","Installez depuis les mises à jour.","Updates direkt in der App installieren.","Scarica e installa da Aggiornamenti."); }
+        if (i==0) { return tr("Cache acima e abaixo da camada ativa, balde scanline e undo leve.","Underlay/overlay cache, scanline fill and lightweight undo.","Caché superior/inferior, relleno scanline e historial ligero.","Cache dessus/dessous, pot scanline et historique allégé.","Underlay/Overlay-Cache, Scanline-Füllen und schlanker Verlauf.","Cache sopra/sotto, riempimento scanline e cronologia leggera."); }
+        if (i==1 && !web_host) { return tr("Reconhece e instala versões de fix como v0.4.3.9.1.","Detects and installs 5-part fix releases like v0.4.3.9.1.","Detecta e instala versiones de fix como v0.4.3.9.1.","Détecte et installe les correctifs comme v0.4.3.9.1.","Erkennt und installiert Fix-Versionen wie v0.4.3.9.1.","Rileva e installa fix come v0.4.3.9.1."); }
         if (i==1) { return tr("Clique na camada T para editar o texto até rasterizá-lo.","Click a T layer to edit its text until you rasterize it.","Haz clic en la capa T para editar hasta rasterizarla.","Cliquez sur le calque T pour le modifier avant pixellisation.","Klicke zum Bearbeiten vor dem Rastern auf die T-Ebene.","Fai clic sul livello T per modificarlo prima di rasterizzarlo."); }
         if (i==2) { return tr("Alterne com Ctrl+Tab. Cada projeto mantém seu histórico.","Switch with Ctrl+Tab. Each project keeps its own history.","Cambia con Ctrl+Tab. Cada proyecto conserva su historial.","Ctrl+Tab change de projet. Chacun garde son historique.","Wechsle mit Strg+Tab. Jedes Projekt hat seinen eigenen Verlauf.","Passa da un progetto all’altro con Ctrl+Tab. Ognuno ha la sua cronologia."); }
         if (i==3) { return tr("Seleção, texto e transformação ficam na barra superior.","Selection, type and transform controls are in the top bar.","Selección, texto y transformación están en la barra superior.","Sélection, texte et transformation sont dans la barre du haut.","Auswahl, Text und Transformation findest du in der oberen Leiste.","Selezione, testo e trasformazione sono nella barra superiore."); }
@@ -76,7 +76,7 @@ namespace sd {
         raster.stroke_round_rect(cv,x as crystal,y as crystal,w as crystal,h as crystal,r,1.0,_c_bar_bd());
         forge title=tr("Novidades do Seadrawing","What’s new in Seadrawing","Novedades de Seadrawing","Nouveautés de Seadrawing","Neu in Seadrawing","Novità di Seadrawing");
         if (oal.mobile_ui && lang==0) { title="Novidades"; }
-        forge bw=oal.dp(82);
+        forge bw=oal.dp(92);
         ttf.draw(cv,oal.font_bold(),oal.dp(20),left,y+oal.dp(39),ttf.ellipsize(oal.font_bold(),oal.dp(20),title,w-2*pad-bw-oal.dp(8)),ink);
         raster.fill_round_rect(cv,(right-bw) as crystal,(y+oal.dp(18)) as crystal,bw as crystal,oal.dp(27) as crystal,oal.dp(13) as crystal,tint);
         ttf.draw_centered(cv,oal.font_bold(),oal.dp(12),right-bw,bw,y+oal.dp(36),"v"+APP_VERSION,_c_accent_on(tint));

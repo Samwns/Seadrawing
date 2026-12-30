@@ -1,8 +1,56 @@
 const FALLBACK_CHANGELOGS = [
   {
+    "version": "v0.4.3.9.1",
+    "date": "2026-12-30",
+    "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "title": {
+      "pt": "Desempenho, memória e estabilidade",
+      "en": "Performance, memory and stability",
+      "es": "Rendimiento, memoria y estabilidad"
+    },
+    "items": [
+      {
+        "kind": "improved",
+        "pt": "Pinça, zoom, rotação da folha e pintura mais fluidos com 3+ camadas (inclusive em camadas do meio) e 14 modos de mesclagem em inteiros.",
+        "en": "Smoother pinch, zoom, canvas rotation and painting on 3+ layers (including middle layers) with integer blend modes.",
+        "es": "Pellizco, zoom, rotación del lienzo y pintura más fluidos con 3+ capas (incluso en capas intermedias) y 14 modos de fusión en enteros."
+      },
+      {
+        "kind": "improved",
+        "pt": "Paginação automática de camadas frias (RAM comprimida e disco), orçamento por RAM real e despejo completo de abas inativas (camadas, timelapse e seleção).",
+        "en": "Automatic cold-layer paging (compressed RAM and disk), real-RAM budgets and full spill of inactive tabs (layers, timelapse and selection).",
+        "es": "Paginación automática de capas frías (RAM comprimida y disco), presupuesto por RAM real y volcado completo de pestañas inactivas (capas, timelapse y selección)."
+      },
+      {
+        "kind": "fix",
+        "pt": "Corrige travamentos após Desfazer/Refazer, recorte em telas rotacionadas e quedas por pouca memória com resposta nativa a onTrimMemory/onLowMemory no Android.",
+        "en": "Fixes stalls after Undo/Redo, rotated canvas clipping and low-memory crashes with native Android onTrimMemory/onLowMemory handling.",
+        "es": "Corrige pausas tras Deshacer/Rehacer, recorte con lienzo rotado y cierres por poca memoria con respuesta nativa a onTrimMemory/onLowMemory en Android."
+      },
+      {
+        "kind": "improved",
+        "pt": "Balde de tinta scanline, histórico leve para metadados/reordenação/camada única e APK Android ARM64 mais leve.",
+        "en": "Scanline flood fill, lightweight undo for metadata/reordering/single-layer ops and a slimmer Android ARM64 APK.",
+        "es": "Relleno scanline, historial ligero para metadatos/reordenamiento/una sola capa y APK Android ARM64 más ligero."
+      },
+      {
+        "kind": "new",
+        "pt": "Verificador de atualizações passa a aceitar versões de fix com 5 números (ex.: v0.4.3.9.1).",
+        "en": "Update checker now recognizes 5-part fix versions (e.g. v0.4.3.9.1).",
+        "es": "El comprobador de actualizaciones ahora reconoce versiones de corrección de 5 números (ej.: v0.4.3.9.1)."
+      }
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.1"
+  },
+  {
     "version": "v0.4.3.9",
     "date": "2026-12-27",
-    "latest": true,
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -702,7 +750,7 @@ const I18N = {
     compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9 · Animação 2D prevista para a v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.1 · Animação 2D prevista para a v0.5.",
     road_alt: "Roadmap do Seadrawing",
     road_done: "Concluído",
     road_now: "Atual",
@@ -779,7 +827,7 @@ const I18N = {
     compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9 · 2D animation is planned for v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.1 · 2D animation is planned for v0.5.",
     road_alt: "Seadrawing roadmap",
     road_done: "Completed",
     road_now: "Current",
@@ -856,7 +904,7 @@ const I18N = {
     compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9 · Animación 2D prevista para la v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.1 · Animación 2D prevista para la v0.5.",
     road_alt: "Hoja de ruta de Seadrawing",
     road_done: "Completado",
     road_now: "Actual",

@@ -48,14 +48,14 @@
 
 | プラットフォーム | 直接ダウンロード（最新版） |
 |---|---|
-| **Linux (x86_64)** | [Seadrawing-v0.4.3.9-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9/Seadrawing-v0.4.3.9-linux-x86_64) |
-| **Windows (x64)** | [Seadrawing-v0.4.3.9-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9/Seadrawing-v0.4.3.9-windows-x64.exe) · [Seadrawing-v0.4.3.9-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9/Seadrawing-v0.4.3.9-windows-x64.zip) |
-| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9/Seadrawing-v0.4.3.9-android-arm64.apk) |
-| **チェックサム** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9/SHA256SUMS.txt) |
+| **Linux (x86_64)** | [Seadrawing-v0.4.3.9.1-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64) |
+| **Windows (x64)** | [Seadrawing-v0.4.3.9.1-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-windows-x64.exe) · [Seadrawing-v0.4.3.9.1-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-windows-x64.zip) |
+| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9.1-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-android-arm64.apk) |
+| **チェックサム** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/SHA256SUMS.txt) |
 
 ## v0.4.3.5 · Pixel Art
 
-[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9/Seadrawing-v0.4.3.9-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9/Seadrawing-v0.4.3.9-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
 
 ## v0.4.2 の新機能
 
@@ -105,6 +105,7 @@ ofs run tests/core_test.ofs                                       # コア単体
 - [x] **v0.4.3.6** — 合成モードのパネル
 - [x] **v0.4.3.7** — プロジェクトのタブ、編集可能なテキスト、タッチ操作による変形
 - [x] **v0.4.3.9** — ブラシと履歴のメモリ使用量を削減。Android のギャラリーへの書き出しと Windows・Linux のアプリ内更新に対応。
+- [x] **v0.4.3.9.1** — 拡大・回転と 3 枚以上レイヤーの描画高速化、非アクティブレイヤーの自動退避、Android `onTrimMemory` 対応、APK 軽量化、5 桁修正版アップデート対応。
 - [x] **v0.4.3.8 · Android** — 画像のレイヤー読み込み、上下矢印の統一、フォーカスボタンの移動、タブを閉じる際の不具合修正
 - [ ] **v0.5 — 2D アニメーション (イラストとピクセルアート)** — タイムライン、オニオンスキン、GIF・MP4 書き出し
 - [ ] **v0.6 — ベクターレイヤー＆プラグイン:** 非破壊ベクター描画・カスタム拡張機能

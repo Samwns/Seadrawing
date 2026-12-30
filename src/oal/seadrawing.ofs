@@ -85,7 +85,7 @@ namespace sd {
     ];
 
     forge web_host = false;
-    forge APP_VERSION: obsidian = "0.4.3.9";
+    forge APP_VERSION: obsidian = "0.4.3.9.1";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -3290,6 +3290,18 @@ namespace sd {
         forge items: Array<obsidian> = [];
         if (ver == 0) {
             tag="v"+APP_VERSION;
+            dt="2026-12-30";
+            headline=tr("Desempenho, memória e estabilidade","Performance, memory and stability","Rendimiento, memoria y estabilidad","Performances, mémoire et stabilité","Leistung, Speicher und Stabilität","Prestazioni, memoria e stabilità");
+            kinds=[1,1,2,1,0];
+            items=[
+                tr("Pinça, zoom, rotação e pintura mais fluidos em 3+ camadas (inclusive na camada do meio).","Smoother pinch, zoom, rotation and painting on 3+ layers (including middle layers).","Pellizco, zoom, rotación y pintura más fluidos con 3+ capas (incluso en capas intermedias).","Zoom, rotation et dessin plus fluides dès 3 calques (y compris au milieu).","Flüssigeres Zoomen, Drehen und Malen ab 3 Ebenen (auch in mittleren Ebenen).","Zoom, rotazione e tratto più fluidi da 3 livelli in su (anche sui livelli intermedi)."),
+                tr("Paginação de camadas frias, orçamento por RAM real e despejo completo de abas inativas.","Cold-layer paging, real-RAM budgets and full spill of inactive tabs.","Paginación de capas frías, presupuesto por RAM real y volcado completo de pestañas inactivas.","Pagination des calques inactifs, budget RAM réel et déchargement complet des onglets.","Auslagerung kalter Ebenen, echtes RAM-Budget und vollständiges Auslagern inaktiver Tabs.","Paginazione dei livelli inattivi, budget RAM reale e scaricamento completo delle schede."),
+                tr("Corrige travamentos após Desfazer/Refazer, recorte em telas rotacionadas e quedas por pouca RAM (onTrimMemory).","Fixes stalls after Undo/Redo, rotated canvas clipping and low-RAM crashes (onTrimMemory).","Corrige pausas tras Deshacer/Rehacer, recorte con lienzo rotado y cierres por poca RAM (onTrimMemory).","Corrige les blocages après Annuler/Rétablir, le recadrage incliné et les arrêts manque de RAM (onTrimMemory).","Behebt Hänger nach Rückgängig/Wiederholen, gedrehten Ausschnitt und Abstürze bei wenig RAM (onTrimMemory).","Corregge blocchi dopo Annulla/Ripeti, ritaglio ruotato e chiusure con poca RAM (onTrimMemory)."),
+                tr("14 modos de mesclagem inteiros, balde scanline, histórico leve e APK Android menor.","Integer blend modes, scanline flood fill, lightweight undo and a smaller Android APK.","14 modos de fusión en enteros, relleno scanline, historial ligero y APK Android más compacto.","14 modes de fusion entiers, pot scanline, historique allégé et APK Android plus léger.","14 Ganzzahl-Mischmodi, Scanline-Füllen, schlanker Verlauf und kleinere Android-APK.","14 metodi di fusione interi, riempimento scanline, cronologia leggera e APK Android più compatto."),
+                tr("Verificador de atualizações aceita versões de fix com 5 números (ex.: v0.4.3.9.1).","Update checker now recognizes 5-part fix versions (e.g. v0.4.3.9.1).","El comprobador de actualizaciones acepta versiones de corrección de 5 números (ej.: v0.4.3.9.1).","Le vérificateur accepte les versions correctives à 5 chiffres (ex. : v0.4.3.9.1).","Die Update-Prüfung unterstützt 5-teilige Fix-Versionen (z. B. v0.4.3.9.1).","Il controllo aggiornamenti supporta versioni di correzione a 5 numeri (es. v0.4.3.9.1).")
+            ];
+        } else if (ver == 11) {
+            tag="v0.4.3.9";
             dt="2026-12-27";
             headline=stage_perf();
             kinds=[0,1,1,2,1];
@@ -3442,7 +3454,7 @@ namespace sd {
             forge plats: Array<obsidian> = ["Linux", "Windows", "Android"];
             forge px_r = x + w - pad;
             forge pi = 2;
-            while (pi >= 0 && (ver != 0 || pi == 2)) {
+            while (pi >= 0) {
                 forge pw0 = ttf.width(oal.font_bold(), oal.dp(10), plats[pi]) + oal.dp(14);
                 px_r = px_r - pw0;
                 raster.fill_round_rect(cv, px_r as crystal, (iy + oal.dp(2)) as crystal, pw0 as crystal, oal.dp(20) as crystal, oal.dp(10) as crystal, bg_hi);

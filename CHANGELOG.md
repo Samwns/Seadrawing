@@ -4,6 +4,14 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.9.1] — 2026-12-30 · Linux, Windows e Android
+
+- Pinça, zoom, rotação da folha e pintura muito mais fluidos com 3+ camadas (inclusive pintando em camadas do meio, com cache acima e abaixo da camada ativa e 14 modos de mesclagem inteiros).
+- Virtualização de camadas frias (compressão em RAM e troca automática para disco), miniaturas 48×48 cacheadas, orçamento adaptativo pela RAM real do aparelho e resposta nativa a `onTrimMemory`/`onLowMemory` no Android.
+- Despejo completo de abas inativas no celular (pixels, timelapse e máscara de seleção) para manter o app estável com muitas abas e camadas abertas.
+- Correção de travamentos após Desfazer/Refazer, correção de recorte ao pintar com a folha rotacionada, balde de tinta scanline e histórico leve para metadados, reordenação e operações em camada única.
+- APK Android ARM64 menor (remoção de símbolos mortos com alinhamento de 16 KB preservado e limpeza de assets exclusivos de desktop) e suporte a atualizações de fix com 5 números (`0.4.3.9.1`).
+
 ## [v0.4.3.9] — 2026-12-27 · Linux, Windows e Android
 
 - Traços mais fluidos com o pincel e a borracha.
