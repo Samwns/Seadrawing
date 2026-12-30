@@ -38,7 +38,7 @@ core main() {
     check("brilho externo é suave e preserva o centro",sys.rd32(effects_buf,24)==4294967295 && color.a(sys.rd32(effects_buf,25))==28 && color.rgb(sys.rd32(effects_buf,25))==16776960);
     sys.free(effects_mask);
     sys.free(effects_buf);
-    check("revisão de quatro componentes",updates.newer("v0.4.2.1","0.4.2") && updates.newer("v0.4.3","0.4.2.1") && !updates.newer("v0.4.2","0.4.2.1") && !updates.newer("v0.4.2.1.1","0.4.2.1"));
+    check("revisão de quatro e cinco componentes (fix)",updates.newer("v0.4.2.1","0.4.2") && updates.newer("v0.4.3","0.4.2.1") && !updates.newer("v0.4.2","0.4.2.1") && updates.newer("v0.4.3.9.1","0.4.3.9") && updates.newer("v0.4.3.9.2","0.4.3.9.1") && updates.newer("v0.4.3.10","0.4.3.9.1") && !updates.newer("v0.4.3.9","0.4.3.9.1") && !updates.newer("v0.4.3.9.1.1","0.4.3.9.1") && updates.decision("v0.4.3.9.1","0.4.3.9","",false)==2 && updates.decision("v0.4.3.9.1","0.4.3.9.1-rc1","",false)==2);
     check("cores do KDE",system_palette.parse("255,0,128")==16711808 && system_palette.parse("#ff0080")==16711808 && system_palette.parse("255,256,0")==-1);
     check("cores do GNOME",system_palette.gnome("'teal'")==system_palette.parse("#2190a4") && system_palette.gnome("")==-1);
     check("atualizações: versões estáveis",updates.newer("v0.4.3","0.4.2") && updates.newer("0.4.10","0.4.2") && updates.newer("v0.5.0","0.4.2") && updates.newer("v1.0.0","0.4.2"));

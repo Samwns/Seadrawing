@@ -556,6 +556,9 @@ core main() {
         verify("ignora pré-lançamento",!sd._release_asset("v1.2.3","windows-x64.exe"));
         json.parse("{"+asset+"x"+sys.sub(digest,1,63)+"\"}]}");
         verify("bloqueia hash inválido",!sd._release_asset("v1.2.3","windows-x64.exe") && sd.update_size==0);
+        forge fix_asset="\"assets\":[{\"name\":\"Seadrawing-v0.4.3.9.1-windows-x64.exe\",\"state\":\"uploaded\",\"size\":3,\"digest\":\"sha256:";
+        json.parse("{"+fix_asset+digest+"\"}]}");
+        verify("aceita pacote de atualização de fix (5 componentes)",sd._release_asset("v0.4.3.9.1","windows-x64.exe") && sd.update_size==3);
     }
     {
         start(320,512,"Primeiro traço");

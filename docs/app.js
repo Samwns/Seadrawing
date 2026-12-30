@@ -1249,7 +1249,7 @@ function renderDownloadCount() {
 // Atualize todos os links juntos somente quando os pacotes estiverem disponíveis.
 function syncDownloadLinks(releases) {
   const current = document.querySelector("[data-release]")?.textContent;
-  const release = releases.find(r => !r.draft && !r.prerelease && /^v\d+(?:\.\d+){2,3}$/.test(r.tag_name));
+  const release = releases.find(r => !r.draft && !r.prerelease && /^v\d+(?:\.\d+){2,4}$/.test(r.tag_name));
   if (!current || !release || release.tag_name.localeCompare(current, "en", {numeric: true}) <= 0) return;
   const tag = release.tag_name;
   const files = new Set(release.assets.map(asset => asset.name));

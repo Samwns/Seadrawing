@@ -216,7 +216,7 @@
       form.elements.device.value = params.get("platform").slice(0, 120);
     }
     const ver = params.get("version");
-    if (ver && /^\d+(\.\d+){2,3}$/.test(ver)) {
+    if (ver && /^\d+(\.\d+){2,4}$/.test(ver)) {
       form.elements.version.value = ver;
     }
 

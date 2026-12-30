@@ -4,7 +4,7 @@ set -euo pipefail
 src=${1:?diretório de entrada}
 dest=${2:?diretório final}
 version=$(cat VERSION)
-[[ $version =~ ^[0-9]+(\.[0-9]+){2,3}(-rc[1-9][0-9]*)?$ ]] || exit 1
+[[ $version =~ ^[0-9]+(\.[0-9]+){2,4}(-rc[1-9][0-9]*)?$ ]] || exit 1
 mkdir -p "$dest"
 for suffix in android-arm64.apk windows-x64.{exe,zip} linux-x86_64{,.tar.gz,.AppImage,.deb}; do
     cp -p "$src/seadrawing-$suffix" "$dest/Seadrawing-v$version-$suffix"
