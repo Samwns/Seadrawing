@@ -562,6 +562,8 @@ core main() {
     }
     {
         start(320,512,"Primeiro traço");
+        forge saved_ow=oal.width; forge saved_oh=oal.height;
+        oal.width=sd.vp_w; oal.height=sd.vp_h;
         oal.mobile_ui=true; oal._dirty=false; oal._tr_on=false; oal._tip_on=false; oal._toast_text="";
         sd.hud_visible=true; sd.focus_mode=false; sd.tablet_mode=2;
         sd.vp_x=0; sd.vp_y=0;
@@ -610,6 +612,7 @@ core main() {
         verify("alteração pendente da interface invalida o quadro",sd._ink_dst==null);
         oal._dirty=false; sd._ink_keep(cv,0,0); doc.version++; sd._ink_start();
         verify("alteração na obra invalida o quadro anterior",sd._ink_dst==null);
+        oal.width=saved_ow; oal.height=saved_oh;
         canvas.destroy(cv);
     }
     {
