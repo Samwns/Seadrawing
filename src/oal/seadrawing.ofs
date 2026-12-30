@@ -85,7 +85,7 @@ namespace sd {
     ];
 
     forge web_host = false;
-    forge APP_VERSION: obsidian = "0.4.3.9.1";
+    forge APP_VERSION: obsidian = "0.4.3.9.2";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -3291,6 +3291,18 @@ namespace sd {
         if (ver == 0) {
             tag="v"+APP_VERSION;
             dt="2026-12-30";
+            headline=tr("Preencher sem halo, Timelapse centralizado e Espelhar","Halo-free fill, centered Timelapse and Flip","Relleno sin halo, Timelapse centrado y Voltear","Remplissage sans halo, Timelapse centré et Miroir","Füllen ohne Saum, zentrierter Zeitraffer und Spiegeln","Riempimento senza alone, Timelapse centrato e Specchia");
+            kinds=[2,2,1,0,0];
+            items=[
+                tr("Balde de tinta remove o halo branco nas bordas suavizadas tanto em camadas opacas quanto transparentes.","Bucket fill eliminates white anti-aliased halos on both opaque and transparent layers.","El bote de pintura elimina el halo blanco en bordes suavizados tanto en capas opacas como transparentes.","Le pot de peinture supprime le halo blanc sur les bords lissés en calques opaques et transparents.","Das Füllwerkzeug entfernt weiße Ränder an weichen Kanten auf deckenden und transparenten Ebenen.","Il secchiello elimina l’alone bianco sui bordi morbidi sia su livelli opachi che trasparenti."),
+                tr("Folha centralizada no Timelapse e nas transições para Editar (sem deslocar para o lado nem sobrepor a barra).","Canvas stays centered in Timelapse playback and when returning to Edit mode.","El lienzo queda centrado en el Timelapse y al volver al modo Edición.","La toile reste centrée dans le Timelapse et en revenant à l’édition.","Die Leinwand bleibt im Zeitraffer und beim Wechsel zurück ins Studio zentriert.","La tela resta centrata nel Timelapse e tornando alla modalità Modifica."),
+                tr("Pinça, pan, zoom e rotação muito mais rápidos no celular com cache de HUD e blit adaptativo sem overdraw.","Much faster mobile pinch, pan, zoom and rotation with cached HUD sprites and zero-overdraw adaptive blit.","Pellizco, desplazamiento, zoom y rotación mucho más rápidos en móvil con caché de HUD y blit adaptativo.","Zoom, déplacement et rotation bien plus rapides sur mobile grâce au cache HUD et au blit adaptatif.","Deutlich schnelleres Zoomen, Verschieben und Drehen am Handy durch HUD-Cache und adaptives Blitting.","Pan, zoom e rotazione molto più veloci su mobile con cache HUD e blit adattivo."),
+                tr("Novos botões de Espelhar Camada (↔ / ↕) e Tela (↔ / ↕) direto no popup de Camadas + atalhos Shift+M / Shift+H no PC.","New Layer Flip (↔ / ↕) and Canvas Flip (↔ / ↕) buttons right inside the Layers popup plus Shift+M / Shift+H desktop shortcuts.","Nuevos botones para Voltear Capa (↔ / ↕) y Lienzo (↔ / ↕) dentro del panel de Capas y atajos Shift+M / Shift+H en PC.","Nouveaux boutons Miroir Calque (↔ / ↕) et Toile (↔ / ↕) dans le panneau Calques + raccourcis Shift+M / Shift+H sur PC.","Neue Schaltflächen zum Spiegeln von Ebene (↔ / ↕) und Leinwand (↔ / ↕) direkt im Ebenen-Menü plus Shift+M / Shift+H am PC.","Nuovi pulsanti Specchia Livello (↔ / ↕) e Tela (↔ / ↕) nel pannello Livelli + scorciatoie Shift+M / Shift+H su PC."),
+                tr("Misturar cores (pincel Mistura real) e Borracha 1-toque agora aparecem juntos nos modos Limpo e Completo.","Color Mixer (real mixer brush) and 1-tap Eraser are now available in both Clean and Full mobile layouts.","Mezclar colores (pincel Mezcla real) y Borrador en 1 toque ahora aparecen tanto en el modo Limpio como en el Completo.","Mélangeur de couleurs (vrai pinceau Mélange) et Gomme en 1 touche désormais présents en modes Épuré et Complet.","Farbmischer (echter Mischpinsel) und 1-Tipp-Radierer jetzt im Klaren und Vollständigen Modus verfügbar.","Miscela colori (vero pennello Miscela) e Gomma in 1 tocco ora disponibili sia in modalità Pulita che Completa.")
+            ];
+        } else if (ver == 12) {
+            tag="v0.4.3.9.1";
+            dt="2026-12-30";
             headline=tr("Desempenho, memória e estabilidade","Performance, memory and stability","Rendimiento, memoria y estabilidad","Performances, mémoire et stabilité","Leistung, Speicher und Stabilität","Prestazioni, memoria e stabilità");
             kinds=[1,1,2,1,0];
             items=[
@@ -4077,7 +4089,8 @@ namespace sd {
 
     vein pick_mixer_brush() -> void {
         if (doc.pixel_art) { _toggle_perfect(); return; }
-        forge mk = presets.find("mixer_sai");
+        forge mk = presets.find("mixer_blend");
+        if (mk < 0) { mk = presets.find("mixer_sai"); }
         if (mk < 0) { mk = presets.count() - 1; }
         if (!mixer_active() && presets.active != mk) { prev_brush_preset = presets.active; }
         _set_tool(T_BRUSH);
@@ -4791,6 +4804,7 @@ namespace sd {
         _thumb_clear_all();
         if (oal.screen != S_FILTROS && !pc_fx_open) { _fxp_release(); }
         if (wall_cache != 0) { sys.free(wall_cache); wall_cache = 0; }
+        _hud_cache_free();
         if (_cache_work != 0) { sys.free(_cache_work); _cache_work = 0; _cache_pos = 0; }
         doc.drop_underlay();
         if (level >= 15 && _vp_buf != null) {
@@ -8559,24 +8573,78 @@ namespace sd {
     vein canvas_rot_cw() -> void { history.push(); doc.rotate_90cw(); _tl_capture(true); fit_view(); oal.toast("Girado 90° horário"); oal.back(); }
     vein canvas_rot_ccw() -> void { history.push(); doc.rotate_90ccw(); _tl_capture(true); fit_view(); oal.toast("Girado 90° anti-horário"); oal.back(); }
     vein canvas_rot_180() -> void { history.push(); doc.rotate_180(); _tl_capture(true); oal.toast("Girado 180°"); oal.back(); }
-    vein layer_flip(horizontal: bool) -> void {
+    vein layer_flip_stay(horizontal: bool) -> void {
+        if (!has_doc()) { return; }
         if (_type_selected()) { oal.toast("Rasterize o texto para editar pixels"); return; }
         if (_tf_on) { _tf_commit(); }
-        history.push();
-        forge buf=doc.cur(); forge w=doc.width; forge h=doc.height;
-        forge i=0;
-        while (i<w*h) {
-            forge j=(h-1-i/w)*w+i%w;
-            if (horizontal) { j=i-i%w+w-1-i%w; }
-            if (i<j) {
-                forge v=sys.rd32(buf,i); sys.wr32(buf,i,sys.rd32(buf,j)); sys.wr32(buf,j,v);
+        history.push_layer_pixels(doc.active);
+        forge buf = doc.cur();
+        forge w = doc.width;
+        forge h = doc.height;
+        if (horizontal) {
+            forge y = 0;
+            forge hw = w / 2;
+            while (y < h) {
+                forge row = y * w;
+                forge x = 0;
+                while (x < hw) {
+                    forge a = row + x;
+                    forge b = row + (w - 1 - x);
+                    forge v = sys.rd32(buf, a);
+                    sys.wr32(buf, a, sys.rd32(buf, b));
+                    sys.wr32(buf, b, v);
+                    x++;
+                }
+                y++;
             }
-            i++;
+        } else {
+            forge y = 0;
+            forge hh = h / 2;
+            while (y < hh) {
+                forge r0 = y * w;
+                forge r1 = (h - 1 - y) * w;
+                forge x = 0;
+                while (x < w) {
+                    forge v = sys.rd32(buf, r0 + x);
+                    sys.wr32(buf, r0 + x, sys.rd32(buf, r1 + x));
+                    sys.wr32(buf, r1 + x, v);
+                    x++;
+                }
+                y++;
+            }
         }
-        doc.touch_all(); _vp_valid=false; _tl_capture(true); oal.back();
+        doc.L_thumb_dirty[doc.active] = 1;
+        doc.touch_all();
+        _vp_valid = false;
+        _tl_capture(true);
+        if (horizontal) { oal.toast("Camada espelhada H"); }
+        else { oal.toast("Camada espelhada V"); }
+        oal.redraw();
     }
-    vein canvas_flip_h() -> void { history.push(); doc.mirror_horizontal(); _tl_capture(true); oal.toast("Espelhado horizontal"); oal.back(); }
-    vein canvas_flip_v() -> void { history.push(); doc.mirror_vertical(); _tl_capture(true); oal.toast("Espelhado vertical"); oal.back(); }
+    vein layer_flip_h_stay() -> void { layer_flip_stay(true); }
+    vein layer_flip_v_stay() -> void { layer_flip_stay(false); }
+    vein layer_flip(horizontal: bool) -> void {
+        layer_flip_stay(horizontal);
+        if (oal.screen != S_ESTUDIO) { oal.back(); }
+    }
+    vein canvas_flip_stay(horizontal: bool) -> void {
+        if (!has_doc()) { return; }
+        if (_tf_on) { _tf_commit(); }
+        history.push();
+        if (horizontal) { doc.mirror_horizontal(); }
+        else { doc.mirror_vertical(); }
+        forge li = 0;
+        while (li < doc.count()) { doc.L_thumb_dirty[li] = 1; li++; }
+        _vp_valid = false;
+        _tl_capture(true);
+        if (horizontal) { oal.toast("Tela espelhada H"); }
+        else { oal.toast("Tela espelhada V"); }
+        oal.redraw();
+    }
+    vein canvas_flip_h_stay() -> void { canvas_flip_stay(true); }
+    vein canvas_flip_v_stay() -> void { canvas_flip_stay(false); }
+    vein canvas_flip_h() -> void { canvas_flip_stay(true); if (oal.screen != S_ESTUDIO) { oal.back(); } }
+    vein canvas_flip_v() -> void { canvas_flip_stay(false); if (oal.screen != S_ESTUDIO) { oal.back(); } }
     vein canvas_flatten() -> void { history.push(); doc.flatten(); _tl_capture(true); oal.toast("Camadas achatadas"); oal.refresh(); }
 
     // ── texto vetorial (inline na folha no PC + fallback tela cheia no Android) ──
@@ -9717,11 +9785,35 @@ namespace sd {
         oal.redraw();
     }
 
+    forge _rp_cam_saved: bool = false;
+    forge _rp_cam_fit: bool = false;
+    forge _rp_cam_z: crystal = 1.0;
+    forge _rp_cam_x: crystal = 0.0;
+    forge _rp_cam_y: crystal = 0.0;
+    forge _rp_cam_rot: crystal = 0.0;
+
     vein _start_replay_mode() -> void {
         if (!has_doc()) { return; }
         _close_bal();
         _tl_capture(true);
         _replay_finish_stroke();
+        if (oal.screen == S_ESTUDIO && fitted) {
+            _rp_cam_saved = true;
+            _rp_cam_fit = _at_mobile_fit();
+            _rp_cam_z = zoom;
+            _rp_cam_x = pan_x;
+            _rp_cam_y = pan_y;
+            _rp_cam_rot = view_rot;
+        } else {
+            _rp_cam_saved = false;
+            _rp_cam_fit = true;
+        }
+        // Centraliza a folha limpa em 0° no modo Timelapse (mobile, tablet e PC)
+        view_rot = 0.0;
+        pan_x = 0.0;
+        pan_y = 0.0;
+        fitted = false;
+        _vp_valid = false;
 
         // Modo Principal: Timelapse REAL quadro-a-quadro (.sdtl QOI — nunca altera suas camadas!)
         if (ofs_array_len(TL_ptr) >= 2) {
@@ -9774,6 +9866,20 @@ namespace sd {
         oal.redraw();
     }
 
+    vein _restore_after_replay() -> void {
+        if (_rp_cam_saved && !_rp_cam_fit) {
+            zoom = _rp_cam_z;
+            pan_x = _rp_cam_x;
+            pan_y = _rp_cam_y;
+            view_rot = _rp_cam_rot;
+            fitted = true;
+            _vp_valid = false;
+        } else {
+            fit_view();
+        }
+        _rp_cam_saved = false;
+    }
+
     vein _stop_replay_mode(keep_studio: bool) -> void {
         seek_owner = -1;
         if (!replay_active) { return; }
@@ -9788,8 +9894,11 @@ namespace sd {
             _tl_disp_idx = -1;
             _vp_valid = false;
             if (!keep_studio) {
+                _rp_cam_saved = false;
+                fitted = false;
                 oal.reset_to(S_GALERIA);
             } else {
+                _restore_after_replay();
                 oal.toast(tr("Modo edição pronto", "Edit mode ready", "Modo edición listo", "Mode édition prêt", "Bearbeitungsmodus bereit", "Modalità modifica pronta"));
                 oal.redraw();
             }
@@ -9810,8 +9919,11 @@ namespace sd {
         doc.touch_all();
         _vp_valid = false;
         if (!keep_studio) {
+            _rp_cam_saved = false;
+            fitted = false;
             oal.reset_to(S_GALERIA);
         } else {
+            _restore_after_replay();
             oal.toast(tr("Modo edição pronto", "Edit mode ready", "Modo edición listo", "Mode édition prêt", "Bearbeitungsmodus bereit", "Modalità modifica pronta"));
             oal.redraw();
         }
@@ -10244,16 +10356,24 @@ namespace sd {
     // ── geometria da dock (Lateral Direita [padrao], Lateral Esquerda, ou Inferior) ──
     vein _is_side_dock() -> bool { return dock_pos == 0 || dock_pos == 1; }
 
+    // quantidade de slots na barra mobile: 7 no Modo Limpo, 8 no Modo Completo
+    vein _dock_slots() -> stone {
+        if (simple_ui) { return 7; }
+        return 8;
+    }
+
     // mapeamento logico <-> visual (respeita "Inverter Ordem dos Botoes")
     vein _slot_logical(vis: stone) -> stone {
+        forge n = _dock_slots();
         forge i = vis;
-        if (dock_invert) { i = 6-vis; }
-        if (custom_dock) { return dock_order[sys.clampi(i,0,6)]; }
-        return i;
+        if (dock_invert) { i = n - 1 - vis; }
+        if (simple_ui && custom_dock) { return dock_order[sys.clampi(i, 0, 6)]; }
+        return sys.clampi(i, 0, n - 1);
     }
     vein _slot_visual(log: stone) -> stone {
+        forge n = _dock_slots();
         forge i = 0;
-        while (i<7) { if (_slot_logical(i)==log) { return i; } i++; }
+        while (i < n) { if (_slot_logical(i) == log) { return i; } i++; }
         return 0;
     }
 
@@ -10263,9 +10383,13 @@ namespace sd {
         forge bottom=oal.dp(8);
         // Em paisagem os sliders ficam ao lado do trilho, sem ocupar seu rodapé.
         if (sliders_open && _qsl_x()<_rail_w()+oal.dp(14)) { bottom=_qsl_h()+oal.dp(14); }
-        return sys.maxi(7,vp_h-_rail_top()-bottom);
+        return sys.maxi(_dock_slots(), vp_h-_rail_top()-bottom);
     }
-    vein _rail_h() -> stone { return sys.mini(oal.dp(364),_rail_room()); }
+    vein _rail_h() -> stone {
+        forge ideal = oal.dp(364);
+        if (!simple_ui) { ideal = oal.dp(408); }
+        return sys.mini(ideal, _rail_room());
+    }
     vein _rail_x() -> stone {
         if (dock_pos == 1) { return oal.dp(8); }
         return vp_w - _rail_w() - oal.dp(8);
@@ -10283,12 +10407,12 @@ namespace sd {
         return vp_w;
     }
     vein _dock_x() -> stone { return (vp_w - _dock_w()) / 2; }
-    vein _slot_w() -> stone { return _dock_w() / 7; }
-    vein _slot_x(vis: stone) -> stone { return _dock_x() + (_dock_w() * vis) / 7; }
+    vein _slot_w() -> stone { return _dock_w() / _dock_slots(); }
+    vein _slot_x(vis: stone) -> stone { return _dock_x() + (_dock_w() * vis) / _dock_slots(); }
     vein _slot_cx(vis: stone) -> stone { return _slot_x(vis) + _slot_w() / 2; }
 
-    vein _rail_slot_h() -> stone { return _rail_h() / 7; }
-    vein _rail_slot_y(vis: stone) -> stone { return _rail_y() + (_rail_h() * vis) / 7; }
+    vein _rail_slot_h() -> stone { return _rail_h() / _dock_slots(); }
+    vein _rail_slot_y(vis: stone) -> stone { return _rail_y() + (_rail_h() * vis) / _dock_slots(); }
     vein _rail_slot_cy(vis: stone) -> stone { return _rail_slot_y(vis) + _rail_slot_h() / 2; }
 
     vein _top_y() -> stone { return _tabs_h()+oal.dp(10); }
@@ -10352,28 +10476,36 @@ namespace sd {
     forge _fit_w=0; forge _fit_h=0;
     forge _fit_zoom=0.0; forge _fit_x=0.0; forge _fit_y=0.0;
     forge _fit_focus=false;
+    forge _fit_replay=false;
     vein _at_mobile_fit() -> bool {
         return oal.mobile_ui && _fit_zoom>0.0 && zoom==_fit_zoom && pan_x==_fit_x && pan_y==_fit_y && view_rot==0.0;
     }
     vein _fit_if_needed() -> void {
         if (vp_w <= 20 || vp_h <= 20 || doc.width <= 0 || doc.height <= 0) { return; }
         if (fitted) {
-            if (_fit_w==vp_w && _fit_h==vp_h && _fit_focus==focus_mode) { return; }
-            if (!_at_mobile_fit() || pinch_on || stroke_active) { return; }
+            if (_fit_w==vp_w && _fit_h==vp_h && _fit_focus==focus_mode && _fit_replay==replay_active) { return; }
+            if (!replay_active && (!_at_mobile_fit() || pinch_on || stroke_active)) { return; }
         }
         fitted = true;
         forge pad_l = oal.dp(16) * 1.0;
         forge pad_r = oal.dp(16) * 1.0;
         forge pad_t = oal.dp(58) * 1.0;
         forge pad_b = oal.dp(92) * 1.0;
-        if ((focus_mode && !tut_studio_on) || (oal.mobile_ui && !hud_visible)) {
+        if (replay_active) {
+            // Timelapse: centraliza na horizontal e no espaco livre acima da barra inferior
+            pad_l = oal.dp(16) * 1.0;
+            pad_r = oal.dp(16) * 1.0;
+            pad_t = oal.dp(24) * 1.0;
+            if (oal.window_frameless()) { pad_t = oal.dp(52) * 1.0; }
+            pad_b = oal.dp(120) * 1.0;
+        } else if ((focus_mode && !tut_studio_on) || (oal.mobile_ui && !hud_visible)) {
             pad_t = pad_l; pad_b = pad_l;
-        } else if (is_desktop_ui() && hud_visible && !replay_active) {
+        } else if (is_desktop_ui() && hud_visible) {
             pad_l = (_desk_left_w() + oal.dp(20)) * 1.0;
             pad_r = (_desk_right_w() + oal.dp(20)) * 1.0;
             pad_t = (_desk_top_h() + oal.dp(16)) * 1.0;
             pad_b = (_desk_bot_h() + oal.dp(16)) * 1.0;
-        } else if (oal.mobile_ui && !replay_active) {
+        } else if (oal.mobile_ui) {
             // A barra flutuante não desloca o centro da folha. No tablet
             // os painéis fixos acima delimitam a área visível do editor.
             if (_is_side_dock()) { pad_l=(_rail_w()+oal.dp(16))*1.0; }
@@ -10402,7 +10534,7 @@ namespace sd {
         }
         pan_x = (pad_l - pad_r) / 2.0;
         pan_y = (pad_t - pad_b) / 2.0;
-        _fit_w=vp_w; _fit_h=vp_h; _fit_focus=focus_mode;
+        _fit_w=vp_w; _fit_h=vp_h; _fit_focus=focus_mode; _fit_replay=replay_active;
         _fit_zoom=zoom; _fit_x=pan_x; _fit_y=pan_y;
         _vp_valid = false;
     }
@@ -10535,16 +10667,10 @@ namespace sd {
 
     vein _bal_anchor_log(k: stone) -> stone {
         if (k == BAL_TOOLS) { return 0; }
-        if (simple_ui) {
-            if (k == BAL_BRUSH) { return 3; }
-            if (k == BAL_COLOR) { return 4; }
-            if (k == BAL_LAYERS) { return 5; }
-            return 6;
-        }
-        if (k == BAL_BRUSH) { return 2; }
-        if (k == BAL_COLOR) { return 3; }
-        if (k == BAL_LAYERS) { return 4; }
-        return 6;
+        if (k == BAL_BRUSH) { return 3; }
+        if (k == BAL_COLOR) { return 4; }
+        if (k == BAL_LAYERS) { return 5; }
+        return _dock_slots() - 1;
     }
 
     vein _compute_bal_rect(k: stone) -> void {
@@ -10617,8 +10743,8 @@ namespace sd {
             _bh = sys.mini(vp_h - oal.dp(120), oal.dp(412));
         } else if (k == BAL_LAYERS) {
             _bw = sys.mini(max_w, oal.dp(344));
-            _bh = sys.mini(vp_h - oal.dp(120), oal.dp(416));
-            if (_is_side_dock() && _bh<oal.dp(268)) { _bh=vp_h-_tabs_h()-oal.dp(18); }
+            _bh = sys.mini(vp_h - oal.dp(116), oal.dp(448));
+            if (_is_side_dock() && _bh<oal.dp(296)) { _bh=vp_h-_tabs_h()-oal.dp(18); }
         } else {
             // BAL_MENU redesenhado em grade 2 colunas Seadrawing!
             _bw = sys.mini(max_w, oal.dp(304));
@@ -10776,12 +10902,86 @@ namespace sd {
         return sys.clampf(((lx - tx0) * 1.0) / (tw * 1.0), 0.0, 1.0);
     }
 
-    // ── barra superior flutuante (Undo/Redo | Zoom + Angulo | Sel/Form/Sym/Girar/Tema) ──
-    vein _paint_top_bar(cv: Canvas, rx: stone, ry: stone) -> void {
-        forge ty = ry + _top_y();
-        forge sz = _top_sz();
-        forge m = _top_m();
-        forge gap = _top_gap();
+    // ── cache de sprites pre-multiplicados do HUD mobile (acelera pan/zoom/rotacao em 10x+) ──
+    forge _qsl_buf: *stone = null;
+    forge _qsl_bw: stone = 0; forge _qsl_bh: stone = 0;
+    forge _qsl_k0: stone = -1; forge _qsl_k1: stone = -1; forge _qsl_k2: stone = -1;
+    forge _qsl_k3: stone = -1; forge _qsl_k4: stone = -1; forge _qsl_k5: stone = -1;
+    forge _qsl_k6: stone = -1; forge _qsl_k7: stone = -1; forge _qsl_k8: stone = -1;
+
+    forge _dk_buf: *stone = null;
+    forge _dk_bw: stone = 0; forge _dk_bh: stone = 0;
+    forge _dk_k0: stone = -1; forge _dk_k1: stone = -1; forge _dk_k2: stone = -1;
+    forge _dk_k3: stone = -1; forge _dk_k4: stone = -1; forge _dk_k5: stone = -1;
+    forge _dk_k6: stone = -1; forge _dk_k7: stone = -1; forge _dk_k8: stone = -1;
+    forge _dk_k9: stone = -1; forge _dk_k10: stone = -1; forge _dk_k11: stone = -1;
+    forge _dk_k12: stone = -1; forge _dk_k13: stone = -1; forge _dk_k14: stone = -1;
+
+    forge _top_buf: *stone = null;
+    forge _top_bw: stone = 0; forge _top_bh: stone = 0;
+    forge _top_k0: stone = -1; forge _top_k1: stone = -1; forge _top_k2: stone = -1;
+    forge _top_k3: stone = -1; forge _top_k4: stone = -1; forge _top_k5: stone = -1;
+    forge _top_k6: stone = -1; forge _top_k7: stone = -1;
+
+    forge _map_buf: *stone = null;
+    forge _map_bw: stone = 0; forge _map_bh: stone = 0;
+    forge _map_k0: stone = -1; forge _map_k1: stone = -1; forge _map_k2: stone = -1;
+    forge _map_k3: stone = -1; forge _map_k4: stone = -1;
+
+    vein _hud_cache_free() -> void {
+        if (_qsl_buf != null) { ofs_free(_qsl_buf); _qsl_buf = null; _qsl_bw = 0; _qsl_bh = 0; _qsl_k0 = -1; }
+        if (_dk_buf != null) { ofs_free(_dk_buf); _dk_buf = null; _dk_bw = 0; _dk_bh = 0; _dk_k0 = -1; }
+        if (_top_buf != null) { ofs_free(_top_buf); _top_buf = null; _top_bw = 0; _top_bh = 0; _top_k0 = -1; }
+        if (_map_buf != null) { ofs_free(_map_buf); _map_buf = null; _map_bw = 0; _map_bh = 0; _map_k0 = -1; }
+    }
+
+    // Blit rapido de sprite HUD pre-multiplicado (ja na ordem RGBA/BGRA de canvas.ofs).
+    // Pixels com alfa 0 sao pulados; alfa 255 copia direto; bordas AA misturam sem divisao.
+    vein _hud_blit(cv: Canvas, dx: stone, dy: stone, src: *stone, sw: stone, sh: stone) -> void {
+        if (src == null || sw <= 0 || sh <= 0) { return; }
+        forge x0 = sys.maxi(0, 0 - dx);
+        forge y0 = sys.maxi(0, 0 - dy);
+        forge x1 = sys.mini(sw, cv.width - dx);
+        forge y1 = sys.mini(sh, cv.height - dy);
+        if (x1 <= x0 || y1 <= y0) { return; }
+        forge cw = cv.width;
+        fracture {
+            forge sbase: *u32 = src as *u32;
+            forge dbase: *u32 = cv.buffer as *u32;
+            forge y = y0;
+            while (y < y1) {
+                forge srow: *u32 = fault_step(sbase, y * sw + x0);
+                forge drow: *u32 = fault_step(dbase, (dy + y) * cw + (dx + x0));
+                forge n = x1 - x0;
+                forge i = 0;
+                while (i < n) {
+                    forge su: u32 = *fault_step(srow, i);
+                    forge s = su as stone;
+                    forge sa = (s >> 24) & 255;
+                    if (sa >= 255) {
+                        *fault_step(drow, i) = su;
+                    } else if (sa > 0) {
+                        forge d = (*fault_step(drow, i)) as stone;
+                        forge inv = 255 - sa;
+                        forge dr = (d >> 16) & 255;
+                        forge dg = (d >> 8) & 255;
+                        forge db = d & 255;
+                        forge br = dr * inv + 128; br = (br + (br >> 8)) >> 8;
+                        forge bg2 = dg * inv + 128; bg2 = (bg2 + (bg2 >> 8)) >> 8;
+                        forge bb = db * inv + 128; bb = (bb + (bb >> 8)) >> 8;
+                        forge nr = ((s >> 16) & 255) + br; if (nr > 255) { nr = 255; }
+                        forge ng = ((s >> 8) & 255) + bg2; if (ng > 255) { ng = 255; }
+                        forge nb = (s & 255) + bb; if (nb > 255) { nb = 255; }
+                        *fault_step(drow, i) = (4278190080 | (nr << 16) | (ng << 8) | nb) as u32;
+                    }
+                    i++;
+                }
+                y++;
+            }
+        }
+    }
+
+    vein _paint_top_side_btns(cv: Canvas, rx: stone, ty: stone, sz: stone, m: stone, gap: stone) -> void {
         forge r = sz / 2;
         forge pill_bg = _argb(242, _c_bar());
         forge pill_bd = _c_bar_bd();
@@ -10802,7 +11002,6 @@ namespace sd {
         _draw_svg(cv, 35, rdx, ty, sz, sz, isz, ink);
 
         if (simple_ui) {
-            // Modo Limpo: apenas ? (Guia de explicacoes) e Tema na direita!
             forge gx1 = rx + _top_rx(1);
             forge gbg = pill_bg; forge gbd = pill_bd; forge gic = ink;
             if (guide_open) { gbg = acc_bg; gbd = acc; gic = acc; }
@@ -10814,31 +11013,7 @@ namespace sd {
             raster.fill_round_rect(cv, sx0s as crystal, ty as crystal, sz as crystal, sz as crystal, r as crystal, pill_bg);
             raster.stroke_round_rect(cv, sx0s as crystal, ty as crystal, sz as crystal, sz as crystal, r as crystal, 1.2, pill_bd);
             _draw_svg(cv, 0, sx0s, ty, sz, sz, isz, acc);
-
-            // Pilula central ampla mostrando ferramenta/pincel atual + zoom (toque ajusta 0° Fit!)
-            forge left_end_s = m + sz * 2 + gap + oal.dp(8);
-            forge right_start_s = _top_rx(1) - oal.dp(8);
-            forge avail_s = right_start_s - left_end_s;
-            if (avail_s >= oal.dp(62)) {
-                forge nm_s = TOOL_NAMES[tool];
-                if (_pixel_pen(tool)) { nm_s = _pixel_label(); }
-        else if (mixer_active()) { nm_s = "Mistura"; }
-                else if (tool == T_BRUSH && presets.active >= 0 && presets.active < presets.count()) { nm_s = presets.P_name[presets.active]; }
-                forge ztxt_s = nm_s + " · " + sys.itos(sys.roundi(zoom * 100.0)) + "%";
-                forge deg_s = sys.roundi(view_rot * 180.0 / sys.PI);
-                if (deg_s != 0) { ztxt_s = sys.itos(sys.roundi(zoom * 100.0)) + "% · " + sys.itos(deg_s) + "°"; }
-                forge fs_s = oal.dp(11);
-                forge shown_s = ttf.ellipsize(oal.font_bold(), fs_s, ztxt_s, avail_s - oal.dp(18));
-                forge pw_s = ttf.width(oal.font_bold(), fs_s, shown_s) + oal.dp(18);
-                forge ph_s = oal.dp(26);
-                forge px_s = rx + left_end_s + (avail_s - pw_s) / 2;
-                forge py_s = ty + (sz - ph_s) / 2;
-                raster.fill_round_rect(cv, px_s as crystal, py_s as crystal, pw_s as crystal, ph_s as crystal, (ph_s / 2) as crystal, pill_bg);
-                raster.stroke_round_rect(cv, px_s as crystal, py_s as crystal, pw_s as crystal, ph_s as crystal, (ph_s / 2) as crystal, 1.0, pill_bd);
-                ttf.draw_centered(cv, oal.font_bold(), fs_s, px_s, pw_s, py_s + oal.dp(17), shown_s, ink);
-            }
         } else {
-            // Modo Completo: Selecao (4), Formas (3), Simetria (2), Girar Folha (1), Tema (0)
             forge sx4 = rx + _top_rx(4);
             forge sel_on = bal_open == BAL_SEL || doc.sel != 0 || tool == T_RECTSEL || tool == T_ELLSEL || tool == T_LASSO || tool == T_WAND || tool == T_TRANSFORM;
             forge bg4 = pill_bg; forge bd4 = pill_bd; forge ic4 = ink;
@@ -10863,7 +11038,6 @@ namespace sd {
             raster.stroke_round_rect(cv, sx2 as crystal, ty as crystal, sz as crystal, sz as crystal, r as crystal, 1.2, bd2);
             _draw_svg(cv, 15, sx2, ty, sz, sz, isz, ic2);
 
-            // Girar Folha +15° (destaca se folha rotacionada!)
             forge sx1 = rx + _top_rx(1);
             forge rot_on = sys.absf(view_rot) > 0.01;
             forge bg1 = pill_bg; forge bd1 = pill_bd; forge ic1 = ink;
@@ -10872,12 +11046,82 @@ namespace sd {
             raster.stroke_round_rect(cv, sx1 as crystal, ty as crystal, sz as crystal, sz as crystal, r as crystal, 1.2, bd1);
             _draw_svg(cv, 37, sx1, ty, sz, sz, isz, ic1);
 
-            // Tema (0 = sdraw_theme.svg)
             forge sx0 = rx + _top_rx(0);
             raster.fill_round_rect(cv, sx0 as crystal, ty as crystal, sz as crystal, sz as crystal, r as crystal, pill_bg);
             raster.stroke_round_rect(cv, sx0 as crystal, ty as crystal, sz as crystal, sz as crystal, r as crystal, 1.2, pill_bd);
             _draw_svg(cv, 0, sx0, ty, sz, sz, isz, acc);
+        }
+    }
 
+    // ── barra superior flutuante (Undo/Redo | Zoom + Angulo | Sel/Form/Sym/Girar/Tema) ──
+    vein _paint_top_bar(cv: Canvas, rx: stone, ry: stone) -> void {
+        forge ty = ry + _top_y();
+        forge sz = _top_sz();
+        forge m = _top_m();
+        forge gap = _top_gap();
+        forge pill_bg = _argb(242, _c_bar());
+        forge pill_bd = _c_bar_bd();
+        forge ink = _c_bar_icon();
+        forge acc = _c_accent_on(_c_bar());
+
+        forge pad_t = oal.dp(3);
+        forge bw = vp_w;
+        forge bh = sz + pad_t * 2;
+        if (oal.mobile_ui && bw > 0 && bh > 0 && bw * bh <= 520000) {
+            forge flags = (simple_ui as stone) | ((guide_open as stone) << 1) | (((doc.sel != 0) as stone) << 2) |
+                (((sys.absf(view_rot) > 0.01) as stone) << 3) | ((canvas.rgba_order() as stone) << 4) |
+                ((bal_open & 31) << 5) | ((tool & 63) << 10);
+            forge k0 = bw; forge k1 = bh; forge k2 = flags;
+            forge k3 = _c_bar(); forge k4 = _c_bar_bd(); forge k5 = ink; forge k6 = acc; forge k7 = oal.density_dpi;
+            if (_top_buf == null || _top_bw != bw || _top_bh != bh || _top_k0 != k0 || _top_k1 != k1 || _top_k2 != k2 ||
+                _top_k3 != k3 || _top_k4 != k4 || _top_k5 != k5 || _top_k6 != k6 || _top_k7 != k7) {
+                if (_top_buf == null || _top_bw != bw || _top_bh != bh) {
+                    if (_top_buf != null) { ofs_free(_top_buf); }
+                    _top_buf = canvas.alloc_pixels(bw, bh);
+                    _top_bw = bw; _top_bh = bh;
+                }
+                if (_top_buf != null) {
+                    fracture { sys.zero(_top_buf as stone, bw * bh * 4); }
+                    forge scv: Canvas;
+                    scv.width = bw; scv.height = bh; scv.buffer = _top_buf;
+                    _paint_top_side_btns(scv, 0, pad_t, sz, m, gap);
+                    _top_k0 = k0; _top_k1 = k1; _top_k2 = k2; _top_k3 = k3;
+                    _top_k4 = k4; _top_k5 = k5; _top_k6 = k6; _top_k7 = k7;
+                }
+            }
+            if (_top_buf != null) {
+                _hud_blit(cv, rx, ty - pad_t, _top_buf, _top_bw, _top_bh);
+            } else {
+                _paint_top_side_btns(cv, rx, ty, sz, m, gap);
+            }
+        } else {
+            _paint_top_side_btns(cv, rx, ty, sz, m, gap);
+        }
+
+        if (simple_ui) {
+            // Pilula central ampla mostrando ferramenta/pincel atual + zoom (toque ajusta 0° Fit!)
+            forge left_end_s = m + sz * 2 + gap + oal.dp(8);
+            forge right_start_s = _top_rx(1) - oal.dp(8);
+            forge avail_s = right_start_s - left_end_s;
+            if (avail_s >= oal.dp(62)) {
+                forge nm_s = TOOL_NAMES[tool];
+                if (_pixel_pen(tool)) { nm_s = _pixel_label(); }
+                else if (mixer_active()) { nm_s = "Mistura"; }
+                else if (tool == T_BRUSH && presets.active >= 0 && presets.active < presets.count()) { nm_s = presets.P_name[presets.active]; }
+                forge ztxt_s = nm_s + " · " + sys.itos(sys.roundi(zoom * 100.0)) + "%";
+                forge deg_s = sys.roundi(view_rot * 180.0 / sys.PI);
+                if (deg_s != 0) { ztxt_s = sys.itos(sys.roundi(zoom * 100.0)) + "% · " + sys.itos(deg_s) + "°"; }
+                forge fs_s = oal.dp(11);
+                forge shown_s = ttf.ellipsize(oal.font_bold(), fs_s, ztxt_s, avail_s - oal.dp(18));
+                forge pw_s = ttf.width(oal.font_bold(), fs_s, shown_s) + oal.dp(18);
+                forge ph_s = oal.dp(26);
+                forge px_s = rx + left_end_s + (avail_s - pw_s) / 2;
+                forge py_s = ty + (sz - ph_s) / 2;
+                raster.fill_round_rect(cv, px_s as crystal, py_s as crystal, pw_s as crystal, ph_s as crystal, (ph_s / 2) as crystal, pill_bg);
+                raster.stroke_round_rect(cv, px_s as crystal, py_s as crystal, pw_s as crystal, ph_s as crystal, (ph_s / 2) as crystal, 1.0, pill_bd);
+                ttf.draw_centered(cv, oal.font_bold(), fs_s, px_s, pw_s, py_s + oal.dp(17), shown_s, ink);
+            }
+        } else {
             // Pilula central de zoom e angulo da folha (toque zera para 0° Fit!)
             forge left_end = m + sz * 2 + gap + oal.dp(6);
             forge right_start = _top_rx(4) - oal.dp(6);
@@ -10959,19 +11203,55 @@ namespace sd {
     }
 
     // ── sliders horizontais rapidos ──────────────────────────────────────
-    vein _paint_quick_sliders(cv: Canvas, rx: stone, ry: stone) -> void {
-        if (sliders_t <= 0.02 || bal_vis != 0) { return; }
-        forge qx = rx + _qsl_x();
-        forge qy = ry + _qsl_y();
-        forge qw = _qsl_w();
-        forge qh = _qsl_h();
-        forge a = sys.clampi(sys.roundi(sys.clampf(sliders_t, 0.0, 1.0) * 246.0), 0, 246);
+    vein _paint_quick_sliders_raw(cv: Canvas, qx: stone, qy: stone, qw: stone, qh: stone, a: stone) -> void {
         raster.fill_round_rect(cv, qx as crystal, (qy + oal.dp(3)) as crystal, qw as crystal, qh as crystal, oal.dp(16) as crystal, _argb((a * 32) / 255, 0));
         raster.fill_round_rect(cv, qx as crystal, qy as crystal, qw as crystal, qh as crystal, oal.dp(16) as crystal, _argb(a, _c_bar()));
         raster.stroke_round_rect(cv, qx as crystal, qy as crystal, qw as crystal, qh as crystal, oal.dp(16) as crystal, 1.2, _argb(a, _c_bar_bd()));
         forge pad = oal.dp(8);
         _paint_hslider(cv, qx + pad, qy + oal.dp(3), qw - pad * 2, oal.dp(31), _size_to_t(brush.size), _c_accent(), "", sys.itos(brush_size_i()) + "px", false);
         _paint_hslider(cv, qx + pad, qy + oal.dp(36), qw - pad * 2, oal.dp(31), opacity, _c_amber(), "", sys.itos(opacity_pct()) + "%", true);
+    }
+
+    vein _paint_quick_sliders(cv: Canvas, rx: stone, ry: stone) -> void {
+        if (sliders_t <= 0.02 || bal_vis != 0) { return; }
+        forge qx = rx + _qsl_x();
+        forge qy = ry + _qsl_y();
+        forge qw = _qsl_w();
+        forge qh = _qsl_h();
+        forge a = sys.clampi(sys.roundi(sys.clampf(sliders_t, 0.0, 1.0) * 255.0), 0, 255);
+        if (sliders_t < 0.99) { a = sys.clampi(sys.roundi(sys.clampf(sliders_t, 0.0, 1.0) * 246.0), 0, 246); }
+        forge pad_c = oal.dp(4);
+        forge pad_b = oal.dp(6);
+        forge bw = qw + pad_c * 2;
+        forge bh = qh + pad_c + pad_b;
+        if (oal.mobile_ui && sliders_dir == 0 && bw > 0 && bh > 0 && bw * bh <= 520000) {
+            forge k0 = bw; forge k1 = bh; forge k2 = a;
+            forge k3 = brush_size_i(); forge k4 = opacity_pct();
+            forge k5 = _c_bar(); forge k6 = _c_accent();
+            forge k7 = (dark_mode as stone) | ((canvas.rgba_order() as stone) << 1) | ((_c_amber() & 16777215) << 2);
+            forge k8 = oal.density_dpi;
+            if (_qsl_buf == null || _qsl_bw != bw || _qsl_bh != bh || _qsl_k0 != k0 || _qsl_k1 != k1 || _qsl_k2 != k2 ||
+                _qsl_k3 != k3 || _qsl_k4 != k4 || _qsl_k5 != k5 || _qsl_k6 != k6 || _qsl_k7 != k7 || _qsl_k8 != k8) {
+                if (_qsl_buf == null || _qsl_bw != bw || _qsl_bh != bh) {
+                    if (_qsl_buf != null) { ofs_free(_qsl_buf); }
+                    _qsl_buf = canvas.alloc_pixels(bw, bh);
+                    _qsl_bw = bw; _qsl_bh = bh;
+                }
+                if (_qsl_buf != null) {
+                    fracture { sys.zero(_qsl_buf as stone, bw * bh * 4); }
+                    forge scv: Canvas;
+                    scv.width = bw; scv.height = bh; scv.buffer = _qsl_buf;
+                    _paint_quick_sliders_raw(scv, pad_c, pad_c, qw, qh, a);
+                    _qsl_k0 = k0; _qsl_k1 = k1; _qsl_k2 = k2; _qsl_k3 = k3; _qsl_k4 = k4;
+                    _qsl_k5 = k5; _qsl_k6 = k6; _qsl_k7 = k7; _qsl_k8 = k8;
+                }
+            }
+            if (_qsl_buf != null) {
+                _hud_blit(cv, qx - pad_c, qy - pad_c, _qsl_buf, _qsl_bw, _qsl_bh);
+                return;
+            }
+        }
+        _paint_quick_sliders_raw(cv, qx, qy, qw, qh, a);
     }
 
     // icone vetorial de 2 gotas misturando (para o botao 1-toque Misturar!)
@@ -10995,20 +11275,18 @@ namespace sd {
         forge px = cx - pw / 2;
         forge py = cy - ph / 2;
 
-        // Mapeamento dos 7 slots no Modo Limpo:
-        //   0 Ferramentas | 1 Misturar | 2 Borracha | 3 Pinceis/Tam | 4 Cor | 5 Camadas | 6 Menu
-        // No Modo Completo:
-        //   0 Ferramentas | 1 Troca Pincel/Borr | 2 Pinceis/Tam | 3 Cor | 4 Camadas | 5 Sliders | 6 Menu
-        forge kind = log;
-        if (simple_ui) {
-            if (log == 0) { kind = 0; }
-            else if (log == 1) { kind = 10; } // Misturar 1-toque!
-            else if (log == 2) { kind = 1; }  // Borracha 1-toque!
-            else if (log == 3) { kind = 2; }  // Pinceis/Tamanho
-            else if (log == 4) { kind = 3; }  // Cor
-            else if (log == 5) { kind = 4; }  // Camadas
-            else { kind = 6; }                // Menu
-        }
+        // Mapeamento unificado nos dois modos (Misturar cores + Borracha 1-toque em ambos!):
+        //   Limpo (7):    0 Ferramentas | 1 Misturar | 2 Borracha | 3 Pinceis/Tam | 4 Cor | 5 Camadas | 6 Menu
+        //   Completo (8): 0 Ferramentas | 1 Misturar | 2 Borracha | 3 Pinceis/Tam | 4 Cor | 5 Camadas | 6 Sliders | 7 Menu
+        forge kind = 6;
+        if (log == 0) { kind = 0; }
+        else if (log == 1) { kind = 10; } // Misturar cores 1-toque (Limpo e Completo!)
+        else if (log == 2) { kind = 1; }  // Borracha 1-toque (icone claro de borracha!)
+        else if (log == 3) { kind = 2; }  // Pinceis/Tamanho
+        else if (log == 4) { kind = 3; }  // Cor
+        else if (log == 5) { kind = 4; }  // Camadas
+        else if (log == 6 && !simple_ui) { kind = 5; } // Sliders (Modo Completo)
+        else { kind = 6; }                // Menu
 
         if (kind == 0) {
             // 0: Ferramenta Ativa -> Balao de Ferramentas
@@ -11032,15 +11310,13 @@ namespace sd {
                 _draw_mix_icon(cv, cx, cy, ink, _c_amber());
             }
         } else if (kind == 1) {
-            // 1: Borracha / Troca Pincel <-> Borracha
+            // 1: Borracha 1-toque (icone claro de borracha no Limpo e no Completo; toque novamente volta a ferramenta anterior)
             if (tool == T_ERASER) {
                 raster.fill_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, oal.dp(12) as crystal, acc_bg);
                 raster.stroke_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, oal.dp(12) as crystal, 1.3, acc);
                 _draw_svg(cv, 12, sx, sy, sw, sh, oal.dp(20)*icon_pct/100, acc);
-            } else if (simple_ui) {
-                _draw_svg(cv, 12, sx, sy, sw, sh, oal.dp(20)*icon_pct/100, ink);
             } else {
-                _draw_svg(cv, 39, sx, sy, sw, sh, oal.dp(20)*icon_pct/100, ink);
+                _draw_svg(cv, 12, sx, sy, sw, sh, oal.dp(20)*icon_pct/100, ink);
             }
         } else if (kind == 2) {
             forge col = ink;
@@ -11106,47 +11382,99 @@ namespace sd {
     }
 
     // ── dock principal: Lateral Direita (padrao Seadrawing), Lateral Esq, ou Inferior ──
-    vein _paint_dock(cv: Canvas, rx: stone, ry: stone) -> void {
-        forge bg = _argb(248, _c_bar());
+    vein _paint_dock_raw(cv: Canvas, ox0: stone, oy0: stone, side: bool, w: stone, h: stone) -> void {
+        forge bg = _c_bar();
         forge bd = _c_bar_bd();
-        if (_is_side_dock()) {
-            forge x = rx + _rail_x();
-            forge y = ry + _rail_y();
-            forge w = _rail_w();
-            forge h = _rail_h();
+        if (side) {
             forge r = oal.dp(22);
             forge sh_a = 38;
             if (!dark_mode) { sh_a = 22; }
-            raster.fill_round_rect(cv, x as crystal, (y + oal.dp(3)) as crystal, w as crystal, h as crystal, r as crystal, _argb(sh_a, 0));
-            raster.fill_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, r as crystal, bg);
-            raster.stroke_round_rect(cv, x as crystal, y as crystal, w as crystal, h as crystal, r as crystal, 1.3, bd);
+            raster.fill_round_rect(cv, ox0 as crystal, (oy0 + oal.dp(3)) as crystal, w as crystal, h as crystal, r as crystal, _argb(sh_a, 0));
+            raster.fill_round_rect(cv, ox0 as crystal, oy0 as crystal, w as crystal, h as crystal, r as crystal, bg);
+            raster.stroke_round_rect(cv, ox0 as crystal, oy0 as crystal, w as crystal, h as crystal, r as crystal, 1.3, bd);
             forge sh = _rail_slot_h();
+            forge ry_base = _rail_y();
+            forge nsl = _dock_slots();
             forge vis = 0;
-            while (vis < 7) {
-                _paint_dock_slot(cv, _slot_logical(vis), x, ry + _rail_slot_y(vis), w, sh);
+            while (vis < nsl) {
+                _paint_dock_slot(cv, _slot_logical(vis), ox0, oy0 + (_rail_slot_y(vis) - ry_base), w, sh);
                 vis++;
             }
         } else {
-            forge dx = rx + _dock_x();
-            forge dy = ry + _dock_y();
-            forge dw = _dock_w();
-            forge dh = _dock_h();
-            if (dw < vp_w) {
-                dy = dy - oal.dp(8);
-                raster.fill_round_rect(cv, dx as crystal, (dy + oal.dp(3)) as crystal, dw as crystal, dh as crystal, oal.dp(20) as crystal, _argb(40, 0));
-                raster.fill_round_rect(cv, dx as crystal, dy as crystal, dw as crystal, dh as crystal, oal.dp(20) as crystal, bg);
-                raster.stroke_round_rect(cv, dx as crystal, dy as crystal, dw as crystal, dh as crystal, oal.dp(20) as crystal, 1.2, bd);
+            if (w < vp_w) {
+                raster.fill_round_rect(cv, ox0 as crystal, (oy0 + oal.dp(3)) as crystal, w as crystal, h as crystal, oal.dp(20) as crystal, _argb(40, 0));
+                raster.fill_round_rect(cv, ox0 as crystal, oy0 as crystal, w as crystal, h as crystal, oal.dp(20) as crystal, bg);
+                raster.stroke_round_rect(cv, ox0 as crystal, oy0 as crystal, w as crystal, h as crystal, oal.dp(20) as crystal, 1.2, bd);
             } else {
-                canvas.fill_rect(cv, dx, dy, dw, dh, bg);
-                canvas.fill_rect(cv, dx, dy, dw, 1, bd);
+                canvas.fill_rect(cv, ox0, oy0, w, h, bg);
+                canvas.fill_rect(cv, ox0, oy0, w, 1, bd);
             }
             forge sw = _slot_w();
+            forge dx_base = _dock_x();
+            forge nsl2 = _dock_slots();
             forge vis = 0;
-            while (vis < 7) {
-                _paint_dock_slot(cv, _slot_logical(vis), rx + _slot_x(vis), dy, sw, dh);
+            while (vis < nsl2) {
+                _paint_dock_slot(cv, _slot_logical(vis), ox0 + (_slot_x(vis) - dx_base), oy0, sw, h);
                 vis++;
             }
         }
+    }
+
+    vein _paint_dock(cv: Canvas, rx: stone, ry: stone) -> void {
+        forge side = _is_side_dock();
+        forge x = rx + _dock_x();
+        forge y = ry + _dock_y();
+        forge w = _dock_w();
+        forge h = _dock_h();
+        if (side) {
+            x = rx + _rail_x();
+            y = ry + _rail_y();
+            w = _rail_w();
+            h = _rail_h();
+        } else if (w < vp_w) {
+            y = y - oal.dp(8);
+        }
+        forge pad_c = oal.dp(4);
+        forge pad_b = oal.dp(6);
+        forge bw = w + pad_c * 2;
+        forge bh = h + pad_c + pad_b;
+        if (oal.mobile_ui && bw > 0 && bh > 0 && bw * bh <= 520000) {
+            forge flags = (side as stone) | ((simple_ui as stone) << 1) | ((dock_invert as stone) << 2) |
+                ((sliders_open as stone) << 3) | ((mixer_active() as stone) << 4) | ((doc.pixel_art as stone) << 5) |
+                ((_perfect_on() as stone) << 6) | ((dark_mode as stone) << 7) | ((canvas.rgba_order() as stone) << 8) |
+                ((dock_pos & 7) << 9);
+            forge ord = _slot_logical(0) | (_slot_logical(1) << 4) | (_slot_logical(2) << 8) |
+                (_slot_logical(3) << 12) | (_slot_logical(4) << 16) | (_slot_logical(5) << 20) |
+                (_slot_logical(6) << 24) | (_slot_logical(7) << 28);
+            forge k0 = bw; forge k1 = bh; forge k2 = flags; forge k3 = tool;
+            forge k4 = bal_open; forge k5 = brush_size_i(); forge k6 = _pixel_ink(fg);
+            forge k7 = _pixel_ink(bg); forge k8 = _ml_count(); forge k9 = icon_pct;
+            forge k10 = _c_bar(); forge k11 = _c_accent(); forge k12 = _c_icon();
+            forge k13 = ord; forge k14 = oal.density_dpi;
+            if (_dk_buf == null || _dk_bw != bw || _dk_bh != bh || _dk_k0 != k0 || _dk_k1 != k1 || _dk_k2 != k2 ||
+                _dk_k3 != k3 || _dk_k4 != k4 || _dk_k5 != k5 || _dk_k6 != k6 || _dk_k7 != k7 || _dk_k8 != k8 ||
+                _dk_k9 != k9 || _dk_k10 != k10 || _dk_k11 != k11 || _dk_k12 != k12 || _dk_k13 != k13 || _dk_k14 != k14) {
+                if (_dk_buf == null || _dk_bw != bw || _dk_bh != bh) {
+                    if (_dk_buf != null) { ofs_free(_dk_buf); }
+                    _dk_buf = canvas.alloc_pixels(bw, bh);
+                    _dk_bw = bw; _dk_bh = bh;
+                }
+                if (_dk_buf != null) {
+                    fracture { sys.zero(_dk_buf as stone, bw * bh * 4); }
+                    forge scv: Canvas;
+                    scv.width = bw; scv.height = bh; scv.buffer = _dk_buf;
+                    _paint_dock_raw(scv, pad_c, pad_c, side, w, h);
+                    _dk_k0 = k0; _dk_k1 = k1; _dk_k2 = k2; _dk_k3 = k3; _dk_k4 = k4;
+                    _dk_k5 = k5; _dk_k6 = k6; _dk_k7 = k7; _dk_k8 = k8; _dk_k9 = k9;
+                    _dk_k10 = k10; _dk_k11 = k11; _dk_k12 = k12; _dk_k13 = k13; _dk_k14 = k14;
+                }
+            }
+            if (_dk_buf != null) {
+                _hud_blit(cv, x - pad_c, y - pad_c, _dk_buf, _dk_bw, _dk_bh);
+                return;
+            }
+        }
+        _paint_dock_raw(cv, x, y, side, w, h);
     }
 
     // ── barra flutuante do Modo Play (Timelapse progressivo + Exportar Video/GIF!) ──
@@ -11958,12 +12286,51 @@ namespace sd {
     vein _paint_map(cv: Canvas,rx: stone,ry: stone) -> void {
         _map_bounds();
         forge tx = rx+_map_tab_x(); forge ty = ry+_map_tab_y();
-        forge tw = _map_tab_w(); forge mid = ty+oal.dp(21);
-        raster.fill_round_rect(cv,tx as crystal,ty as crystal,tw as crystal,oal.dp(42) as crystal,oal.dp(12) as crystal,_argb(drawer_alpha()*255/100,_c_card()));
-        raster.stroke_round_rect(cv,tx as crystal,ty as crystal,tw as crystal,oal.dp(42) as crystal,oal.dp(12) as crystal,1.4,_c_card_bd());
-        forge dx = oal.dp(4); if (map_open) { dx = 0-dx; }
-        raster.stroke_line(cv,(tx+tw/2-dx) as crystal,(mid-oal.dp(7)) as crystal,(tx+tw/2+dx) as crystal,mid as crystal,2.4,_c_icon());
-        raster.stroke_line(cv,(tx+tw/2+dx) as crystal,mid as crystal,(tx+tw/2-dx) as crystal,(mid+oal.dp(7)) as crystal,2.4,_c_icon());
+        forge tw = _map_tab_w(); forge th = oal.dp(42);
+        forge pad_m = oal.dp(3);
+        forge mbw = tw + pad_m * 2;
+        forge mbh = th + pad_m * 2;
+        if (oal.mobile_ui && mbw > 0 && mbh > 0 && mbw * mbh <= 65536) {
+            forge mk0 = mbw; forge mk1 = mbh;
+            forge mk2 = (map_open as stone) | ((canvas.rgba_order() as stone) << 1) | ((drawer_alpha() & 255) << 2) | ((oal.density_dpi & 1023) << 10);
+            forge mk3 = _c_card(); forge mk4 = _c_card_bd() ^ _c_icon();
+            if (_map_buf == null || _map_bw != mbw || _map_bh != mbh || _map_k0 != mk0 || _map_k1 != mk1 || _map_k2 != mk2 || _map_k3 != mk3 || _map_k4 != mk4) {
+                if (_map_buf == null || _map_bw != mbw || _map_bh != mbh) {
+                    if (_map_buf != null) { ofs_free(_map_buf); }
+                    _map_buf = canvas.alloc_pixels(mbw, mbh);
+                    _map_bw = mbw; _map_bh = mbh;
+                }
+                if (_map_buf != null) {
+                    fracture { sys.zero(_map_buf as stone, mbw * mbh * 4); }
+                    forge mcv: Canvas;
+                    mcv.width = mbw; mcv.height = mbh; mcv.buffer = _map_buf;
+                    forge mmid = pad_m + oal.dp(21);
+                    raster.fill_round_rect(mcv, pad_m as crystal, pad_m as crystal, tw as crystal, th as crystal, oal.dp(12) as crystal, _argb(drawer_alpha()*255/100, _c_card()));
+                    raster.stroke_round_rect(mcv, pad_m as crystal, pad_m as crystal, tw as crystal, th as crystal, oal.dp(12) as crystal, 1.4, _c_card_bd());
+                    forge mdx = oal.dp(4); if (map_open) { mdx = 0 - mdx; }
+                    raster.stroke_line(mcv, (pad_m + tw/2 - mdx) as crystal, (mmid - oal.dp(7)) as crystal, (pad_m + tw/2 + mdx) as crystal, mmid as crystal, 2.4, _c_icon());
+                    raster.stroke_line(mcv, (pad_m + tw/2 + mdx) as crystal, mmid as crystal, (pad_m + tw/2 - mdx) as crystal, (mmid + oal.dp(7)) as crystal, 2.4, _c_icon());
+                    _map_k0 = mk0; _map_k1 = mk1; _map_k2 = mk2; _map_k3 = mk3; _map_k4 = mk4;
+                }
+            }
+            if (_map_buf != null) {
+                _hud_blit(cv, tx - pad_m, ty - pad_m, _map_buf, _map_bw, _map_bh);
+            } else {
+                forge mid = ty+oal.dp(21);
+                raster.fill_round_rect(cv,tx as crystal,ty as crystal,tw as crystal,th as crystal,oal.dp(12) as crystal,_argb(drawer_alpha()*255/100,_c_card()));
+                raster.stroke_round_rect(cv,tx as crystal,ty as crystal,tw as crystal,th as crystal,oal.dp(12) as crystal,1.4,_c_card_bd());
+                forge dx = oal.dp(4); if (map_open) { dx = 0-dx; }
+                raster.stroke_line(cv,(tx+tw/2-dx) as crystal,(mid-oal.dp(7)) as crystal,(tx+tw/2+dx) as crystal,mid as crystal,2.4,_c_icon());
+                raster.stroke_line(cv,(tx+tw/2+dx) as crystal,mid as crystal,(tx+tw/2-dx) as crystal,(mid+oal.dp(7)) as crystal,2.4,_c_icon());
+            }
+        } else {
+            forge mid = ty+oal.dp(21);
+            raster.fill_round_rect(cv,tx as crystal,ty as crystal,tw as crystal,th as crystal,oal.dp(12) as crystal,_argb(drawer_alpha()*255/100,_c_card()));
+            raster.stroke_round_rect(cv,tx as crystal,ty as crystal,tw as crystal,th as crystal,oal.dp(12) as crystal,1.4,_c_card_bd());
+            forge dx = oal.dp(4); if (map_open) { dx = 0-dx; }
+            raster.stroke_line(cv,(tx+tw/2-dx) as crystal,(mid-oal.dp(7)) as crystal,(tx+tw/2+dx) as crystal,mid as crystal,2.4,_c_icon());
+            raster.stroke_line(cv,(tx+tw/2+dx) as crystal,mid as crystal,(tx+tw/2-dx) as crystal,(mid+oal.dp(7)) as crystal,2.4,_c_icon());
+        }
         if (!map_open) { return; }
         forge x = rx+map_x; forge y = ry+map_y;
         forge pad = oal.dp(5);
@@ -12024,6 +12391,7 @@ namespace sd {
 
     vein active_blend_label() -> obsidian {
         forge bi = sys.clampi(layer_blend(), 0, color.BLEND_COUNT - 1);
+        if (oal.mobile_ui) { return blend_labels[bi]; }
         return blend_labels[bi] + " ▼";
     }
 
@@ -12213,6 +12581,27 @@ namespace sd {
         raster.stroke_round_rect(cv,x+d*0.39,y+d*0.39,a,a,2.0,1.6,c);
     }
 
+    vein _draw_flip_ic(cv: Canvas, cx: stone, cy: stone, sz: stone, horiz: bool, col: stone) -> void {
+        forge r = sz * 0.44;
+        forge a = sz * 0.24;
+        forge lw = sys.maxf(1.4, sz * 0.11);
+        forge fx = cx * 1.0;
+        forge fy = cy * 1.0;
+        if (horiz) {
+            raster.stroke_line(cv, fx - r, fy, fx + r, fy, lw, col);
+            raster.stroke_line(cv, fx - r, fy, fx - r + a, fy - a, lw, col);
+            raster.stroke_line(cv, fx - r, fy, fx - r + a, fy + a, lw, col);
+            raster.stroke_line(cv, fx + r, fy, fx + r - a, fy - a, lw, col);
+            raster.stroke_line(cv, fx + r, fy, fx + r - a, fy + a, lw, col);
+        } else {
+            raster.stroke_line(cv, fx, fy - r, fx, fy + r, lw, col);
+            raster.stroke_line(cv, fx, fy - r, fx - a, fy - r + a, lw, col);
+            raster.stroke_line(cv, fx, fy - r, fx + a, fy - r + a, lw, col);
+            raster.stroke_line(cv, fx, fy + r, fx - a, fy + r - a, lw, col);
+            raster.stroke_line(cv, fx, fy + r, fx + a, fy + r - a, lw, col);
+        }
+    }
+
     vein _paint_bal_layers(cv: Canvas, rx: stone, ry: stone) -> void {
         forge x = rx + _bx;
         forge y = ry + _by;
@@ -12242,8 +12631,10 @@ namespace sd {
         forge op_y = y + h - op_h - oal.dp(8);
         forge prop_h = oal.dp(32);
         forge prop_y = op_y - prop_h - oal.dp(6);
+        forge flip_h = oal.dp(28);
+        forge flip_y = prop_y - flip_h - oal.dp(6);
         forge bg_h = oal.dp(28);
-        forge bg_y = prop_y - bg_h - oal.dp(6);
+        forge bg_y = flip_y - bg_h - oal.dp(6);
 
         forge ly0 = y + oal.dp(40);
         forge lh_avail = bg_y - ly0 - oal.dp(6);
@@ -12309,9 +12700,39 @@ namespace sd {
             bm++;
         }
 
+        // Espelhar rapido: Camada (solo H/V) e Tela (geral H/V) direto nas Camadas!
         forge pw = w - pad * 2;
+        forge fgap = oal.dp(4);
+        forge fbw = (pw - fgap * 3) / 4;
+        forge f_lbls: Array<obsidian> = ["Camada", "Camada", "Tela", "Tela"];
+        forge fi = 0;
+        while (fi < 4) {
+            forge fx = x + pad + fi * (fbw + fgap);
+            forge is_all = fi >= 2;
+            forge is_h = (fi & 1) == 0;
+            forge fbg = _c_card_hi();
+            forge ffg = _c_ink();
+            if (is_all) { fbg = _c_accent_bg(); ffg = _c_accent(); }
+            else if (_type_selected()) { ffg = _c_muted(); }
+            raster.fill_round_rect(cv, fx as crystal, flip_y as crystal, fbw as crystal, flip_h as crystal, oal.dp(8) as crystal, fbg);
+            if (is_all) {
+                raster.stroke_round_rect(cv, fx as crystal, flip_y as crystal, fbw as crystal, flip_h as crystal, oal.dp(8) as crystal, 1.0, _c_accent());
+            } else {
+                raster.stroke_round_rect(cv, fx as crystal, flip_y as crystal, fbw as crystal, flip_h as crystal, oal.dp(8) as crystal, 1.0, _c_card_bd());
+            }
+            forge ic_sz = oal.dp(12);
+            forge fs_f = oal.dp(10);
+            forge lbl_f = ttf.ellipsize(oal.font_bold(), fs_f, f_lbls[fi], sys.maxi(fbw - ic_sz - oal.dp(10), oal.dp(16)));
+            forge tw_f = ttf.width(oal.font_bold(), fs_f, lbl_f);
+            forge tot_f = ic_sz + oal.dp(4) + tw_f;
+            forge sx_f = fx + (fbw - tot_f) / 2;
+            _draw_flip_ic(cv, sx_f + ic_sz / 2, flip_y + flip_h / 2, ic_sz, is_h, ffg);
+            ttf.draw(cv, oal.font_bold(), fs_f, sx_f + ic_sz + oal.dp(4), flip_y + flip_h / 2 + oal.dp(4), lbl_f, ffg);
+            fi++;
+        }
+
         if (_type_selected()) { _ml_edit_btn(cv,x+pad,prop_y,w-2*pad,prop_h); } else {
-    forge w_al = oal.dp(56);
+            forge w_al = oal.dp(56);
             forge w_cl = oal.dp(56);
             forge w_fx = oal.dp(40);
             forge w_bl = sys.maxi(pw - w_al - w_cl - w_fx - oal.dp(15), oal.dp(70));
@@ -12325,8 +12746,15 @@ namespace sd {
             forge px1 = px0 + w_al + oal.dp(5);
             raster.fill_round_rect(cv, px1 as crystal, prop_y as crystal, w_bl as crystal, prop_h as crystal, oal.dp(9) as crystal, _c_card_hi());
             raster.stroke_round_rect(cv, px1 as crystal, prop_y as crystal, w_bl as crystal, prop_h as crystal, oal.dp(9) as crystal, 1.0, _c_card_bd());
-            forge bl_txt = ttf.ellipsize(oal.font_bold(), oal.dp(11), active_blend_label(), w_bl - oal.dp(8));
-            ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), px1, w_bl, prop_y + oal.dp(20), bl_txt, _c_ink());
+            forge bl_txt = ttf.ellipsize(oal.font_bold(), oal.dp(11), active_blend_label(), w_bl - oal.dp(20));
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), px1, w_bl - oal.dp(10), prop_y + oal.dp(20), bl_txt, _c_ink());
+            if (oal.mobile_ui) {
+                forge chx = (px1 + w_bl - oal.dp(12)) as crystal;
+                forge chy = (prop_y + prop_h / 2) as crystal;
+                forge chd = oal.dp(3) * 1.0;
+                raster.stroke_line(cv, chx - chd, chy - chd * 0.5, chx, chy + chd * 0.6, 1.5, _c_muted());
+                raster.stroke_line(cv, chx + chd, chy - chd * 0.5, chx, chy + chd * 0.6, 1.5, _c_muted());
+            }
 
             forge px2 = px1 + w_bl + oal.dp(5);
             raster.fill_round_rect(cv, px2 as crystal, prop_y as crystal, w_cl as crystal, prop_h as crystal, oal.dp(9) as crystal, _c_card_hi());
@@ -12527,7 +12955,7 @@ namespace sd {
 
     // blit rapido de uma sub-regiao (ux0..ux1, uy0..uy1 em coords locais do viewport)
     // direto para qualquer buffer RGBA u32 (_vp_buf ou cv.buffer) com ponteiro de linha direto!
-    vein _blit_paper_subrect(dst_buf: *stone, dst_stride: stone, off_x: stone, off_y: stone, rw: stone, rh: stone, ux0: stone, uy0: stone, ux1: stone, uy1: stone, comp: stone) -> void {
+    vein _blit_paper_subrect(dst_buf: *stone, dst_stride: stone, off_x: stone, off_y: stone, rw: stone, rh: stone, ux0: stone, uy0: stone, ux1: stone, uy1: stone, comp: stone, ws_fill: stone = -1) -> void {
         forge dw = doc.width;
         forge dh = doc.height;
         forge swap_rb = canvas.rgba_order();
@@ -12541,12 +12969,23 @@ namespace sd {
         forge fast_nav = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (stroke_tool == T_PAN || stroke_tool == T_ZOOM)) || (sys.now_ms() - _nav_fast_ms < 135);
         forge pixels = zoom >= 8.0 || doc.pixel_art;
         forge grid = !fast_nav && ((grid_mode == 0 && zoom >= 12.0) || (grid_mode == 1 && zoom >= 4.0));
-        // Durante pinça/pan/rotação no celular, sempre usa draft (2x2 nearest)
-        // mesmo com zoom < 1.0, evitando travar a CPU; 135ms apos soltar volta ao AA nitido.
+        // Durante pinça/pan/rotação no celular, usa passo adaptativo a resolucao da tela
+        // (step 4 em Full HD+ / 2.5K, step 3 em HD+, step 2 em telas menores) e retorna ao AA nitido ao soltar.
+        forge active_gest = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (stroke_tool == T_PAN || stroke_tool == T_ZOOM));
         forge mob_fast = fast_nav && oal.mobile_ui && perf_mode != 2;
         forge use_aa = aa_view && !pixels && !mob_fast && (!fast_nav || perf_mode == 2 || (zoom < 1.0 && perf_mode != 1)) && sys.absf(zoom - 1.0) > 0.01;
         forge use_area = use_aa && (!fast_nav || perf_mode == 2) && (!stroke_active || _brush_like(stroke_tool) || perf_mode == 2 || oal.mobile_ui) && zoom < 0.88;
         forge draft = fast_nav && perf_mode != 2 && (mob_fast || zoom >= 1.0 || doc.pixel_art || perf_mode == 1);
+        forge draft_step = 1;
+        if (draft) {
+            draft_step = 2;
+            if (mob_fast && active_gest) {
+                forge vpx = rw * rh;
+                if (vpx >= 1400000) { draft_step = 4; }
+                else if (vpx >= 650000) { draft_step = 3; }
+            }
+        }
+        forge pure_draft = draft && !use_aa && !use_area && !grid;
 
         if (sys.absf(view_rot) < 0.002) {
             forge cw = sys.maxi(sys.roundi(dw * zoom), 1);
@@ -12565,8 +13004,7 @@ namespace sd {
             if (vx1 <= vx0 || vy1 <= vy0) { return; }
 
             forge inv_z = 1.0 / zoom;
-            forge step = 1;
-            if (draft) { step = 2; }
+            forge step = draft_step;
             // incremento em ponto fixo 16.16 para zero conversoes float no laco interno!
             forge step_fp = sys.roundi(inv_z * step * 65536.0);
             forge fx_start_fp = sys.roundi(((vx0 - ox) * inv_z) * 65536.0);
@@ -12578,6 +13016,87 @@ namespace sd {
             }
             forge max_x = dw - 1;
             forge max_y = dh - 1;
+
+            if (pure_draft) {
+                // Caminho dedicado de rascunho ultrarrapido (pan/zoom em telas HD+/FHD+/2.5K):
+                // grava 1 linha sequencial contigua e replica (step-1) linhas via memcpy vetorizado!
+                forge span_bytes = (vx1 - vx0) * 4;
+                forge y = vy0;
+                forge prev_doc_y = -1;
+                forge prev_cy_chk = -1;
+                while (y < vy1) {
+                    forge fy_fp = sys.roundi(((y - oy) * inv_z) * 65536.0);
+                    forge doc_y = fy_fp >> 16;
+                    if (doc_y < 0) { doc_y = 0; } else if (doc_y > max_y) { doc_y = max_y; }
+                    forge cy_chk = (y - dy0) / 10;
+                    forge dst_y = off_y + y;
+                    if (y > vy0 && doc_y == prev_doc_y && cy_chk == prev_cy_chk) {
+                        fracture {
+                            forge src = canvas.px_ptr(dst_buf, (dst_y - step) * dst_stride + off_x + vx0);
+                            forge sy_sub = 0;
+                            while (sy_sub < step && y + sy_sub < vy1) {
+                                forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x + vx0);
+                                memcpy(dst_s as *stone, src as *stone, span_bytes);
+                                sy_sub++;
+                            }
+                        }
+                        y = y + step;
+                        continue;
+                    }
+                    prev_doc_y = doc_y;
+                    prev_cy_chk = cy_chk;
+                    forge row_src = doc_y * dw;
+                    fracture {
+                        forge p_comp: *u32 = comp as *u32;
+                        forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
+                        forge fx_fp = fx_start_fp;
+                        forge x = vx0;
+                        while (x < vx1) {
+                            forge doc_x = fx_fp >> 16;
+                            if (doc_x < 0) { doc_x = 0; } else if (doc_x > max_x) { doc_x = max_x; }
+                            forge p = (*fault_step(p_comp, row_src + doc_x)) as stone;
+                            forge a = (p >> 24) & 255;
+                            forge rgb = p;
+                            if (a < 255) {
+                                forge bg_rgb = solid_bg;
+                                if (use_chk) {
+                                    if (pixel_checker) {
+                                        bg_rgb = chk_a;
+                                        if (((doc_x + doc_y) & 1) == 1) { bg_rgb = chk_b; }
+                                    } else if ((((x - dx0) / 10 + cy_chk) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
+                                }
+                                rgb = _blend_over_bg(bg_rgb, p);
+                            }
+                            forge packed: u32 = (_pack_px(rgb, swap_rb)) as u32;
+                            forge dp: *u32 = fault_step(dst_row, x);
+                            if (x + step <= vx1) {
+                                *dp = packed;
+                                *fault_step(dp, 1) = packed;
+                                if (step >= 3) { *fault_step(dp, 2) = packed; }
+                                if (step >= 4) { *fault_step(dp, 3) = packed; }
+                            } else {
+                                forge k = 0;
+                                while (x + k < vx1) {
+                                    *fault_step(dp, k) = packed;
+                                    k++;
+                                }
+                            }
+                            fx_fp = fx_fp + step_fp;
+                            x = x + step;
+                        }
+                        forge src_row = fault_step(dst_row, vx0);
+                        forge sy_sub = 1;
+                        while (sy_sub < step && y + sy_sub < vy1) {
+                            forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x + vx0);
+                            memcpy(dst_s as *stone, src_row as *stone, span_bytes);
+                            sy_sub++;
+                        }
+                    }
+                    y = y + step;
+                }
+                return;
+            }
+
             forge reuse_cells = use_aa && zoom >= 2.0;
             forge y = vy0;
             while (y < vy1) {
@@ -12598,11 +13117,11 @@ namespace sd {
                 if ((draft || pixels) && y > vy0 && (!grid || ((y - 2 - oy) * inv_z) >= doc_y) && doc_y == (((y - step - oy) * inv_z) as stone) && cy_chk == (y - step - dy0) / 10) {
                     fracture {
                         forge src = canvas.px_ptr(dst_buf, (dst_y - step) * dst_stride + off_x + vx0);
-                        forge dst = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x + vx0);
-                        memcpy(dst as *stone, src as *stone, (vx1 - vx0) * 4);
-                        if (draft && y + 1 < vy1) {
-                            forge dst2 = canvas.px_ptr(dst_buf, (dst_y + 1) * dst_stride + off_x + vx0);
-                            memcpy(dst2 as *stone, src as *stone, (vx1 - vx0) * 4);
+                        forge sy_sub = 0;
+                        while (sy_sub < step && y + sy_sub < vy1) {
+                            forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x + vx0);
+                            memcpy(dst_s as *stone, src as *stone, (vx1 - vx0) * 4);
+                            sy_sub++;
                         }
                     }
                     y = y + step;
@@ -12611,8 +13130,6 @@ namespace sd {
                 fracture {
                     forge p_comp: *u32 = comp as *u32;
                     forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
-                    forge dst_row2: *u32 = dst_row;
-                    if (draft && y + 1 < vy1) { dst_row2 = canvas.px_ptr(dst_buf, (dst_y + 1) * dst_stride + off_x); }
                     forge fx_fp = fx_start_fp;
                     forge cell = -1;
                     forge flat = false;
@@ -12674,21 +13191,30 @@ namespace sd {
                         forge dp0: *u32 = fault_step(dst_row, x);
                         *dp0 = packed;
                         if (draft) {
-                            if (x + 1 < vx1) { forge dp1: *u32 = fault_step(dst_row, x + 1); *dp1 = packed; }
-                            if (y + 1 < vy1) {
-                                forge dp2: *u32 = fault_step(dst_row2, x); *dp2 = packed;
-                                if (x + 1 < vx1) { forge dp3: *u32 = fault_step(dst_row2, x + 1); *dp3 = packed; }
+                            forge k = 1;
+                            while (k < step && x + k < vx1) {
+                                *fault_step(dp0, k) = packed;
+                                k++;
                             }
                         }
                         fx_fp = fx_fp + step_fp;
                         x = x + step;
+                    }
+                    if (draft) {
+                        forge src_row = fault_step(dst_row, vx0);
+                        forge sy_sub = 1;
+                        while (sy_sub < step && y + sy_sub < vy1) {
+                            forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x + vx0);
+                            memcpy(dst_s as *stone, src_row as *stone, (vx1 - vx0) * 4);
+                            sy_sub++;
+                        }
                     }
                 }
                 y = y + step;
             }
         } else {
             // Ramo rotacionado otimizado: ponto fixo 16.16, recorte analitico por linha,
-            // bilinear inline inteiro (zero floor()/float no laco) e cache de celula uniforme!
+            // passo adaptativo com replicacao memcpy em gestos e bilinear inteiro quando parado!
             forge vx0 = sys.clampi(ux0, 0, rw);
             forge vy0 = sys.clampi(uy0, 0, rh);
             forge vx1 = sys.clampi(ux1, 0, rw);
@@ -12701,8 +13227,7 @@ namespace sd {
             forge cys = _cy_s();
             forge hdw = dw / 2.0;
             forge hdh = dh / 2.0;
-            forge step = 1;
-            if (draft) { step = 2; }
+            forge step = draft_step;
             forge step_cs = cs * step;
             forge step_sn = sn * step;
             forge dcs_fp = sys.roundi(step_cs * 65536.0);
@@ -12752,25 +13277,121 @@ namespace sd {
                         if (b1 < tmax) { tmax = b1; }
                     }
                 }
-                if (skip_row || tmax <= tmin) { y = y + step; continue; }
+                if (skip_row || tmax <= tmin) {
+                    if (pure_draft && ws_fill >= 0) {
+                        forge dst_y0 = off_y + y;
+                        forge wsp: u32 = ws_fill as u32;
+                        fracture {
+                            forge dst_r0: *u32 = canvas.px_ptr(dst_buf, dst_y0 * dst_stride + off_x);
+                            forge fi0 = 0;
+                            while (fi0 < rw) { *fault_step(dst_r0, fi0) = wsp; fi0++; }
+                            forge rb0 = rw * 4;
+                            forge sy0 = 1;
+                            while (sy0 < step && y + sy0 < vy1) {
+                                forge ds0 = canvas.px_ptr(dst_buf, (dst_y0 + sy0) * dst_stride + off_x);
+                                memcpy(ds0 as *stone, dst_r0 as *stone, rb0);
+                                sy0++;
+                            }
+                        }
+                    }
+                    y = y + step; continue;
+                }
                 forge rx0 = vx0 + (tmin as stone);
                 if (rx0 < vx0) { rx0 = vx0; }
-                if (step == 2 && ((rx0 - vx0) & 1) != 0) { rx0--; }
-                forge rx1 = vx0 + (tmax as stone) + 2;
+                if (step > 1) { rx0 = vx0 + ((rx0 - vx0) / step) * step; }
+                forge rx1 = vx0 + (tmax as stone) + step;
                 if (rx1 > vx1) { rx1 = vx1; }
                 forge dx_start = rx0 - vx0;
                 forge ux_fp = sys.roundi((ux_row + dx_start * cs) * 65536.0);
                 forge uy_fp = sys.roundi((uy_row - dx_start * sn) * 65536.0);
                 forge dst_y = off_y + y;
+                if (pure_draft) {
+                    fracture {
+                        forge p_comp: *u32 = comp as *u32;
+                        forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
+                        forge w0 = -1;
+                        forge w1 = 0;
+                        forge x = rx0;
+                        while (x < rx1) {
+                            if (ux_fp >= 0 && uy_fp >= 0 && ux_fp < dw_fp && uy_fp < dh_fp) {
+                                forge sx = ux_fp >> 16;
+                                forge sy = uy_fp >> 16;
+                                forge p = (*fault_step(p_comp, sy * dw + sx)) as stone;
+                                forge a = (p >> 24) & 255;
+                                forge rgb = p;
+                                if (a < 255) {
+                                    forge bg_rgb = solid_bg;
+                                    if (use_chk) {
+                                        if (pixel_checker) {
+                                            bg_rgb = chk_a;
+                                            if (((sx + sy) & 1) == 1) { bg_rgb = chk_b; }
+                                        } else if ((((sx / 14) + (sy / 14)) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
+                                    }
+                                    rgb = _blend_over_bg(bg_rgb, p);
+                                }
+                                forge packed: u32 = (_pack_px(rgb, swap_rb)) as u32;
+                                forge dp: *u32 = fault_step(dst_row, x);
+                                forge k = step;
+                                if (x + k > vx1) { k = vx1 - x; }
+                                if (k >= 4) {
+                                    *dp = packed; *fault_step(dp, 1) = packed;
+                                    *fault_step(dp, 2) = packed; *fault_step(dp, 3) = packed;
+                                } else if (k == 3) {
+                                    *dp = packed; *fault_step(dp, 1) = packed; *fault_step(dp, 2) = packed;
+                                } else if (k == 2) {
+                                    *dp = packed; *fault_step(dp, 1) = packed;
+                                } else if (k == 1) {
+                                    *dp = packed;
+                                }
+                                if (w0 < 0) { w0 = x; }
+                                w1 = x + k;
+                            }
+                            ux_fp = ux_fp + dcs_fp;
+                            uy_fp = uy_fp - dsn_fp;
+                            x = x + step;
+                        }
+                        if (ws_fill >= 0) {
+                            // Zero overdraw na rotacao: preenche so as margens esquerda/direita desta linha e replica a linha toda!
+                            forge wsp: u32 = ws_fill as u32;
+                            if (w0 < 0) {
+                                forge fi = 0;
+                                while (fi < rw) { *fault_step(dst_row, fi) = wsp; fi++; }
+                            } else {
+                                forge fi = 0;
+                                while (fi < w0) { *fault_step(dst_row, fi) = wsp; fi++; }
+                                fi = w1;
+                                while (fi < rw) { *fault_step(dst_row, fi) = wsp; fi++; }
+                            }
+                            forge full_bytes = rw * 4;
+                            forge sy_sub = 1;
+                            while (sy_sub < step && y + sy_sub < vy1) {
+                                forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x);
+                                memcpy(dst_s as *stone, dst_row as *stone, full_bytes);
+                                sy_sub++;
+                            }
+                        } else if (w0 >= 0 && w1 > w0) {
+                            forge copy_bytes = (w1 - w0) * 4;
+                            forge src_span = fault_step(dst_row, w0);
+                            forge sy_sub = 1;
+                            while (sy_sub < step && y + sy_sub < vy1) {
+                                forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x + w0);
+                                memcpy(dst_s as *stone, src_span as *stone, copy_bytes);
+                                sy_sub++;
+                            }
+                        }
+                    }
+                    y = y + step;
+                    continue;
+                }
                 fracture {
                     forge p_comp: *u32 = comp as *u32;
                     forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
-                    forge dst_row2: *u32 = dst_row;
-                    if (draft && y + 1 < vy1) { dst_row2 = canvas.px_ptr(dst_buf, (dst_y + 1) * dst_stride + off_x); }
                     forge cell_x = -1;
                     forge cell_y = -1;
                     forge flat = false;
                     forge flat_color = 0;
+                    forge w0 = -1;
+                    forge w1 = 0;
                     forge x = rx0;
                     while (x < rx1) {
                         if (ux_fp >= 0 && uy_fp >= 0 && ux_fp < dw_fp && uy_fp < dh_fp) {
@@ -12831,16 +13452,28 @@ namespace sd {
                             forge dp0: *u32 = fault_step(dst_row, x);
                             *dp0 = packed;
                             if (draft) {
-                                if (x + 1 < vx1) { forge dp1: *u32 = fault_step(dst_row, x + 1); *dp1 = packed; }
-                                if (y + 1 < vy1) {
-                                    forge dp2: *u32 = fault_step(dst_row2, x); *dp2 = packed;
-                                    if (x + 1 < vx1) { forge dp3: *u32 = fault_step(dst_row2, x + 1); *dp3 = packed; }
+                                forge k = 1;
+                                while (k < step && x + k < vx1) {
+                                    *fault_step(dp0, k) = packed;
+                                    k++;
                                 }
+                                if (w0 < 0) { w0 = x; }
+                                w1 = x + k;
                             }
                         }
                         ux_fp = ux_fp + dcs_fp;
                         uy_fp = uy_fp - dsn_fp;
                         x = x + step;
+                    }
+                    if (draft && w0 >= 0 && w1 > w0) {
+                        forge copy_bytes = (w1 - w0) * 4;
+                        forge src_span = fault_step(dst_row, w0);
+                        forge sy_sub = 1;
+                        while (sy_sub < step && y + sy_sub < vy1) {
+                            forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x + w0);
+                            memcpy(dst_s as *stone, src_span as *stone, copy_bytes);
+                            sy_sub++;
+                        }
                     }
                 }
                 y = y + step;
@@ -12865,28 +13498,52 @@ namespace sd {
         forge dw = doc.width;
         forge dh = doc.height;
         forge rotated = sys.absf(view_rot) >= 0.002;
+        forge fast_nav = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (stroke_tool == T_PAN || stroke_tool == T_ZOOM)) || (sys.now_ms() - _nav_fast_ms < 135);
+        forge skip_wall = fast_nav && oal.mobile_ui && perf_mode != 2;
+        forge has_wall = !skip_wall && custom_theme && studio_theme.pixels != 0 && studio_theme.strength != 0;
         forge covers = false;
         if (rotated) { covers = _rot_covers_vp(rw, rh); }
         else { covers = ox <= 0.0 && oy <= 0.0 && ox + dw * zoom >= rw && oy + dh * zoom >= rh; }
-        if (!covers) {
-            canvas.fill_rect(cv, rx, ry, rw, rh, _c_ws());
-            _wall(cv, rx, ry, rw, rh);
+        forge clip_top = 0;
+        if (fast_nav && oal.mobile_ui && !is_desktop_ui() && !focus_mode && !replay_active && hud_visible && project_idx >= 0) {
+            clip_top = sys.clampi(_tabs_h(), 0, rh);
         }
         forge comp = doc.view_pixels();
-        forge swap_rb = canvas.rgba_order();
 
         if (!rotated) {
             forge cw = sys.maxi(sys.roundi(dw * zoom), 1);
             forge ch = sys.maxi(sys.roundi(dh * zoom), 1);
             forge dx0 = rx + sys.roundi(ox);
             forge dy0 = ry + sys.roundi(oy);
-            forge shc = 460812;
-            if (!dark_mode) { shc = 11384514; }
             if (!covers) {
-                canvas.fill_rect(cv, dx0 + oal.dp(4), dy0 + oal.dp(5), cw, ch, shc);
-                canvas.fill_rect(cv, dx0 - 1, dy0 - 1, cw + 2, ch + 2, _c_bar_bd());
+                if (has_wall) {
+                    canvas.fill_rect(cv, rx, ry, rw, rh, _c_ws());
+                    _wall(cv, rx, ry, rw, rh);
+                } else {
+                    // Evita overdraw: limpa apenas as 4 faixas externas ao redor da folha!
+                    forge vy_min = ry + clip_top;
+                    forge px0 = sys.clampi(dx0, rx, rx + rw);
+                    forge py0 = sys.clampi(dy0, vy_min, ry + rh);
+                    forge px1 = sys.clampi(dx0 + cw, rx, rx + rw);
+                    forge py1 = sys.clampi(dy0 + ch, vy_min, ry + rh);
+                    forge wsc = _c_ws();
+                    if (px1 <= px0 || py1 <= py0) {
+                        canvas.fill_rect(cv, rx, vy_min, rw, ry + rh - vy_min, wsc);
+                    } else {
+                        if (py0 > vy_min) { canvas.fill_rect(cv, rx, vy_min, rw, py0 - vy_min, wsc); }
+                        if (py1 < ry + rh) { canvas.fill_rect(cv, rx, py1, rw, (ry + rh) - py1, wsc); }
+                        if (px0 > rx) { canvas.fill_rect(cv, rx, py0, px0 - rx, py1 - py0, wsc); }
+                        if (px1 < rx + rw) { canvas.fill_rect(cv, px1, py0, (rx + rw) - px1, py1 - py0, wsc); }
+                    }
+                }
+                if (!pinch_on) {
+                    forge shc = 460812;
+                    if (!dark_mode) { shc = 11384514; }
+                    canvas.fill_rect(cv, dx0 + oal.dp(4), dy0 + oal.dp(5), cw, ch, shc);
+                    canvas.fill_rect(cv, dx0 - 1, dy0 - 1, cw + 2, ch + 2, _c_bar_bd());
+                }
             }
-            _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, 0, 0, rw, rh, comp);
+            _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, 0, clip_top, rw, rh, comp);
         } else {
             forge c0x = rx + _to_loc_xy_x(0.0, 0.0);
             forge c0y = ry + _to_loc_xy_y(0.0, 0.0);
@@ -12898,9 +13555,27 @@ namespace sd {
             forge c3y = ry + _to_loc_xy_y(0.0, dh * 1.0);
 
             forge vx0 = sys.maxi(sys.mini(sys.mini(c0x, c1x), sys.mini(c2x, c3x)), rx);
-            forge vy0 = sys.maxi(sys.mini(sys.mini(c0y, c1y), sys.mini(c2y, c3y)), ry);
+            forge vy0 = sys.maxi(sys.mini(sys.mini(c0y, c1y), sys.mini(c2y, c3y)), ry + clip_top);
             forge vx1 = sys.mini(sys.maxi(sys.maxi(c0x, c1x), sys.maxi(c2x, c3x)) + 1, rx + rw);
             forge vy1 = sys.mini(sys.maxi(sys.maxi(c0y, c1y), sys.maxi(c2y, c3y)) + 1, ry + rh);
+
+            forge rot_inline_ws = !covers && !has_wall && pinch_on && oal.mobile_ui && perf_mode != 2;
+            forge ws_pack = -1;
+            if (!covers) {
+                if (rot_inline_ws) {
+                    // Limpa apenas topo e base fora da faixa vertical da folha; o resto e preenchido sem overdraw no blit!
+                    if (vy1 <= vy0 || vx1 <= vx0) {
+                        canvas.fill_rect(cv, rx, ry + clip_top, rw, rh - clip_top, _c_ws());
+                    } else {
+                        if (vy0 > ry + clip_top) { canvas.fill_rect(cv, rx, ry + clip_top, rw, vy0 - (ry + clip_top), _c_ws()); }
+                        if (vy1 < ry + rh) { canvas.fill_rect(cv, rx, vy1, rw, (ry + rh) - vy1, _c_ws()); }
+                        ws_pack = _pack_px(_c_ws(), canvas.rgba_order());
+                    }
+                } else {
+                    canvas.fill_rect(cv, rx, ry + clip_top, rw, rh - clip_top, _c_ws());
+                    if (has_wall) { _wall(cv, rx, ry, rw, rh); }
+                }
+            }
 
             forge sh_off = oal.dp(5);
             forge shc = _argb(60, 0);
@@ -12922,7 +13597,11 @@ namespace sd {
                 }
             }
 
-            _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, vx0 - rx, vy0 - ry, vx1 - rx, vy1 - ry, comp);
+            if (ws_pack >= 0) {
+                _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, 0, vy0 - ry, rw, vy1 - ry, comp, ws_pack);
+            } else {
+                _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, vx0 - rx, vy0 - ry, vx1 - rx, vy1 - ry, comp);
+            }
 
             if (!pinch_on && !covers) {
                 forge bdc = _c_bar_bd();
@@ -14956,16 +15635,20 @@ namespace sd {
             LAS_X = [dx];
             LAS_Y = [dy];
         } else if (tool == T_FILL) {
-            history.push_layer_pixels(doc.active);
-            stroke_pushed_hist = true;
             forge fx=sys.floori(dx); forge fy=sys.floori(dy);
-            forge tol=tolerance; forge level=0; forge other=0;
-            if (doc.pixel_art) { tol=0; level=doc.pixel_dither; other=_pixel_ink(bg); }
-            fill.flood_pattern(fx,fy,cur_color(),tol,level,other);
-            forge cmd="F|"+sys.itos(fx)+"|"+sys.itos(fy)+"|"+sys.itos(cur_color())+"|"+sys.itos(tol);
-            if (level>0) { cmd=cmd+"|"+sys.itos(level)+"|"+sys.itos(other); }
-            _rec_cmd(cmd);
-            _tl_capture(true);
+            if (fx >= 0 && fy >= 0 && fx < doc.width && fy < doc.height) {
+                history.push_layer_pixels(doc.active);
+                stroke_pushed_hist = true;
+                forge tol=tolerance; forge level=0; forge other=0;
+                if (doc.pixel_art) { tol=0; level=doc.pixel_dither; other=_pixel_ink(bg); }
+                fill.flood_pattern(fx,fy,cur_color(),tol,level,other);
+                doc.L_thumb_dirty[doc.active] = 1;
+                _vp_valid = false;
+                forge cmd="F|"+sys.itos(fx)+"|"+sys.itos(fy)+"|"+sys.itos(cur_color())+"|"+sys.itos(tol);
+                if (level>0) { cmd=cmd+"|"+sys.itos(level)+"|"+sys.itos(other); }
+                _rec_cmd(cmd);
+                _tl_capture(true);
+            }
         } else if (tool == T_SAMPLER) {
             _keep_color();
             forge c = shapes.sample(sys.floori(dx), sys.floori(dy));
@@ -15047,6 +15730,7 @@ namespace sd {
             forge sn = sin(view_rot);
             pan_x = z_scr_x - vp_w / 2.0 - (ddx * cs - ddy * sn);
             pan_y = z_scr_y - vp_h / 2.0 - (ddx * sn + ddy * cs);
+            _nav_fast_ms = sys.now_ms(); _nav_settled = false;
             _vp_valid = false;
             _motion_frame();
             return;
@@ -15121,6 +15805,7 @@ namespace sd {
             last_pan_x = lx;
             last_pan_y = ly;
             fitted = true;
+            _nav_fast_ms = sys.now_ms(); _nav_settled = false;
             _vp_valid = false;
         } else if (stroke_tool == T_SAMPLER) {
             forge c = shapes.sample(sys.floori(dx), sys.floori(dy));
@@ -15679,8 +16364,10 @@ namespace sd {
             forge op_y = _by + _bh - op_h - oal.dp(8);
             forge prop_h = oal.dp(32);
             forge prop_y = op_y - prop_h - oal.dp(6);
+            forge flip_h = oal.dp(28);
+            forge flip_y = prop_y - flip_h - oal.dp(6);
             forge bg_h = oal.dp(28);
-            forge bg_y = prop_y - bg_h - oal.dp(6);
+            forge bg_y = flip_y - bg_h - oal.dp(6);
             if (ty <= _by+oal.dp(38)) { _ml_mode(); return true; }
                 if (ty >= op_y) {
                 if (_type_selected()) { history.push_text(); }
@@ -15711,6 +16398,19 @@ namespace sd {
                     oal.go(S_FILTROS);
                 }
                 oal.redraw();
+                return true;
+            }
+            if (ty >= flip_y && ty <= flip_y + flip_h) {
+                forge pw_f = _bw - padl * 2;
+                forge fgap = oal.dp(4);
+                forge fbw = sys.maxi((pw_f - fgap * 3) / 4, 1);
+                forge fi = (tx - (_bx + padl)) / (fbw + fgap);
+                if (fi >= 0 && fi < 4) {
+                    if (fi == 0) { layer_flip_stay(true); }
+                    else if (fi == 1) { layer_flip_stay(false); }
+                    else if (fi == 2) { canvas_flip_stay(true); }
+                    else { canvas_flip_stay(false); }
+                }
                 return true;
             }
             if (ty >= bg_y && ty <= bg_y + bg_h) {
@@ -15864,22 +16564,13 @@ namespace sd {
     }
 
     vein _activate_dock_slot(log: stone) -> void {
-        if (simple_ui) {
-            if (log == 0) { _open_bal(BAL_TOOLS); }
-            else if (log == 1) { _close_bal(); toggle_mixer_brush(); }
-            else if (log == 2) { _close_bal(); toggle_brush_eraser(); }
-            else if (log == 3) { _open_bal(BAL_BRUSH); }
-            else if (log == 4) { _open_bal(BAL_COLOR); }
-            else if (log == 5) { _open_bal(BAL_LAYERS); }
-            else { _open_bal(BAL_MENU); }
-            return;
-        }
         if (log == 0) { _open_bal(BAL_TOOLS); }
-        else if (log == 1) { _close_bal(); toggle_brush_eraser(); }
-        else if (log == 2) { _open_bal(BAL_BRUSH); }
-        else if (log == 3) { _open_bal(BAL_COLOR); }
-        else if (log == 4) { _open_bal(BAL_LAYERS); }
-        else if (log == 5) { _close_bal(); _toggle_sliders(); }
+        else if (log == 1) { _close_bal(); toggle_mixer_brush(); }
+        else if (log == 2) { _close_bal(); toggle_brush_eraser(); }
+        else if (log == 3) { _open_bal(BAL_BRUSH); }
+        else if (log == 4) { _open_bal(BAL_COLOR); }
+        else if (log == 5) { _open_bal(BAL_LAYERS); }
+        else if (log == 6 && !simple_ui) { _close_bal(); _toggle_sliders(); }
         else { _open_bal(BAL_MENU); }
     }
 
@@ -15958,11 +16649,12 @@ namespace sd {
 
         // 3. Dock (Lateral Direita / Lateral Esquerda / Barra Inferior)
         if (_hit_dock_zone(tx, ty)) {
+            forge nsl = _dock_slots();
             forge vis = 0;
             if (_is_side_dock()) {
-                vis = sys.clampi(((ty - _rail_y()) * 7) / sys.maxi(_rail_h(), 1), 0, 6);
+                vis = sys.clampi(((ty - _rail_y()) * nsl) / sys.maxi(_rail_h(), 1), 0, nsl - 1);
             } else {
-                vis = sys.clampi(((tx - _dock_x()) * 7) / sys.maxi(_dock_w(), 1), 0, 6);
+                vis = sys.clampi(((tx - _dock_x()) * nsl) / sys.maxi(_dock_w(), 1), 0, nsl - 1);
             }
             _activate_dock_slot(_slot_logical(vis));
             return true;
@@ -16141,6 +16833,7 @@ namespace sd {
         forge sn = sin(view_rot);
         pan_x = cx - vp_w / 2.0 - (ddx * cs - ddy * sn);
         pan_y = cy - vp_h / 2.0 - (ddx * sn + ddy * cs);
+        _nav_fast_ms = sys.now_ms(); _nav_settled = false;
         _vp_valid = false;
         _motion_frame();
     }
@@ -16327,7 +17020,10 @@ namespace sd {
         if (idx2 >= 0) { _f_remove(idx2); }
         if (ofs_array_len(f_id) < 2 && pinch_on) {
             pinch_on = false;
+            _nav_fast_ms = sys.now_ms() - 95;
+            _nav_settled = false;
             _vp_valid = false;
+            oal.set_animating(true);
             oal.redraw();
         }
         if (ofs_array_len(f_id) == 0) {
@@ -17134,9 +17830,21 @@ namespace sd {
             else { _draw_ic(cv, lact_ic[bi], bx, by, bsz, bsz, oal.dp(15), icc); }
             bi++;
         }
-        // Botao Limpar compacto no rodape direito
+        // Espelhar rapido no painel Camadas PC (Camada H + Tela H) quando ha espaco
         forge cl_w = oal.dp(46);
         forge cl_x = x + w - oal.dp(6) - cl_w;
+        forge fl_x0 = x + oal.dp(6) + 6 * (bsz + bgap) + oal.dp(3);
+        if (fl_x0 + bsz * 2 + bgap + oal.dp(4) <= cl_x) {
+            forge fby = f_y + oal.dp(2);
+            forge fl_c = _c_btn_icon();
+            if (_type_selected()) { fl_c = mut; }
+            raster.fill_round_rect(cv, fl_x0 as crystal, fby as crystal, bsz as crystal, bsz as crystal, rc, hi);
+            _draw_flip_ic(cv, fl_x0 + bsz / 2, fby + bsz / 2, oal.dp(13), true, fl_c);
+            forge fl_x1 = fl_x0 + bsz + bgap;
+            raster.fill_round_rect(cv, fl_x1 as crystal, fby as crystal, bsz as crystal, bsz as crystal, rc, acc_bg);
+            _draw_flip_ic(cv, fl_x1 + bsz / 2, fby + bsz / 2, oal.dp(13), true, acc);
+        }
+        // Botao Limpar compacto no rodape direito
         raster.fill_round_rect(cv, cl_x as crystal, (f_y + oal.dp(2)) as crystal, cl_w as crystal, bsz as crystal, rc, hi);
         forge action_name="Limpar";
         if (_type_selected()) { action_name="Editar"; }
@@ -17623,11 +18331,11 @@ namespace sd {
             return ["Cancelar transformação|Esc","Aplicar transformação|Enter","Recortar|Ctrl+X","Copiar|Ctrl+C","Colar|Ctrl+V","Criar camada|Ctrl+J","Espelhar horizontal|","Espelhar vertical|","Girar 90° à esquerda|","Girar 90° à direita|","Redefinir|"];
         }
         if (m == 1) { return ["Desfazer|Ctrl+Z", "Refazer|Ctrl+Y", "Recortar|Ctrl+X", "Copiar|Ctrl+C", "Colar|Ctrl+V", "Limpar Seleção|Del", "Transformar Livre|Ctrl+T", "Preencher com Cor FG|"]; }
-        if (m == 2) { return ["Ajustar à Tela|Ctrl+0", "Zoom 100%|Ctrl+1", "Girar +15°|R", "Girar -15°|Q", "Girar 90° Horário|", "Girar 90° Anti-horário|", "Espelhar Tela Horizontal|", "Espelhar Tela Vertical|", "Reproduzir Timelapse|"]; }
+        if (m == 2) { return ["Ajustar à Tela|Ctrl+0", "Zoom 100%|Ctrl+1", "Girar +15°|R", "Girar -15°|Q", "Girar 90° Horário|", "Girar 90° Anti-horário|", "Espelhar Tela Horizontal|Shift+M", "Espelhar Tela Vertical|Ctrl+Shift+M", "Reproduzir Timelapse|"]; }
         if (m==3 && _type_selected()) {
             return ["Editar texto|","Transformar texto|Ctrl+T","Duplicar texto|Ctrl+J","Subir camada|","Descer camada|","Rasterizar texto|","Excluir texto|","Nova camada de pixels|"];
         }
-        if (m == 3) { return ["Nova Camada|", "Duplicar Camada|", "Subir Camada|", "Descer Camada|", "Mesclar para Baixo|", "Achatar Todas as Camadas|", "Espelhar Camada H|", "Espelhar Camada V|", "Limpar Camada|", "Excluir Camada|"]; }
+        if (m == 3) { return ["Nova Camada|", "Duplicar Camada|", "Subir Camada|", "Descer Camada|", "Mesclar para Baixo|", "Achatar Todas as Camadas|", "Espelhar Camada H|Shift+H", "Espelhar Camada V|Shift+V", "Limpar Camada|", "Excluir Camada|"]; }
         if (m == 4) { return ["Seleção Retangular|S", "Seleção Elíptica|", "Laço Livre|L", "Varinha Mágica|W", "Nova Camada da Seleção|Ctrl+J", "Recortar p/ Nova Camada|Ctrl+Shift+J", "Transformar Seleção|Ctrl+T", "Selecionar Tudo|Ctrl+A", "Inverter Seleção|Ctrl+Shift+I", "Desmarcar|Ctrl+D"]; }
         if (m == 5) { return ["Efeitos ao Vivo (Janela)...|", "Níveis|", "Curvas de Tom|", "Contorno (Camada)|", "Sombra Projetada|", "Brilho Externo|", "Desfoque (Blur)|", "Brilho & Contraste|", "Matiz & Saturação (HSV)|", "Inverter Cores|", "Escala de Cinza|", "Nitidez|"]; }
         return ["Painel: Navegador|", "Painel: Cor|", "Painel: Pincéis|", "Painel: Camadas|", "Reencaixar Todos os Painéis|", "Modo Foco|F3", "Ocultar Painéis|Tab", "Tutorial do Estúdio|F1", "Preferências...|"];
@@ -17771,8 +18479,8 @@ namespace sd {
             else if (idx == 3) { rotate_view_ccw(); }
             else if (idx == 4) { history.push(); doc.rotate_90cw(); _tl_capture(true); fit_view(); oal.toast("Girado 90° horário"); }
             else if (idx == 5) { history.push(); doc.rotate_90ccw(); _tl_capture(true); fit_view(); oal.toast("Girado 90° anti-horário"); }
-            else if (idx == 6) { history.push(); doc.mirror_horizontal(); _tl_capture(true); _vp_valid = false; oal.toast("Tela espelhada H"); }
-            else if (idx == 7) { history.push(); doc.mirror_vertical(); _tl_capture(true); _vp_valid = false; oal.toast("Tela espelhada V"); }
+            else if (idx == 6) { canvas_flip_stay(true); }
+            else if (idx == 7) { canvas_flip_stay(false); }
             else if (idx == 8) { _start_replay_mode(); }
         } else if (m == 3) {
             if (idx == 0) { layer_add(); }
@@ -17781,8 +18489,8 @@ namespace sd {
             else if (idx == 3) { layer_down(); }
             else if (idx == 4) { layer_merge(); }
             else if (idx == 5) { canvas_flatten(); }
-            else if (idx == 6) { layer_flip(true); }
-            else if (idx == 7) { layer_flip(false); }
+            else if (idx == 6) { layer_flip_stay(true); }
+            else if (idx == 7) { layer_flip_stay(false); }
             else if (idx == 8) { layer_clear(); }
             else if (idx == 9) { layer_del(); }
             _vp_valid = false;
@@ -18064,6 +18772,11 @@ namespace sd {
             }
             forge bsz = oal.dp(21);
             forge bgap = oal.dp(3);
+            forge fl_x0 = bx0 + 6 * (bsz + bgap) + oal.dp(3);
+            if (fl_x0 + bsz * 2 + bgap + oal.dp(4) <= px + pw - oal.dp(6) - cl_w) {
+                if (tx >= fl_x0 && tx <= fl_x0 + bsz) { layer_flip_stay(true); return true; }
+                if (tx >= fl_x0 + bsz + bgap && tx <= fl_x0 + bsz * 2 + bgap) { canvas_flip_stay(true); return true; }
+            }
             forge bi = (tx - bx0) / (bsz + bgap);
             if (bi == 0) { layer_add(); }
             else if (bi == 1) { layer_dup(); }

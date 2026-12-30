@@ -112,14 +112,80 @@ namespace fill {
         flood_pattern(x,y,c,tol,0,0);
     }
 
+    // Procura a cor solida do traco vizinho subindo o gradiente de distancia ate 'target'
+    // ao longo da mesma direcao cromatica (evita misturar cores nao relacionadas).
+    vein _find_stroke_color(buf: stone, mask: stone, w: stone, h: stone, x0: stone, y0: stone, tr: stone, tg: stone, tb: stone, ex: stone, ey: stone, ez: stone, ed2: stone) -> stone {
+        forge cx = x0;
+        forge cy = y0;
+        forge best_d2 = ed2;
+        forge best_c = sys.rd32(buf, y0 * w + x0);
+        forge step = 0;
+        while (step < 6) {
+            forge next_x = -1;
+            forge next_y = -1;
+            forge next_d2 = best_d2;
+            forge next_c = best_c;
+            forge dy = -1;
+            while (dy <= 1) {
+                forge ny = cy + dy;
+                if (ny >= 0 && ny < h) {
+                    forge nrow = ny * w;
+                    forge dx = -1;
+                    while (dx <= 1) {
+                        if (dx != 0 || dy != 0) {
+                            forge nx = cx + dx;
+                            if (nx >= 0 && nx < w) {
+                                forge mv = sys.rd8(mask, nrow + nx);
+                                if (mv != 1 && mv != 4) {
+                                    forge qc = sys.rd32(buf, nrow + nx);
+                                    if (color.a(qc) > 0) {
+                                        forge qx = color.r(qc) - tr;
+                                        forge qy = color.g(qc) - tg;
+                                        forge qz = color.b(qc) - tb;
+                                        forge qd2 = qx * qx + qy * qy + qz * qz;
+                                        if (qd2 > next_d2) {
+                                            forge dot = ex * qx + ey * qy + ez * qz;
+                                            if (dot > 0) {
+                                                // Erro perpendicular de E sobre o segmento T -> Q
+                                                forge perp2 = ed2 - (dot * dot) / qd2;
+                                                if (perp2 <= 625) {
+                                                    next_d2 = qd2;
+                                                    next_x = nx;
+                                                    next_y = ny;
+                                                    next_c = qc;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        dx++;
+                    }
+                }
+                dy++;
+            }
+            if (next_x < 0) { break; }
+            cx = next_x;
+            cy = next_y;
+            best_d2 = next_d2;
+            best_c = next_c;
+            step++;
+        }
+        return best_c;
+    }
+
     vein flood_pattern(x: stone,y: stone,c: stone,tol: stone,level: stone,other: stone) -> void {
         if (x < 0 || y < 0 || x >= doc.width || y >= doc.height) { return; }
         forge buf = doc.cur();
-        forge target = sys.rd32(buf, y * doc.width + x);
+        forge w = doc.width;
+        forge h = doc.height;
+        forge target = sys.rd32(buf, y * w + x);
         if (target == c && level==0) { return; }
         forge locked = doc.L_lock[doc.active] != 0;
         forge n = doc.npix();
         forge mask = sys.zalloc(n);
+        if (mask == 0) { return; }
         // a selecao bloqueia a expansao, como no original
         if (doc.sel != 0) {
             forge k = 0;
@@ -128,25 +194,232 @@ namespace fill {
                 k++;
             }
         }
-        if (sys.rd8(mask, y * doc.width + x) == 4) { sys.free(mask); return; }
+        if (sys.rd8(mask, y * w + x) == 4) { sys.free(mask); return; }
         region(buf, x, y, tol, mask);
+
+        // Suavizacao de bordas anti-aliased (sem halo branco em camadas opacas nem transparentes!)
+        // Calcula os pixels de borda antes de sobrescrever 'buf' para preservar a leitura do traco.
+        forge aa_on = !doc.pixel_art && !locked;
+        forge aa_cap = 0;
+        forge aa_len = 0;
+        forge aa_idx = 0;
+        forge aa_col = 0;
+        if (aa_on) {
+            forge q_cap = 4096;
+            forge q_pos = sys.alloc(q_cap * 4);
+            forge q_dep = sys.alloc(q_cap);
+            aa_cap = 4096;
+            aa_idx = sys.alloc(aa_cap * 4);
+            aa_col = sys.alloc(aa_cap * 4);
+            if (q_pos != 0 && q_dep != 0 && aa_idx != 0 && aa_col != 0) {
+                forge qh = 0;
+                forge qt = 0;
+                forge ta = color.a(target);
+                forge tr = color.r(target);
+                forge tg = color.g(target);
+                forge tb = color.b(target);
+                forge fill_bg = c;
+                if (ta > 0 && color.a(c) < 255) { fill_bg = color.over(target, c); }
+                forge fr = color.r(fill_bg);
+                forge fg = color.g(fill_bg);
+                forge fb = color.b(fill_bg);
+
+                // Semente inicial da fila: fronteira imediata marcada com mask == 3
+                forge bi = 0;
+                while (bi < n) {
+                    if (sys.rd8(mask, bi) == 3) {
+                        forge ec = sys.rd32(buf, bi);
+                        forge ea = color.a(ec);
+                        forge take = false;
+                        if (ta == 0) { take = ea > 0 && ea < 255; }
+                        else { take = ea > 0; }
+                        if (take) {
+                            if (qt >= q_cap) {
+                                forge ncap = q_cap * 2;
+                                forge np = sys.alloc(ncap * 4);
+                                forge nd = sys.alloc(ncap);
+                                if (np != 0 && nd != 0) {
+                                    sys.copy(np, q_pos, q_cap * 4);
+                                    sys.copy(nd, q_dep, q_cap);
+                                    sys.free(q_pos); sys.free(q_dep);
+                                    q_pos = np; q_dep = nd; q_cap = ncap;
+                                } else { sys.free(np); sys.free(nd); break; }
+                            }
+                            sys.wr8(mask, bi, 5);
+                            sys.wr32(q_pos, qt, bi);
+                            sys.wr8(q_dep, qt, 0);
+                            qt++;
+                        }
+                    }
+                    bi++;
+                }
+
+                // Expansao multi-anel (ate 6 px) subindo estritamente a rampa de borda AA
+                while (qh < qt) {
+                    forge pi = sys.rd32(q_pos, qh);
+                    forge dep = sys.rd8(q_dep, qh);
+                    qh++;
+                    forge ec = sys.rd32(buf, pi);
+                    forge ea = color.a(ec);
+                    forge px = pi % w;
+                    forge py = pi / w;
+                    forge ink = c;
+                    if (level > 0) { ink = pixel.bayer(c, px, py, level, other); }
+                    forge out_px = 0;
+                    forge write_edge = false;
+                    forge cur_metric = 0;
+
+                    if (ta == 0) {
+                        if (ea > 0 && ea < 255) {
+                            out_px = color.over(ink, ec);
+                            write_edge = true;
+                            cur_metric = ea;
+                        }
+                    } else {
+                        forge er = color.r(ec);
+                        forge eg = color.g(ec);
+                        forge eb = color.b(ec);
+                        forge ex = er - tr;
+                        forge ey = eg - tg;
+                        forge ez = eb - tb;
+                        forge ed2 = ex * ex + ey * ey + ez * ez;
+                        cur_metric = ed2;
+                        if (ed2 > 0) {
+                            forge sc = _find_stroke_color(buf, mask, w, h, px, py, tr, tg, tb, ex, ey, ez, ed2);
+                            forge dx = color.r(sc) - tr;
+                            forge dy = color.g(sc) - tg;
+                            forge dz = color.b(sc) - tb;
+                            forge d2 = dx * dx + dy * dy + dz * dz;
+                            if (d2 > ed2) {
+                                forge dot = ex * dx + ey * dy + ez * dz;
+                                if (dot > 0) {
+                                    forge perp2 = ed2 - (dot * dot) / d2;
+                                    if (perp2 <= 625) {
+                                        forge a_s = (dot * 256) / d2;
+                                        if (a_s < 0) { a_s = 0; }
+                                        if (a_s < 246) {
+                                            forge fcol = fill_bg;
+                                            if (level > 0) {
+                                                fcol = ink;
+                                                if (color.a(ink) < 255) { fcol = color.over(target, ink); }
+                                            }
+                                            forge r_f = fr; forge g_f = fg; forge b_f = fb;
+                                            if (level > 0) { r_f = color.r(fcol); g_f = color.g(fcol); b_f = color.b(fcol); }
+                                            forge inv = 256 - a_s;
+                                            forge nr = (color.r(sc) * a_s + r_f * inv + 128) >> 8;
+                                            forge ng = (color.g(sc) * a_s + g_f * inv + 128) >> 8;
+                                            forge nb = (color.b(sc) * a_s + b_f * inv + 128) >> 8;
+                                            out_px = color.argb(ea, nr, ng, nb);
+                                            write_edge = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (write_edge) {
+                        if (aa_len >= aa_cap) {
+                            forge ncap2 = aa_cap * 2;
+                            forge ni = sys.alloc(ncap2 * 4);
+                            forge nc = sys.alloc(ncap2 * 4);
+                            if (ni != 0 && nc != 0) {
+                                sys.copy(ni, aa_idx, aa_cap * 4);
+                                sys.copy(nc, aa_col, aa_cap * 4);
+                                sys.free(aa_idx); sys.free(aa_col);
+                                aa_idx = ni; aa_col = nc; aa_cap = ncap2;
+                            } else { sys.free(ni); sys.free(nc); write_edge = false; }
+                        }
+                        if (write_edge) {
+                            sys.wr32(aa_idx, aa_len, pi);
+                            sys.wr32(aa_col, aa_len, out_px);
+                            aa_len++;
+                        }
+                        if (dep < 5) {
+                            forge dir = 0;
+                            while (dir < 4) {
+                                forge nx = px;
+                                forge ny = py;
+                                if (dir == 0) { nx = px - 1; }
+                                else if (dir == 1) { nx = px + 1; }
+                                else if (dir == 2) { ny = py - 1; }
+                                else { ny = py + 1; }
+                                if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                                    forge nidx = ny * w + nx;
+                                    if (sys.rd8(mask, nidx) == 0) {
+                                        forge nc2 = sys.rd32(buf, nidx);
+                                        forge na2 = color.a(nc2);
+                                        forge ok_step = false;
+                                        if (ta == 0) {
+                                            ok_step = na2 > 0 && na2 < 255 && na2 >= cur_metric;
+                                        } else if (na2 > 0) {
+                                            forge nrx = color.r(nc2) - tr;
+                                            forge nry = color.g(nc2) - tg;
+                                            forge nrz = color.b(nc2) - tb;
+                                            forge nd2 = nrx * nrx + nry * nry + nrz * nrz;
+                                            ok_step = nd2 > cur_metric;
+                                        }
+                                        if (ok_step) {
+                                            if (qt >= q_cap) {
+                                                forge ncap3 = q_cap * 2;
+                                                forge np3 = sys.alloc(ncap3 * 4);
+                                                forge nd3 = sys.alloc(ncap3);
+                                                if (np3 != 0 && nd3 != 0) {
+                                                    sys.copy(np3, q_pos, q_cap * 4);
+                                                    sys.copy(nd3, q_dep, q_cap);
+                                                    sys.free(q_pos); sys.free(q_dep);
+                                                    q_pos = np3; q_dep = nd3; q_cap = ncap3;
+                                                } else { sys.free(np3); sys.free(nd3); ok_step = false; }
+                                            }
+                                            if (ok_step) {
+                                                sys.wr8(mask, nidx, 5);
+                                                sys.wr32(q_pos, qt, nidx);
+                                                sys.wr8(q_dep, qt, dep + 1);
+                                                qt++;
+                                            }
+                                        }
+                                    }
+                                }
+                                dir++;
+                            }
+                        }
+                    }
+                }
+            }
+            sys.free(q_pos);
+            sys.free(q_dep);
+        }
+
+        // Aplica o preenchimento na regiao principal (mask == 1)
+        forge ta_zero = color.a(target) == 0;
         forge i = 0;
         while (i < n) {
             if (sys.rd8(mask, i) == 1) {
                 forge ink=c;
-                if (level>0) { ink=pixel.bayer(c,i%doc.width,i/doc.width,level,other); }
+                if (level>0) { ink=pixel.bayer(c,i%w,i/w,level,other); }
                 if (locked) {
                     forge o = sys.rd32(buf, i);
                     if ((o >> 24) != 0) { sys.wr32(buf, i, (ink & 16777215) | (o & 4278190080)); }
+                } else if (aa_on && ta_zero) {
+                    forge old = sys.rd32(buf, i);
+                    forge oa = color.a(old);
+                    if (oa > 0 && oa < 255) { sys.wr32(buf, i, color.over(ink, old)); }
+                    else { sys.wr32(buf, i, ink); }
                 } else {
                     sys.wr32(buf, i, ink);
                 }
-            } else if (!doc.pixel_art && !locked && color.a(target)==0 && sys.rd8(mask,i)==3) {
-                forge edge=sys.rd32(buf,i);
-                if (color.a(edge)>0 && color.a(edge)<255) { sys.wr32(buf,i,color.over(c,edge)); }
             }
             i++;
         }
+
+        // Aplica os pixels de borda anti-aliased calculados
+        forge ai = 0;
+        while (ai < aa_len) {
+            sys.wr32(buf, sys.rd32(aa_idx, ai), sys.rd32(aa_col, ai));
+            ai++;
+        }
+        sys.free(aa_idx);
+        sys.free(aa_col);
         sys.free(mask);
         doc.touch_all();
     }

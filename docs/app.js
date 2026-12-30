@@ -1,8 +1,56 @@
 const FALLBACK_CHANGELOGS = [
   {
-    "version": "v0.4.3.9.1",
+    "version": "v0.4.3.9.2",
     "date": "2026-12-30",
     "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "title": {
+      "pt": "Preencher sem halo, Timelapse centralizado e Espelhar",
+      "en": "Halo-free fill, centered Timelapse and Flip controls",
+      "es": "Relleno sin halo, Timelapse centrado y Voltear"
+    },
+    "items": [
+      {
+        "kind": "fix",
+        "pt": "Balde de tinta (Preencher) elimina o halo branco nas bordas anti-aliased tanto em camadas opacas (Background) quanto em camadas transparentes, mantendo repinturas limpas.",
+        "en": "Bucket fill eliminates white anti-aliased halos on both opaque (Background) and transparent layers while keeping re-fills clean.",
+        "es": "El bote de pintura elimina el halo blanco en bordes suavizados tanto en capas opacas (Background) como en capas transparentes."
+      },
+      {
+        "kind": "fix",
+        "pt": "Folha centralizada no Timelapse (horizontalmente e acima da barra inferior) e ao voltar para Editar sem sobrepor a barra lateral.",
+        "en": "Canvas stays centered in Timelapse playback and when returning to Edit mode without overlapping the side dock.",
+        "es": "Lienzo centrado en el Timelapse y al volver al modo Edición sin superponerse a la barra lateral."
+      },
+      {
+        "kind": "improved",
+        "pt": "Locomoção pela tela (pinça, pan, zoom e rotação) até 7,8× mais rápida em celulares Full HD+ e HD+ com cache de HUD mobile e blit adaptativo sem overdraw.",
+        "en": "Up to 7.8x faster mobile pinch, pan, zoom and rotation on Full HD+ and HD+ screens via HUD sprite caching and zero-overdraw adaptive blitting.",
+        "es": "Pellizco, desplazamiento, zoom y rotación hasta 7,8× más rápidos en móviles Full HD+ y HD+ con caché de HUD y blit adaptativo."
+      },
+      {
+        "kind": "new",
+        "pt": "Botões de Espelhar Camada (↔ / ↕) e Espelhar Tela (↔ / ↕) direto no popup de Camadas no celular, botões rápidos no painel do PC e atalhos Shift+M, Ctrl+Shift+M, Shift+H e Shift+V.",
+        "en": "New Layer Flip (↔ / ↕) and Canvas Flip (↔ / ↕) controls right inside the mobile Layers popup, desktop quick buttons and Shift+M, Ctrl+Shift+M, Shift+H, Shift+V shortcuts.",
+        "es": "Nuevos controles para Voltear Capa (↔ / ↕) y Lienzo (↔ / ↕) dentro del panel de Capas móvil, botones rápidos en PC y atajos Shift+M, Ctrl+Shift+M, Shift+H y Shift+V."
+      },
+      {
+        "kind": "new",
+        "pt": "Misturar cores (corrigido para o pincel Mistura real) e Borracha 1-toque com ícone claro agora aparecem tanto no Modo Limpo quanto no Modo Completo (8 botões).",
+        "en": "Color Mixer (fixed to load the real Mixer brush) and 1-tap Eraser with a clear eraser icon now appear in both Clean and Full (8-button) mobile layouts.",
+        "es": "Mezclar colores (corregido al pincel Mezcla real) y Borrador en 1 toque con icono claro ahora aparecen en los modos Limpio y Completo (8 botones)."
+      }
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.2"
+  },
+  {
+    "version": "v0.4.3.9.1",
+    "date": "2026-12-30",
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -750,7 +798,7 @@ const I18N = {
     compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.1 · Animação 2D prevista para a v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.2 · Animação 2D prevista para a v0.5.",
     road_alt: "Roadmap do Seadrawing",
     road_done: "Concluído",
     road_now: "Atual",
@@ -827,7 +875,7 @@ const I18N = {
     compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.1 · 2D animation is planned for v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.2 · 2D animation is planned for v0.5.",
     road_alt: "Seadrawing roadmap",
     road_done: "Completed",
     road_now: "Current",
@@ -904,7 +952,7 @@ const I18N = {
     compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.1 · Animación 2D prevista para la v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.2 · Animación 2D prevista para la v0.5.",
     road_alt: "Hoja de ruta de Seadrawing",
     road_done: "Completado",
     road_now: "Actual",

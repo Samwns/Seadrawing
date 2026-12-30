@@ -7,11 +7,11 @@
 <h1 align="center">Seadrawing</h1>
 <p align="center">Quick sketches, pixel art, digital illustration and layered photo retouching with a mouse, pen or touch.</p>
 
-<p align="center"><strong>Download Alpha · Linux / Windows / Android v0.4.3.9.1</strong></p>
+<p align="center"><strong>Download Alpha · Linux / Windows / Android v0.4.3.9.2</strong></p>
 <p align="center">
-  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download Alpha · Linux x64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download Alpha · Windows x64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-android-arm64.apk"><img src="https://img.shields.io/badge/Android_ARM64-16724a?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Alpha · Android ARM64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Download Alpha · Linux x64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download Alpha · Windows x64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-android-arm64.apk"><img src="https://img.shields.io/badge/Android_ARM64-16724a?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download Alpha · Android ARM64"></a>
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 
 [![Seadrawing Roadmap](docs/assets/roadmap_octopus-en.svg)](https://samwns.github.io/Seadrawing/marcos.html)
 
-## What’s new in v0.4.3.9.1
+## What’s new in v0.4.3.9.2
 
 Smoother pinch, zoom, rotation and 3+ layer painting, automatic cold-layer paging and `onTrimMemory` handling against Android crashes, slimmer APK and 5-part fix update support.
 
@@ -76,7 +76,7 @@ The blend mode drawer opens above the Blend button at the same width on desktop 
 - Timelapse captures strokes in progress. Scrub the timeline and export H.264 MP4 or GIF with progress and cancellation on desktop and Android.
 - App-local pressure range, curve and tilt settings. Linux tablet input via OFS, Wayland, evdev and XInput2. Pen pauses preserve the stroke pressure.
 
-[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
 
 <details>
 <summary><b>Installation and other downloads</b></summary>
@@ -85,10 +85,10 @@ Extract the archive on Linux or Windows. On Android, install the APK over the pr
 
 | Platform | Direct Download (Latest) |
 |---|---|
-| **Linux (x86_64)** | [Linux + assets (.tar.gz)](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64.tar.gz) · [Seadrawing-v0.4.3.9.1-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64) |
-| **Windows (x64)** | [Seadrawing-v0.4.3.9.1-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-windows-x64.exe) · [Seadrawing-v0.4.3.9.1-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-windows-x64.zip) |
-| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9.1-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-android-arm64.apk) |
-| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/SHA256SUMS.txt) |
+| **Linux (x86_64)** | [Linux + assets (.tar.gz)](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.tar.gz) · [Seadrawing-v0.4.3.9.2-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64) |
+| **Windows (x64)** | [Seadrawing-v0.4.3.9.2-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-windows-x64.exe) · [Seadrawing-v0.4.3.9.2-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-windows-x64.zip) |
+| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9.2-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-android-arm64.apk) |
+| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/SHA256SUMS.txt) |
 
 </details>
 
@@ -201,6 +201,7 @@ ofs run tools/gen_roadmap_svg.ofs                                      # update 
 - [x] **v0.4.3.7** — Project tabs, editable text and touch transforms
 - [x] **v0.4.3.9** — Lighter brush and undo history, Android gallery export and in-app updates on Windows and Linux.
 - [x] **v0.4.3.9.1** — Faster zoom/rotation and 3+ layer compositing, cold-layer paging, Android `onTrimMemory`, slimmer APK and 5-part fix updates.
+- [x] **v0.4.3.9.2** — Halo-free anti-aliased flood fill (opaque & transparent), centered Timelapse, up to 7.8x faster mobile pan/zoom/rotate (HUD sprite cache + zero-overdraw adaptive blit), Layer/Canvas Flip right inside Layers (`Shift+M`/`Shift+H` on PC), and Color Mixer + 1-tap Eraser in both Clean and Full layouts.
 - [x] **v0.4.3.8 · Android** — Images as layers, matching arrows, a movable focus button and a fix for closing tabs
 - [ ] **v0.5 — 2D animation (Illustration and Pixel Art)** — Timeline, onion skinning and GIF and MP4 export
 - [ ] **v0.6 — Vector Layers & Plugins:** Non-destructive vector strokes & custom extensions

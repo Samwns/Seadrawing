@@ -687,5 +687,120 @@ core main() {
             doc._underlay==0 && sd._vp_buf==null && sd._fxp_src==0 && doc.width==96 && sys.rd32(doc.cur(),0)==color.argb(255,220,40,80));
         fs.remove_all(tmp2);
     }
+    {
+        // Centralizacao no Timelapse (mobile dock_pos=0 e tablet) + restauracao limpa ao voltar para Edicao
+        oal.screen = sd.S_ESTUDIO;
+        start(1000,1000,"CentroTL");
+        oal.mobile_ui=true; sd.tablet_mode=2; sd.dock_pos=0; sd.hud_visible=true; sd.focus_mode=false;
+        sd.vp_w=oal.dp(412); sd.vp_h=oal.dp(892);
+        sd.fit_view(); sd._fit_if_needed(); sd._update_origin();
+        sd._tl_clear(); sd._tl_capture(true);
+        sys.wr32(doc.cur(),500,color.argb(255,255,0,0)); doc.touch_all(); sd._tl_capture(true);
+        // Entra no Timelapse a partir de zoom/rotacao manual -> Timelapse deve centralizar em 0°!
+        sd.zoom=1.8; sd.view_rot=1.2; sd.pan_x=95.0; sd.pan_y=-40.0; sd.fitted=true;
+        sd._start_replay_mode();
+        sd._fit_if_needed(); sd._update_origin();
+        forge tl_cx = sd.ox + (doc.width * sd.zoom) * 0.5;
+        forge tl_bot = sd.oy + doc.height * sd.zoom;
+        verify("timelapse centraliza folha na horizontal e acima da barra inferior",
+            sd.replay_active && sd.pan_x==0.0 && sd.view_rot==0.0 && sys.absf(tl_cx - sd.vp_w * 0.5) < 1.0 && tl_bot < sd.vp_h - oal.dp(106));
+        sd._stop_replay_mode(true);
+        verify("voltar do timelapse preserva camera manual do estudio",
+            !sd.replay_active && sys.absf(sd.zoom - 1.8) < 0.01 && sys.absf(sd.pan_x - 95.0) < 0.1 && sys.absf(sd.view_rot - 1.2) < 0.01);
+        // Entrando no Timelapse vindo da Galeria (camera nao salva) e clicando Editar -> re-centraliza sem sobrepor a barra lateral!
+        oal.screen = sd.S_GALERIA;
+        sd._start_replay_mode();
+        oal.screen = sd.S_ESTUDIO;
+        sd._fit_if_needed(); sd._update_origin();
+        sd._stop_replay_mode(true);
+        sd._fit_if_needed(); sd._update_origin();
+        verify("editar a partir do timelapse da galeria centraliza sem sobrepor barra lateral",
+            sd.pan_x==0.0 && sd.pan_y==0.0 && sd.ox + doc.width * sd.zoom < sd._rail_x());
+
+        // Espelhar camada solo (H/V) e tela geral (H/V) direto dentro do popup Camadas mobile
+        start(16,16,"FlipCamadas");
+        doc.add_layer("Topo");
+        // Layer 0 (fundo) marca pixel em (1, 2); Layer 2 (ativa "Topo") marca pixel em (2, 1)
+        forge c_bg = color.argb(255, 10, 200, 30);
+        forge c_top = color.argb(255, 240, 30, 50);
+        sys.wr32(doc.px(0), 2 * 16 + 1, c_bg);
+        sys.wr32(doc.cur(), 1 * 16 + 2, c_top);
+        doc.touch_all();
+        sd.vp_w = oal.dp(412); sd.vp_h = oal.dp(892);
+        sd._open_bal(sd.BAL_LAYERS);
+        sd.bal_t = 1.0; sd.bal_dir = 0;
+        sd._compute_bal_rect(sd.BAL_LAYERS);
+        forge padl = oal.dp(10);
+        forge op_y = sd._by + sd._bh - oal.dp(40) - oal.dp(8);
+        forge prop_y = op_y - oal.dp(32) - oal.dp(6);
+        forge flip_y = prop_y - oal.dp(28) - oal.dp(6);
+        forge fy_mid = flip_y + oal.dp(14);
+        forge pw_f = sd._bw - padl * 2;
+        forge fgap = oal.dp(4);
+        forge fbw = (pw_f - fgap * 3) / 4;
+        // 1. Camada H (solo): move (2,1) -> (13,1) na ativa; fundo (1,2) permanece intacto!
+        sd._hit_bal(sd._bx + padl + fbw / 2, fy_mid, 0);
+        verify("espelhar camada H no popup inverte so a camada ativa e mantem popup aberto",
+            oal.screen == sd.S_ESTUDIO && sd.bal_vis == sd.BAL_LAYERS &&
+            sys.rd32(doc.cur(), 1 * 16 + 13) == c_top && sys.rd32(doc.cur(), 1 * 16 + 2) == 0 &&
+            sys.rd32(doc.px(0), 2 * 16 + 1) == c_bg);
+        // 2. Camada V (solo): move (13,1) -> (13,14) na ativa; fundo intacto!
+        sd._hit_bal(sd._bx + padl + (fbw + fgap) + fbw / 2, fy_mid, 0);
+        verify("espelhar camada V no popup inverte verticalmente so a camada ativa",
+            sys.rd32(doc.cur(), 14 * 16 + 13) == c_top && sys.rd32(doc.px(0), 2 * 16 + 1) == c_bg);
+        // 3. Tela H (geral): inverte TODAS as camadas! (13,14)->(2,14) e fundo (1,2)->(14,2)
+        sd._hit_bal(sd._bx + padl + 2 * (fbw + fgap) + fbw / 2, fy_mid, 0);
+        verify("espelhar tela H no popup inverte todas as camadas juntas",
+            sys.rd32(doc.cur(), 14 * 16 + 2) == c_top && sys.rd32(doc.px(0), 2 * 16 + 14) == c_bg);
+        // 4. Tela V (geral): inverte TODAS as camadas verticalmente! (2,14)->(2,1) e fundo (14,2)->(14,13)
+        sd._hit_bal(sd._bx + padl + 3 * (fbw + fgap) + fbw / 2, fy_mid, 0);
+        verify("espelhar tela V no popup inverte verticalmente todas as camadas",
+            sys.rd32(doc.cur(), 1 * 16 + 2) == c_top && sys.rd32(doc.px(0), 13 * 16 + 14) == c_bg);
+        sd._close_bal(); sd._finish_close_bal();
+
+        // Cache do HUD mobile + aceleracao de pan/zoom/rotacao em Full HD+ (1080x2352) e liberacao no trim
+        start(256,256,"PanFHD");
+        sys.fill32(doc.cur(), doc.npix(), color.argb(255, 80, 140, 220));
+        doc.touch_all(); doc.render();
+        forge prev_dpi = oal.density_dpi;
+        forge prev_ow = oal.width; forge prev_oh = oal.height;
+        oal.mobile_ui = true; sd.tablet_mode = 2; sd.simple_ui = false; sd.sliders_open = true; sd.sliders_t = 1.0; sd.sliders_dir = 0;
+        oal.set_density(381); oal.width = 1080; oal.height = 2352; oal.resize(1080, 2352);
+        sd.vp_w = 1080; sd.vp_h = 2352; sd.pinch_on = true; sd.zoom = 1.2; sd.view_rot = 0.55;
+        sd._update_origin();
+        sd.paint(0, 0, 1080, 2352);
+        verify("gesto Full HD+ usa cache de sprites do HUD sem falhas",
+            sd._qsl_buf != null && sd._dk_buf != null && sd._top_buf != null);
+        sd._trim_memory(15);
+        verify("trim libera cache de sprites do HUD mobile",
+            sd._qsl_buf == null && sd._dk_buf == null && sd._top_buf == null && sd._map_buf == null);
+        // Barra mobile: Misturar cores + Borracha 1-toque presentes no Limpo (7) e no Completo (8)
+        if (presets.count() == 0) { presets.load_defaults(); }
+        sd.dock_invert = false; sd.custom_dock = false;
+        sd.simple_ui = true;
+        presets.apply(0);
+        sd.pick_tool_stay(sd.T_BRUSH);
+        sd._activate_dock_slot(1);
+        forge mix_limpo = sd.mixer_active();
+        sd._activate_dock_slot(2);
+        forge er_limpo = sd.tool == sd.T_ERASER;
+        sd.simple_ui = false;
+        presets.apply(0);
+        sd.pick_tool_stay(sd.T_BRUSH);
+        sd._activate_dock_slot(1);
+        forge mix_comp = sd.mixer_active();
+        sd._activate_dock_slot(1);
+        forge mix_comp_off = !sd.mixer_active();
+        sd._activate_dock_slot(2);
+        forge er_comp = sd.tool == sd.T_ERASER;
+        forge sl_before = sd.sliders_open;
+        sd._activate_dock_slot(6);
+        forge sl_toggled = sd.sliders_open != sl_before;
+        sd.sliders_open = sl_before;
+        verify("barra mobile expoe Misturar cores e Borracha 1-toque nos modos Limpo e Completo",
+            sd._dock_slots() == 8 && mix_limpo && er_limpo && mix_comp && mix_comp_off && er_comp && sl_toggled && sd._bal_anchor_log(sd.BAL_LAYERS) == 5 && sd._bal_anchor_log(sd.BAL_MENU) == 7);
+        sd.pinch_on = false; sd.view_rot = 0.0;
+        oal.set_density(prev_dpi); oal.width = prev_ow; oal.height = prev_oh;
+    }
     echo("Falhas: "+failures);
 }

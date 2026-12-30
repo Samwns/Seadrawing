@@ -1394,6 +1394,83 @@ core main() {
             left_arm && right_arm && bottom_bridge && island_safe && outside_safe);
     }
 
+    {
+        // 6. Flood fill sem halo branco em camada opaca (Background) e em camada transparente com traco AA largo
+        doc.create(96, 96, color.argb(255, 255, 255, 255));
+        doc.active = 0; // Background opaco branco (como nas capturas do usuario)
+        forge green_s = color.argb(255, 20, 235, 30);
+        forge red_f = color.argb(255, 255, 0, 0);
+        brush.col = green_s;
+        brush.size = 18.0;
+        brush.hardness = 0.72;
+        brush.eraser = false;
+        brush.mix = 0.0;
+        brush.flow = 1.0;
+        brush.grain = 0.0;
+        // Circulo fechado de traco verde suave (borda AA larga)
+        brush.stroke_begin(false, 0);
+        forge a = 0;
+        while (a <= 72) {
+            forge ang = (a * 2.0 * sys.PI) / 72.0;
+            brush.stroke_add(48.0 + cos(ang) * 28.0, 48.0 + sin(ang) * 28.0);
+            a++;
+        }
+        brush.stroke_end();
+        fill.flood(48, 48, red_f, 16);
+        // Varre raio horizontal do centro (48,48) ate o meio do traco verde (76,48):
+        // nenhum pixel da transicao vermelho->verde pode manter canal azul alto (halo branco)!
+        forge max_halo_b = 0;
+        forge rx = 48;
+        while (rx <= 76) {
+            forge px = sys.rd32(doc.cur(), 48 * 96 + rx);
+            if (color.b(px) > max_halo_b) { max_halo_b = color.b(px); }
+            rx++;
+        }
+        forge core_ok = color.g(sys.rd32(doc.cur(), 48 * 96 + 76)) > 220 && color.r(sys.rd32(doc.cur(), 48 * 96 + 76)) < 40;
+        forge outer_white = sys.rd32(doc.cur(), 4 * 96 + 4) == color.argb(255, 255, 255, 255);
+        check("balde em camada opaca remove halo branco da borda AA (max B=" + max_halo_b + ")",
+            sys.rd32(doc.cur(), 48 * 96 + 48) == red_f && max_halo_b < 50 && core_ok && outer_white);
+
+        // Repreencher a mesma regiao com azul tambem deve remover a transicao vermelha sem halo
+        forge blue_f = color.argb(255, 0, 40, 255);
+        fill.flood(48, 48, blue_f, 16);
+        forge max_halo_r = 0;
+        rx = 48;
+        while (rx <= 76) {
+            forge px2 = sys.rd32(doc.cur(), 48 * 96 + rx);
+            if (color.r(px2) > max_halo_r) { max_halo_r = color.r(px2); }
+            rx++;
+        }
+        check("repintar com balde em camada opaca limpa transicao anterior (max R=" + max_halo_r + ")",
+            sys.rd32(doc.cur(), 48 * 96 + 48) == blue_f && max_halo_r < 50 && outer_white);
+
+        // Camada transparente com traco AA suave multi-anel: preenche sob todos os aneis sem vazar
+        doc.create(96, 96, color.argb(255, 255, 255, 255));
+        doc.active = 1; // camada transparente
+        brush.col = green_s;
+        brush.size = 18.0;
+        brush.hardness = 0.72;
+        brush.stroke_begin(false, 0);
+        a = 0;
+        while (a <= 72) {
+            forge ang2 = (a * 2.0 * sys.PI) / 72.0;
+            brush.stroke_add(48.0 + cos(ang2) * 28.0, 48.0 + sin(ang2) * 28.0);
+            a++;
+        }
+        brush.stroke_end();
+        fill.flood(48, 48, red_f, 16);
+        forge min_a_trans = 255;
+        rx = 48;
+        while (rx <= 76) {
+            forge px3 = sys.rd32(doc.cur(), 48 * 96 + rx);
+            if (color.a(px3) < min_a_trans) { min_a_trans = color.a(px3); }
+            rx++;
+        }
+        forge outer_clear = color.a(sys.rd32(doc.cur(), 4 * 96 + 4)) == 0;
+        check("balde em camada transparente fecha todos os aneis AA sem vazar (min A=" + min_a_trans + ")",
+            sys.rd32(doc.cur(), 48 * 96 + 48) == red_f && min_a_trans == 255 && outer_clear);
+    }
+
     if (falhas > 0) {
         echo("" + falhas + " falha(s)");
         sys.write_text("t_status.txt", "fail");

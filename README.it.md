@@ -48,14 +48,14 @@ Studio multipiattaforma (Linux + Windows Desktop + Android APK) scritto in <a hr
 
 | Piattaforma | Download Diretto |
 |---|---|
-| **Linux (x86_64)** | [Seadrawing-v0.4.3.9.1-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64) |
-| **Windows (x64)** | [Seadrawing-v0.4.3.9.1-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-windows-x64.exe) · [Seadrawing-v0.4.3.9.1-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-windows-x64.zip) |
-| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9.1-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-android-arm64.apk) |
-| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/SHA256SUMS.txt) |
+| **Linux (x86_64)** | [Seadrawing-v0.4.3.9.2-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64) |
+| **Windows (x64)** | [Seadrawing-v0.4.3.9.2-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-windows-x64.exe) · [Seadrawing-v0.4.3.9.2-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-windows-x64.zip) |
+| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9.2-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-android-arm64.apk) |
+| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/SHA256SUMS.txt) |
 
 ## v0.4.3.5 · Pixel Art
 
-[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.1/Seadrawing-v0.4.3.9.1-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
 
 ## Novità della v0.4.2
 
@@ -106,6 +106,7 @@ ofs run tests/core_test.ofs                                       # esegui i tes
 - [x] **v0.4.3.7** — Progetti in schede, testo modificabile e trasformazioni touch
 - [x] **v0.4.3.9** — Pennello e cronologia più leggeri, esportazione nella galleria Android e aggiornamenti integrati su Windows e Linux.
 - [x] **v0.4.3.9.1** — Zoom/rotazione e composizione 3+ livelli più fluidi, paginazione livelli inattivi, `onTrimMemory` Android, APK più leggero e aggiornamenti fix a 5 numeri.
+- [x] **v0.4.3.9.2** — Riempimento senza alone bianco, Timelapse centrato, pan/zoom/rotazione mobile fino a 7,8× più veloci (cache HUD + blit adattivo), Specchia Livello/Tela nel pannello Livelli (`Shift+M`/`Shift+H` su PC) e Miscela colori + Gomma in 1 tocco nei due layout.
 - [x] **v0.4.3.8 · Android** — Immagini come livelli, frecce uniformi, pulsante focus mobile e correzione della chiusura delle schede
 - [ ] **v0.5 — Animazione 2D (Illustrazione e Pixel Art)** — Linea temporale, onion skin ed esportazione GIF e MP4
 - [ ] **v0.6 — Livelli Vettoriali & Plugin:** Tratti vettoriali ed estensioni personalizzate

@@ -4,6 +4,14 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.9.2] — 2026-12-30 · Linux, Windows e Android
+
+- Balde de tinta (Preencher) corrigido para eliminar o halo branco nas bordas anti-aliased tanto em camadas opacas (`Background`) quanto em camadas transparentes multi-anel, mantendo repinturas limpas e sem vazar traços finos.
+- Folha centralizada no Timelapse (horizontalmente e acima da barra inferior) e ao voltar para **Editar**, preservando sua câmera manual do estúdio ou centralizando sem sobrepor a barra lateral.
+- Locomoção pela tela (pinça, pan, zoom e rotação) muito mais fluida em qualquer celular (incluindo telas Full HD+ como `1080×2352`) com cache de sprites pré-multiplicados do HUD mobile, blit adaptativo com `memcpy` vetorizado e zero overdraw.
+- Novos botões de **Espelhar Camada (↔ / ↕)** e **Espelhar Tela (↔ / ↕)** direto dentro do popup de Camadas no celular (sem fechar o menu), correção do ícone de mesclagem no Android, correção do espelhar camada no PC e novos atalhos `Shift+M`, `Ctrl+Shift+M`, `Shift+H` e `Shift+V`.
+- Botão **Misturar cores** (agora ativando o pincel `mixer_blend` real) e **Borracha 1-toque** com ícone claro de borracha presentes tanto no Modo Limpo quanto no Modo Completo (8 botões, mantendo o botão de Sliders).
+
 ## [v0.4.3.9.1] — 2026-12-30 · Linux, Windows e Android
 
 - Pinça, zoom, rotação da folha e pintura muito mais fluidos com 3+ camadas (inclusive pintando em camadas do meio, com cache acima e abaixo da camada ativa e 14 modos de mesclagem inteiros).

@@ -12,8 +12,8 @@
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.4.3.9.1"
-  code "40312"
+  version "0.4.3.9.2"
+  code "40313"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
@@ -434,6 +434,10 @@ screen estudio
   key "0" -> sd.fit_view
   key "B" -> sd.pick_tool_stay(1)
   key "M" -> sd.toggle_mixer_brush
+  key "Shift+M" -> sd.canvas_flip_h_stay
+  key "Ctrl+Shift+M" -> sd.canvas_flip_v_stay
+  key "Shift+H" -> sd.layer_flip_h_stay
+  key "Shift+V" -> sd.layer_flip_v_stay
   key "E" -> sd.pick_tool_stay(15)
   key "G" -> sd.pick_tool_stay(10)
   key "F" -> sd.pick_tool_stay(10)
@@ -1199,7 +1203,8 @@ screen config_page pad=0 gap=0
           frame.pc_pref
             text sd.lbl_cl_header()
             tabs
-              tab "v0.4.3.9.1" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.9.2" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.9.1" selected=sd.cl_ver_is(12) -> sd.set_cl_ver(12)
               tab "v0.4.3.9" selected=sd.cl_ver_is(11) -> sd.set_cl_ver(11)
               tab "v0.4.3.8" selected=sd.cl_ver_is(10) -> sd.set_cl_ver(10)
               tab "v0.4.3.7" selected=sd.cl_ver_is(9) -> sd.set_cl_ver(9)
@@ -1438,7 +1443,7 @@ screen config_page pad=0 gap=0
 
         if sd.cfg_tab_is(16)
           frame.pc_pref
-            text "Atualizações · Seadrawing v0.4.3.9.1"
+            text "Atualizações · Seadrawing v0.4.3.9.2"
             text sd.upd_status_text()
             if sd.update_bar()
               canvas draw=sd.paint_update height=10
@@ -1462,15 +1467,15 @@ screen config_page pad=0 gap=0
           frame.painel
             title sd.lbl_cl_header()
             tabs
-              tab "v0.4.3.9.1" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.9.2" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.9.1" selected=sd.cl_ver_is(12) -> sd.set_cl_ver(12)
               tab "v0.4.3.9" selected=sd.cl_ver_is(11) -> sd.set_cl_ver(11)
               tab "v0.4.3.8" selected=sd.cl_ver_is(10) -> sd.set_cl_ver(10)
-              tab "v0.4.3.7" selected=sd.cl_ver_is(9) -> sd.set_cl_ver(9)
             tabs
+              tab "v0.4.3.7" selected=sd.cl_ver_is(9) -> sd.set_cl_ver(9)
               tab "v0.4.3.6" selected=sd.cl_ver_is(8) -> sd.set_cl_ver(8)
               tab "v0.4.3.5" selected=sd.cl_ver_is(7) -> sd.set_cl_ver(7)
               tab "v0.4.2" selected=sd.cl_ver_is(1) -> sd.set_cl_ver(1)
-              tab "v0.4.1" selected=sd.cl_ver_is(2) -> sd.set_cl_ver(2)
             tabs
               tab "v0.4.0" selected=sd.cl_ver_is(3) -> sd.set_cl_ver(3)
               tab "v0.3.4" selected=sd.cl_ver_is(4) -> sd.set_cl_ver(4)
@@ -1828,7 +1833,7 @@ screen config_page pad=0 gap=0
               button sd.update_action_label() icon="download" -> sd.apply_update
 
           frame.painel
-            title "Seadrawing v0.4.3.9.1"
+            title "Seadrawing v0.4.3.9.2"
             button "Reportar problema · GitHub" -> sd.open_bug_report
             button "Arte do ícone · Nakimushi" -> sd.open_artist
             button sd.lbl_restore_def() icon="reload" -> sd.reset_settings
