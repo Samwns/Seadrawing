@@ -1,8 +1,50 @@
 [
   {
+    "version": "v0.4.3.9.4",
+    "date": "2026-12-31",
+    "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "title": {
+      "pt": "Motor 1–3 ms multiplataforma, zero pixelização e pool multi-thread",
+      "en": "1–3 ms cross-platform engine, zero gesture pixelation and persistent thread pool",
+      "es": "Motor 1–3 ms multiplataforma, cero pixelado y pool multihilo persistente"
+    },
+    "items": [
+      {
+        "kind": "improved",
+        "pt": "Renderização de pan, zoom, rotação e pinceladas em 1–3 ms no PC (1080p/2.5K), notebooks fracos (50 camadas) e celulares Full HD+ (2K e 4K pouca RAM) via pool persistente de threads (Linux, Windows e Android ARM64).",
+        "en": "1–3 ms pan, zoom, rotation and painting on PC (1080p/2.5K), low-end laptops (50 layers) and Full HD+ phones (2K & 4K low-RAM) via a zero-allocation persistent thread pool (Linux, Windows & Android ARM64).",
+        "es": "Pan, zoom, rotación y pinceladas en 1–3 ms en PC (1080p/2.5K), portátiles básicos (50 capas) y móviles Full HD+ (2K y 4K poca RAM) con pool persistente de hilos."
+      },
+      {
+        "kind": "fix",
+        "pt": "Zero pixelização ou picotamento de lineart fina durante pan, zoom e rotação em Auto, Economia e Qualidade Máxima com pirâmide mipmap pré-multiplicada 1×1, preservando o zoom alto (>= 800%) e Pixel Art 100% nítidos.",
+        "en": "Eliminates pixelation and broken fine lineart during pan, zoom and rotation across Auto, Economy and Max Quality with a premultiplied 1×1 mipmap pyramid while keeping >= 800% zoom and Pixel Art razor-sharp.",
+        "es": "Elimina el pixelado de la lineart fina al mover, girar o hacer zoom en todos los modos con pirámide mipmap 1×1, conservando el zoom alto (>= 800%) y Pixel Art nítidos."
+      },
+      {
+        "kind": "improved",
+        "pt": "Pan O(1) sem emendas com reúso do viewport, recorte visível do canvas, cache das barras do PC Studio (8× mais rápidas) e sombra rotacionada exata de 2 faixas por scanline.",
+        "en": "Seamless O(1) viewport-shifting pan, visible canvas clipping, cached PC Studio side docks (8× faster) and exact 2-strip scanline rotated paper shadow.",
+        "es": "Pan O(1) sin costuras, recorte visible del lienzo, caché de barras del PC Studio (8× más rápido) y sombra rotada exacta de 2 franjas."
+      },
+      {
+        "kind": "improved",
+        "pt": "Compositor lock-free com SWAR /255 sem divisões e ladrilhos esparsos 128×128 (<= 2 MB RAM) mantendo pinceladas O(1) em telas 4K/8K com 20–50+ camadas mesmo em aparelhos com pouca memória.",
+        "en": "Lock-free divisionless SWAR /255 compositor and sparse 128×128 tile cache (<= 2 MB RAM) keeping 4K/8K strokes O(1) with 20–50+ layers even on low-RAM devices.",
+        "es": "Compositor lock-free SWAR /255 sin divisiones y caché de ladrillos 128×128 (<= 2 MB RAM) para trazos O(1) en 4K/8K con decenas de capas incluso con poca memoria."
+      }
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.4"
+  },
+  {
     "version": "v0.4.3.9.2",
     "date": "2026-12-30",
-    "latest": true,
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",

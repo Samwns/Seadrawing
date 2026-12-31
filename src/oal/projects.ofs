@@ -303,11 +303,12 @@ namespace sd {
         PX=[]; PY=[]; LAS_X=[]; LAS_Y=[];
         txt_saved=false; move_outline=false;
         pc_menu_open=-1; bal_vis=0; bal_open=0; bal_dir=0;
-        _vp_valid=false; _fxp_ver=-1;
+        _vp_valid=false; _vp_shift_ok=false; _fxp_ver=-1; _mip_free();
     }
 
     vein _project_dispose() -> void {
         _cache_release();
+        _vp_valid=false; _vp_shift_ok=false; _mip_free();
         history.clear(); timeline.clear();
         doc._clear_layers(); doc._clear_texts(); doc.clear_selection();
         doc.drop_underlay(); sys.free(doc.comp); doc.comp=0; doc.width=0; doc.height=0;

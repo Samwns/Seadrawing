@@ -1,9 +1,157 @@
-// Seadrawing — mt_android: composicao single-thread segura no NativeActivity Android.
+// Seadrawing — mt_android: pool persistente de threads POSIX sobre Bionic libc (Android ARM64).
+// Auto-detecta nucleos online (ate 6 threads em SoCs 8-core, reservando 2 nucleos ao SurfaceFlinger/UI).
+// Zero chamadas JNI e zero alocacoes Magma nos workers: apenas ponteiros C em faixas disjuntas!
+
+claim rift, abyss
+
+extern vein pthread_create(th: *stone, attr: *stone, start: *stone, arg: *stone) -> i32
+extern vein pthread_mutex_init(m: *stone, attr: *stone) -> i32
+extern vein pthread_mutex_lock(m: *stone) -> i32
+extern vein pthread_mutex_unlock(m: *stone) -> i32
+extern vein pthread_cond_init(c: *stone, attr: *stone) -> i32
+extern vein pthread_cond_wait(c: *stone, m: *stone) -> i32
+extern vein pthread_cond_broadcast(c: *stone) -> i32
+extern vein sysconf(name: i32) -> stone
 
 namespace mt {
-    forge enabled: bool = false;
+    forge enabled: bool = true;
+    forge workers: stone = -1; // -1 = automatico (ate 5 workers = 6 threads no ARM64 8-core)
 
-    vein compose_4(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone, simple: bool) -> void {
-        doc._compose_band(out, from, to, x0, y0, x1, y1, simple);
+    forge _pool_init: bool = false;
+    forge _spawned: stone = 0;
+    forge _auto_w: stone = 3;
+    forge _mtx: *stone = null;
+    forge _cv_go: *stone = null;
+    forge _cv_done: *stone = null;
+    forge _bands: stone = 0;
+    forge _job_fn: stone = 0;
+    forge _gen: stone = 0;
+    forge _rem: stone = 0;
+
+    forge _c_out: stone = 0;
+    forge _c_from: stone = 0;
+    forge _c_to: stone = 0;
+    forge _c_x0: stone = 0;
+    forge _c_x1: stone = 0;
+    forge _c_simple: bool = true;
+
+    abyss vein _worker_loop(arg: *stone) -> *stone {
+        forge id: stone = arg as stone;
+        forge my_gen: stone = 0;
+        while (true) {
+            pthread_mutex_lock(_mtx);
+            while (_gen == my_gen) {
+                pthread_cond_wait(_cv_go, _mtx);
+            }
+            my_gen = _gen;
+            forge fn_addr = _job_fn;
+            forge by0 = sys.rd64(_bands, id * 2);
+            forge by1 = sys.rd64(_bands, id * 2 + 1);
+            pthread_mutex_unlock(_mtx);
+
+            if (fn_addr != 0 && by1 > by0) {
+                forge cb = fn_addr as vein(stone, stone) -> void;
+                cb(by0, by1);
+            }
+
+            pthread_mutex_lock(_mtx);
+            _rem = _rem - 1;
+            if (_rem == 0) { pthread_cond_broadcast(_cv_done); }
+            pthread_mutex_unlock(_mtx);
+        }
+        return null;
+    }
+
+    abyss vein _start_pool() -> void {
+        if (_pool_init) { return; }
+        _pool_init = true;
+        forge ncpu = sysconf(97 as i32); // _SC_NPROCESSORS_ONLN no Android Bionic
+        if (ncpu < 1 || ncpu > 64) { ncpu = 4; }
+        _auto_w = sys.clampi(ncpu - 1, 0, 5);
+        if (_auto_w <= 0) { return; }
+        _bands = sys.zalloc(96);
+        _mtx = sys.zalloc(64) as *stone;
+        _cv_go = sys.zalloc(64) as *stone;
+        _cv_done = sys.zalloc(64) as *stone;
+        if (_bands == 0 || _mtx == null || _cv_go == null || _cv_done == null) { return; }
+        pthread_mutex_init(_mtx, null);
+        pthread_cond_init(_cv_go, null);
+        pthread_cond_init(_cv_done, null);
+        forge ths: *stone = sys.zalloc(48) as *stone;
+        forge i = 1;
+        while (i <= _auto_w) {
+            forge rc = pthread_create(fault_step(ths, i - 1), null, fault_addr(_worker_loop) as *stone, i as *stone);
+            if (rc == (0 as i32)) { _spawned = _spawned + 1; }
+            i++;
+        }
+    }
+
+    abyss vein parallel_y(fn_addr: stone, y0: stone, y1: stone, step: stone = 1) -> void {
+        if (fn_addr == 0 || y1 <= y0) { return; }
+        forge st = step;
+        if (st < 1) { st = 1; }
+        if (!enabled) {
+            forge cb0 = fn_addr as vein(stone, stone) -> void;
+            cb0(y0, y1);
+            return;
+        }
+        if (!_pool_init) { _start_pool(); }
+        forge nw = _auto_w;
+        if (workers >= 0) { nw = sys.clampi(workers, 0, 5); }
+        if (nw > _spawned) { nw = _spawned; }
+        if (nw <= 0 || (y1 - y0) < st * (nw + 2)) {
+            forge cb1 = fn_addr as vein(stone, stone) -> void;
+            cb1(y0, y1);
+            return;
+        }
+        forge nb = nw + 1;
+        forge h = y1 - y0;
+        forge b0_end = y0 + (((h / nb) / st) * st);
+        if (b0_end <= y0) { b0_end = y0 + st; }
+        forge cur = b0_end;
+
+        pthread_mutex_lock(_mtx);
+        _job_fn = fn_addr;
+        forge bi = 1;
+        while (bi <= _spawned) {
+            if (bi <= nw && cur < y1) {
+                forge nxt = y1;
+                if (bi < nw) {
+                    nxt = y0 + ((((h * (bi + 1)) / nb) / st) * st);
+                    if (nxt <= cur) { nxt = cur + st; }
+                    if (nxt > y1) { nxt = y1; }
+                }
+                sys.wr64(_bands, bi * 2, cur);
+                sys.wr64(_bands, bi * 2 + 1, nxt);
+                cur = nxt;
+            } else {
+                sys.wr64(_bands, bi * 2, 0);
+                sys.wr64(_bands, bi * 2 + 1, 0);
+            }
+            bi++;
+        }
+        _rem = _spawned;
+        _gen = _gen + 1;
+        pthread_cond_broadcast(_cv_go);
+        pthread_mutex_unlock(_mtx);
+
+        forge cb_main = fn_addr as vein(stone, stone) -> void;
+        cb_main(y0, b0_end);
+
+        pthread_mutex_lock(_mtx);
+        while (_rem > 0) {
+            pthread_cond_wait(_cv_done, _mtx);
+        }
+        pthread_mutex_unlock(_mtx);
+    }
+
+    vein _compose_tramp(by0: stone, by1: stone) -> void {
+        doc._compose_band(_c_out, _c_from, _c_to, _c_x0, by0, _c_x1, by1, _c_simple);
+    }
+
+    abyss vein compose_4(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone, simple: bool) -> void {
+        _c_out = out; _c_from = from; _c_to = to;
+        _c_x0 = x0; _c_x1 = x1; _c_simple = simple;
+        parallel_y(fault_addr(_compose_tramp) as stone, y0, y1, 1);
     }
 }

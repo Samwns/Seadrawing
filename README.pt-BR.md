@@ -7,11 +7,11 @@
 <h1 align="center">Seadrawing</h1>
 <p align="center">Para esboços rápidos, pixel art, ilustração digital e retoque em camadas com mouse, caneta ou toque.</p>
 
-<p align="center"><strong>Baixar Alpha · Linux / Windows / Android v0.4.3.9.2</strong></p>
+<p align="center"><strong>Baixar Alpha · Linux / Windows / Android v0.4.3.9.4</strong></p>
 <p align="center">
-  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Baixar Alpha · Linux x64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Baixar Alpha · Windows x64"></a>
-  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-android-arm64.apk"><img src="https://img.shields.io/badge/Android_ARM64-16724a?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Baixar Alpha · Android ARM64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-linux-x86_64.tar.gz"><img src="https://img.shields.io/badge/Linux_x64-28283d?style=for-the-badge&amp;logo=linux&amp;logoColor=white" alt="Baixar Alpha · Linux x64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-windows-x64.zip"><img src="https://img.shields.io/badge/Windows_x64-245caa?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Baixar Alpha · Windows x64"></a>
+  <a href="https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-android-arm64.apk"><img src="https://img.shields.io/badge/Android_ARM64-16724a?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Baixar Alpha · Android ARM64"></a>
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 
 [![Seadrawing Roadmap](assets/roadmap_octopus.svg)](https://samwns.github.io/Seadrawing/marcos.html)
 
-## Novidades da v0.4.3.9.2
+## Novidades da v0.4.3.9.4
 
 Pinça, zoom, rotação e pintura em 3+ camadas mais fluidos, paginação automática de camadas frias, resposta a `onTrimMemory` contra crashes no Android, APK mais leve e suporte a atualizações de fix com 5 números.
 
@@ -76,7 +76,7 @@ A gaveta de mesclagem sobe do botão e tem a mesma largura no PC e no Android. R
 - Timelapse registra etapas do traço. Arraste a barra para rever um trecho e escolha MP4 H.264 ou GIF com progresso e cancelamento no PC e Android.
 - Calibração de pressão exclusiva do app com limites, curva e inclinação. Integração de mesas no Linux via OFS, Wayland, evdev e XInput2. Uma pausa com a caneta mantém a última pressão do traço.
 
-[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
 
 <details>
 <summary><b>Instalação e outros downloads</b></summary>
@@ -85,10 +85,10 @@ No Linux e no Windows, extraia o pacote antes de abrir o aplicativo. No Android,
 
 | Plataforma | Download Direto (Mais Recente) |
 |---|---|
-| **Linux (x86_64)** | [Linux + assets (.tar.gz)](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64.tar.gz) · [Seadrawing-v0.4.3.9.2-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-linux-x86_64) |
-| **Windows (x64)** | [Seadrawing-v0.4.3.9.2-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-windows-x64.exe) · [Seadrawing-v0.4.3.9.2-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-windows-x64.zip) |
-| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9.2-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/Seadrawing-v0.4.3.9.2-android-arm64.apk) |
-| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.2/SHA256SUMS.txt) |
+| **Linux (x86_64)** | [Linux + assets (.tar.gz)](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-linux-x86_64.tar.gz) · [Seadrawing-v0.4.3.9.4-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-linux-x86_64) |
+| **Windows (x64)** | [Seadrawing-v0.4.3.9.4-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-windows-x64.exe) · [Seadrawing-v0.4.3.9.4-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-windows-x64.zip) |
+| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9.4-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/Seadrawing-v0.4.3.9.4-android-arm64.apk) |
+| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.4/SHA256SUMS.txt) |
 
 </details>
 
@@ -201,7 +201,7 @@ ofs run tools/gen_roadmap_svg.ofs                                      # atualiz
 - [x] **v0.4.3.7** — Projetos em abas, texto editável e transformação por toque
 - [x] **v0.4.3.9** — Pincel e histórico mais leves, exportação para a galeria do Android e atualizações pelo aplicativo no Windows e Linux.
 - [x] **v0.4.3.9.1** — Zoom/rotação e 3+ camadas mais fluidos, paginação de camadas frias, `onTrimMemory` no Android, APK menor e atualizações de fix.
-- [x] **v0.4.3.9.2** — Balde de tinta sem halo branco (camadas opacas e transparentes), Timelapse centralizado, pan/zoom/rotação mobile até 7,8× mais rápidos (cache de HUD + blit adaptativo sem overdraw), Espelhar Camada/Tela dentro de Camadas (`Shift+M`/`Shift+H` no PC) e Misturar cores + Borracha 1-toque nos modos Limpo e Completo.
+- [x] **v0.4.3.9.4** — Balde de tinta sem halo branco (camadas opacas e transparentes), Timelapse centralizado, pan/zoom/rotação mobile até 7,8× mais rápidos (cache de HUD + blit adaptativo sem overdraw), Espelhar Camada/Tela dentro de Camadas (`Shift+M`/`Shift+H` no PC) e Misturar cores + Borracha 1-toque nos modos Limpo e Completo.
 - [x] **v0.4.3.8 · Android** — Imagens como camadas, setas padronizadas, botão de foco móvel e correção ao fechar abas
 - [ ] **v0.5 — Animação 2D (Ilustração e Pixel Art)** — Linha do tempo, prévia dos quadros vizinhos e exportação em GIF e MP4
 - [ ] **v0.6 — Camadas Vetoriais & Extensões:** Traços vetoriais não destrutivos e plugins

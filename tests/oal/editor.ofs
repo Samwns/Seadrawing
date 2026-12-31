@@ -802,5 +802,256 @@ core main() {
         sd.pinch_on = false; sd.view_rot = 0.0;
         oal.set_density(prev_dpi); oal.width = prev_ow; oal.height = prev_oh;
     }
+    {
+        // Piramide mipmap 1x1 sem pixelizar nem picotar lineart fina durante pan/zoom/rotacao, preservando zoom >= 800% nitido
+        start(512,512,"MipLineart");
+        sys.fill32(doc.px(0), doc.npix(), 4294967295);
+        doc.active = 0;
+        shapes.line(40.0, 256.0, 470.0, 256.0, 4278190080, 3.0);
+        shapes.line(256.0, 40.0, 256.0, 470.0, 4278190080, 3.0);
+        doc.touch_all(); doc.render();
+        forge prev_dpi = oal.density_dpi;
+        forge prev_ow = oal.width; forge prev_oh = oal.height;
+        oal.mobile_ui = true; sd.perf_mode = 0; sd.aa_view = true; sd.guide_open = true; sd.simple_ui = true;
+        oal.set_density(381); oal.width = 512; oal.height = 512; oal.resize(512, 512);
+        sd.vp_w = 512; sd.vp_h = 512; sd.vp_x = 0; sd.vp_y = 0;
+        sd.pan_x = 0.0; sd.pan_y = 0.0; sd.fitted = true;
+        // 1) Pinch em 45% (0°) deve construir _mip1 e manter a lineart 3px continua (zero buracos brancos)
+        sd.pinch_on = true; sd._nav_fast_ms = sys.now_ms();
+        sd.zoom = 0.45; sd.view_rot = 0.0; sd._update_origin();
+        forge cv_m = canvas.create(512, 512);
+        sd._paint_paper(cv_m, 0, 0, 512, 512);
+        forge has_mip1 = sd._mip1 != 0;
+        forge sx0 = sd._to_loc_xy_x(80.0, 256.0);
+        forge sx1 = sd._to_loc_xy_x(430.0, 256.0);
+        forge sy_mid = sd._to_loc_xy_y(256.0, 256.0);
+        forge gaps_unrot = 0;
+        forge cx = sx0;
+        while (cx <= sx1) {
+            forge dark = false;
+            forge dy = -1;
+            while (dy <= 1) {
+                forge px = canvas.read_px(cv_m.buffer, (sy_mid + dy) * 512 + cx);
+                if (color.g(px) < 200) { dark = true; }
+                dy++;
+            }
+            if (!dark) { gaps_unrot++; }
+            cx++;
+        }
+        verify("pinch 45% sem rotacao usa mipmap 1x1 sem picotar lineart fina", has_mip1 && gaps_unrot == 0);
+        // 2) Pinch em 45% rotacionado (-19°) tambem mantem a lineart continua (zero buracos)
+        sd.view_rot = -0.3316; sd._update_origin();
+        sd._paint_paper(cv_m, 0, 0, 512, 512);
+        forge gaps_rot = 0;
+        forge k = 0;
+        while (k < 60) {
+            forge dx_p = 80.0 + (k * 350.0) / 59.0;
+            forge px_s = sd._to_loc_xy_x(dx_p, 256.0);
+            forge py_s = sd._to_loc_xy_y(dx_p, 256.0);
+            forge dark = false;
+            forge dy = -1;
+            while (dy <= 1) {
+                forge dx2 = -1;
+                while (dx2 <= 1) {
+                    forge px = canvas.read_px(cv_m.buffer, (py_s + dy) * 512 + (px_s + dx2));
+                    if (color.g(px) < 210) { dark = true; }
+                    dx2++;
+                }
+                dy++;
+            }
+            if (!dark) { gaps_rot++; }
+            k++;
+        }
+        verify("pinch 45% rotacionado (-19°) mantem lineart continua sem pixelizacao", gaps_rot == 0);
+        // 3) Zoom alto (>= 800%) mantem pixels individuais nitidos sem borrao bilinear
+        sys.fill32(doc.px(0), doc.npix(), 4294967295);
+        sys.wr32(doc.px(0), 256 * 512 + 256, color.argb(255, 255, 0, 0));
+        doc.touch_all(); doc.render();
+        sd.zoom = 10.0; sd.view_rot = 0.0; sd.pan_x = 0.0; sd.pan_y = 0.0; sd._update_origin();
+        sd._paint_paper(cv_m, 0, 0, 512, 512);
+        forge px_red_x = sd._to_loc_xy_x(256.5, 256.5);
+        forge px_red_y = sd._to_loc_xy_y(256.5, 256.5);
+        forge px_wht_x = sd._to_loc_xy_x(257.5, 256.5);
+        forge c_red = canvas.read_px(cv_m.buffer, px_red_y * 512 + px_red_x);
+        forge c_wht = canvas.read_px(cv_m.buffer, px_red_y * 512 + px_wht_x);
+        forge er = 255; forge eb = 0;
+        if (canvas.rgba_order()) { er = 0; eb = 255; }
+        verify("zoom normal alto (>= 800%) preserva pixels individuais sem borrao",
+            color.r(c_red) == er && color.g(c_red) == 0 && color.b(c_red) == eb &&
+            color.r(c_wht) == 255 && color.g(c_wht) == 255 && color.b(c_wht) == 255);
+        canvas.destroy(cv_m);
+        // 4) Cache da faixa de guia (_guide_buf) + liberacao de mipmap e _guide_buf no trim
+        sd.zoom = 0.45; sd.view_rot = 0.0; sd._update_origin();
+        sd.paint(0, 0, 512, 512);
+        forge guide_cached = sd._guide_buf != null;
+        sd._trim_memory(15);
+        verify("faixa de guia usa cache proprio e trim libera mipmap e _guide_buf",
+            guide_cached && sd._guide_buf == null && sd._mip1 == 0 && sd._mip2 == 0 && sd._mip3 == 0);
+        // 5) Mipmap pre-multiplicado em fundo transparente nao escurece bordas brancas
+        start(16,16,"MipAlpha");
+        sys.zero(doc.px(0), doc.npix() * 4);
+        sys.wr32(doc.px(0), 0, 4294967295);
+        sys.wr32(doc.px(0), 1, 4294967295);
+        doc.touch_all(); doc.render();
+        sd._mip_free();
+        forge got_l = sd._mip_ensure(doc.view_pixels(), 16, 16, 1);
+        forge mp0 = 0;
+        if (sd._mip1 != 0) { mp0 = sys.rd32(sd._mip1, 0); }
+        verify("mipmap pre-multiplicado preserva RGB puro em bordas transparentes sem halo escuro",
+            got_l == 1 && ((mp0 >> 24) & 255) == 128 && ((mp0 >> 16) & 255) == 255 && ((mp0 >> 8) & 255) == 255 && (mp0 & 255) == 255);
+        sd._mip_free();
+        sd.pinch_on = false; sd.view_rot = 0.0;
+        oal.set_density(prev_dpi); oal.width = prev_ow; oal.height = prev_oh;
+    }
+    {
+        // v0.4.3.9.4: pan-shift O(1), ladrilhos 128x128 em pouca RAM, determinismo MT 6T vs 1T, cache PC Studio e sombra 2-faixas
+        forge prev_dpi: stone = oal.density_dpi;
+        forge prev_mob: bool = oal.mobile_ui;
+        forge prev_ow: stone = oal.width; forge prev_oh: stone = oal.height;
+        forge prev_mt: bool = mt.enabled; forge prev_mtw: stone = mt.workers;
+        forge prev_bl: stone = doc.base_limit;
+
+        // 1) Pan-shift O(1) rotacionado casa pixel-a-pixel com render completo (zero emendas)
+        start(256, 256, "PanShiftV4");
+        sys.fill32(doc.px(0), doc.npix(), 4294967295);
+        doc.active = 0;
+        shapes.line(16.0, 32.0, 240.0, 224.0, color.argb(255, 220, 40, 80), 6.0);
+        shapes.line(240.0, 32.0, 16.0, 224.0, color.argb(255, 30, 110, 220), 6.0);
+        shapes.ellipse(128.0, 128.0, 72.0, 72.0, color.argb(255, 30, 180, 90), 5.0, false);
+        doc.touch_all(); doc.render();
+        oal.mobile_ui = false; oal.set_density(96);
+        oal.resize(640, 480);
+        sd.vp_w = 640; sd.vp_h = 480; sd.hud_visible = false; sd.focus_mode = true;
+        sd.perf_mode = 0; sd.aa_view = true; sd.dark_mode = true;
+        sd.pinch_on = false; sd.mid_pan_on = false; sd._nav_fast_ms = 0;
+        sd.zoom = 0.72; sd.view_rot = -0.31; sd.pan_x = 0.0; sd.pan_y = 0.0; sd.fitted = true;
+        sd._update_origin(); sd._vp_valid = false; sd._vp_shift_ok = false;
+        // 1o quadro fast_nav (sem sombra) popula _vp_buf para pan-shift puro!
+        sd.mid_pan_on = true; sd._nav_fast_ms = sys.now_ms();
+        sd._prev_nav_z = sd.zoom; sd._prev_nav_r = sd.view_rot;
+        sd.paint(0, 0, 640, 480);
+        forge pan_seeded = sd._vp_shift_ok && sd._vp_buf != null;
+        // 2o quadro: pan puro inteiro (sdx=19, sdy=-13) usa _vp_pan_shift_paint!
+        sd.pan_x = 19.0; sd.pan_y = -13.0; sd._update_origin(); sd._nav_fast_ms = sys.now_ms();
+        sd.paint(0, 0, 640, 480);
+        forge np_ps = 640 * 480;
+        forge snap_shift = sys.alloc(np_ps * 4);
+        forge cv_ps = oal.cv();
+        forge pi = 0;
+        while (pi < np_ps) { sys.wr32(snap_shift, pi, canvas.read_px(cv_ps.buffer, pi)); pi++; }
+        // Render completo no mesmo (pan_x, pan_y) para comparacao exata
+        sd._vp_valid = false; sd._vp_shift_ok = false; sd._nav_fast_ms = sys.now_ms();
+        sd.paint(0, 0, 640, 480);
+        forge max_diff_ps = 0;
+        pi = 0;
+        while (pi < np_ps) {
+            forge a = sys.rd32(snap_shift, pi);
+            forge b = canvas.read_px(cv_ps.buffer, pi);
+            if (a != b) {
+                forge dr = sys.absi(((a >> 16) & 255) - ((b >> 16) & 255));
+                forge dg = sys.absi(((a >> 8) & 255) - ((b >> 8) & 255));
+                forge db = sys.absi((a & 255) - (b & 255));
+                if (dr > max_diff_ps) { max_diff_ps = dr; }
+                if (dg > max_diff_ps) { max_diff_ps = dg; }
+                if (db > max_diff_ps) { max_diff_ps = db; }
+            }
+            pi++;
+        }
+        sys.free(snap_shift);
+        sd.mid_pan_on = false;
+        verify("pan-shift O(1) rotacionado coincide com render completo sem emendas", pan_seeded && max_diff_ps <= 1);
+
+        // 2) Ladrilhos esparsos 128x128 em pouca RAM geram composicao bit-a-bit identica ao render completo
+        start(256, 256, "TiledStrokeV4");
+        sys.fill32(doc.px(0), doc.npix(), 4294967295);
+        forge tl = 1;
+        while (tl < 6) {
+            if (tl >= doc.count()) { doc.add_layer("TL" + sys.itos(tl)); }
+            doc.active = tl;
+            shapes.line(20.0 + tl * 18.0, 20.0, 236.0, 236.0 - tl * 14.0, color.argb(175, (tl * 47) & 255, (tl * 83) & 255, 210), 10.0);
+            tl++;
+        }
+        doc.L_blend[2] = 1;
+        doc.L_op[4] = 0.72;
+        doc.active = 3;
+        doc.base_limit = 64 * 1024; // 64 KB < 256 KB da folha -> obriga caminho por ladrilhos 128x128!
+        doc.drop_underlay();
+        doc.touch_all(); doc.render();
+        brush.col = color.argb(210, 230, 50, 95);
+        brush.size = 22.0; brush.hardness = 0.8; brush.eraser = false;
+        brush.stroke_begin(false, 0);
+        brush.stroke_add(110.0, 110.0);
+        brush.stroke_add(150.0, 150.0);
+        brush.stroke_end();
+        doc.render(); // cruza fronteira x=128, y=128 entre 4 ladrilhos!
+        forge used_tiles = doc._tc_ul != 0 && doc._tc_ov != 0 && doc._tc_tick > 0;
+        forge np_tl = doc.npix();
+        forge snap_tile = sys.alloc(np_tl * 4);
+        pi = 0;
+        while (pi < np_tl) { sys.wr32(snap_tile, pi, sys.rd32(doc.comp, pi)); pi++; }
+        doc.base_limit = 64 * 1024 * 1024;
+        doc.drop_underlay();
+        forge tiles_freed = doc._tc_ul == 0 && doc._tc_ov == 0 && doc._tc_tick == 0;
+        doc.touch_all(); doc.render();
+        forge diff_tile = 0;
+        pi = 0;
+        while (pi < np_tl) {
+            if (sys.rd32(snap_tile, pi) != sys.rd32(doc.comp, pi)) { diff_tile++; }
+            pi++;
+        }
+        sys.free(snap_tile);
+        verify("ladrilhos 128x128 (underlay+overlay) batem bit-a-bit com composicao completa e liberam RAM",
+            used_tiles && tiles_freed && diff_tile == 0);
+
+        // 3) Determinismo MT (pool persistente 6T) vs 1T no mipmap e blit rotacionado
+        start(512, 512, "MtDetV4");
+        sys.fill32(doc.px(0), doc.npix(), 4294967295);
+        doc.active = 0;
+        shapes.ellipse(256.0, 256.0, 180.0, 140.0, color.argb(255, 210, 60, 140), 6.0, false);
+        shapes.line(40.0, 80.0, 470.0, 440.0, color.argb(255, 20, 90, 200), 4.0);
+        doc.touch_all(); doc.render();
+        sd.zoom = 0.45; sd.view_rot = -0.33; sd.pan_x = 0.0; sd.pan_y = 0.0; sd.fitted = true;
+        sd.perf_mode = 2; sd.aa_view = true; sd.pinch_on = false; sd._nav_fast_ms = 0;
+        sd._update_origin();
+        forge cv_mt = canvas.create(640, 480);
+        forge cv_st = canvas.create(640, 480);
+        mt.enabled = true; mt.workers = -1;
+        sd._mip_free();
+        sd._paint_paper(cv_mt, 0, 0, 640, 480);
+        forge q2_used_mip = sd._mip1 != 0;
+        mt.enabled = false;
+        sd._mip_free();
+        sd._paint_paper(cv_st, 0, 0, 640, 480);
+        forge diff_mt = 0;
+        pi = 0;
+        while (pi < 640 * 480) {
+            if (canvas.read_px(cv_mt.buffer, pi) != canvas.read_px(cv_st.buffer, pi)) { diff_mt++; }
+            pi++;
+        }
+        // Tambem verifica que a sombra 2-faixas rotacionada pintou fora da borda inferior direita da folha!
+        forge sh_x = sd._to_loc_xy_x(512.0, 256.0) + 3;
+        forge sh_y = sd._to_loc_xy_y(512.0, 256.0) + 3;
+        forge ws_pk = canvas.rgb_of(sd._pack_px(sd._c_ws(), canvas.rgba_order()));
+        forge sh_px = canvas.rgb_of(canvas.read_px(cv_mt.buffer, sh_y * 640 + sh_x));
+        canvas.destroy(cv_mt); canvas.destroy(cv_st);
+        verify("MT persistente 6T coincide pixel-a-pixel com 1T e Qualidade(2) usa mipmap + sombra 2-faixas",
+            q2_used_mip && diff_mt == 0 && sh_px != ws_pk);
+
+        // 4) Cache das barras PC Studio (_pc_ldock_buf e _pc_rdock_buf) e liberacao no trim
+        sd.hud_visible = true; sd.focus_mode = false;
+        oal.mobile_ui = false; oal.set_density(96);
+        oal.resize(1280, 720);
+        sd.vp_w = 1280; sd.vp_h = 720;
+        sd._paint_pc_studio(oal.cv(), 0, 0);
+        forge pc_cached = sd._pc_ldock_buf != null && sd._pc_rdock_buf != null;
+        sd._trim_memory(15);
+        forge pc_freed = sd._pc_ldock_buf == null && sd._pc_rdock_buf == null;
+        verify("PC Studio usa cache das barras esquerda/direita e trim libera ambos", pc_cached && pc_freed);
+
+        mt.enabled = prev_mt; mt.workers = prev_mtw;
+        doc.base_limit = prev_bl;
+        sd.perf_mode = 0; sd.view_rot = 0.0; sd.pinch_on = false; sd.mid_pan_on = false;
+        oal.mobile_ui = prev_mob; oal.set_density(prev_dpi); oal.resize(prev_ow, prev_oh);
+    }
     echo("Falhas: "+failures);
 }

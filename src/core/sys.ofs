@@ -21,6 +21,7 @@ extern vein ofs_array_len(a: Array) -> stone
 
 extern vein memcmp(a: *stone, b: *stone, size: stone) -> i32
 extern vein memcpy(dst: *stone, src: *stone, size: stone) -> *stone
+extern vein memmove(dst: *stone, src: *stone, size: stone) -> *stone
 extern vein memset(dst: *stone, c: i32, size: stone) -> *stone
 extern vein floor(x: crystal) -> crystal
 extern vein ceil(x: crystal) -> crystal

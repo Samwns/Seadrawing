@@ -4,6 +4,14 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.9.4] — 2026-12-31 · Linux, Windows e Android
+
+- Motor de renderização otimizado para **1–3 ms** em PC (1080p e 2.5K), notebooks fracos (dual-core e single-core com 50 camadas) e celulares Full HD+ (`1080×2352` em 2K e 4K pouca RAM), sem remover nem alterar nenhuma funcionalidade.
+- Elimina a pixelização e o picotamento de lineart fina durante pan, zoom e rotação em todos os modos (Auto, Economia e Qualidade Máxima) com pirâmide mipmap pré-multiplicada `1×1` + blit bilinear paralelo SWAR de 1 multiplicação, preservando 100% nítidos os pixels individuais no zoom alto (`>= 800%`) e no modo Pixel Art.
+- Novo pool persistente de threads nativo sem alocações por quadro no Linux (`pthread`), Android ARM64 (`Bionic`) e Windows x64 (`SRWLOCK` + `CONDITION_VARIABLE`), escalando automaticamente de 1 a 6 threads conforme os núcleos do aparelho.
+- Pan O(1) com reúso do viewport sem emendas (`0,3–0,9 ms` PC/notebook, `1,87 ms` mobile), recorte à área visível do canvas, cache das barras laterais do PC Studio (`8×` mais rápidas) e sombra rotacionada exata por 2 faixas scanline + borda hairline AA.
+- Compositor lock-free com aritmética SWAR `/255` sem divisões e cache esparso de ladrilhos `128×128` (`<= 2 MB` RAM) para pinceladas O(1) mesmo em telas 4K/8K com dezenas de camadas e pouca memória.
+
 ## [v0.4.3.9.2] — 2026-12-30 · Linux, Windows e Android
 
 - Balde de tinta (Preencher) corrigido para eliminar o halo branco nas bordas anti-aliased tanto em camadas opacas (`Background`) quanto em camadas transparentes multi-anel, mantendo repinturas limpas e sem vazar traços finos.

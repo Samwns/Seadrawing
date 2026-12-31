@@ -147,7 +147,7 @@ function host(pick, onFile, saveAs) {
     getenv:zero,readlink:()=>-1n,ioctl:fail,getpid:()=>1,web_system:fail,popen:zero,pclose:fail,fgets:zero,dlsym:zero,pipe:fail,
     posix_spawn_file_actions_init:fail,posix_spawn_file_actions_adddup2:fail,posix_spawn_file_actions_addclose:fail,
     posix_spawn_file_actions_destroy:fail,posix_spawnp:fail,waitpid:fail,pthread_create:fail,pthread_join:fail,
-    pthread_mutex_init:zero,pthread_mutex_lock:zero,pthread_mutex_unlock:zero,pthread_cond_init:zero,pthread_cond_broadcast:zero
+    pthread_mutex_init:zero,pthread_mutex_lock:zero,pthread_mutex_unlock:zero,pthread_cond_init:zero,pthread_cond_wait:zero,pthread_cond_broadcast:zero,sysconf:()=>1n
   };
   return {env,files,store,put,str,free,get bytes(){return bytes},get view(){return view},
     init(exports){api=exports;top=Math.ceil(api.__heap_base.value/16)*16;refresh();api.__ofs_init_globals()}};

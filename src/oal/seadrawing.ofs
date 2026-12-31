@@ -4,6 +4,8 @@
 // 3 dedos refazer), controles laterais deslizantes de tamanho/opacidade no canvas,
 // 24 ferramentas, 9 presets de pincel, 14 modos de mesclagem, filtros, texto e galeria .sdraw.
 
+claim rift, abyss
+
 attach {fs}
 attach {F:../seadrawing_oal_core.ofs}
 attach {F:../core/system_palette.ofs}
@@ -85,7 +87,7 @@ namespace sd {
     ];
 
     forge web_host = false;
-    forge APP_VERSION: obsidian = "0.4.3.9.2";
+    forge APP_VERSION: obsidian = "0.4.3.9.4";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -179,6 +181,18 @@ namespace sd {
     forge _vp_pany: crystal = 99999.0;
     forge _vp_rot: crystal = 99999.0;
     forge _vp_valid: bool = false;
+    forge _vp_shift_ok: bool = false;
+    forge _vp_has_shadow: bool = false;
+    forge _vp_grid: stone = -1;
+    forge _vp_cx0: stone = 0;
+    forge _vp_cy0: stone = 0;
+    forge _vp_cx1: stone = 0;
+    forge _vp_cy1: stone = 0;
+    forge _vp_doc_w: stone = 0;
+    forge _vp_doc_h: stone = 0;
+    forge _vp_comp: stone = 0;
+    forge _prev_nav_z: crystal = -1.0;
+    forge _prev_nav_r: crystal = 99999.0;
     forge _nav_fast_ms: stone = 0;
     forge _nav_settled: bool = true;
 
@@ -1917,7 +1931,9 @@ namespace sd {
         if (fps==0) { motion_due=false; next_motion=0; oal.redraw(); return; }
         forge now = sys.now_ms();
         if (now >= next_motion) {
-            next_motion = now+1000/fps; motion_due = false; oal.redraw();
+            forge step_ms = 1000 / fps;
+            if (fps == 90 && target_fps == 0) { step_ms = 7; }
+            next_motion = now + step_ms; motion_due = false; oal.redraw();
         } else { motion_due = true; oal.set_animating(true); }
     }
     forge grid_mode = 0;
@@ -4805,10 +4821,11 @@ namespace sd {
         if (oal.screen != S_FILTROS && !pc_fx_open) { _fxp_release(); }
         if (wall_cache != 0) { sys.free(wall_cache); wall_cache = 0; }
         _hud_cache_free();
+        _mip_free();
         if (_cache_work != 0) { sys.free(_cache_work); _cache_work = 0; _cache_pos = 0; }
         doc.drop_underlay();
         if (level >= 15 && _vp_buf != null) {
-            ofs_free(_vp_buf); _vp_buf = null; _vp_w = 0; _vp_h = 0; _vp_valid = false;
+            ofs_free(_vp_buf); _vp_buf = null; _vp_w = 0; _vp_h = 0; _vp_valid = false; _vp_shift_ok = false;
         }
         if (has_doc()) { doc.evict_cold_layers(true); }
         if (level >= 15) {
@@ -6597,6 +6614,8 @@ namespace sd {
         _pixel_active=doc.pixel_art;
         exp_scale=100;
         _vp_valid=false;
+        _vp_shift_ok=false;
+        _mip_free();
     }
     vein _pixel_pen(tl: stone) -> bool { return doc.pixel_art && (tl==T_BRUSH || tl==T_ERASER); }
     vein _zoom_limit() -> crystal { if (doc.pixel_art) { return 128.0; } return 24.0; }
@@ -10928,11 +10947,53 @@ namespace sd {
     forge _map_k0: stone = -1; forge _map_k1: stone = -1; forge _map_k2: stone = -1;
     forge _map_k3: stone = -1; forge _map_k4: stone = -1;
 
+    forge _guide_buf: *stone = null;
+    forge _guide_bw: stone = 0; forge _guide_bh: stone = 0;
+    forge _guide_k0: stone = -1; forge _guide_k1: stone = -1; forge _guide_k2: stone = -1;
+    forge _guide_k3: stone = -1; forge _guide_k4: stone = -1; forge _guide_k5: stone = -1;
+    forge _guide_desc: obsidian = "";
+
+    // Cache opaco das barras laterais do Estudio PC (Tool Dock + Painel Direito Cor/Pinceis/Camadas)
+    forge _pc_ldock_buf: *stone = null;
+    forge _pc_ldock_w: stone = 0; forge _pc_ldock_h: stone = 0;
+    forge _pc_ldock_k0: stone = -1; forge _pc_ldock_k1: stone = -1; forge _pc_ldock_k2: stone = -1;
+    forge _pc_ldock_k3: stone = -1; forge _pc_ldock_k4: stone = -1;
+
+    forge _pc_rdock_buf: *stone = null;
+    forge _pc_rdock_w: stone = 0; forge _pc_rdock_h: stone = 0;
+    forge _pc_rdock_k0: stone = -1; forge _pc_rdock_k1: stone = -1; forge _pc_rdock_k2: stone = -1;
+    forge _pc_rdock_k3: stone = -1; forge _pc_rdock_k4: stone = -1; forge _pc_rdock_k5: stone = -1;
+    forge _pc_rdock_k6: stone = -1; forge _pc_rdock_k7: stone = -1;
+
     vein _hud_cache_free() -> void {
         if (_qsl_buf != null) { ofs_free(_qsl_buf); _qsl_buf = null; _qsl_bw = 0; _qsl_bh = 0; _qsl_k0 = -1; }
         if (_dk_buf != null) { ofs_free(_dk_buf); _dk_buf = null; _dk_bw = 0; _dk_bh = 0; _dk_k0 = -1; }
         if (_top_buf != null) { ofs_free(_top_buf); _top_buf = null; _top_bw = 0; _top_bh = 0; _top_k0 = -1; }
         if (_map_buf != null) { ofs_free(_map_buf); _map_buf = null; _map_bw = 0; _map_bh = 0; _map_k0 = -1; }
+        if (_guide_buf != null) { ofs_free(_guide_buf); _guide_buf = null; _guide_bw = 0; _guide_bh = 0; _guide_k0 = -1; _guide_desc = ""; }
+        if (_pc_ldock_buf != null) { ofs_free(_pc_ldock_buf); _pc_ldock_buf = null; _pc_ldock_w = 0; _pc_ldock_h = 0; _pc_ldock_k0 = -1; }
+        if (_pc_rdock_buf != null) { ofs_free(_pc_rdock_buf); _pc_rdock_buf = null; _pc_rdock_w = 0; _pc_rdock_h = 0; _pc_rdock_k0 = -1; }
+    }
+
+    // Copia rapida de sprite opaco (1 memcpy por linha, zero alpha-blend)
+    vein _opaque_blit(cv: Canvas, dx: stone, dy: stone, src: *stone, sw: stone, sh: stone) -> void {
+        if (src == null || sw <= 0 || sh <= 0) { return; }
+        forge x0 = sys.maxi(0, 0 - dx);
+        forge y0 = sys.maxi(0, 0 - dy);
+        forge x1 = sys.mini(sw, cv.width - dx);
+        forge y1 = sys.mini(sh, cv.height - dy);
+        if (x1 <= x0 || y1 <= y0) { return; }
+        forge nbytes = (x1 - x0) * 4;
+        forge cw = cv.width;
+        forge y = y0;
+        while (y < y1) {
+            fracture {
+                forge dst: *stone = (canvas.px_ptr(cv.buffer, (dy + y) * cw + (dx + x0))) as *stone;
+                forge sptr: *stone = (canvas.px_ptr(src, y * sw + x0)) as *stone;
+                memcpy(dst, sptr, nbytes);
+            }
+            y++;
+        }
     }
 
     // Blit rapido de sprite HUD pre-multiplicado (ja na ordem RGBA/BGRA de canvas.ofs).
@@ -11117,7 +11178,9 @@ namespace sd {
                 forge ph_s = oal.dp(26);
                 forge px_s = rx + left_end_s + (avail_s - pw_s) / 2;
                 forge py_s = ty + (sz - ph_s) / 2;
-                raster.fill_round_rect(cv, px_s as crystal, py_s as crystal, pw_s as crystal, ph_s as crystal, (ph_s / 2) as crystal, pill_bg);
+                forge cbg_s = pill_bg;
+                if (oal.mobile_ui) { cbg_s = _c_bar(); }
+                raster.fill_round_rect(cv, px_s as crystal, py_s as crystal, pw_s as crystal, ph_s as crystal, (ph_s / 2) as crystal, cbg_s);
                 raster.stroke_round_rect(cv, px_s as crystal, py_s as crystal, pw_s as crystal, ph_s as crystal, (ph_s / 2) as crystal, 1.0, pill_bd);
                 ttf.draw_centered(cv, oal.font_bold(), fs_s, px_s, pw_s, py_s + oal.dp(17), shown_s, ink);
             }
@@ -11137,7 +11200,9 @@ namespace sd {
                 forge ph = oal.dp(26);
                 forge px = rx + left_end + (avail - pw) / 2;
                 forge py = ty + (sz - ph) / 2;
-                raster.fill_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, (ph / 2) as crystal, pill_bg);
+                forge cbg = pill_bg;
+                if (oal.mobile_ui) { cbg = _c_bar(); }
+                raster.fill_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, (ph / 2) as crystal, cbg);
                 raster.stroke_round_rect(cv, px as crystal, py as crystal, pw as crystal, ph as crystal, (ph / 2) as crystal, 1.0, pill_bd);
                 ttf.draw_centered(cv, oal.font_bold(), fs, px, pw, py + oal.dp(17), shown, ink);
             }
@@ -11189,14 +11254,57 @@ namespace sd {
         forge gh = oal.dp(26);
         forge maxw = vp_w - oal.dp(24);
         forge desc = _tool_desc(tool);
+        forge dotc = _c_accent();
+        if (mixer_active()) { dotc = _c_amber(); }
+        forge pad_g = oal.dp(2);
+        if (oal.mobile_ui && maxw > oal.dp(48)) {
+            forge gk0 = maxw;
+            forge gk1 = gh;
+            forge gk2 = _c_bar();
+            forge gk3 = _c_bar_bd();
+            forge gk4 = _c_muted();
+            forge gk5 = (dotc & 16777215) | ((canvas.rgba_order() as stone) << 24) | ((oal.density_dpi & 1023) << 25);
+            if (_guide_buf == null || _guide_k0 != gk0 || _guide_k1 != gk1 || _guide_k2 != gk2 ||
+                _guide_k3 != gk3 || _guide_k4 != gk4 || _guide_k5 != gk5 || !sys.eq(_guide_desc, desc)) {
+                forge fs_c = oal.dp(11);
+                forge shown_c = ttf.ellipsize(oal.font(), fs_c, desc, maxw - oal.dp(42));
+                forge gw_c = sys.mini(ttf.width(oal.font(), fs_c, shown_c) + oal.dp(38), maxw);
+                forge bw_c = gw_c + pad_g * 2;
+                forge bh_c = gh + pad_g * 2;
+                if (bw_c > 0 && bh_c > 0 && bw_c * bh_c <= 262144) {
+                    if (_guide_buf == null || _guide_bw != bw_c || _guide_bh != bh_c) {
+                        if (_guide_buf != null) { ofs_free(_guide_buf); }
+                        _guide_buf = canvas.alloc_pixels(bw_c, bh_c);
+                        _guide_bw = bw_c; _guide_bh = bh_c;
+                    }
+                    if (_guide_buf != null) {
+                        fracture { sys.zero(_guide_buf as stone, bw_c * bh_c * 4); }
+                        forge gcv: Canvas;
+                        gcv.width = bw_c; gcv.height = bh_c; gcv.buffer = _guide_buf;
+                        raster.fill_round_rect(gcv, pad_g as crystal, pad_g as crystal, gw_c as crystal, gh as crystal, (gh / 2) as crystal, _argb(232, _c_bar()));
+                        raster.stroke_round_rect(gcv, pad_g as crystal, pad_g as crystal, gw_c as crystal, gh as crystal, (gh / 2) as crystal, 1.0, _c_bar_bd());
+                        raster.fill_circle(gcv, (pad_g + oal.dp(12)) as crystal, (pad_g + gh / 2) as crystal, oal.dp(3) as crystal, dotc);
+                        ttf.draw(gcv, oal.font(), fs_c, pad_g + oal.dp(20), pad_g + oal.dp(17), shown_c, _c_muted());
+                        ttf.draw(gcv, oal.font_bold(), oal.dp(10), pad_g + gw_c - oal.dp(14), pad_g + oal.dp(16), "x", _c_muted());
+                        _guide_k0 = gk0; _guide_k1 = gk1; _guide_k2 = gk2;
+                        _guide_k3 = gk3; _guide_k4 = gk4; _guide_k5 = gk5;
+                        _guide_desc = desc;
+                    }
+                }
+            }
+            if (_guide_buf != null && _guide_bw > pad_g * 2) {
+                forge gw_b = _guide_bw - pad_g * 2;
+                forge gx_b = rx + (vp_w - gw_b) / 2;
+                _hud_blit(cv, gx_b - pad_g, gy - pad_g, _guide_buf, _guide_bw, _guide_bh);
+                return;
+            }
+        }
         forge fs = oal.dp(11);
         forge shown = ttf.ellipsize(oal.font(), fs, desc, maxw - oal.dp(42));
         forge gw = sys.mini(ttf.width(oal.font(), fs, shown) + oal.dp(38), maxw);
         forge gx = rx + (vp_w - gw) / 2;
         raster.fill_round_rect(cv, gx as crystal, gy as crystal, gw as crystal, gh as crystal, (gh / 2) as crystal, _argb(232, _c_bar()));
         raster.stroke_round_rect(cv, gx as crystal, gy as crystal, gw as crystal, gh as crystal, (gh / 2) as crystal, 1.0, _c_bar_bd());
-        forge dotc = _c_accent();
-        if (mixer_active()) { dotc = _c_amber(); }
         raster.fill_circle(cv, (gx + oal.dp(12)) as crystal, (gy + gh / 2) as crystal, oal.dp(3) as crystal, dotc);
         ttf.draw(cv, oal.font(), fs, gx + oal.dp(20), gy + oal.dp(17), shown, _c_muted());
         ttf.draw(cv, oal.font_bold(), oal.dp(10), gx + gw - oal.dp(14), gy + oal.dp(16), "x", _c_muted());
@@ -12878,36 +12986,60 @@ namespace sd {
         }
     }
 
-    // ── renderizacao do viewport (com cache 60/90fps, bilinear AA e rotacao 360°) ──
-    vein _vp_copy_to_cv(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone) -> void {
-        if (_vp_buf == null || rw <= 0 || rh <= 0) { return; }
-        forge cw = rw;
-        if (rx < 0) { return; }
-        if (rx + cw > cv.width) { cw = cv.width - rx; }
-        if (cw <= 0) { return; }
-        if (rx == 0 && cw == cv.width && rw == cv.width && ry >= 0 && ry + rh <= cv.height) {
+    // ── renderizacao do viewport (pan-shift O(1), clip visivel, mipmap 4K/8K, 4-band MT SWAR) ──
+    forge _cv_x0: stone = 0;
+    forge _cv_y0: stone = 0;
+    forge _cv_x1: stone = 0;
+    forge _cv_y1: stone = 0;
+
+    vein _calc_canvas_vis(rw: stone, rh: stone) -> void {
+        _cv_x0 = 0; _cv_y0 = 0; _cv_x1 = rw; _cv_y1 = rh;
+        if (!hud_visible || focus_mode || replay_active || _td_open) { return; }
+        if (is_pc_studio() || is_desktop_ui()) {
+            _cv_x0 = sys.clampi(_desk_left_w(), 0, rw);
+            _cv_y0 = sys.clampi(_desk_top_h(), 0, rh);
+            _cv_x1 = sys.clampi(rw - _desk_right_w(), _cv_x0, rw);
+            _cv_y1 = sys.clampi(rh - _desk_bot_h(), _cv_y0, rh);
+        } else if (oal.mobile_ui && project_idx >= 0) {
+            _cv_y0 = sys.clampi(_tabs_h(), 0, rh);
+        }
+    }
+
+    vein _vp_copy_rect(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone, cx0: stone, cy0: stone, cx1: stone, cy1: stone) -> void {
+        if (_vp_buf == null || cx1 <= cx0 || cy1 <= cy0 || rx < 0) { return; }
+        forge x0 = sys.clampi(cx0, 0, rw);
+        forge y0 = sys.clampi(cy0, 0, rh);
+        forge x1 = sys.clampi(cx1, x0, rw);
+        forge y1 = sys.clampi(cy1, y0, rh);
+        if (rx + x1 > cv.width) { x1 = cv.width - rx; }
+        if (ry + y0 < 0) { y0 = -ry; }
+        if (ry + y1 > cv.height) { y1 = cv.height - ry; }
+        if (x1 <= x0 || y1 <= y0) { return; }
+        if (rx == 0 && x0 == 0 && x1 == cv.width && rw == cv.width) {
             fracture {
-                forge dst: *stone = (canvas.px_ptr(cv.buffer, ry * cv.width)) as *stone;
-                forge src: *stone = (canvas.px_ptr(_vp_buf, 0)) as *stone;
-                memcpy(dst, src, cw * rh * 4);
+                forge dst: *stone = (canvas.px_ptr(cv.buffer, (ry + y0) * cv.width)) as *stone;
+                forge src: *stone = (canvas.px_ptr(_vp_buf, y0 * rw)) as *stone;
+                memcpy(dst, src, rw * (y1 - y0) * 4);
             }
             return;
         }
-        forge y = 0;
-        while (y < rh) {
-            forge sy = ry + y;
-            if (sy >= 0 && sy < cv.height) {
-                fracture {
-                    forge dst: *stone = (canvas.px_ptr(cv.buffer, sy * cv.width + rx)) as *stone;
-                    forge src: *stone = (canvas.px_ptr(_vp_buf, y * rw)) as *stone;
-                    memcpy(dst, src, cw * 4);
-                }
+        forge nbytes = (x1 - x0) * 4;
+        forge y = y0;
+        while (y < y1) {
+            fracture {
+                forge dst: *stone = (canvas.px_ptr(cv.buffer, (ry + y) * cv.width + rx + x0)) as *stone;
+                forge src: *stone = (canvas.px_ptr(_vp_buf, y * rw + x0)) as *stone;
+                memcpy(dst, src, nbytes);
             }
             y++;
         }
     }
 
-    vein _vp_save_from_cv(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone) -> void {
+    vein _vp_copy_to_cv(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone) -> void {
+        _vp_copy_rect(cv, rx, ry, rw, rh, 0, 0, rw, rh);
+    }
+
+    vein _vp_save_rect(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone, cx0: stone, cy0: stone, cx1: stone, cy1: stone) -> void {
         if (rw <= 0 || rh <= 0 || rx < 0) { return; }
         if (_vp_buf == null || _vp_w != rw || _vp_h != rh) {
             if (_vp_buf != null) { ofs_free(_vp_buf); }
@@ -12915,29 +13047,37 @@ namespace sd {
             _vp_w = rw;
             _vp_h = rh;
         }
-        forge cw = rw;
-        if (rx + cw > cv.width) { cw = cv.width - rx; }
-        if (cw <= 0) { return; }
-        if (rx == 0 && cw == cv.width && rw == cv.width && ry >= 0 && ry + rh <= cv.height) {
+        if (_vp_buf == null) { return; }
+        forge x0 = sys.clampi(cx0, 0, rw);
+        forge y0 = sys.clampi(cy0, 0, rh);
+        forge x1 = sys.clampi(cx1, x0, rw);
+        forge y1 = sys.clampi(cy1, y0, rh);
+        if (rx + x1 > cv.width) { x1 = cv.width - rx; }
+        if (ry + y0 < 0) { y0 = -ry; }
+        if (ry + y1 > cv.height) { y1 = cv.height - ry; }
+        if (x1 <= x0 || y1 <= y0) { return; }
+        if (rx == 0 && x0 == 0 && x1 == cv.width && rw == cv.width) {
             fracture {
-                forge src: *stone = (canvas.px_ptr(cv.buffer, ry * cv.width)) as *stone;
-                forge dst: *stone = (canvas.px_ptr(_vp_buf, 0)) as *stone;
-                memcpy(dst, src, cw * rh * 4);
+                forge src: *stone = (canvas.px_ptr(cv.buffer, (ry + y0) * cv.width)) as *stone;
+                forge dst: *stone = (canvas.px_ptr(_vp_buf, y0 * rw)) as *stone;
+                memcpy(dst, src, rw * (y1 - y0) * 4);
             }
             return;
         }
-        forge y = 0;
-        while (y < rh) {
-            forge sy = ry + y;
-            if (sy >= 0 && sy < cv.height) {
-                fracture {
-                    forge src: *stone = (canvas.px_ptr(cv.buffer, sy * cv.width + rx)) as *stone;
-                    forge dst: *stone = (canvas.px_ptr(_vp_buf, y * rw)) as *stone;
-                    memcpy(dst, src, cw * 4);
-                }
+        forge nbytes = (x1 - x0) * 4;
+        forge y = y0;
+        while (y < y1) {
+            fracture {
+                forge src: *stone = (canvas.px_ptr(cv.buffer, (ry + y) * cv.width + rx + x0)) as *stone;
+                forge dst: *stone = (canvas.px_ptr(_vp_buf, y * rw + x0)) as *stone;
+                memcpy(dst, src, nbytes);
             }
             y++;
         }
+    }
+
+    vein _vp_save_from_cv(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone) -> void {
+        _vp_save_rect(cv, rx, ry, rw, rh, 0, 0, rw, rh);
     }
 
     vein _view_area(buf: stone, w: stone, h: stone, x: crystal, y: crystal, span: crystal) -> stone {
@@ -12953,9 +13093,867 @@ namespace sd {
         return _blend_over_bg(rgb, (38 << 24) | tint);
     }
 
+    // ── piramide mipmap pre-multiplicada 4K/8K (MT 4-faixas + fallback 4x em pouca RAM) ──
+    forge _mip1: stone = 0; forge _mip1_w: stone = 0; forge _mip1_h: stone = 0;
+    forge _mip2: stone = 0; forge _mip2_w: stone = 0; forge _mip2_h: stone = 0;
+    forge _mip3: stone = 0; forge _mip3_w: stone = 0; forge _mip3_h: stone = 0;
+    forge _mip_ver: stone = -1;
+    forge _mip_comp: stone = 0;
+    forge _mip_dw: stone = 0;
+    forge _mip_dh: stone = 0;
+    forge _mip_ready: stone = 0; // bitmask: bit0=mip1, bit1=mip2, bit2=mip3
+
+    forge _mp_src: stone = 0; forge _mp_sw: stone = 0; forge _mp_sh: stone = 0;
+    forge _mp_dst: stone = 0; forge _mp_dw: stone = 0; forge _mp_dh: stone = 0;
+
+    vein _mip_free() -> void {
+        if (_mip1 != 0) { sys.free(_mip1); _mip1 = 0; _mip1_w = 0; _mip1_h = 0; }
+        if (_mip2 != 0) { sys.free(_mip2); _mip2 = 0; _mip2_w = 0; _mip2_h = 0; }
+        if (_mip3 != 0) { sys.free(_mip3); _mip3 = 0; _mip3_w = 0; _mip3_h = 0; }
+        _mip_ver = -1; _mip_comp = 0; _mip_dw = 0; _mip_dh = 0; _mip_ready = 0;
+    }
+
+    // Trabalhador puro 2x2 (zero alocacoes: seguro no pool persistente de threads!)
+    vein _mip_down2_band(by0: stone, by1: stone) -> void {
+        forge src = _mp_src; forge sw = _mp_sw; forge sh = _mp_sh;
+        forge dst = _mp_dst; forge dw = _mp_dw;
+        forge pair_w = sw >> 1;
+        fracture {
+            forge sbase: *u32 = src as *u32;
+            forge dbase: *u32 = dst as *u32;
+            forge dy = by0;
+            while (dy < by1) {
+                forge sy0 = dy << 1;
+                forge sy1 = sy0 + 1;
+                if (sy1 >= sh) { sy1 = sh - 1; }
+                forge srow0: *u32 = fault_step(sbase, sy0 * sw);
+                forge srow1: *u32 = fault_step(sbase, sy1 * sw);
+                forge drow: *u32 = fault_step(dbase, dy * dw);
+                forge dx = 0;
+                while (dx < pair_w) {
+                    forge sx = dx << 1;
+                    forge p00 = (*fault_step(srow0, sx)) as stone;
+                    forge p10 = (*fault_step(srow0, sx + 1)) as stone;
+                    forge p01 = (*fault_step(srow1, sx)) as stone;
+                    forge p11 = (*fault_step(srow1, sx + 1)) as stone;
+                    if (p00 == p10 && p00 == p01 && p00 == p11) {
+                        *fault_step(drow, dx) = p00 as u32;
+                    } else if (((p00 & p10 & p01 & p11) >> 24) == 255) {
+                        forge r = (((p00 >> 16) & 255) + ((p10 >> 16) & 255) + ((p01 >> 16) & 255) + ((p11 >> 16) & 255) + 2) >> 2;
+                        forge g = (((p00 >> 8) & 255) + ((p10 >> 8) & 255) + ((p01 >> 8) & 255) + ((p11 >> 8) & 255) + 2) >> 2;
+                        forge b = ((p00 & 255) + (p10 & 255) + (p01 & 255) + (p11 & 255) + 2) >> 2;
+                        *fault_step(drow, dx) = (4278190080 | (r << 16) | (g << 8) | b) as u32;
+                    } else {
+                        forge a00 = (p00 >> 24) & 255;
+                        forge a10 = (p10 >> 24) & 255;
+                        forge a01 = (p01 >> 24) & 255;
+                        forge a11 = (p11 >> 24) & 255;
+                        forge sa = a00 + a10 + a01 + a11;
+                        if (sa == 0) {
+                            *fault_step(drow, dx) = 0 as u32;
+                        } else {
+                            forge half = sa >> 1;
+                            forge oa = (sa + 2) >> 2;
+                            forge r = (((p00 >> 16) & 255) * a00 + ((p10 >> 16) & 255) * a10 + ((p01 >> 16) & 255) * a01 + ((p11 >> 16) & 255) * a11 + half) / sa;
+                            forge g = (((p00 >> 8) & 255) * a00 + ((p10 >> 8) & 255) * a10 + ((p01 >> 8) & 255) * a01 + ((p11 >> 8) & 255) * a11 + half) / sa;
+                            forge b = ((p00 & 255) * a00 + (p10 & 255) * a10 + (p01 & 255) * a01 + (p11 & 255) * a11 + half) / sa;
+                            *fault_step(drow, dx) = ((oa << 24) | (r << 16) | (g << 8) | b) as u32;
+                        }
+                    }
+                    dx++;
+                }
+                if (pair_w < dw) {
+                    forge sx_last = sw - 1;
+                    forge q0 = (*fault_step(srow0, sx_last)) as stone;
+                    forge q1 = (*fault_step(srow1, sx_last)) as stone;
+                    if (q0 == q1) {
+                        *fault_step(drow, pair_w) = q0 as u32;
+                    } else if (((q0 & q1) >> 24) == 255) {
+                        forge r = (((q0 >> 16) & 255) + ((q1 >> 16) & 255) + 1) >> 1;
+                        forge g = (((q0 >> 8) & 255) + ((q1 >> 8) & 255) + 1) >> 1;
+                        forge b = ((q0 & 255) + (q1 & 255) + 1) >> 1;
+                        *fault_step(drow, pair_w) = (4278190080 | (r << 16) | (g << 8) | b) as u32;
+                    } else {
+                        forge a0 = (q0 >> 24) & 255;
+                        forge a1 = (q1 >> 24) & 255;
+                        forge sa = a0 + a1;
+                        if (sa == 0) {
+                            *fault_step(drow, pair_w) = 0 as u32;
+                        } else {
+                            forge half = sa >> 1;
+                            forge oa = (sa + 1) >> 1;
+                            forge r = (((q0 >> 16) & 255) * a0 + ((q1 >> 16) & 255) * a1 + half) / sa;
+                            forge g = (((q0 >> 8) & 255) * a0 + ((q1 >> 8) & 255) * a1 + half) / sa;
+                            forge b = ((q0 & 255) * a0 + (q1 & 255) * a1 + half) / sa;
+                            *fault_step(drow, pair_w) = ((oa << 24) | (r << 16) | (g << 8) | b) as u32;
+                        }
+                    }
+                }
+                dy++;
+            }
+        }
+    }
+
+    // Trabalhador puro 4x4 direto (para telas 4K/8K em aparelhos _low_ram sem alocar _mip1!)
+    vein _mip_down4_band(by0: stone, by1: stone) -> void {
+        forge src = _mp_src; forge sw = _mp_sw; forge sh = _mp_sh;
+        forge dst = _mp_dst; forge dw = _mp_dw;
+        fracture {
+            forge sbase: *u32 = src as *u32;
+            forge dbase: *u32 = dst as *u32;
+            forge dy = by0;
+            while (dy < by1) {
+                forge sy0 = dy << 2;
+                forge sy1 = sy0 + 1; if (sy1 >= sh) { sy1 = sh - 1; }
+                forge sy2 = sy0 + 2; if (sy2 >= sh) { sy2 = sh - 1; }
+                forge sy3 = sy0 + 3; if (sy3 >= sh) { sy3 = sh - 1; }
+                forge sr0: *u32 = fault_step(sbase, sy0 * sw);
+                forge sr1: *u32 = fault_step(sbase, sy1 * sw);
+                forge sr2: *u32 = fault_step(sbase, sy2 * sw);
+                forge sr3: *u32 = fault_step(sbase, sy3 * sw);
+                forge drow: *u32 = fault_step(dbase, dy * dw);
+                forge dx = 0;
+                while (dx < dw) {
+                    forge sx0 = dx << 2;
+                    forge sx1 = sx0 + 1; if (sx1 >= sw) { sx1 = sw - 1; }
+                    forge sx2 = sx0 + 2; if (sx2 >= sw) { sx2 = sw - 1; }
+                    forge sx3 = sx0 + 3; if (sx3 >= sw) { sx3 = sw - 1; }
+                    // 4 amostras centrais de sub-bloco 2x2 (16 pixels via 4 pares)
+                    forge q0 = (*fault_step(sr0, sx0)) as stone;
+                    forge q1 = (*fault_step(sr0, sx2)) as stone;
+                    forge q2 = (*fault_step(sr2, sx0)) as stone;
+                    forge q3 = (*fault_step(sr2, sx2)) as stone;
+                    forge q4 = (*fault_step(sr1, sx1)) as stone;
+                    forge q5 = (*fault_step(sr1, sx3)) as stone;
+                    forge q6 = (*fault_step(sr3, sx1)) as stone;
+                    forge q7 = (*fault_step(sr3, sx3)) as stone;
+                    if (q0 == q1 && q0 == q2 && q0 == q3 && q0 == q4 && q0 == q5 && q0 == q6 && q0 == q7) {
+                        *fault_step(drow, dx) = q0 as u32;
+                    } else if (((q0 & q1 & q2 & q3 & q4 & q5 & q6 & q7) >> 24) == 255) {
+                        forge r = (((q0 >> 16) & 255) + ((q1 >> 16) & 255) + ((q2 >> 16) & 255) + ((q3 >> 16) & 255) +
+                                   ((q4 >> 16) & 255) + ((q5 >> 16) & 255) + ((q6 >> 16) & 255) + ((q7 >> 16) & 255) + 4) >> 3;
+                        forge g = (((q0 >> 8) & 255) + ((q1 >> 8) & 255) + ((q2 >> 8) & 255) + ((q3 >> 8) & 255) +
+                                   ((q4 >> 8) & 255) + ((q5 >> 8) & 255) + ((q6 >> 8) & 255) + ((q7 >> 8) & 255) + 4) >> 3;
+                        forge b = ((q0 & 255) + (q1 & 255) + (q2 & 255) + (q3 & 255) +
+                                   (q4 & 255) + (q5 & 255) + (q6 & 255) + (q7 & 255) + 4) >> 3;
+                        *fault_step(drow, dx) = (4278190080 | (r << 16) | (g << 8) | b) as u32;
+                    } else {
+                        forge a0 = (q0 >> 24) & 255; forge a1 = (q1 >> 24) & 255; forge a2 = (q2 >> 24) & 255; forge a3 = (q3 >> 24) & 255;
+                        forge a4 = (q4 >> 24) & 255; forge a5 = (q5 >> 24) & 255; forge a6 = (q6 >> 24) & 255; forge a7 = (q7 >> 24) & 255;
+                        forge sa = a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7;
+                        if (sa == 0) { *fault_step(drow, dx) = 0 as u32; }
+                        else {
+                            forge half = sa >> 1;
+                            forge oa = (sa + 4) >> 3;
+                            forge r = (((q0 >> 16) & 255)*a0 + ((q1 >> 16) & 255)*a1 + ((q2 >> 16) & 255)*a2 + ((q3 >> 16) & 255)*a3 +
+                                       ((q4 >> 16) & 255)*a4 + ((q5 >> 16) & 255)*a5 + ((q6 >> 16) & 255)*a6 + ((q7 >> 16) & 255)*a7 + half) / sa;
+                            forge g = (((q0 >> 8) & 255)*a0 + ((q1 >> 8) & 255)*a1 + ((q2 >> 8) & 255)*a2 + ((q3 >> 8) & 255)*a3 +
+                                       ((q4 >> 8) & 255)*a4 + ((q5 >> 8) & 255)*a5 + ((q6 >> 8) & 255)*a6 + ((q7 >> 8) & 255)*a7 + half) / sa;
+                            forge b = ((q0 & 255)*a0 + (q1 & 255)*a1 + (q2 & 255)*a2 + (q3 & 255)*a3 +
+                                       (q4 & 255)*a4 + (q5 & 255)*a5 + (q6 & 255)*a6 + (q7 & 255)*a7 + half) / sa;
+                            *fault_step(drow, dx) = ((oa << 24) | (r << 16) | (g << 8) | b) as u32;
+                        }
+                    }
+                    dx++;
+                }
+                dy++;
+            }
+        }
+    }
+
+    vein _mip_down2(src: stone, sw: stone, sh: stone, dst: stone, dw: stone, dh: stone) -> void {
+        if (src == 0 || dst == 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) { return; }
+        _mp_src = src; _mp_sw = sw; _mp_sh = sh;
+        _mp_dst = dst; _mp_dw = dw; _mp_dh = dh;
+        if (mt.enabled && dw * dh >= 65536 && dh >= 64) {
+            abyss { mt.parallel_y(fault_addr(_mip_down2_band) as stone, 0, dh, 1); }
+        } else {
+            _mip_down2_band(0, dh);
+        }
+    }
+
+    vein _mip_down4(src: stone, sw: stone, sh: stone, dst: stone, dw: stone, dh: stone) -> void {
+        if (src == 0 || dst == 0 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) { return; }
+        _mp_src = src; _mp_sw = sw; _mp_sh = sh;
+        _mp_dst = dst; _mp_dw = dw; _mp_dh = dh;
+        if (mt.enabled && dw * dh >= 65536 && dh >= 64) {
+            abyss { mt.parallel_y(fault_addr(_mip_down4_band) as stone, 0, dh, 1); }
+        } else {
+            _mip_down4_band(0, dh);
+        }
+    }
+
+    vein _mip_ensure(comp: stone, dw: stone, dh: stone, need: stone) -> stone {
+        if (comp == 0 || need <= 0 || dw < 4 || dh < 4) { return 0; }
+        forge w1 = (dw + 1) / 2;
+        forge h1 = (dh + 1) / 2;
+        forge max_l1 = 32 * 1024 * 1024; // Desktop: cobre ate 5792x5792 (4K = 16 MB)!
+        if (oal.mobile_ui) {
+            max_l1 = 16 * 1024 * 1024;   // Celular >=4 GB: cobre 4096x4096 (16 MB)!
+            if (_low_ram) { max_l1 = 6 * 1024 * 1024; }
+        }
+        if (_mip_ver != doc.version || _mip_comp != comp || _mip_dw != dw || _mip_dh != dh) {
+            _mip_ready = 0;
+            _mip_ver = doc.version;
+            _mip_comp = comp;
+            _mip_dw = dw;
+            _mip_dh = dh;
+        }
+        forge allow_l1 = (w1 * h1 * 4 <= max_l1);
+        if (allow_l1) {
+            if (need >= 1 && (_mip_ready & 1) == 0) {
+                if (_mip1 == 0 || _mip1_w != w1 || _mip1_h != h1) {
+                    if (_mip1 != 0) { sys.free(_mip1); }
+                    _mip1 = sys.alloc(w1 * h1 * 4);
+                    _mip1_w = w1; _mip1_h = h1;
+                }
+                if (_mip1 == 0) { _mip1_w = 0; _mip1_h = 0; return 0; }
+                _mip_down2(comp, dw, dh, _mip1, w1, h1);
+                _mip_ready = _mip_ready | 1;
+            }
+            if (need >= 2 && (_mip_ready & 2) == 0 && _mip1 != 0 && _mip1_w >= 4 && _mip1_h >= 4) {
+                forge w2 = (_mip1_w + 1) / 2;
+                forge h2 = (_mip1_h + 1) / 2;
+                if (_mip2 == 0 || _mip2_w != w2 || _mip2_h != h2) {
+                    if (_mip2 != 0) { sys.free(_mip2); }
+                    _mip2 = sys.alloc(w2 * h2 * 4);
+                    _mip2_w = w2; _mip2_h = h2;
+                }
+                if (_mip2 == 0) { _mip2_w = 0; _mip2_h = 0; return 1; }
+                _mip_down2(_mip1, _mip1_w, _mip1_h, _mip2, w2, h2);
+                _mip_ready = _mip_ready | 2;
+            }
+        } else if (dw >= 8 && dh >= 8) {
+            // Folha gigante (4K/8K em pouca RAM ou 8K no PC): constroi _mip2 (4x direto) com 1/16 da RAM!
+            forge w2d = (dw + 3) / 4;
+            forge h2d = (dh + 3) / 4;
+            if (w2d * h2d * 4 <= max_l1) {
+                if ((_mip_ready & 2) == 0) {
+                    if (_mip2 == 0 || _mip2_w != w2d || _mip2_h != h2d) {
+                        if (_mip2 != 0) { sys.free(_mip2); }
+                        _mip2 = sys.alloc(w2d * h2d * 4);
+                        _mip2_w = w2d; _mip2_h = h2d;
+                    }
+                    if (_mip2 == 0) { _mip2_w = 0; _mip2_h = 0; return 0; }
+                    _mip_down4(comp, dw, dh, _mip2, w2d, h2d);
+                    _mip_ready = _mip_ready | 2;
+                }
+                if (need >= 3 && (_mip_ready & 4) == 0 && _mip2_w >= 4 && _mip2_h >= 4) {
+                    forge w3d = (_mip2_w + 1) / 2;
+                    forge h3d = (_mip2_h + 1) / 2;
+                    if (_mip3 == 0 || _mip3_w != w3d || _mip3_h != h3d) {
+                        if (_mip3 != 0) { sys.free(_mip3); }
+                        _mip3 = sys.alloc(w3d * h3d * 4);
+                        _mip3_w = w3d; _mip3_h = h3d;
+                    }
+                    if (_mip3 != 0) {
+                        _mip_down2(_mip2, _mip2_w, _mip2_h, _mip3, w3d, h3d);
+                        _mip_ready = _mip_ready | 4;
+                    }
+                }
+                if (need >= 3 && (_mip_ready & 4) != 0) { return 3; }
+                if ((_mip_ready & 2) != 0) { return 2; }
+            }
+            return 0;
+        }
+        if (need >= 3 && (_mip_ready & 4) == 0 && _mip2 != 0 && _mip2_w >= 4 && _mip2_h >= 4) {
+            forge w3 = (_mip2_w + 1) / 2;
+            forge h3 = (_mip2_h + 1) / 2;
+            if (_mip3 == 0 || _mip3_w != w3 || _mip3_h != h3) {
+                if (_mip3 != 0) { sys.free(_mip3); }
+                _mip3 = sys.alloc(w3 * h3 * 4);
+                _mip3_w = w3; _mip3_h = h3;
+            }
+            if (_mip3 == 0) { _mip3_w = 0; _mip3_h = 0; return 2; }
+            _mip_down2(_mip2, _mip2_w, _mip2_h, _mip3, w3, h3);
+            _mip_ready = _mip_ready | 4;
+        }
+        if (need >= 3 && (_mip_ready & 4) != 0) { return 3; }
+        if (need >= 2 && (_mip_ready & 2) != 0) { return 2; }
+        if ((_mip_ready & 1) != 0) { return 1; }
+        return 0;
+    }
+
+    // Parametros somente-leitura para os trabalhadores 4-faixas do blit (zero alocacoes!)
+    forge _bl_dst: *stone = null; forge _bl_stride: stone = 0;
+    forge _bl_off_x: stone = 0; forge _bl_off_y: stone = 0;
+    forge _bl_src: stone = 0; forge _bl_src_w: stone = 0; forge _bl_src_h: stone = 0;
+    forge _bl_dw: stone = 0; forge _bl_dh: stone = 0;
+    forge _bl_vx0: stone = 0; forge _bl_vx1: stone = 0;
+    forge _bl_dx0: stone = 0; forge _bl_dy0: stone = 0;
+    forge _bl_ox: crystal = 0.0; forge _bl_oy: crystal = 0.0;
+    forge _bl_inv_ez: crystal = 1.0; forge _bl_inv_scale: crystal = 1.0; forge _bl_mip_bias: crystal = 0.0;
+    forge _bl_step_fp: stone = 0; forge _bl_fx_start_fp: stone = 0;
+    forge _bl_cs: crystal = 0.0; forge _bl_sn: crystal = 0.0;
+    forge _bl_cxs: crystal = 0.0; forge _bl_cys: crystal = 0.0;
+    forge _bl_dcs_fp: stone = 0; forge _bl_dsn_fp: stone = 0;
+    forge _bl_ux_min_fp: stone = 0; forge _bl_uy_min_fp: stone = 0;
+    forge _bl_ux_max_fp: stone = 0; forge _bl_uy_max_fp: stone = 0;
+    forge _bl_ws_fill: stone = -1;
+    forge _bl_swap_rb: bool = false;
+    forge _bl_use_chk: bool = true;
+    forge _bl_chk_a: stone = 0; forge _bl_chk_b: stone = 0; forge _bl_solid_bg: stone = 16777215;
+    forge _bl_mip_scale: stone = 1;
+
+    // Trabalhador 4-faixas 1x1 bilinear nao-rotacionado (SWAR 64-bit, swap_rb icado, reuso de coluna v1->v0!)
+    vein _blit_unrot_aa_band(by0: stone, by1: stone) -> void {
+        forge dst_buf = _bl_dst; forge dst_stride = _bl_stride;
+        forge off_x = _bl_off_x; forge off_y = _bl_off_y;
+        forge src_buf = _bl_src; forge src_w = _bl_src_w;
+        forge max_x = src_w - 1; forge max_y = _bl_src_h - 1;
+        forge vx0 = _bl_vx0; forge vx1 = _bl_vx1;
+        forge dx0 = _bl_dx0; forge dy0 = _bl_dy0;
+        forge oy_v = _bl_oy; forge inv_ez = _bl_inv_ez; forge mip_bias = _bl_mip_bias;
+        forge step_fp = _bl_step_fp; forge fx_start_fp = _bl_fx_start_fp;
+        forge swap_rb = _bl_swap_rb; forge use_chk = _bl_use_chk;
+        forge chk_a = _bl_chk_a; forge chk_b = _bl_chk_b; forge solid_bg = _bl_solid_bg;
+        forge swar_mask = 1095233372415;
+        forge y = by0;
+        while (y < by1) {
+            forge fy_fp = sys.roundi(((y - oy_v) * inv_ez - mip_bias) * 65536.0);
+            forge doc_y = fy_fp >> 16;
+            forge ty_w = (fy_fp >> 8) & 255;
+            if (fy_fp < 0) { doc_y = 0; ty_w = 0; }
+            else if (doc_y >= max_y) { doc_y = max_y; ty_w = 0; }
+            forge next_y = doc_y + 1; if (next_y > max_y) { next_y = max_y; }
+            forge iy_w = 256 - ty_w;
+            forge dst_y = off_y + y;
+            forge cy_chk = (y - dy0) / 10;
+            fracture {
+                forge p_comp: *u32 = src_buf as *u32;
+                forge row0: *u32 = fault_step(p_comp, doc_y * src_w);
+                forge row1: *u32 = fault_step(p_comp, next_y * src_w);
+                forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
+                forge fx_fp = fx_start_fp;
+                forge cell = -2;
+                forge cell_mode = 0;
+                forge flat_pk: u32 = 0;
+                forge c_v0 = 0;
+                forge c_v1 = 0;
+                forge last_p = -1;
+                forge last_pk: u32 = 0;
+                forge x = vx0;
+                if (swap_rb) {
+                    while (x < vx1) {
+                        forge sx = fx_fp >> 16;
+                        forge tx_w = (fx_fp >> 8) & 255;
+                        if (fx_fp < 0) { sx = 0; tx_w = 0; }
+                        else if (sx >= max_x) { sx = max_x; tx_w = 0; }
+                        if (sx == cell && cell_mode != 0) {
+                            if (cell_mode == 1) { *fault_step(dst_row, x) = flat_pk; }
+                            else {
+                                forge acc = c_v0 * (256 - tx_w) + c_v1 * tx_w;
+                                forge rb = (acc >> 8) & 16711935;
+                                *fault_step(dst_row, x) = (4278190080 | ((rb & 255) << 16) | ((acc >> 32) & 65280) | (rb >> 16)) as u32;
+                            }
+                            fx_fp = fx_fp + step_fp; x++; continue;
+                        }
+                        if (sx == cell + 1 && cell_mode == 2 && sx < max_x) {
+                            forge sx1r = sx + 1;
+                            forge p10r = (*fault_step(row0, sx1r)) as stone;
+                            forge p11r = (*fault_step(row1, sx1r)) as stone;
+                            if (((p10r & p11r) >> 24) == 255) {
+                                forge s10r = (p10r & 16711935) | ((p10r & 65280) << 24);
+                                forge s11r = (p11r & 16711935) | ((p11r & 65280) << 24);
+                                forge v1r = ((s10r * iy_w + s11r * ty_w) >> 8) & swar_mask;
+                                c_v0 = c_v1; c_v1 = v1r; cell = sx;
+                                forge accr = c_v0 * (256 - tx_w) + v1r * tx_w;
+                                forge rbr = (accr >> 8) & 16711935;
+                                *fault_step(dst_row, x) = (4278190080 | ((rbr & 255) << 16) | ((accr >> 32) & 65280) | (rbr >> 16)) as u32;
+                                fx_fp = fx_fp + step_fp; x++; continue;
+                            }
+                        }
+                        forge sx1 = sx + 1; if (sx1 > max_x) { sx1 = max_x; }
+                        forge p00 = (*fault_step(row0, sx)) as stone;
+                        forge p10 = (*fault_step(row0, sx1)) as stone;
+                        forge p01 = (*fault_step(row1, sx)) as stone;
+                        forge p11 = (*fault_step(row1, sx1)) as stone;
+                        if (p00 == p10 && p00 == p01 && p00 == p11) {
+                            if (((p00 >> 24) & 255) == 255) {
+                                forge pk: u32 = last_pk;
+                                if (p00 != last_p) {
+                                    last_p = p00;
+                                    pk = (4278190080 | ((p00 & 255) << 16) | (p00 & 65280) | ((p00 >> 16) & 255)) as u32;
+                                    last_pk = pk;
+                                }
+                                *fault_step(dst_row, x) = pk;
+                                cell = sx; cell_mode = 1; flat_pk = pk;
+                            } else {
+                                cell = sx; cell_mode = 0;
+                                forge bg_rgb = solid_bg;
+                                if (use_chk) { if ((((x - dx0) / 10 + cy_chk) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                                forge rgb = _blend_over_bg(bg_rgb, p00);
+                                *fault_step(dst_row, x) = (4278190080 | ((rgb & 255) << 16) | (rgb & 65280) | ((rgb >> 16) & 255)) as u32;
+                            }
+                        } else if (((p00 & p10 & p01 & p11) >> 24) == 255) {
+                            forge s00 = (p00 & 16711935) | ((p00 & 65280) << 24);
+                            forge s10 = (p10 & 16711935) | ((p10 & 65280) << 24);
+                            forge s01 = (p01 & 16711935) | ((p01 & 65280) << 24);
+                            forge s11 = (p11 & 16711935) | ((p11 & 65280) << 24);
+                            forge v0 = ((s00 * iy_w + s01 * ty_w) >> 8) & swar_mask;
+                            forge v1 = ((s10 * iy_w + s11 * ty_w) >> 8) & swar_mask;
+                            cell = sx; cell_mode = 2; c_v0 = v0; c_v1 = v1;
+                            forge acc = v0 * (256 - tx_w) + v1 * tx_w;
+                            forge rb = (acc >> 8) & 16711935;
+                            *fault_step(dst_row, x) = (4278190080 | ((rb & 255) << 16) | ((acc >> 32) & 65280) | (rb >> 16)) as u32;
+                        } else {
+                            cell = sx; cell_mode = 0;
+                            forge w11 = (tx_w * ty_w) >> 8; forge w10 = tx_w - w11;
+                            forge w01 = ty_w - w11; forge w00 = 256 - tx_w - w01;
+                            forge ba = (((p00 >> 24) & 255)*w00 + ((p10 >> 24) & 255)*w10 + ((p01 >> 24) & 255)*w01 + ((p11 >> 24) & 255)*w11) >> 8;
+                            forge br = (((p00 >> 16) & 255)*w00 + ((p10 >> 16) & 255)*w10 + ((p01 >> 16) & 255)*w01 + ((p11 >> 16) & 255)*w11) >> 8;
+                            forge bg = (((p00 >> 8) & 255)*w00 + ((p10 >> 8) & 255)*w10 + ((p01 >> 8) & 255)*w01 + ((p11 >> 8) & 255)*w11) >> 8;
+                            forge bb = ((p00 & 255)*w00 + (p10 & 255)*w10 + (p01 & 255)*w01 + (p11 & 255)*w11) >> 8;
+                            forge bg_rgb = solid_bg;
+                            if (use_chk) { if ((((x - dx0) / 10 + cy_chk) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                            forge rgb = _blend_over_bg(bg_rgb, (ba << 24) | (br << 16) | (bg << 8) | bb);
+                            *fault_step(dst_row, x) = (4278190080 | ((rgb & 255) << 16) | (rgb & 65280) | ((rgb >> 16) & 255)) as u32;
+                        }
+                        fx_fp = fx_fp + step_fp; x++;
+                    }
+                } else {
+                    while (x < vx1) {
+                        forge sx = fx_fp >> 16;
+                        forge tx_w = (fx_fp >> 8) & 255;
+                        if (fx_fp < 0) { sx = 0; tx_w = 0; }
+                        else if (sx >= max_x) { sx = max_x; tx_w = 0; }
+                        if (sx == cell && cell_mode != 0) {
+                            if (cell_mode == 1) { *fault_step(dst_row, x) = flat_pk; }
+                            else {
+                                forge acc = c_v0 * (256 - tx_w) + c_v1 * tx_w;
+                                *fault_step(dst_row, x) = (4278190080 | ((acc >> 8) & 16711935) | ((acc >> 32) & 65280)) as u32;
+                            }
+                            fx_fp = fx_fp + step_fp; x++; continue;
+                        }
+                        if (sx == cell + 1 && cell_mode == 2 && sx < max_x) {
+                            forge sx1b = sx + 1;
+                            forge p10b = (*fault_step(row0, sx1b)) as stone;
+                            forge p11b = (*fault_step(row1, sx1b)) as stone;
+                            if (((p10b & p11b) >> 24) == 255) {
+                                forge s10b = (p10b & 16711935) | ((p10b & 65280) << 24);
+                                forge s11b = (p11b & 16711935) | ((p11b & 65280) << 24);
+                                forge v1b = ((s10b * iy_w + s11b * ty_w) >> 8) & swar_mask;
+                                c_v0 = c_v1; c_v1 = v1b; cell = sx;
+                                forge accb = c_v0 * (256 - tx_w) + v1b * tx_w;
+                                *fault_step(dst_row, x) = (4278190080 | ((accb >> 8) & 16711935) | ((accb >> 32) & 65280)) as u32;
+                                fx_fp = fx_fp + step_fp; x++; continue;
+                            }
+                        }
+                        forge sx1 = sx + 1; if (sx1 > max_x) { sx1 = max_x; }
+                        forge p00 = (*fault_step(row0, sx)) as stone;
+                        forge p10 = (*fault_step(row0, sx1)) as stone;
+                        forge p01 = (*fault_step(row1, sx)) as stone;
+                        forge p11 = (*fault_step(row1, sx1)) as stone;
+                        if (p00 == p10 && p00 == p01 && p00 == p11) {
+                            if (((p00 >> 24) & 255) == 255) {
+                                forge pk: u32 = last_pk;
+                                if (p00 != last_p) {
+                                    last_p = p00;
+                                    pk = (4278190080 | (p00 & 16777215)) as u32;
+                                    last_pk = pk;
+                                }
+                                *fault_step(dst_row, x) = pk;
+                                cell = sx; cell_mode = 1; flat_pk = pk;
+                            } else {
+                                cell = sx; cell_mode = 0;
+                                forge bg_rgb = solid_bg;
+                                if (use_chk) { if ((((x - dx0) / 10 + cy_chk) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                                forge rgb = _blend_over_bg(bg_rgb, p00);
+                                *fault_step(dst_row, x) = (4278190080 | (rgb & 16777215)) as u32;
+                            }
+                        } else if (((p00 & p10 & p01 & p11) >> 24) == 255) {
+                            forge s00 = (p00 & 16711935) | ((p00 & 65280) << 24);
+                            forge s10 = (p10 & 16711935) | ((p10 & 65280) << 24);
+                            forge s01 = (p01 & 16711935) | ((p01 & 65280) << 24);
+                            forge s11 = (p11 & 16711935) | ((p11 & 65280) << 24);
+                            forge v0 = ((s00 * iy_w + s01 * ty_w) >> 8) & swar_mask;
+                            forge v1 = ((s10 * iy_w + s11 * ty_w) >> 8) & swar_mask;
+                            cell = sx; cell_mode = 2; c_v0 = v0; c_v1 = v1;
+                            forge acc = v0 * (256 - tx_w) + v1 * tx_w;
+                            *fault_step(dst_row, x) = (4278190080 | ((acc >> 8) & 16711935) | ((acc >> 32) & 65280)) as u32;
+                        } else {
+                            cell = sx; cell_mode = 0;
+                            forge w11 = (tx_w * ty_w) >> 8; forge w10 = tx_w - w11;
+                            forge w01 = ty_w - w11; forge w00 = 256 - tx_w - w01;
+                            forge ba = (((p00 >> 24) & 255)*w00 + ((p10 >> 24) & 255)*w10 + ((p01 >> 24) & 255)*w01 + ((p11 >> 24) & 255)*w11) >> 8;
+                            forge br = (((p00 >> 16) & 255)*w00 + ((p10 >> 16) & 255)*w10 + ((p01 >> 16) & 255)*w01 + ((p11 >> 16) & 255)*w11) >> 8;
+                            forge bg = (((p00 >> 8) & 255)*w00 + ((p10 >> 8) & 255)*w10 + ((p01 >> 8) & 255)*w01 + ((p11 >> 8) & 255)*w11) >> 8;
+                            forge bb = ((p00 & 255)*w00 + (p10 & 255)*w10 + (p01 & 255)*w01 + (p11 & 255)*w11) >> 8;
+                            forge bg_rgb = solid_bg;
+                            if (use_chk) { if ((((x - dx0) / 10 + cy_chk) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                            forge rgb = _blend_over_bg(bg_rgb, (ba << 24) | (br << 16) | (bg << 8) | bb);
+                            *fault_step(dst_row, x) = (4278190080 | (rgb & 16777215)) as u32;
+                        }
+                        fx_fp = fx_fp + step_fp; x++;
+                    }
+                }
+            }
+            y++;
+        }
+    }
+
+    // Trabalhador 4-faixas 1x1 bilinear rotacionado (SWAR 64-bit, miolo sem borda, cache de celula, ws_fill zero-overdraw!)
+    vein _blit_rot_aa_band(by0: stone, by1: stone) -> void {
+        forge dst_buf = _bl_dst; forge dst_stride = _bl_stride;
+        forge off_x = _bl_off_x; forge off_y = _bl_off_y;
+        forge src_buf = _bl_src; forge src_w = _bl_src_w;
+        forge max_x = src_w - 1; forge max_y = _bl_src_h - 1;
+        forge dw = _bl_dw; forge dh = _bl_dh;
+        forge vx0 = _bl_vx0; forge vx1 = _bl_vx1;
+        forge cs = _bl_cs; forge sn = _bl_sn;
+        forge cxs = _bl_cxs; forge cys = _bl_cys;
+        forge hdw = dw / 2.0; forge hdh = dh / 2.0;
+        forge inv_scale = _bl_inv_scale; forge mip_bias = _bl_mip_bias;
+        forge dcs_fp = _bl_dcs_fp; forge dy_step = 0 - _bl_dsn_fp;
+        forge ux_min_fp = _bl_ux_min_fp; forge uy_min_fp = _bl_uy_min_fp;
+        forge ux_max_fp = _bl_ux_max_fp; forge uy_max_fp = _bl_uy_max_fp;
+        forge in_x_lim = sys.mini(max_x << 16, ux_max_fp);
+        forge in_y_lim = sys.mini(max_y << 16, uy_max_fp);
+        forge ws_fill = _bl_ws_fill;
+        forge swap_rb = _bl_swap_rb; forge use_chk = _bl_use_chk;
+        forge chk_a = _bl_chk_a; forge chk_b = _bl_chk_b; forge solid_bg = _bl_solid_bg;
+        forge mip_scale = _bl_mip_scale;
+        forge span_len = (vx1 - vx0) * 1.0;
+        forge y = by0;
+        while (y < by1) {
+            forge dy_s = y - cys;
+            forge dx_s0 = vx0 - cxs;
+            forge ux_row = hdw + dx_s0 * cs + dy_s * sn;
+            forge uy_row = hdh - dx_s0 * sn + dy_s * cs;
+            forge tmin = 0.0;
+            forge tmax = span_len;
+            forge skip_row = false;
+            if (sys.absf(cs) < 0.000001) {
+                if (ux_row < 0.0 || ux_row >= dw) { skip_row = true; }
+            } else if (cs > 0.0) {
+                forge a0 = (0.0 - ux_row) / cs; forge a1 = (dw - ux_row) / cs;
+                if (a0 > tmin) { tmin = a0; } if (a1 < tmax) { tmax = a1; }
+            } else {
+                forge a0 = (dw - ux_row) / cs; forge a1 = (0.0 - ux_row) / cs;
+                if (a0 > tmin) { tmin = a0; } if (a1 < tmax) { tmax = a1; }
+            }
+            if (!skip_row) {
+                if (sys.absf(sn) < 0.000001) {
+                    if (uy_row < 0.0 || uy_row >= dh) { skip_row = true; }
+                } else if (sn < 0.0) {
+                    forge b0 = (0.0 - uy_row) / (0.0 - sn); forge b1 = (dh - uy_row) / (0.0 - sn);
+                    if (b0 > tmin) { tmin = b0; } if (b1 < tmax) { tmax = b1; }
+                } else {
+                    forge b0 = (dh - uy_row) / (0.0 - sn); forge b1 = (0.0 - uy_row) / (0.0 - sn);
+                    if (b0 > tmin) { tmin = b0; } if (b1 < tmax) { tmax = b1; }
+                }
+            }
+            forge dst_y = off_y + y;
+            if (skip_row || tmax <= tmin) {
+                if (ws_fill >= 0) {
+                    forge wsp0: u32 = ws_fill as u32;
+                    fracture {
+                        forge dst_r0: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
+                        forge fi0 = vx0;
+                        while (fi0 < vx1) { *fault_step(dst_r0, fi0) = wsp0; fi0++; }
+                    }
+                }
+                y++; continue;
+            }
+            forge rx0 = vx0 + (tmin as stone); if (rx0 < vx0) { rx0 = vx0; }
+            forge rx1 = vx0 + (tmax as stone) + 1; if (rx1 > vx1) { rx1 = vx1; }
+            forge dx_start = rx0 - vx0;
+            forge ux_fp = sys.roundi(((ux_row + dx_start * cs) * inv_scale - mip_bias) * 65536.0);
+            forge uy_fp = sys.roundi(((uy_row - dx_start * sn) * inv_scale - mip_bias) * 65536.0);
+            fracture {
+                forge p_comp: *u32 = src_buf as *u32;
+                forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
+                forge cell_x = -1; forge cell_y = -1; forge cell_mode = 0;
+                forge flat_pk: u32 = 0;
+                forge c_s00 = 0; forge c_s10 = 0; forge c_s01 = 0; forge c_s11 = 0;
+                forge last_p = -1; forge last_pk: u32 = 0;
+                forge w0 = -1; forge w1 = 0;
+                forge x = rx0;
+                // 1) Borda esquerda (0..3px)
+                while (x < rx1 && !(max_x > 0 && max_y > 0 && ux_fp >= 0 && ux_fp < in_x_lim && uy_fp >= 0 && uy_fp < in_y_lim)) {
+                    if (ux_fp >= ux_min_fp && uy_fp >= uy_min_fp && ux_fp < ux_max_fp && uy_fp < uy_max_fp) {
+                        forge sx = ux_fp >> 16; forge sy = uy_fp >> 16;
+                        forge tx_w = (ux_fp >> 8) & 255; forge ty_w = (uy_fp >> 8) & 255;
+                        if (ux_fp < 0) { sx = 0; tx_w = 0; } else if (sx >= max_x) { sx = max_x; tx_w = 0; }
+                        if (uy_fp < 0) { sy = 0; ty_w = 0; } else if (sy >= max_y) { sy = max_y; ty_w = 0; }
+                        forge sx1 = sx + 1; if (sx1 > max_x) { sx1 = max_x; }
+                        forge sy1 = sy + 1; if (sy1 > max_y) { sy1 = max_y; }
+                        forge r0 = sy * src_w; forge r1 = sy1 * src_w;
+                        forge p00 = (*fault_step(p_comp, r0 + sx)) as stone;
+                        forge p10 = (*fault_step(p_comp, r0 + sx1)) as stone;
+                        forge p01 = (*fault_step(p_comp, r1 + sx)) as stone;
+                        forge p11 = (*fault_step(p_comp, r1 + sx1)) as stone;
+                        if (p00 == p10 && p00 == p01 && p00 == p11 && ((p00 >> 24) & 255) == 255) {
+                            forge pk: u32 = last_pk;
+                            if (p00 != last_p) {
+                                last_p = p00;
+                                if (swap_rb) { pk = (4278190080 | ((p00 & 255) << 16) | (p00 & 65280) | ((p00 >> 16) & 255)) as u32; }
+                                else { pk = (4278190080 | (p00 & 16777215)) as u32; }
+                                last_pk = pk;
+                            }
+                            *fault_step(dst_row, x) = pk;
+                        } else {
+                            forge ix_w = 256 - tx_w; forge iy_w = 256 - ty_w;
+                            forge w00 = (ix_w * iy_w) >> 8; forge w10 = (tx_w * iy_w) >> 8;
+                            forge w01 = (ix_w * ty_w) >> 8; forge w11 = 256 - w00 - w10 - w01;
+                            if (((p00 & p10 & p01 & p11) >> 24) == 255) {
+                                forge s00 = 0; forge s10 = 0; forge s01 = 0; forge s11 = 0;
+                                if (swap_rb) {
+                                    s00 = ((p00 & 255) << 32) | ((p00 & 65280) << 8) | ((p00 >> 16) & 255);
+                                    s10 = ((p10 & 255) << 32) | ((p10 & 65280) << 8) | ((p10 >> 16) & 255);
+                                    s01 = ((p01 & 255) << 32) | ((p01 & 65280) << 8) | ((p01 >> 16) & 255);
+                                    s11 = ((p11 & 255) << 32) | ((p11 & 65280) << 8) | ((p11 >> 16) & 255);
+                                } else {
+                                    s00 = ((p00 & 16711680) << 16) | ((p00 & 65280) << 8) | (p00 & 255);
+                                    s10 = ((p10 & 16711680) << 16) | ((p10 & 65280) << 8) | (p10 & 255);
+                                    s01 = ((p01 & 16711680) << 16) | ((p01 & 65280) << 8) | (p01 & 255);
+                                    s11 = ((p11 & 16711680) << 16) | ((p11 & 65280) << 8) | (p11 & 255);
+                                }
+                                forge acc = s00 * w00 + s10 * w10 + s01 * w01 + s11 * w11;
+                                *fault_step(dst_row, x) = (4278190080 | ((acc >> 24) & 16711680) | ((acc >> 16) & 65280) | ((acc >> 8) & 255)) as u32;
+                            } else {
+                                forge ba = (((p00 >> 24) & 255)*w00 + ((p10 >> 24) & 255)*w10 + ((p01 >> 24) & 255)*w01 + ((p11 >> 24) & 255)*w11) >> 8;
+                                forge br = (((p00 >> 16) & 255)*w00 + ((p10 >> 16) & 255)*w10 + ((p01 >> 16) & 255)*w01 + ((p11 >> 16) & 255)*w11) >> 8;
+                                forge bg = (((p00 >> 8) & 255)*w00 + ((p10 >> 8) & 255)*w10 + ((p01 >> 8) & 255)*w01 + ((p11 >> 8) & 255)*w11) >> 8;
+                                forge bb = ((p00 & 255)*w00 + (p10 & 255)*w10 + (p01 & 255)*w01 + (p11 & 255)*w11) >> 8;
+                                forge bg_rgb = solid_bg;
+                                if (use_chk) { if ((((sx * mip_scale) / 14 + (sy * mip_scale) / 14) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                                forge rgb = _blend_over_bg(bg_rgb, (ba << 24) | (br << 16) | (bg << 8) | bb);
+                                if (swap_rb) { *fault_step(dst_row, x) = (4278190080 | ((rgb & 255) << 16) | (rgb & 65280) | ((rgb >> 16) & 255)) as u32; }
+                                else { *fault_step(dst_row, x) = (4278190080 | (rgb & 16777215)) as u32; }
+                            }
+                        }
+                        if (w0 < 0) { w0 = x; }
+                        w1 = x + 1;
+                    }
+                    ux_fp = ux_fp + dcs_fp; uy_fp = uy_fp + dy_step; x++;
+                }
+                // 2) Miolo sem borda com swap_rb icado para fora do laco interno!
+                if (x < rx1 && max_x > 0 && max_y > 0 && ux_fp >= 0 && ux_fp < in_x_lim && uy_fp >= 0 && uy_fp < in_y_lim) {
+                    forge rem = rx1 - x;
+                    forge nx = rem;
+                    if (dcs_fp > 0) { nx = ((in_x_lim - 1 - ux_fp) / dcs_fp) + 1; }
+                    else if (dcs_fp < 0) { nx = (ux_fp / (0 - dcs_fp)) + 1; }
+                    forge ny = rem;
+                    if (dy_step > 0) { ny = ((in_y_lim - 1 - uy_fp) / dy_step) + 1; }
+                    else if (dy_step < 0) { ny = (uy_fp / (0 - dy_step)) + 1; }
+                    forge n_in = sys.mini(rem, sys.mini(nx, ny));
+                    if (n_in > 0) {
+                        if (w0 < 0) { w0 = x; }
+                        forge ix_end = x + n_in;
+                        w1 = ix_end;
+                        if (swap_rb) {
+                            while (x < ix_end) {
+                                forge sx = ux_fp >> 16; forge sy = uy_fp >> 16;
+                                if (sx == cell_x && sy == cell_y && cell_mode != 0) {
+                                    if (cell_mode == 1) { *fault_step(dst_row, x) = flat_pk; }
+                                    else {
+                                        forge tx_w = (ux_fp >> 8) & 255; forge ty_w = (uy_fp >> 8) & 255;
+                                        forge w11 = (tx_w * ty_w) >> 8; forge w10 = tx_w - w11;
+                                        forge w01 = ty_w - w11; forge w00 = 256 - tx_w - w01;
+                                        forge acc = c_s00 * w00 + c_s10 * w10 + c_s01 * w01 + c_s11 * w11;
+                                        forge rb = (acc >> 8) & 16711935;
+                                        *fault_step(dst_row, x) = (4278190080 | ((rb & 255) << 16) | ((acc >> 32) & 65280) | (rb >> 16)) as u32;
+                                    }
+                                    ux_fp = ux_fp + dcs_fp; uy_fp = uy_fp + dy_step; x++; continue;
+                                }
+                                forge r0 = sy * src_w + sx;
+                                forge p00 = (*fault_step(p_comp, r0)) as stone;
+                                forge p10 = (*fault_step(p_comp, r0 + 1)) as stone;
+                                forge p01 = (*fault_step(p_comp, r0 + src_w)) as stone;
+                                forge p11 = (*fault_step(p_comp, r0 + src_w + 1)) as stone;
+                                if (p00 == p10 && p00 == p01 && p00 == p11) {
+                                    if (((p00 >> 24) & 255) == 255) {
+                                        forge pk: u32 = last_pk;
+                                        if (p00 != last_p) {
+                                            last_p = p00;
+                                            pk = (4278190080 | ((p00 & 255) << 16) | (p00 & 65280) | ((p00 >> 16) & 255)) as u32;
+                                            last_pk = pk;
+                                        }
+                                        *fault_step(dst_row, x) = pk;
+                                        cell_x = sx; cell_y = sy; cell_mode = 1; flat_pk = pk;
+                                    } else {
+                                        cell_x = sx; cell_y = sy; cell_mode = 0;
+                                        forge bg_rgb = solid_bg;
+                                        if (use_chk) { if ((((sx * mip_scale) / 14 + (sy * mip_scale) / 14) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                                        forge rgb = _blend_over_bg(bg_rgb, p00);
+                                        *fault_step(dst_row, x) = (4278190080 | ((rgb & 255) << 16) | (rgb & 65280) | ((rgb >> 16) & 255)) as u32;
+                                    }
+                                } else if (((p00 & p10 & p01 & p11) >> 24) == 255) {
+                                    forge s00 = (p00 & 16711935) | ((p00 & 65280) << 24);
+                                    forge s10 = (p10 & 16711935) | ((p10 & 65280) << 24);
+                                    forge s01 = (p01 & 16711935) | ((p01 & 65280) << 24);
+                                    forge s11 = (p11 & 16711935) | ((p11 & 65280) << 24);
+                                    cell_x = sx; cell_y = sy; cell_mode = 2;
+                                    c_s00 = s00; c_s10 = s10; c_s01 = s01; c_s11 = s11;
+                                    forge tx_w = (ux_fp >> 8) & 255; forge ty_w = (uy_fp >> 8) & 255;
+                                    forge w11 = (tx_w * ty_w) >> 8; forge w10 = tx_w - w11;
+                                    forge w01 = ty_w - w11; forge w00 = 256 - tx_w - w01;
+                                    forge acc = s00 * w00 + s10 * w10 + s01 * w01 + s11 * w11;
+                                    forge rb = (acc >> 8) & 16711935;
+                                    *fault_step(dst_row, x) = (4278190080 | ((rb & 255) << 16) | ((acc >> 32) & 65280) | (rb >> 16)) as u32;
+                                } else {
+                                    cell_x = sx; cell_y = sy; cell_mode = 0;
+                                    forge tx_w = (ux_fp >> 8) & 255; forge ty_w = (uy_fp >> 8) & 255;
+                                    forge w11 = (tx_w * ty_w) >> 8; forge w10 = tx_w - w11;
+                                    forge w01 = ty_w - w11; forge w00 = 256 - tx_w - w01;
+                                    forge ba = (((p00 >> 24) & 255)*w00 + ((p10 >> 24) & 255)*w10 + ((p01 >> 24) & 255)*w01 + ((p11 >> 24) & 255)*w11) >> 8;
+                                    forge br = (((p00 >> 16) & 255)*w00 + ((p10 >> 16) & 255)*w10 + ((p01 >> 16) & 255)*w01 + ((p11 >> 16) & 255)*w11) >> 8;
+                                    forge bg = (((p00 >> 8) & 255)*w00 + ((p10 >> 8) & 255)*w10 + ((p01 >> 8) & 255)*w01 + ((p11 >> 8) & 255)*w11) >> 8;
+                                    forge bb = ((p00 & 255)*w00 + (p10 & 255)*w10 + (p01 & 255)*w01 + (p11 & 255)*w11) >> 8;
+                                    forge bg_rgb = solid_bg;
+                                    if (use_chk) { if ((((sx * mip_scale) / 14 + (sy * mip_scale) / 14) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                                    forge rgb = _blend_over_bg(bg_rgb, (ba << 24) | (br << 16) | (bg << 8) | bb);
+                                    *fault_step(dst_row, x) = (4278190080 | ((rgb & 255) << 16) | (rgb & 65280) | ((rgb >> 16) & 255)) as u32;
+                                }
+                                ux_fp = ux_fp + dcs_fp; uy_fp = uy_fp + dy_step; x++;
+                            }
+                        } else {
+                            while (x < ix_end) {
+                                forge sx = ux_fp >> 16; forge sy = uy_fp >> 16;
+                                if (sx == cell_x && sy == cell_y && cell_mode != 0) {
+                                    if (cell_mode == 1) { *fault_step(dst_row, x) = flat_pk; }
+                                    else {
+                                        forge tx_w = (ux_fp >> 8) & 255; forge ty_w = (uy_fp >> 8) & 255;
+                                        forge w11 = (tx_w * ty_w) >> 8; forge w10 = tx_w - w11;
+                                        forge w01 = ty_w - w11; forge w00 = 256 - tx_w - w01;
+                                        forge acc = c_s00 * w00 + c_s10 * w10 + c_s01 * w01 + c_s11 * w11;
+                                        *fault_step(dst_row, x) = (4278190080 | ((acc >> 8) & 16711935) | ((acc >> 32) & 65280)) as u32;
+                                    }
+                                    ux_fp = ux_fp + dcs_fp; uy_fp = uy_fp + dy_step; x++; continue;
+                                }
+                                forge r0 = sy * src_w + sx;
+                                forge p00 = (*fault_step(p_comp, r0)) as stone;
+                                forge p10 = (*fault_step(p_comp, r0 + 1)) as stone;
+                                forge p01 = (*fault_step(p_comp, r0 + src_w)) as stone;
+                                forge p11 = (*fault_step(p_comp, r0 + src_w + 1)) as stone;
+                                if (p00 == p10 && p00 == p01 && p00 == p11) {
+                                    if (((p00 >> 24) & 255) == 255) {
+                                        forge pk: u32 = last_pk;
+                                        if (p00 != last_p) {
+                                            last_p = p00;
+                                            pk = (4278190080 | (p00 & 16777215)) as u32;
+                                            last_pk = pk;
+                                        }
+                                        *fault_step(dst_row, x) = pk;
+                                        cell_x = sx; cell_y = sy; cell_mode = 1; flat_pk = pk;
+                                    } else {
+                                        cell_x = sx; cell_y = sy; cell_mode = 0;
+                                        forge bg_rgb = solid_bg;
+                                        if (use_chk) { if ((((sx * mip_scale) / 14 + (sy * mip_scale) / 14) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                                        forge rgb = _blend_over_bg(bg_rgb, p00);
+                                        *fault_step(dst_row, x) = (4278190080 | (rgb & 16777215)) as u32;
+                                    }
+                                } else if (((p00 & p10 & p01 & p11) >> 24) == 255) {
+                                    forge s00 = (p00 & 16711935) | ((p00 & 65280) << 24);
+                                    forge s10 = (p10 & 16711935) | ((p10 & 65280) << 24);
+                                    forge s01 = (p01 & 16711935) | ((p01 & 65280) << 24);
+                                    forge s11 = (p11 & 16711935) | ((p11 & 65280) << 24);
+                                    cell_x = sx; cell_y = sy; cell_mode = 2;
+                                    c_s00 = s00; c_s10 = s10; c_s01 = s01; c_s11 = s11;
+                                    forge tx_w = (ux_fp >> 8) & 255; forge ty_w = (uy_fp >> 8) & 255;
+                                    forge w11 = (tx_w * ty_w) >> 8; forge w10 = tx_w - w11;
+                                    forge w01 = ty_w - w11; forge w00 = 256 - tx_w - w01;
+                                    forge acc = s00 * w00 + s10 * w10 + s01 * w01 + s11 * w11;
+                                    *fault_step(dst_row, x) = (4278190080 | ((acc >> 8) & 16711935) | ((acc >> 32) & 65280)) as u32;
+                                } else {
+                                    cell_x = sx; cell_y = sy; cell_mode = 0;
+                                    forge tx_w = (ux_fp >> 8) & 255; forge ty_w = (uy_fp >> 8) & 255;
+                                    forge w11 = (tx_w * ty_w) >> 8; forge w10 = tx_w - w11;
+                                    forge w01 = ty_w - w11; forge w00 = 256 - tx_w - w01;
+                                    forge ba = (((p00 >> 24) & 255)*w00 + ((p10 >> 24) & 255)*w10 + ((p01 >> 24) & 255)*w01 + ((p11 >> 24) & 255)*w11) >> 8;
+                                    forge br = (((p00 >> 16) & 255)*w00 + ((p10 >> 16) & 255)*w10 + ((p01 >> 16) & 255)*w01 + ((p11 >> 16) & 255)*w11) >> 8;
+                                    forge bg = (((p00 >> 8) & 255)*w00 + ((p10 >> 8) & 255)*w10 + ((p01 >> 8) & 255)*w01 + ((p11 >> 8) & 255)*w11) >> 8;
+                                    forge bb = ((p00 & 255)*w00 + (p10 & 255)*w10 + (p01 & 255)*w01 + (p11 & 255)*w11) >> 8;
+                                    forge bg_rgb = solid_bg;
+                                    if (use_chk) { if ((((sx * mip_scale) / 14 + (sy * mip_scale) / 14) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                                    forge rgb = _blend_over_bg(bg_rgb, (ba << 24) | (br << 16) | (bg << 8) | bb);
+                                    *fault_step(dst_row, x) = (4278190080 | (rgb & 16777215)) as u32;
+                                }
+                                ux_fp = ux_fp + dcs_fp; uy_fp = uy_fp + dy_step; x++;
+                            }
+                        }
+                    }
+                }
+                // 3) Borda direita (0..3px)
+                while (x < rx1) {
+                    if (ux_fp >= ux_min_fp && uy_fp >= uy_min_fp && ux_fp < ux_max_fp && uy_fp < uy_max_fp) {
+                        forge sx = ux_fp >> 16; forge sy = uy_fp >> 16;
+                        forge tx_w = (ux_fp >> 8) & 255; forge ty_w = (uy_fp >> 8) & 255;
+                        if (ux_fp < 0) { sx = 0; tx_w = 0; } else if (sx >= max_x) { sx = max_x; tx_w = 0; }
+                        if (uy_fp < 0) { sy = 0; ty_w = 0; } else if (sy >= max_y) { sy = max_y; ty_w = 0; }
+                        forge sx1 = sx + 1; if (sx1 > max_x) { sx1 = max_x; }
+                        forge sy1 = sy + 1; if (sy1 > max_y) { sy1 = max_y; }
+                        forge r0 = sy * src_w; forge r1 = sy1 * src_w;
+                        forge p00 = (*fault_step(p_comp, r0 + sx)) as stone;
+                        forge p10 = (*fault_step(p_comp, r0 + sx1)) as stone;
+                        forge p01 = (*fault_step(p_comp, r1 + sx)) as stone;
+                        forge p11 = (*fault_step(p_comp, r1 + sx1)) as stone;
+                        if (p00 == p10 && p00 == p01 && p00 == p11 && ((p00 >> 24) & 255) == 255) {
+                            forge pk: u32 = last_pk;
+                            if (p00 != last_p) {
+                                last_p = p00;
+                                if (swap_rb) { pk = (4278190080 | ((p00 & 255) << 16) | (p00 & 65280) | ((p00 >> 16) & 255)) as u32; }
+                                else { pk = (4278190080 | (p00 & 16777215)) as u32; }
+                                last_pk = pk;
+                            }
+                            *fault_step(dst_row, x) = pk;
+                        } else {
+                            forge ix_w = 256 - tx_w; forge iy_w = 256 - ty_w;
+                            forge w00 = (ix_w * iy_w) >> 8; forge w10 = (tx_w * iy_w) >> 8;
+                            forge w01 = (ix_w * ty_w) >> 8; forge w11 = 256 - w00 - w10 - w01;
+                            if (((p00 & p10 & p01 & p11) >> 24) == 255) {
+                                forge s00 = 0; forge s10 = 0; forge s01 = 0; forge s11 = 0;
+                                if (swap_rb) {
+                                    s00 = ((p00 & 255) << 32) | ((p00 & 65280) << 8) | ((p00 >> 16) & 255);
+                                    s10 = ((p10 & 255) << 32) | ((p10 & 65280) << 8) | ((p10 >> 16) & 255);
+                                    s01 = ((p01 & 255) << 32) | ((p01 & 65280) << 8) | ((p01 >> 16) & 255);
+                                    s11 = ((p11 & 255) << 32) | ((p11 & 65280) << 8) | ((p11 >> 16) & 255);
+                                } else {
+                                    s00 = ((p00 & 16711680) << 16) | ((p00 & 65280) << 8) | (p00 & 255);
+                                    s10 = ((p10 & 16711680) << 16) | ((p10 & 65280) << 8) | (p10 & 255);
+                                    s01 = ((p01 & 16711680) << 16) | ((p01 & 65280) << 8) | (p01 & 255);
+                                    s11 = ((p11 & 16711680) << 16) | ((p11 & 65280) << 8) | (p11 & 255);
+                                }
+                                forge acc = s00 * w00 + s10 * w10 + s01 * w01 + s11 * w11;
+                                *fault_step(dst_row, x) = (4278190080 | ((acc >> 24) & 16711680) | ((acc >> 16) & 65280) | ((acc >> 8) & 255)) as u32;
+                            } else {
+                                forge ba = (((p00 >> 24) & 255)*w00 + ((p10 >> 24) & 255)*w10 + ((p01 >> 24) & 255)*w01 + ((p11 >> 24) & 255)*w11) >> 8;
+                                forge br = (((p00 >> 16) & 255)*w00 + ((p10 >> 16) & 255)*w10 + ((p01 >> 16) & 255)*w01 + ((p11 >> 16) & 255)*w11) >> 8;
+                                forge bg = (((p00 >> 8) & 255)*w00 + ((p10 >> 8) & 255)*w10 + ((p01 >> 8) & 255)*w01 + ((p11 >> 8) & 255)*w11) >> 8;
+                                forge bb = ((p00 & 255)*w00 + (p10 & 255)*w10 + (p01 & 255)*w01 + (p11 & 255)*w11) >> 8;
+                                forge bg_rgb = solid_bg;
+                                if (use_chk) { if ((((sx * mip_scale) / 14 + (sy * mip_scale) / 14) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; } }
+                                forge rgb = _blend_over_bg(bg_rgb, (ba << 24) | (br << 16) | (bg << 8) | bb);
+                                if (swap_rb) { *fault_step(dst_row, x) = (4278190080 | ((rgb & 255) << 16) | (rgb & 65280) | ((rgb >> 16) & 255)) as u32; }
+                                else { *fault_step(dst_row, x) = (4278190080 | (rgb & 16777215)) as u32; }
+                            }
+                        }
+                        if (w0 < 0) { w0 = x; }
+                        w1 = x + 1;
+                    }
+                    ux_fp = ux_fp + dcs_fp; uy_fp = uy_fp + dy_step; x++;
+                }
+                if (ws_fill >= 0) {
+                    forge wsp: u32 = ws_fill as u32;
+                    if (w0 < 0) {
+                        forge fi = vx0;
+                        while (fi < vx1) { *fault_step(dst_row, fi) = wsp; fi++; }
+                    } else {
+                        forge fi = vx0;
+                        while (fi < w0) { *fault_step(dst_row, fi) = wsp; fi++; }
+                        fi = w1;
+                        while (fi < vx1) { *fault_step(dst_row, fi) = wsp; fi++; }
+                    }
+                }
+            }
+            y++;
+        }
+    }
+
     // blit rapido de uma sub-regiao (ux0..ux1, uy0..uy1 em coords locais do viewport)
     // direto para qualquer buffer RGBA u32 (_vp_buf ou cv.buffer) com ponteiro de linha direto!
-    vein _blit_paper_subrect(dst_buf: *stone, dst_stride: stone, off_x: stone, off_y: stone, rw: stone, rh: stone, ux0: stone, uy0: stone, ux1: stone, uy1: stone, comp: stone, ws_fill: stone = -1) -> void {
+    vein _blit_paper_subrect(dst_buf: *stone, dst_stride: stone, off_x: stone, off_y: stone, rw: stone, rh: stone, ux0: stone, uy0: stone, ux1: stone, uy1: stone, comp: stone, ws_fill: stone = -1, allow_mip: bool = true) -> void {
         forge dw = doc.width;
         forge dh = doc.height;
         forge swap_rb = canvas.rgba_order();
@@ -12969,25 +13967,46 @@ namespace sd {
         forge fast_nav = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (stroke_tool == T_PAN || stroke_tool == T_ZOOM)) || (sys.now_ms() - _nav_fast_ms < 135);
         forge pixels = zoom >= 8.0 || doc.pixel_art;
         forge grid = !fast_nav && ((grid_mode == 0 && zoom >= 12.0) || (grid_mode == 1 && zoom >= 4.0));
-        // Durante pinça/pan/rotação no celular, usa passo adaptativo a resolucao da tela
-        // (step 4 em Full HD+ / 2.5K, step 3 em HD+, step 2 em telas menores) e retorna ao AA nitido ao soltar.
-        forge active_gest = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (stroke_tool == T_PAN || stroke_tool == T_ZOOM));
-        forge mob_fast = fast_nav && oal.mobile_ui && perf_mode != 2;
-        forge use_aa = aa_view && !pixels && !mob_fast && (!fast_nav || perf_mode == 2 || (zoom < 1.0 && perf_mode != 1)) && sys.absf(zoom - 1.0) > 0.01;
-        forge use_area = use_aa && (!fast_nav || perf_mode == 2) && (!stroke_active || _brush_like(stroke_tool) || perf_mode == 2 || oal.mobile_ui) && zoom < 0.88;
-        forge draft = fast_nav && perf_mode != 2 && (mob_fast || zoom >= 1.0 || doc.pixel_art || perf_mode == 1);
-        forge draft_step = 1;
-        if (draft) {
-            draft_step = 2;
-            if (mob_fast && active_gest) {
-                forge vpx = rw * rh;
-                if (vpx >= 1400000) { draft_step = 4; }
-                else if (vpx >= 650000) { draft_step = 3; }
+        forge rotated = sys.absf(view_rot) >= 0.002;
+
+        // Seleciona nivel da piramide mipmap em TODOS os modos (Auto, Economia e Qualidade Maxima!):
+        // elimina linhas picotadas e a travada de 100ms do _view_area em telas 4K/8K!
+        forge src_buf = comp;
+        forge src_w = dw;
+        forge src_h = dh;
+        forge mip_scale = 1;
+        forge mip_thr = 0.68;
+        if (perf_mode == 2) { mip_thr = 0.60; }
+        if (allow_mip && aa_view && !pixels && zoom < mip_thr) {
+            forge need_mip = 1;
+            if (zoom < mip_thr * 0.25) { need_mip = 3; }
+            else if (zoom < mip_thr * 0.50) { need_mip = 2; }
+            forge got_mip = _mip_ensure(comp, dw, dh, need_mip);
+            if (got_mip == 3 && _mip3 != 0) { src_buf = _mip3; src_w = _mip3_w; src_h = _mip3_h; mip_scale = 8; }
+            else if (got_mip == 2 && _mip2 != 0) { src_buf = _mip2; src_w = _mip2_w; src_h = _mip2_h; mip_scale = 4; }
+            else if (got_mip == 1 && _mip1 != 0) { src_buf = _mip1; src_w = _mip1_w; src_h = _mip1_h; mip_scale = 2; }
+        }
+        forge eff_z = zoom * (mip_scale * 1.0);
+        forge mip_off = (mip_scale - 1) * 0.5;
+        forge inv_scale = 1.0 / (mip_scale * 1.0);
+        forge mip_bias = mip_off * inv_scale;
+
+        // Mantem 1x1 nitido com AA + mipmap mesmo durante pan/zoom/rotacao (sem blocos 4x4/3x3 pixelizados).
+        // Apenas o modo Economia explicito (perf_mode == 1) reduz para passo 2x2 no gesto.
+        forge economy_fast = fast_nav && perf_mode == 1;
+        forge use_aa = aa_view && !pixels && !economy_fast && (sys.absf(eff_z - 1.0) > 0.01 || rotated);
+        forge use_area = false;
+        if (use_aa && mip_scale == 1 && zoom < 0.88 && !fast_nav) {
+            if (!allow_mip || (perf_mode == 2 && zoom < 0.60)) {
+                use_area = (!stroke_active || _brush_like(stroke_tool) || perf_mode == 2 || oal.mobile_ui);
             }
         }
+        forge draft = economy_fast;
+        forge draft_step = 1;
+        if (draft) { draft_step = 2; }
         forge pure_draft = draft && !use_aa && !use_area && !grid;
 
-        if (sys.absf(view_rot) < 0.002) {
+        if (!rotated) {
             forge cw = sys.maxi(sys.roundi(dw * zoom), 1);
             forge ch = sys.maxi(sys.roundi(dh * zoom), 1);
             forge dx0 = sys.roundi(ox);
@@ -13004,28 +14023,28 @@ namespace sd {
             if (vx1 <= vx0 || vy1 <= vy0) { return; }
 
             forge inv_z = 1.0 / zoom;
+            forge inv_ez = inv_z * inv_scale;
             forge step = draft_step;
             // incremento em ponto fixo 16.16 para zero conversoes float no laco interno!
-            forge step_fp = sys.roundi(inv_z * step * 65536.0);
-            forge fx_start_fp = sys.roundi(((vx0 - ox) * inv_z) * 65536.0);
+            forge step_fp = sys.roundi(inv_ez * step * 65536.0);
+            forge fx_start_fp = sys.roundi(((vx0 - ox) * inv_ez - mip_bias) * 65536.0);
             // Um recorte segue a mesma sequência 16.16 do quadro completo.
             // Reiniciar o arredondamento no meio da linha muda o AA em 1 tom.
             forge first_x=sys.maxi(dx0,0);
             if (step==1 && vx0!=first_x) {
-                fx_start_fp=sys.roundi(((first_x-ox)*inv_z)*65536.0)+(vx0-first_x)*step_fp;
+                fx_start_fp=sys.roundi(((first_x-ox)*inv_ez - mip_bias)*65536.0)+(vx0-first_x)*step_fp;
             }
-            forge max_x = dw - 1;
-            forge max_y = dh - 1;
+            forge max_x = src_w - 1;
+            forge max_y = src_h - 1;
 
             if (pure_draft) {
-                // Caminho dedicado de rascunho ultrarrapido (pan/zoom em telas HD+/FHD+/2.5K):
-                // grava 1 linha sequencial contigua e replica (step-1) linhas via memcpy vetorizado!
+                // Caminho dedicado do modo Economia (passo 2x2 lendo mipmap pre-filtrado).
                 forge span_bytes = (vx1 - vx0) * 4;
                 forge y = vy0;
                 forge prev_doc_y = -1;
                 forge prev_cy_chk = -1;
                 while (y < vy1) {
-                    forge fy_fp = sys.roundi(((y - oy) * inv_z) * 65536.0);
+                    forge fy_fp = sys.roundi(((y - oy) * inv_ez - mip_bias) * 65536.0);
                     forge doc_y = fy_fp >> 16;
                     if (doc_y < 0) { doc_y = 0; } else if (doc_y > max_y) { doc_y = max_y; }
                     forge cy_chk = (y - dy0) / 10;
@@ -13045,19 +14064,28 @@ namespace sd {
                     }
                     prev_doc_y = doc_y;
                     prev_cy_chk = cy_chk;
-                    forge row_src = doc_y * dw;
+                    forge row_src = doc_y * src_w;
                     fracture {
-                        forge p_comp: *u32 = comp as *u32;
+                        forge p_comp: *u32 = src_buf as *u32;
                         forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
                         forge fx_fp = fx_start_fp;
+                        forge last_p = -1;
+                        forge last_pk: u32 = 0;
                         forge x = vx0;
                         while (x < vx1) {
                             forge doc_x = fx_fp >> 16;
                             if (doc_x < 0) { doc_x = 0; } else if (doc_x > max_x) { doc_x = max_x; }
                             forge p = (*fault_step(p_comp, row_src + doc_x)) as stone;
                             forge a = (p >> 24) & 255;
-                            forge rgb = p;
-                            if (a < 255) {
+                            forge packed: u32 = last_pk;
+                            if (a == 255) {
+                                if (p != last_p) {
+                                    last_p = p;
+                                    if (swap_rb) { packed = (4278190080 | ((p & 255) << 16) | (p & 65280) | ((p >> 16) & 255)) as u32; }
+                                    else { packed = (4278190080 | (p & 16777215)) as u32; }
+                                    last_pk = packed;
+                                }
+                            } else {
                                 forge bg_rgb = solid_bg;
                                 if (use_chk) {
                                     if (pixel_checker) {
@@ -13065,21 +14093,16 @@ namespace sd {
                                         if (((doc_x + doc_y) & 1) == 1) { bg_rgb = chk_b; }
                                     } else if ((((x - dx0) / 10 + cy_chk) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
                                 }
-                                rgb = _blend_over_bg(bg_rgb, p);
+                                forge rgb = _blend_over_bg(bg_rgb, p);
+                                if (swap_rb) { packed = (4278190080 | ((rgb & 255) << 16) | (rgb & 65280) | ((rgb >> 16) & 255)) as u32; }
+                                else { packed = (4278190080 | (rgb & 16777215)) as u32; }
                             }
-                            forge packed: u32 = (_pack_px(rgb, swap_rb)) as u32;
                             forge dp: *u32 = fault_step(dst_row, x);
                             if (x + step <= vx1) {
                                 *dp = packed;
                                 *fault_step(dp, 1) = packed;
-                                if (step >= 3) { *fault_step(dp, 2) = packed; }
-                                if (step >= 4) { *fault_step(dp, 3) = packed; }
                             } else {
-                                forge k = 0;
-                                while (x + k < vx1) {
-                                    *fault_step(dp, k) = packed;
-                                    k++;
-                                }
+                                *dp = packed;
                             }
                             fx_fp = fx_fp + step_fp;
                             x = x + step;
@@ -13097,16 +14120,33 @@ namespace sd {
                 return;
             }
 
-            forge reuse_cells = use_aa && zoom >= 2.0;
+            if (use_aa && !use_area && !grid && step == 1) {
+                // Despacho 4-faixas MT (pool persistente) para 1x1 bilinear SWAR + mipmap + reuso v1->v0!
+                _bl_dst = dst_buf; _bl_stride = dst_stride; _bl_off_x = off_x; _bl_off_y = off_y;
+                _bl_src = src_buf; _bl_src_w = src_w; _bl_src_h = src_h;
+                _bl_vx0 = vx0; _bl_vx1 = vx1; _bl_dx0 = dx0; _bl_dy0 = dy0;
+                _bl_oy = oy; _bl_inv_ez = inv_ez; _bl_mip_bias = mip_bias;
+                _bl_step_fp = step_fp; _bl_fx_start_fp = fx_start_fp;
+                _bl_swap_rb = swap_rb; _bl_use_chk = use_chk;
+                _bl_chk_a = chk_a; _bl_chk_b = chk_b; _bl_solid_bg = solid_bg;
+                if (mt.enabled && (vy1 - vy0) >= 64 && (vx1 - vx0) * (vy1 - vy0) >= 65536) {
+                    abyss { mt.parallel_y(fault_addr(_blit_unrot_aa_band) as stone, vy0, vy1, 1); }
+                } else {
+                    _blit_unrot_aa_band(vy0, vy1);
+                }
+                return;
+            }
+
+            forge reuse_cells = use_aa && eff_z >= 2.0;
             forge y = vy0;
             while (y < vy1) {
-                forge fy = (y - oy) * inv_z;
+                forge fy = (y - oy) * inv_ez - mip_bias;
                 forge fy_fp = sys.roundi(fy * 65536.0);
                 forge doc_y = fy_fp >> 16;
                 if (doc_y < 0) { doc_y = 0; } else if (doc_y > max_y) { doc_y = max_y; }
-                forge row_src = doc_y * dw;
+                forge row_src = doc_y * src_w;
                 forge next_y = doc_y + 1; if (next_y > max_y) { next_y = max_y; }
-                forge next_row = next_y * dw;
+                forge next_row = next_y * src_w;
                 forge ty_w = (fy_fp >> 8) & 255;
                 if (fy_fp < 0) { ty_w = 0; } else if (doc_y == max_y) { ty_w = 0; }
                 forge iy_w = 256 - ty_w;
@@ -13114,7 +14154,7 @@ namespace sd {
                 forge cy_chk = (y - dy0) / 10;
                 // No zoom alto, várias linhas de tela leem a mesma linha da obra.
                 forge grid_y = grid && ((y - 1 - oy) * inv_z) < doc_y;
-                if ((draft || pixels) && y > vy0 && (!grid || ((y - 2 - oy) * inv_z) >= doc_y) && doc_y == (((y - step - oy) * inv_z) as stone) && cy_chk == (y - step - dy0) / 10) {
+                if ((draft || pixels) && y > vy0 && (!grid || ((y - 2 - oy) * inv_z) >= doc_y) && doc_y == (((y - step - oy) * inv_ez - mip_bias) as stone) && cy_chk == (y - step - dy0) / 10) {
                     fracture {
                         forge src = canvas.px_ptr(dst_buf, (dst_y - step) * dst_stride + off_x + vx0);
                         forge sy_sub = 0;
@@ -13128,7 +14168,7 @@ namespace sd {
                     continue;
                 }
                 fracture {
-                    forge p_comp: *u32 = comp as *u32;
+                    forge p_comp: *u32 = src_buf as *u32;
                     forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
                     forge fx_fp = fx_start_fp;
                     forge cell = -1;
@@ -13138,7 +14178,7 @@ namespace sd {
                     while (x < vx1) {
                         forge p = 0;
                         if (use_area) {
-                            p = _view_area(comp, dw, dh, (fx_fp * 1.0) / 65536.0, fy, inv_z);
+                            p = _view_area(src_buf, src_w, src_h, (fx_fp * 1.0) / 65536.0, fy, inv_ez);
                         } else if (use_aa) {
                             forge sx = fx_fp >> 16;
                             if (sx < 0) { sx = 0; } else if (sx > max_x) { sx = max_x; }
@@ -13214,13 +14254,14 @@ namespace sd {
             }
         } else {
             // Ramo rotacionado otimizado: ponto fixo 16.16, recorte analitico por linha,
-            // passo adaptativo com replicacao memcpy em gestos e bilinear inteiro quando parado!
+            // mipmap + bilinear 1x1 com zero overdraw (ws_fill) em gestos e empacotamento inline!
             forge vx0 = sys.clampi(ux0, 0, rw);
             forge vy0 = sys.clampi(uy0, 0, rh);
             forge vx1 = sys.clampi(ux1, 0, rw);
             forge vy1 = sys.clampi(uy1, 0, rh);
             if (vx1 <= vx0 || vy1 <= vy0) { return; }
             forge inv_z = 1.0 / zoom;
+            forge inv_ez = inv_z * inv_scale;
             forge cs = cos(view_rot) * inv_z;
             forge sn = sin(view_rot) * inv_z;
             forge cxs = _cx_s();
@@ -13228,16 +14269,37 @@ namespace sd {
             forge hdw = dw / 2.0;
             forge hdh = dh / 2.0;
             forge step = draft_step;
-            forge step_cs = cs * step;
-            forge step_sn = sn * step;
-            forge dcs_fp = sys.roundi(step_cs * 65536.0);
-            forge dsn_fp = sys.roundi(step_sn * 65536.0);
+            forge dcs_fp = sys.roundi((cs * step * inv_scale) * 65536.0);
+            forge dsn_fp = sys.roundi((sn * step * inv_scale) * 65536.0);
             forge inv_z_fp = sys.roundi(inv_z * 65536.0);
-            forge dw_fp = dw << 16;
-            forge dh_fp = dh << 16;
-            forge max_x = dw - 1;
-            forge max_y = dh - 1;
-            forge reuse_cells = use_aa && zoom >= 1.5;
+            forge ux_min_fp = 0 - sys.roundi(mip_bias * 65536.0);
+            forge uy_min_fp = ux_min_fp;
+            forge ux_max_fp = sys.roundi((dw * inv_scale - mip_bias) * 65536.0);
+            forge uy_max_fp = sys.roundi((dh * inv_scale - mip_bias) * 65536.0);
+            forge max_x = src_w - 1;
+            forge max_y = src_h - 1;
+            forge reuse_cells = use_aa && eff_z >= 1.5;
+            forge fast_rot_aa = use_aa && !use_area && !grid && step == 1;
+            if (fast_rot_aa) {
+                // Despacho 4-faixas MT (pool persistente) para 1x1 bilinear rotacionado SWAR + miolo + ws_fill!
+                _bl_dst = dst_buf; _bl_stride = dst_stride; _bl_off_x = off_x; _bl_off_y = off_y;
+                _bl_src = src_buf; _bl_src_w = src_w; _bl_src_h = src_h;
+                _bl_dw = dw; _bl_dh = dh;
+                _bl_vx0 = vx0; _bl_vx1 = vx1;
+                _bl_cs = cs; _bl_sn = sn; _bl_cxs = cxs; _bl_cys = cys;
+                _bl_inv_scale = inv_scale; _bl_mip_bias = mip_bias;
+                _bl_dcs_fp = dcs_fp; _bl_dsn_fp = dsn_fp;
+                _bl_ux_min_fp = ux_min_fp; _bl_uy_min_fp = uy_min_fp;
+                _bl_ux_max_fp = ux_max_fp; _bl_uy_max_fp = uy_max_fp;
+                _bl_ws_fill = ws_fill; _bl_swap_rb = swap_rb; _bl_use_chk = use_chk;
+                _bl_chk_a = chk_a; _bl_chk_b = chk_b; _bl_solid_bg = solid_bg; _bl_mip_scale = mip_scale;
+                if (mt.enabled && (vy1 - vy0) >= 64 && (vx1 - vx0) * (vy1 - vy0) >= 65536) {
+                    abyss { mt.parallel_y(fault_addr(_blit_rot_aa_band) as stone, vy0, vy1, 1); }
+                } else {
+                    _blit_rot_aa_band(vy0, vy1);
+                }
+                return;
+            }
             forge span_len = (vx1 - vx0) * 1.0;
             forge y = vy0;
             while (y < vy1) {
@@ -13278,19 +14340,22 @@ namespace sd {
                     }
                 }
                 if (skip_row || tmax <= tmin) {
-                    if (pure_draft && ws_fill >= 0) {
+                    if (ws_fill >= 0) {
                         forge dst_y0 = off_y + y;
                         forge wsp: u32 = ws_fill as u32;
                         fracture {
                             forge dst_r0: *u32 = canvas.px_ptr(dst_buf, dst_y0 * dst_stride + off_x);
-                            forge fi0 = 0;
-                            while (fi0 < rw) { *fault_step(dst_r0, fi0) = wsp; fi0++; }
-                            forge rb0 = rw * 4;
-                            forge sy0 = 1;
-                            while (sy0 < step && y + sy0 < vy1) {
-                                forge ds0 = canvas.px_ptr(dst_buf, (dst_y0 + sy0) * dst_stride + off_x);
-                                memcpy(ds0 as *stone, dst_r0 as *stone, rb0);
-                                sy0++;
+                            forge fi0 = vx0;
+                            while (fi0 < vx1) { *fault_step(dst_r0, fi0) = wsp; fi0++; }
+                            if (step > 1) {
+                                forge rb0 = (vx1 - vx0) * 4;
+                                forge src_r0 = fault_step(dst_r0, vx0);
+                                forge sy0 = 1;
+                                while (sy0 < step && y + sy0 < vy1) {
+                                    forge ds0 = canvas.px_ptr(dst_buf, (dst_y0 + sy0) * dst_stride + off_x + vx0);
+                                    memcpy(ds0 as *stone, src_r0 as *stone, rb0);
+                                    sy0++;
+                                }
                             }
                         }
                     }
@@ -13302,47 +14367,51 @@ namespace sd {
                 forge rx1 = vx0 + (tmax as stone) + step;
                 if (rx1 > vx1) { rx1 = vx1; }
                 forge dx_start = rx0 - vx0;
-                forge ux_fp = sys.roundi((ux_row + dx_start * cs) * 65536.0);
-                forge uy_fp = sys.roundi((uy_row - dx_start * sn) * 65536.0);
+                forge ux_fp = sys.roundi(((ux_row + dx_start * cs) * inv_scale - mip_bias) * 65536.0);
+                forge uy_fp = sys.roundi(((uy_row - dx_start * sn) * inv_scale - mip_bias) * 65536.0);
                 forge dst_y = off_y + y;
                 if (pure_draft) {
                     fracture {
-                        forge p_comp: *u32 = comp as *u32;
+                        forge p_comp: *u32 = src_buf as *u32;
                         forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
                         forge w0 = -1;
                         forge w1 = 0;
+                        forge last_p = -1;
+                        forge last_pk: u32 = 0;
                         forge x = rx0;
                         while (x < rx1) {
-                            if (ux_fp >= 0 && uy_fp >= 0 && ux_fp < dw_fp && uy_fp < dh_fp) {
+                            if (ux_fp >= ux_min_fp && uy_fp >= uy_min_fp && ux_fp < ux_max_fp && uy_fp < uy_max_fp) {
                                 forge sx = ux_fp >> 16;
                                 forge sy = uy_fp >> 16;
-                                forge p = (*fault_step(p_comp, sy * dw + sx)) as stone;
+                                if (sx < 0) { sx = 0; } else if (sx > max_x) { sx = max_x; }
+                                if (sy < 0) { sy = 0; } else if (sy > max_y) { sy = max_y; }
+                                forge p = (*fault_step(p_comp, sy * src_w + sx)) as stone;
                                 forge a = (p >> 24) & 255;
-                                forge rgb = p;
-                                if (a < 255) {
+                                forge packed: u32 = last_pk;
+                                if (a == 255) {
+                                    if (p != last_p) {
+                                        last_p = p;
+                                        if (swap_rb) { packed = (4278190080 | ((p & 255) << 16) | (p & 65280) | ((p >> 16) & 255)) as u32; }
+                                        else { packed = (4278190080 | (p & 16777215)) as u32; }
+                                        last_pk = packed;
+                                    }
+                                } else {
                                     forge bg_rgb = solid_bg;
                                     if (use_chk) {
                                         if (pixel_checker) {
                                             bg_rgb = chk_a;
                                             if (((sx + sy) & 1) == 1) { bg_rgb = chk_b; }
-                                        } else if ((((sx / 14) + (sy / 14)) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
+                                        } else if ((((sx * mip_scale) / 14 + (sy * mip_scale) / 14) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
                                     }
-                                    rgb = _blend_over_bg(bg_rgb, p);
+                                    forge rgb = _blend_over_bg(bg_rgb, p);
+                                    if (swap_rb) { packed = (4278190080 | ((rgb & 255) << 16) | (rgb & 65280) | ((rgb >> 16) & 255)) as u32; }
+                                    else { packed = (4278190080 | (rgb & 16777215)) as u32; }
                                 }
-                                forge packed: u32 = (_pack_px(rgb, swap_rb)) as u32;
                                 forge dp: *u32 = fault_step(dst_row, x);
                                 forge k = step;
                                 if (x + k > vx1) { k = vx1 - x; }
-                                if (k >= 4) {
-                                    *dp = packed; *fault_step(dp, 1) = packed;
-                                    *fault_step(dp, 2) = packed; *fault_step(dp, 3) = packed;
-                                } else if (k == 3) {
-                                    *dp = packed; *fault_step(dp, 1) = packed; *fault_step(dp, 2) = packed;
-                                } else if (k == 2) {
-                                    *dp = packed; *fault_step(dp, 1) = packed;
-                                } else if (k == 1) {
-                                    *dp = packed;
-                                }
+                                if (k >= 2) { *dp = packed; *fault_step(dp, 1) = packed; }
+                                else if (k == 1) { *dp = packed; }
                                 if (w0 < 0) { w0 = x; }
                                 w1 = x + k;
                             }
@@ -13351,22 +14420,22 @@ namespace sd {
                             x = x + step;
                         }
                         if (ws_fill >= 0) {
-                            // Zero overdraw na rotacao: preenche so as margens esquerda/direita desta linha e replica a linha toda!
                             forge wsp: u32 = ws_fill as u32;
                             if (w0 < 0) {
-                                forge fi = 0;
-                                while (fi < rw) { *fault_step(dst_row, fi) = wsp; fi++; }
+                                forge fi = vx0;
+                                while (fi < vx1) { *fault_step(dst_row, fi) = wsp; fi++; }
                             } else {
-                                forge fi = 0;
+                                forge fi = vx0;
                                 while (fi < w0) { *fault_step(dst_row, fi) = wsp; fi++; }
                                 fi = w1;
-                                while (fi < rw) { *fault_step(dst_row, fi) = wsp; fi++; }
+                                while (fi < vx1) { *fault_step(dst_row, fi) = wsp; fi++; }
                             }
-                            forge full_bytes = rw * 4;
+                            forge full_bytes = (vx1 - vx0) * 4;
+                            forge src_r = fault_step(dst_row, vx0);
                             forge sy_sub = 1;
                             while (sy_sub < step && y + sy_sub < vy1) {
-                                forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x);
-                                memcpy(dst_s as *stone, dst_row as *stone, full_bytes);
+                                forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x + vx0);
+                                memcpy(dst_s as *stone, src_r as *stone, full_bytes);
                                 sy_sub++;
                             }
                         } else if (w0 >= 0 && w1 > w0) {
@@ -13384,7 +14453,7 @@ namespace sd {
                     continue;
                 }
                 fracture {
-                    forge p_comp: *u32 = comp as *u32;
+                    forge p_comp: *u32 = src_buf as *u32;
                     forge dst_row: *u32 = canvas.px_ptr(dst_buf, dst_y * dst_stride + off_x);
                     forge cell_x = -1;
                     forge cell_y = -1;
@@ -13394,20 +14463,22 @@ namespace sd {
                     forge w1 = 0;
                     forge x = rx0;
                     while (x < rx1) {
-                        if (ux_fp >= 0 && uy_fp >= 0 && ux_fp < dw_fp && uy_fp < dh_fp) {
+                        if (ux_fp >= ux_min_fp && uy_fp >= uy_min_fp && ux_fp < ux_max_fp && uy_fp < uy_max_fp) {
                             forge sx = ux_fp >> 16;
                             forge sy = uy_fp >> 16;
+                            if (sx < 0) { sx = 0; } else if (sx > max_x) { sx = max_x; }
+                            if (sy < 0) { sy = 0; } else if (sy > max_y) { sy = max_y; }
                             forge p = 0;
                             if (use_area) {
-                                p = _view_area(comp, dw, dh, (ux_fp * 1.0) / 65536.0, (uy_fp * 1.0) / 65536.0, inv_z);
+                                p = _view_area(src_buf, src_w, src_h, (ux_fp * 1.0) / 65536.0, (uy_fp * 1.0) / 65536.0, inv_ez);
                             } else if (use_aa) {
                                 if (reuse_cells && sx == cell_x && sy == cell_y && flat) {
                                     p = flat_color;
                                 } else {
                                     forge sx1 = sx + 1; if (sx1 > max_x) { sx1 = max_x; }
                                     forge sy1 = sy + 1; if (sy1 > max_y) { sy1 = max_y; }
-                                    forge r0 = sy * dw;
-                                    forge r1 = sy1 * dw;
+                                    forge r0 = sy * src_w;
+                                    forge r1 = sy1 * src_w;
                                     forge p00 = (*fault_step(p_comp, r0 + sx)) as stone;
                                     forge p10 = (*fault_step(p_comp, r0 + sx1)) as stone;
                                     forge p01 = (*fault_step(p_comp, r1 + sx)) as stone;
@@ -13419,6 +14490,8 @@ namespace sd {
                                         if (reuse_cells) { cell_x = sx; cell_y = sy; flat = false; }
                                         forge tx_w = (ux_fp >> 8) & 255;
                                         forge ty_w = (uy_fp >> 8) & 255;
+                                        if (ux_fp < 0 || sx == max_x) { tx_w = 0; }
+                                        if (uy_fp < 0 || sy == max_y) { ty_w = 0; }
                                         forge ix_w = 256 - tx_w;
                                         forge iy_w = 256 - ty_w;
                                         forge w00 = (ix_w * iy_w) >> 8;
@@ -13433,7 +14506,7 @@ namespace sd {
                                     }
                                 }
                             } else {
-                                p = (*fault_step(p_comp, sy * dw + sx)) as stone;
+                                p = (*fault_step(p_comp, sy * src_w + sx)) as stone;
                             }
                             forge a = (p >> 24) & 255;
                             forge rgb = p;
@@ -13443,7 +14516,7 @@ namespace sd {
                                     if (pixel_checker) {
                                         bg_rgb = chk_a;
                                         if (((sx + sy) & 1) == 1) { bg_rgb = chk_b; }
-                                    } else if ((((sx / 14) + (sy / 14)) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
+                                    } else if ((((sx * mip_scale) / 14 + (sy * mip_scale) / 14) & 1) == 0) { bg_rgb = chk_a; } else { bg_rgb = chk_b; }
                                 }
                                 rgb = _blend_over_bg(bg_rgb, p);
                             }
@@ -13459,13 +14532,37 @@ namespace sd {
                                 }
                                 if (w0 < 0) { w0 = x; }
                                 w1 = x + k;
+                            } else {
+                                if (w0 < 0) { w0 = x; }
+                                w1 = x + 1;
                             }
                         }
                         ux_fp = ux_fp + dcs_fp;
                         uy_fp = uy_fp - dsn_fp;
                         x = x + step;
                     }
-                    if (draft && w0 >= 0 && w1 > w0) {
+                    if (ws_fill >= 0) {
+                        forge wsp: u32 = ws_fill as u32;
+                        if (w0 < 0) {
+                            forge fi = vx0;
+                            while (fi < vx1) { *fault_step(dst_row, fi) = wsp; fi++; }
+                        } else {
+                            forge fi = vx0;
+                            while (fi < w0) { *fault_step(dst_row, fi) = wsp; fi++; }
+                            fi = w1;
+                            while (fi < vx1) { *fault_step(dst_row, fi) = wsp; fi++; }
+                        }
+                        if (draft) {
+                            forge full_bytes = (vx1 - vx0) * 4;
+                            forge src_r2 = fault_step(dst_row, vx0);
+                            forge sy_sub = 1;
+                            while (sy_sub < step && y + sy_sub < vy1) {
+                                forge dst_s = canvas.px_ptr(dst_buf, (dst_y + sy_sub) * dst_stride + off_x + vx0);
+                                memcpy(dst_s as *stone, src_r2 as *stone, full_bytes);
+                                sy_sub++;
+                            }
+                        }
+                    } else if (draft && w0 >= 0 && w1 > w0) {
                         forge copy_bytes = (w1 - w0) * 4;
                         forge src_span = fault_step(dst_row, w0);
                         forge sy_sub = 1;
@@ -13494,6 +14591,134 @@ namespace sd {
         return x3 >= 0.0 && y3 >= 0.0 && x3 < dw && y3 < dh;
     }
 
+    // Preenchimento exato por linha de varredura de um quadrilatero convexo translucido (~0.04ms vs 3ms do raster.fill!)
+    vein _fill_quad_scanline(cv: Canvas, x0: crystal, y0: crystal, x1: crystal, y1: crystal, x2: crystal, y2: crystal, x3: crystal, y3: crystal, argb: stone, bx0: stone, by0: stone, bx1: stone, by1: stone) -> void {
+        forge sa = (argb >> 24) & 255;
+        if (sa == 0) { return; }
+        forge sr = (argb >> 16) & 255; forge sg = (argb >> 8) & 255; forge sb = argb & 255;
+        forge swap_rb = canvas.rgba_order();
+        if (swap_rb) { forge tmp = sr; sr = sb; sb = tmp; }
+        forge inv = 255 - sa;
+        forge r_mul = sr * sa + 128; forge g_mul = sg * sa + 128; forge b_mul = sb * sa + 128;
+        forge px: Array<crystal> = [x0, x1, x2, x3];
+        forge py: Array<crystal> = [y0, y1, y2, y3];
+        forge y_min = sys.maxi(sys.floori(sys.minf(sys.minf(y0, y1), sys.minf(y2, y3))), sys.maxi(by0, 0));
+        forge y_max = sys.mini(sys.ceili(sys.maxf(sys.maxf(y0, y1), sys.maxf(y2, y3))), sys.mini(by1, cv.height));
+        forge x_lo = sys.maxi(bx0, 0); forge x_hi = sys.mini(bx1, cv.width);
+        if (y_max <= y_min || x_hi <= x_lo) { return; }
+        forge cw = cv.width;
+        forge y = y_min;
+        while (y < y_max) {
+            forge yf = y + 0.5;
+            forge xl = 1000000.0; forge xr = -1000000.0;
+            forge e = 0;
+            while (e < 4) {
+                forge en = (e + 1) & 3;
+                forge ay = py[e]; forge by = py[en];
+                if ((ay <= yf && by > yf) || (by <= yf && ay > yf)) {
+                    forge ix = px[e] + ((yf - ay) / (by - ay)) * (px[en] - px[e]);
+                    if (ix < xl) { xl = ix; }
+                    if (ix > xr) { xr = ix; }
+                }
+                e++;
+            }
+            if (xr > xl) {
+                forge ix0 = sys.maxi(sys.floori(xl), x_lo);
+                forge ix1 = sys.mini(sys.ceili(xr), x_hi);
+                if (ix1 > ix0) {
+                    fracture {
+                        forge row: *u32 = canvas.px_ptr(cv.buffer, y * cw);
+                        forge x = ix0;
+                        while (x < ix1) {
+                            forge d = (*fault_step(row, x)) as stone;
+                            forge dr = (d >> 16) & 255; forge dg = (d >> 8) & 255; forge db = d & 255;
+                            forge nr = r_mul + dr * inv; nr = (nr + (nr >> 8)) >> 8;
+                            forge ng = g_mul + dg * inv; ng = (ng + (ng >> 8)) >> 8;
+                            forge nb = b_mul + db * inv; nb = (nb + (nb >> 8)) >> 8;
+                            *fault_step(row, x) = (4278190080 | (nr << 16) | (ng << 8) | nb) as u32;
+                            x++;
+                        }
+                    }
+                }
+            }
+            y++;
+        }
+    }
+
+    // Linha fina AA ultra-rapida para as 4 bordas da folha rotacionada (~0.02ms vs 1.8ms do raster.stroke_line!)
+    vein _stroke_hairline_clip(cv: Canvas, x0: crystal, y0: crystal, x1: crystal, y1: crystal, rgb: stone, bx0: stone, by0: stone, bx1: stone, by1: stone) -> void {
+        forge dx = x1 - x0; forge dy = y1 - y0;
+        forge steps = sys.ceili(sys.maxf(sys.absf(dx), sys.absf(dy)));
+        if (steps <= 0) { return; }
+        forge sr = (rgb >> 16) & 255; forge sg = (rgb >> 8) & 255; forge sb = rgb & 255;
+        if (canvas.rgba_order()) { forge t = sr; sr = sb; sb = t; }
+        forge pk: u32 = (4278190080 | (sr << 16) | (sg << 8) | sb) as u32;
+        forge sx = dx / (steps * 1.0); forge sy = dy / (steps * 1.0);
+        forge xl = sys.maxi(bx0, 0); forge xh = sys.mini(bx1, cv.width);
+        forge yl = sys.maxi(by0, 0); forge yh = sys.mini(by1, cv.height);
+        forge cw = cv.width;
+        fracture {
+            forge base: *u32 = cv.buffer as *u32;
+            forge fx = x0; forge fy = y0;
+            forge i = 0;
+            while (i <= steps) {
+                forge ix = sys.roundi(fx); forge iy = sys.roundi(fy);
+                if (ix >= xl && ix < xh && iy >= yl && iy < yh) {
+                    *fault_step(base, iy * cw + ix) = pk;
+                }
+                fx = fx + sx; fy = fy + sy;
+                i++;
+            }
+        }
+    }
+
+    // Sombra projetada exata por 2 faixas externas via scanline (~0.04ms — 150x mais rapida que preencher 1M px ocultos!)
+    vein _paint_rot_shadow_2strip(cv: Canvas, c0x: crystal, c0y: crystal, c1x: crystal, c1y: crystal, c2x: crystal, c2y: crystal, c3x: crystal, c3y: crystal, sh: crystal, shc: stone, bx0: stone, by0: stone, bx1: stone, by1: stone) -> void {
+        forge qx: Array<crystal> = [c0x, c1x, c2x, c3x];
+        forge qy: Array<crystal> = [c0y, c1y, c2y, c3y];
+        forge vis: Array<bool> = [false, false, false, false];
+        forge i = 0;
+        while (i < 4) {
+            forge j = (i + 1) & 3;
+            vis[i] = (qy[j] - qy[i]) > (qx[j] - qx[i]) + 0.0001;
+            i++;
+        }
+        i = 0;
+        while (i < 4) {
+            if (vis[i]) {
+                forge j = (i + 1) & 3;
+                forge prev = (i + 3) & 3;
+                forge nxt = (i + 2) & 3;
+                forge ax = qx[i]; forge ay = qy[i];
+                forge bx = qx[j]; forge by = qy[j];
+                forge sax = ax + sh; forge say = ay + sh;
+                forge sbx = bx + sh; forge sby = by + sh;
+                forge p0x = ax; forge p0y = ay;
+                if (!vis[prev]) {
+                    forge dx1 = bx - ax; forge dy1 = by - ay;
+                    forge dx2 = sax - (qx[prev] + sh); forge dy2 = say - (qy[prev] + sh);
+                    forge den = dx1 * dy2 - dy1 * dx2;
+                    if (sys.absf(den) > 0.00001) {
+                        forge t = (((qx[prev] + sh) - ax) * dy2 - ((qy[prev] + sh) - ay) * dx2) / den;
+                        p0x = ax + t * dx1; p0y = ay + t * dy1;
+                    }
+                }
+                forge p1x = bx; forge p1y = by;
+                if (!vis[nxt]) {
+                    forge dx1 = bx - ax; forge dy1 = by - ay;
+                    forge dx2 = (qx[nxt] + sh) - sbx; forge dy2 = (qy[nxt] + sh) - sby;
+                    forge den = dx1 * dy2 - dy1 * dx2;
+                    if (sys.absf(den) > 0.00001) {
+                        forge t = ((sbx - ax) * dy2 - (sby - ay) * dx2) / den;
+                        p1x = ax + t * dx1; p1y = ay + t * dy1;
+                    }
+                }
+                _fill_quad_scanline(cv, p0x, p0y, sax, say, sbx, sby, p1x, p1y, shc, bx0, by0, bx1, by1);
+            }
+            i++;
+        }
+    }
+
     vein _paint_paper(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone) -> void {
         forge dw = doc.width;
         forge dh = doc.height;
@@ -13501,14 +14726,26 @@ namespace sd {
         forge fast_nav = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (stroke_tool == T_PAN || stroke_tool == T_ZOOM)) || (sys.now_ms() - _nav_fast_ms < 135);
         forge skip_wall = fast_nav && oal.mobile_ui && perf_mode != 2;
         forge has_wall = !skip_wall && custom_theme && studio_theme.pixels != 0 && studio_theme.strength != 0;
+        _calc_canvas_vis(rw, rh);
+        forge cx0 = _cv_x0; forge cy0 = _cv_y0;
+        forge cx1 = _cv_x1; forge cy1 = _cv_y1;
+        if (cx1 <= cx0 || cy1 <= cy0) { return; }
         forge covers = false;
-        if (rotated) { covers = _rot_covers_vp(rw, rh); }
-        else { covers = ox <= 0.0 && oy <= 0.0 && ox + dw * zoom >= rw && oy + dh * zoom >= rh; }
-        forge clip_top = 0;
-        if (fast_nav && oal.mobile_ui && !is_desktop_ui() && !focus_mode && !replay_active && hud_visible && project_idx >= 0) {
-            clip_top = sys.clampi(_tabs_h(), 0, rh);
+        if (rotated) {
+            forge fx0 = _to_doc_xy_x(cx0, cy0); forge fy0 = _to_doc_xy_y(cx0, cy0);
+            forge fx1 = _to_doc_xy_x(cx1, cy0); forge fy1 = _to_doc_xy_y(cx1, cy0);
+            forge fx2 = _to_doc_xy_x(cx1, cy1); forge fy2 = _to_doc_xy_y(cx1, cy1);
+            forge fx3 = _to_doc_xy_x(cx0, cy1); forge fy3 = _to_doc_xy_y(cx0, cy1);
+            covers = fx0 >= 0.0 && fy0 >= 0.0 && fx0 < dw && fy0 < dh &&
+                     fx1 >= 0.0 && fy1 >= 0.0 && fx1 < dw && fy1 < dh &&
+                     fx2 >= 0.0 && fy2 >= 0.0 && fx2 < dw && fy2 < dh &&
+                     fx3 >= 0.0 && fy3 >= 0.0 && fx3 < dw && fy3 < dh;
+        } else {
+            covers = ox <= cx0 && oy <= cy0 && ox + dw * zoom >= cx1 && oy + dh * zoom >= cy1;
         }
         forge comp = doc.view_pixels();
+        forge bx0 = rx + cx0; forge by0 = ry + cy0;
+        forge bx1 = rx + cx1; forge by1 = ry + cy1;
 
         if (!rotated) {
             forge cw = sys.maxi(sys.roundi(dw * zoom), 1);
@@ -13517,33 +14754,49 @@ namespace sd {
             forge dy0 = ry + sys.roundi(oy);
             if (!covers) {
                 if (has_wall) {
-                    canvas.fill_rect(cv, rx, ry, rw, rh, _c_ws());
-                    _wall(cv, rx, ry, rw, rh);
+                    canvas.fill_rect(cv, bx0, by0, bx1 - bx0, by1 - by0, _c_ws());
+                    _wall(cv, bx0, by0, bx1 - bx0, by1 - by0);
                 } else {
-                    // Evita overdraw: limpa apenas as 4 faixas externas ao redor da folha!
-                    forge vy_min = ry + clip_top;
-                    forge px0 = sys.clampi(dx0, rx, rx + rw);
-                    forge py0 = sys.clampi(dy0, vy_min, ry + rh);
-                    forge px1 = sys.clampi(dx0 + cw, rx, rx + rw);
-                    forge py1 = sys.clampi(dy0 + ch, vy_min, ry + rh);
+                    // Evita overdraw: limpa apenas as 4 faixas externas dentro do recorte visivel!
+                    forge px0 = sys.clampi(dx0, bx0, bx1);
+                    forge py0 = sys.clampi(dy0, by0, by1);
+                    forge px1 = sys.clampi(dx0 + cw, bx0, bx1);
+                    forge py1 = sys.clampi(dy0 + ch, by0, by1);
                     forge wsc = _c_ws();
                     if (px1 <= px0 || py1 <= py0) {
-                        canvas.fill_rect(cv, rx, vy_min, rw, ry + rh - vy_min, wsc);
+                        canvas.fill_rect(cv, bx0, by0, bx1 - bx0, by1 - by0, wsc);
                     } else {
-                        if (py0 > vy_min) { canvas.fill_rect(cv, rx, vy_min, rw, py0 - vy_min, wsc); }
-                        if (py1 < ry + rh) { canvas.fill_rect(cv, rx, py1, rw, (ry + rh) - py1, wsc); }
-                        if (px0 > rx) { canvas.fill_rect(cv, rx, py0, px0 - rx, py1 - py0, wsc); }
-                        if (px1 < rx + rw) { canvas.fill_rect(cv, px1, py0, (rx + rw) - px1, py1 - py0, wsc); }
+                        if (py0 > by0) { canvas.fill_rect(cv, bx0, by0, bx1 - bx0, py0 - by0, wsc); }
+                        if (py1 < by1) { canvas.fill_rect(cv, bx0, py1, bx1 - bx0, by1 - py1, wsc); }
+                        if (px0 > bx0) { canvas.fill_rect(cv, bx0, py0, px0 - bx0, py1 - py0, wsc); }
+                        if (px1 < bx1) { canvas.fill_rect(cv, px1, py0, bx1 - px1, py1 - py0, wsc); }
                     }
                 }
-                if (!pinch_on) {
+                if (!fast_nav) {
                     forge shc = 460812;
                     if (!dark_mode) { shc = 11384514; }
-                    canvas.fill_rect(cv, dx0 + oal.dp(4), dy0 + oal.dp(5), cw, ch, shc);
-                    canvas.fill_rect(cv, dx0 - 1, dy0 - 1, cw + 2, ch + 2, _c_bar_bd());
+                    forge shx = oal.dp(4); forge shy = oal.dp(5);
+                    // Apenas as 2 faixas externas da sombra (zero overdraw sob o papel!)
+                    forge sx0 = sys.clampi(dx0 + cw, bx0, bx1);
+                    forge sx1 = sys.clampi(dx0 + cw + shx, bx0, bx1);
+                    forge sy0 = sys.clampi(dy0 + shy, by0, by1);
+                    forge sy1 = sys.clampi(dy0 + ch + shy, by0, by1);
+                    if (sx1 > sx0 && sy1 > sy0) { canvas.fill_rect(cv, sx0, sy0, sx1 - sx0, sy1 - sy0, shc); }
+                    forge bsx0 = sys.clampi(dx0 + shx, bx0, bx1);
+                    forge bsx1 = sys.clampi(dx0 + cw, bx0, bx1);
+                    forge bsy0 = sys.clampi(dy0 + ch, by0, by1);
+                    forge bsy1 = sys.clampi(dy0 + ch + shy, by0, by1);
+                    if (bsx1 > bsx0 && bsy1 > bsy0) { canvas.fill_rect(cv, bsx0, bsy0, bsx1 - bsx0, bsy1 - bsy0, shc); }
+                    forge bdc = _c_bar_bd();
+                    forge lx0 = sys.clampi(dx0 - 1, bx0, bx1); forge lx1 = sys.clampi(dx0 + cw + 1, bx0, bx1);
+                    forge ly0 = sys.clampi(dy0 - 1, by0, by1); forge ly1 = sys.clampi(dy0 + ch + 1, by0, by1);
+                    if (dy0 - 1 >= by0 && dy0 - 1 < by1 && lx1 > lx0) { canvas.fill_rect(cv, lx0, dy0 - 1, lx1 - lx0, 1, bdc); }
+                    if (dy0 + ch >= by0 && dy0 + ch < by1 && lx1 > lx0) { canvas.fill_rect(cv, lx0, dy0 + ch, lx1 - lx0, 1, bdc); }
+                    if (dx0 - 1 >= bx0 && dx0 - 1 < bx1 && ly1 > ly0) { canvas.fill_rect(cv, dx0 - 1, ly0, 1, ly1 - ly0, bdc); }
+                    if (dx0 + cw >= bx0 && dx0 + cw < bx1 && ly1 > ly0) { canvas.fill_rect(cv, dx0 + cw, ly0, 1, ly1 - ly0, bdc); }
                 }
             }
-            _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, 0, clip_top, rw, rh, comp);
+            _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, cx0, cy0, cx1, cy1, comp);
         } else {
             forge c0x = rx + _to_loc_xy_x(0.0, 0.0);
             forge c0y = ry + _to_loc_xy_y(0.0, 0.0);
@@ -13554,38 +14807,37 @@ namespace sd {
             forge c3x = rx + _to_loc_xy_x(0.0, dh * 1.0);
             forge c3y = ry + _to_loc_xy_y(0.0, dh * 1.0);
 
-            forge vx0 = sys.maxi(sys.mini(sys.mini(c0x, c1x), sys.mini(c2x, c3x)), rx);
-            forge vy0 = sys.maxi(sys.mini(sys.mini(c0y, c1y), sys.mini(c2y, c3y)), ry + clip_top);
-            forge vx1 = sys.mini(sys.maxi(sys.maxi(c0x, c1x), sys.maxi(c2x, c3x)) + 1, rx + rw);
-            forge vy1 = sys.mini(sys.maxi(sys.maxi(c0y, c1y), sys.maxi(c2y, c3y)) + 1, ry + rh);
+            forge vx0 = sys.maxi(sys.mini(sys.mini(c0x, c1x), sys.mini(c2x, c3x)), bx0);
+            forge vy0 = sys.maxi(sys.mini(sys.mini(c0y, c1y), sys.mini(c2y, c3y)), by0);
+            forge vx1 = sys.mini(sys.maxi(sys.maxi(c0x, c1x), sys.maxi(c2x, c3x)) + 1, bx1);
+            forge vy1 = sys.mini(sys.maxi(sys.maxi(c0y, c1y), sys.maxi(c2y, c3y)) + 1, by1);
 
-            forge rot_inline_ws = !covers && !has_wall && pinch_on && oal.mobile_ui && perf_mode != 2;
+            forge sh_off = oal.dp(5);
+            forge use_2strip = !fast_nav && !covers && (dw * zoom > sh_off * 2.5) && (dh * zoom > sh_off * 2.5);
+            forge rot_inline_ws = !covers && !has_wall && (fast_nav || use_2strip);
             forge ws_pack = -1;
             if (!covers) {
                 if (rot_inline_ws) {
-                    // Limpa apenas topo e base fora da faixa vertical da folha; o resto e preenchido sem overdraw no blit!
                     if (vy1 <= vy0 || vx1 <= vx0) {
-                        canvas.fill_rect(cv, rx, ry + clip_top, rw, rh - clip_top, _c_ws());
+                        canvas.fill_rect(cv, bx0, by0, bx1 - bx0, by1 - by0, _c_ws());
                     } else {
-                        if (vy0 > ry + clip_top) { canvas.fill_rect(cv, rx, ry + clip_top, rw, vy0 - (ry + clip_top), _c_ws()); }
-                        if (vy1 < ry + rh) { canvas.fill_rect(cv, rx, vy1, rw, (ry + rh) - vy1, _c_ws()); }
+                        if (vy0 > by0) { canvas.fill_rect(cv, bx0, by0, bx1 - bx0, vy0 - by0, _c_ws()); }
+                        if (vy1 < by1) { canvas.fill_rect(cv, bx0, vy1, bx1 - bx0, by1 - vy1, _c_ws()); }
                         ws_pack = _pack_px(_c_ws(), canvas.rgba_order());
                     }
                 } else {
-                    canvas.fill_rect(cv, rx, ry + clip_top, rw, rh - clip_top, _c_ws());
-                    if (has_wall) { _wall(cv, rx, ry, rw, rh); }
+                    canvas.fill_rect(cv, bx0, by0, bx1 - bx0, by1 - by0, _c_ws());
+                    if (has_wall) { _wall(cv, bx0, by0, bx1 - bx0, by1 - by0); }
                 }
             }
 
-            forge sh_off = oal.dp(5);
             forge shc = _argb(60, 0);
             if (!dark_mode) { shc = _argb(38, 0); }
-            // Nunca rasteriza sombra quando a folha cobre toda a tela, e sempre limita ao framebuffer!
-            if (!pinch_on && !covers) {
-                forge rsx = sys.maxi(vx0 - 2, rx);
-                forge rsy = sys.maxi(vy0 - 2, ry);
-                forge rsw = sys.mini(vx1 + sh_off + 4, rx + rw) - rsx;
-                forge rsh = sys.mini(vy1 + sh_off + 4, ry + rh) - rsy;
+            if (!fast_nav && !covers && !use_2strip) {
+                forge rsx = sys.maxi(vx0 - 2, bx0);
+                forge rsy = sys.maxi(vy0 - 2, by0);
+                forge rsw = sys.mini(vx1 + sh_off + 4, bx1) - rsx;
+                forge rsh = sys.mini(vy1 + sh_off + 4, by1) - rsy;
                 if (rsw > 0 && rsh > 0) {
                     raster.begin(rsx, rsy, rsw, rsh);
                     raster.move_to((c0x + sh_off) as crystal, (c0y + sh_off) as crystal);
@@ -13598,20 +14850,111 @@ namespace sd {
             }
 
             if (ws_pack >= 0) {
-                _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, 0, vy0 - ry, rw, vy1 - ry, comp, ws_pack);
+                _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, cx0, vy0 - ry, cx1, vy1 - ry, comp, ws_pack);
             } else {
                 _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, vx0 - rx, vy0 - ry, vx1 - rx, vy1 - ry, comp);
             }
 
-            if (!pinch_on && !covers) {
+            if (use_2strip) {
+                _paint_rot_shadow_2strip(cv, c0x * 1.0, c0y * 1.0, c1x * 1.0, c1y * 1.0, c2x * 1.0, c2y * 1.0, c3x * 1.0, c3y * 1.0, sh_off * 1.0, shc, bx0, by0, bx1, by1);
+            }
+
+            if (!fast_nav && !covers) {
                 forge bdc = _c_bar_bd();
-                raster.stroke_line(cv, c0x as crystal, c0y as crystal, c1x as crystal, c1y as crystal, 1.4, bdc);
-                raster.stroke_line(cv, c1x as crystal, c1y as crystal, c2x as crystal, c2y as crystal, 1.4, bdc);
-                raster.stroke_line(cv, c2x as crystal, c2y as crystal, c3x as crystal, c3y as crystal, 1.4, bdc);
-                raster.stroke_line(cv, c3x as crystal, c3y as crystal, c0x as crystal, c0y as crystal, 1.4, bdc);
+                _stroke_hairline_clip(cv, c0x * 1.0, c0y * 1.0, c1x * 1.0, c1y * 1.0, bdc, bx0, by0, bx1, by1);
+                _stroke_hairline_clip(cv, c1x * 1.0, c1y * 1.0, c2x * 1.0, c2y * 1.0, bdc, bx0, by0, bx1, by1);
+                _stroke_hairline_clip(cv, c2x * 1.0, c2y * 1.0, c3x * 1.0, c3y * 1.0, bdc, bx0, by0, bx1, by1);
+                _stroke_hairline_clip(cv, c3x * 1.0, c3y * 1.0, c0x * 1.0, c0y * 1.0, bdc, bx0, by0, bx1, by1);
+            }
+        }
+    }
+
+    // Pinta uma faixa estreita recem-exposta diretamente em cv durante pan-shift O(1) paralelo
+    vein _paint_cv_strip(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone, sx0: stone, sy0: stone, sx1: stone, sy1: stone, comp: stone) -> void {
+        if (sx1 <= sx0 || sy1 <= sy0) { return; }
+        forge ws_pk = _pack_px(_c_ws(), canvas.rgba_order());
+        if (sys.absf(view_rot) >= 0.002) {
+            _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, sx0, sy0, sx1, sy1, comp, ws_pk);
+            return;
+        }
+        canvas.fill_rect(cv, rx + sx0, ry + sy0, sx1 - sx0, sy1 - sy0, _c_ws());
+        _blit_paper_subrect(cv.buffer, cv.width, rx, ry, rw, rh, sx0, sy0, sx1, sy1, comp);
+    }
+
+    // Pan O(1) paralelo: copia miolo deslocado _vp_buf->cv sem overlap, pinta 1-2 faixas finas e salva cv->_vp_buf!
+    vein _vp_pan_shift_paint(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone, cx0: stone, cy0: stone, cx1: stone, cy1: stone, dm_i: stone, aa_i: stone, grid_i: stone, comp: stone) -> bool {
+        if (!_vp_shift_ok || _vp_buf == null || _vp_w != rw || _vp_h != rh) { return false; }
+        if (rx < 0 || rx + cx1 > cv.width || ry + cy0 < 0 || ry + cy1 > cv.height) { return false; }
+        if (_vp_ver != doc.version || _vp_bg != bg_mode || _vp_dark != dm_i || _vp_aa != aa_i || _vp_grid != grid_i) { return false; }
+        if (_vp_doc_w != doc.width || _vp_doc_h != doc.height || _vp_comp != comp) { return false; }
+        if (_vp_cx0 != cx0 || _vp_cy0 != cy0 || _vp_cx1 != cx1 || _vp_cy1 != cy1) { return false; }
+        if (sys.absf(_vp_zoom - zoom) >= 0.0001 || sys.absf(_vp_rot - view_rot) >= 0.0005) { return false; }
+        if ((replay_active && replay_fallback) || (custom_theme && studio_theme.pixels != 0 && studio_theme.strength != 0 && !(oal.mobile_ui && perf_mode != 2))) { return false; }
+
+        forge sdx = sys.roundi(pan_x - _vp_panx);
+        forge sdy = sys.roundi(pan_y - _vp_pany);
+        if (sdx == 0 && sdy == 0) {
+            _vp_copy_rect(cv, rx, ry, rw, rh, cx0, cy0, cx1, cy1);
+            return true;
+        }
+        forge vw = cx1 - cx0; forge vh = cy1 - cy0;
+        if (vw <= 0 || vh <= 0 || sys.absi(sdx) >= vw / 2 || sys.absi(sdy) >= vh / 2) { return false; }
+
+        // 1) Copia disjunta direta (_vp_buf -> cv.buffer) ja deslocada por (sdx, sdy) sem memmove nem acordar workers!
+        forge copy_w = vw - sys.absi(sdx);
+        forge copy_bytes = copy_w * 4;
+        forge src_x = cx0; forge dst_x = cx0;
+        if (sdx > 0) { dst_x = cx0 + sdx; } else { src_x = cx0 - sdx; }
+        forge dy0 = cy0; forge dy1 = cy1;
+        if (sdy > 0) { dy0 = cy0 + sdy; } else { dy1 = cy1 + sdy; }
+        if (dy1 > dy0 && copy_w > 0) {
+            if (sdx == 0 && rx == 0 && cx0 == 0 && cx1 == cv.width && rw == cv.width) {
+                fracture {
+                    forge d0: *stone = (canvas.px_ptr(cv.buffer, (ry + dy0) * cv.width)) as *stone;
+                    forge s0: *stone = (canvas.px_ptr(_vp_buf, (dy0 - sdy) * rw)) as *stone;
+                    memcpy(d0, s0, rw * (dy1 - dy0) * 4);
+                }
+            } else {
+                forge y = dy0;
+                while (y < dy1) {
+                    fracture {
+                        forge d: *stone = (canvas.px_ptr(cv.buffer, (ry + y) * cv.width + rx + dst_x)) as *stone;
+                        forge s: *stone = (canvas.px_ptr(_vp_buf, (y - sdy) * rw + src_x)) as *stone;
+                        memcpy(d, s, copy_bytes);
+                    }
+                    y++;
+                }
             }
         }
 
+        // 2) Alinha a camera exata ao deslocamento inteiro para emenda 0.000px nas faixas expostas!
+        forge sv_px = pan_x; forge sv_py = pan_y;
+        pan_x = _vp_panx + sdx * 1.0;
+        pan_y = _vp_pany + sdy * 1.0;
+        _update_origin();
+
+        forge rem_y0 = cy0; forge rem_y1 = cy1;
+        if (sdy > 0) {
+            _paint_cv_strip(cv, rx, ry, rw, rh, cx0, cy0, cx1, cy0 + sdy, comp);
+            rem_y0 = cy0 + sdy;
+        } else if (sdy < 0) {
+            _paint_cv_strip(cv, rx, ry, rw, rh, cx0, cy1 + sdy, cx1, cy1, comp);
+            rem_y1 = cy1 + sdy;
+        }
+        if (sdx > 0 && rem_y1 > rem_y0) {
+            _paint_cv_strip(cv, rx, ry, rw, rh, cx0, rem_y0, cx0 + sdx, rem_y1, comp);
+        } else if (sdx < 0 && rem_y1 > rem_y0) {
+            _paint_cv_strip(cv, rx, ry, rw, rh, cx1 + sdx, rem_y0, cx1, rem_y1, comp);
+        }
+
+        // 3) Salva o quadro limpo (antes do HUD) de volta em _vp_buf em paralelo para o proximo deslocamento!
+        _vp_save_rect(cv, rx, ry, rw, rh, cx0, cy0, cx1, cy1);
+        _vp_panx = pan_x;
+        _vp_pany = pan_y;
+        _vp_has_shadow = false;
+        pan_x = sv_px; pan_y = sv_py;
+        _update_origin();
+        return true;
     }
     vein _paper_objects(cv: Canvas,rx: stone,ry: stone,rw: stone,rh: stone) -> void {
         forge swap_rb=canvas.rgba_order();
@@ -13682,14 +15025,21 @@ namespace sd {
             oal.set_animating(true);
         }
         // cache incremental do viewport:
-        // - quadro parado / balao / animacao: copia _vp_buf em <0.3ms
+        // - quadro parado / balao / animacao: copia so o recorte visivel de _vp_buf em <0.2ms
+        // - pan puro (PC e Mobile): memmove + faixa fina em ~0.6ms mesmo em 4K/50 camadas!
         // - durante pincelada: atualiza SO o retangulo sujo (~30x30px = <0.15ms!) em _vp_buf e copia!
         forge dm_i = 0; if (dark_mode) { dm_i = 1; }
         forge aa_i = 0; if (aa_view) { aa_i = 1; }
         forge fast_nav = pinch_on || mid_pan_on || z_drag_on || (stroke_active && (stroke_tool == T_PAN || stroke_tool == T_ZOOM)) || (sys.now_ms() - _nav_fast_ms < 135);
+        forge grid_i = 0;
+        if (!fast_nav && ((grid_mode == 0 && zoom >= 12.0) || (grid_mode == 1 && zoom >= 4.0))) { grid_i = 1; }
+        _calc_canvas_vis(rw, rh);
+        forge vcx0 = _cv_x0; forge vcy0 = _cv_y0; forge vcx1 = _cv_x1; forge vcy1 = _cv_y1;
         forge can_cache = !fast_nav && !(replay_active && replay_fallback);
-        forge geom_ok = can_cache && _vp_valid && _vp_buf != null && _vp_w == rw && _vp_h == rh &&
-            _vp_bg == bg_mode && _vp_dark == dm_i && _vp_aa == aa_i &&
+        forge geom_ok = can_cache && _vp_valid && _vp_has_shadow && _vp_buf != null && _vp_w == rw && _vp_h == rh &&
+            _vp_bg == bg_mode && _vp_dark == dm_i && _vp_aa == aa_i && _vp_grid == grid_i &&
+            _vp_doc_w == doc.width && _vp_doc_h == doc.height &&
+            _vp_cx0 == vcx0 && _vp_cy0 == vcy0 && _vp_cx1 == vcx1 && _vp_cy1 == vcy1 &&
             sys.absf(_vp_zoom - zoom) < 0.0001 && sys.absf(_vp_panx - pan_x) < 0.25 &&
             sys.absf(_vp_pany - pan_y) < 0.25 && sys.absf(_vp_rot - view_rot) < 0.0005;
 
@@ -13697,7 +15047,7 @@ namespace sd {
             _paint_tl_frame(cv, rx, ry, rw, rh);
         } else if (geom_ok && _vp_ver == doc.version) {
             if (_ink_present(cv,0,0,0,0)) { return; }
-            _vp_copy_to_cv(cv, rx, ry, rw, rh);
+            _vp_copy_rect(cv, rx, ry, rw, rh, vcx0, vcy0, vcx1, vcy1);
         } else if (geom_ok && doc.dirty && doc.dx1 > doc.dx0 && doc.dy1 > doc.dy0) {
             // caminho ultra-rapido 60fps durante tracos: atualiza SO o retangulo alterado!
             forge d0x = sys.maxf((doc.dx0 - 2) * 1.0, 0.0);
@@ -13708,41 +15058,54 @@ namespace sd {
             forge ax1 = _to_loc_xy_x(d1x, d0y); forge ay1 = _to_loc_xy_y(d1x, d0y);
             forge ax2 = _to_loc_xy_x(d1x, d1y); forge ay2 = _to_loc_xy_y(d1x, d1y);
             forge ax3 = _to_loc_xy_x(d0x, d1y); forge ay3 = _to_loc_xy_y(d0x, d1y);
-            forge ux0 = sys.clampi(sys.mini(sys.mini(ax0, ax1), sys.mini(ax2, ax3)) - 2, 0, rw);
-            forge uy0 = sys.clampi(sys.mini(sys.mini(ay0, ay1), sys.mini(ay2, ay3)) - 2, 0, rh);
-            forge ux1 = sys.clampi(sys.maxi(sys.maxi(ax0, ax1), sys.maxi(ax2, ax3)) + 3, 0, rw);
-            forge uy1 = sys.clampi(sys.maxi(sys.maxi(ay0, ay1), sys.maxi(ay2, ay3)) + 3, 0, rh);
+            forge ux0 = sys.clampi(sys.mini(sys.mini(ax0, ax1), sys.mini(ax2, ax3)) - 2, vcx0, vcx1);
+            forge uy0 = sys.clampi(sys.mini(sys.mini(ay0, ay1), sys.mini(ay2, ay3)) - 2, vcy0, vcy1);
+            forge ux1 = sys.clampi(sys.maxi(sys.maxi(ax0, ax1), sys.maxi(ax2, ax3)) + 3, vcx0, vcx1);
+            forge uy1 = sys.clampi(sys.maxi(sys.maxi(ay0, ay1), sys.maxi(ay2, ay3)) + 3, vcy0, vcy1);
             forge comp_d=0;
             if (doc._comp_stale && sys.absf(view_rot)<0.002 && ux0<ux1 && uy0<uy1) {
-                // Inclui o alcance do filtro de redução e o arredondamento
-                // em ponto fixo do blit, além dos pixels visíveis no recorte.
                 forge halo=sys.ceili(1.0/zoom)+4;
                 comp_d=doc.view_region(sys.clampi(sys.floori((ux0-ox)/zoom)-halo,0,doc.width),
                     sys.clampi(sys.floori((uy0-oy)/zoom)-halo,0,doc.height),
                     sys.clampi(sys.ceili((ux1-ox)/zoom)+halo,0,doc.width),
                     sys.clampi(sys.ceili((uy1-oy)/zoom)+halo,0,doc.height));
             } else { comp_d=doc.view_pixels(); }
-            _blit_paper_subrect(_vp_buf, rw, 0, 0, rw, rh, ux0, uy0, ux1, uy1, comp_d);
+            _blit_paper_subrect(_vp_buf, rw, 0, 0, rw, rh, ux0, uy0, ux1, uy1, comp_d, -1, false);
             _vp_ver = doc.version;
+            _vp_comp = comp_d;
             if (_ink_present(cv,ux0,uy0,ux1,uy1)) { return; }
-            _vp_copy_to_cv(cv, rx, ry, rw, rh);
+            _vp_copy_rect(cv, rx, ry, rw, rh, vcx0, vcy0, vcx1, vcy1);
+        } else if (fast_nav && _vp_pan_shift_paint(cv, rx, ry, rw, rh, vcx0, vcy0, vcx1, vcy1, dm_i, aa_i, grid_i, doc.view_pixels())) {
+            _vp_valid = false;
         } else {
             _paint_paper(cv, rx, ry, rw, rh);
-            if (can_cache) {
-                _vp_save_from_cv(cv, rx, ry, rw, rh);
+            forge steady_pan = fast_nav && !(replay_active && replay_fallback) &&
+                sys.absf(zoom - _prev_nav_z) < 0.0001 && sys.absf(view_rot - _prev_nav_r) < 0.0005;
+            if (can_cache || steady_pan) {
+                _vp_save_rect(cv, rx, ry, rw, rh, vcx0, vcy0, vcx1, vcy1);
                 _vp_ver = doc.version;
                 _vp_bg = bg_mode;
                 _vp_dark = dm_i;
                 _vp_aa = aa_i;
+                _vp_grid = grid_i;
+                _vp_doc_w = doc.width;
+                _vp_doc_h = doc.height;
+                _vp_comp = doc.view_pixels();
+                _vp_cx0 = vcx0; _vp_cy0 = vcy0; _vp_cx1 = vcx1; _vp_cy1 = vcy1;
                 _vp_zoom = zoom;
                 _vp_panx = pan_x;
                 _vp_pany = pan_y;
                 _vp_rot = view_rot;
-                _vp_valid = true;
+                _vp_shift_ok = true;
+                _vp_has_shadow = can_cache;
+                _vp_valid = can_cache;
             } else {
                 _vp_valid = false;
+                _vp_shift_ok = false;
             }
         }
+        _prev_nav_z = zoom;
+        _prev_nav_r = view_rot;
 
         _ink_dst=null; _ink_thumb_sz=0;
         if (!(replay_active && _tl_mode)) { _paper_objects(cv,rx,ry,rw,rh); }
@@ -17020,7 +18383,7 @@ namespace sd {
         if (idx2 >= 0) { _f_remove(idx2); }
         if (ofs_array_len(f_id) < 2 && pinch_on) {
             pinch_on = false;
-            _nav_fast_ms = sys.now_ms() - 95;
+            _nav_fast_ms = sys.now_ms();
             _nav_settled = false;
             _vp_valid = false;
             oal.set_animating(true);
@@ -18142,11 +19505,108 @@ namespace sd {
             ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), fxx, fx_w, t2y + oal.dp(20), "Efeitos FX", ffg);
         }
 
-        // ── 3. Barra Vertical Esquerda em 1 COLUNA (uma fila com icones maiores estilo Seadrawing!) ──
+        // ── 3. Barra Vertical Esquerda em 1 COLUNA (com cache opaco quando o cursor esta na folha!) ──
         forge ly = ry + th;
         forge lh = vp_h - th - bh;
         forge r_rail = _pc_r(12, 0);
         forge r_tbtn = _pc_r(9, 4);
+        forge in_ldock = mx >= 0 && mx <= lw && my >= th && my <= vp_h - bh;
+        forge l_cached = false;
+        if (!in_ldock && ui_drag == 0 && lw > 0 && lh > 0 && lw * lh <= 320000) {
+            forge lk0 = (lw & 4095) | ((lh & 4095) << 12) | ((oal.density_dpi & 1023) << 24);
+            forge lk1 = (tool & 63) | ((mixer_active() as stone) << 6) | ((doc.pixel_art as stone) << 7) |
+                        ((pc_tool_scroll & 63) << 8) | ((bal_open & 31) << 14) | ((pc_rounded as stone) << 19) |
+                        ((icon_pct & 255) << 20) | ((dark_mode as stone) << 28) | ((canvas.rgba_order() as stone) << 29);
+            forge lk2 = (_pixel_ink(fg) & 16777215) | ((_pixel_ink(bg) & 16777215) << 24);
+            forge lk3 = _c_bar() ^ (_c_ws() << 24);
+            forge lk4 = _c_accent() ^ (_c_bar_bd() << 24);
+            if (_pc_ldock_buf == null || _pc_ldock_w != lw || _pc_ldock_h != lh ||
+                _pc_ldock_k0 != lk0 || _pc_ldock_k1 != lk1 || _pc_ldock_k2 != lk2 || _pc_ldock_k3 != lk3 || _pc_ldock_k4 != lk4) {
+                if (_pc_ldock_buf == null || _pc_ldock_w != lw || _pc_ldock_h != lh) {
+                    if (_pc_ldock_buf != null) { ofs_free(_pc_ldock_buf); }
+                    _pc_ldock_buf = canvas.alloc_pixels(lw, lh);
+                    _pc_ldock_w = lw; _pc_ldock_h = lh;
+                }
+                if (_pc_ldock_buf != null) {
+                    forge lcv: Canvas;
+                    lcv.width = lw; lcv.height = lh; lcv.buffer = _pc_ldock_buf;
+                    if (pc_rounded) {
+                        canvas.fill_rect(lcv, 0, 0, lw, lh, _c_ws());
+                        raster.fill_round_rect(lcv, oal.dp(5) as crystal, oal.dp(6) as crystal, (lw - oal.dp(10)) as crystal, (lh - oal.dp(12)) as crystal, r_rail, bar);
+                        raster.stroke_round_rect(lcv, oal.dp(5) as crystal, oal.dp(6) as crystal, (lw - oal.dp(10)) as crystal, (lh - oal.dp(12)) as crystal, r_rail, 1.0, bd);
+                    } else {
+                        canvas.fill_rect(lcv, 0, 0, lw, lh, bar);
+                        canvas.fill_rect(lcv, lw - 1, 0, 1, lh, bd);
+                    }
+                    forge lt_ids_c: Array<stone> = [
+                        T_BRUSH, -1, T_ERASER, T_FILL, T_SAMPLER,
+                        T_RECTSEL, T_LASSO, T_WAND,
+                        T_MOVE, T_TRANSFORM,
+                        T_MULTIHAND, T_RECT, T_ELLIPSE, T_LINE,
+                        T_TEXT, T_CROP, T_PAN, T_ZOOM,
+                        T_GRADIENT, T_ELLSEL, T_PATCH
+                    ];
+                    forge t_total_c = 21; forge tsz_c = oal.dp(36); forge tgap_c = oal.dp(4);
+                    forge bx_c = (lw - tsz_c) / 2; forge ty0_c = oal.dp(10);
+                    forge sw_y_c = lh - oal.dp(48); forge more_h_c = oal.dp(28); forge more_y_c = sw_y_c - more_h_c - oal.dp(8);
+                    forge max_vis_c = sys.clampi((more_y_c - oal.dp(4) - ty0_c) / (tsz_c + tgap_c), 1, t_total_c);
+                    forge max_scr_c = sys.maxi(0, t_total_c - max_vis_c);
+                    if (pc_tool_scroll > max_scr_c) { pc_tool_scroll = max_scr_c; }
+                    if (pc_tool_scroll < 0) { pc_tool_scroll = 0; }
+                    forge ic_sz_c = (oal.dp(20) * icon_pct) / 100;
+                    forge tr_ic = 0;
+                    while (tr_ic < max_vis_c && (tr_ic + pc_tool_scroll) < t_total_c) {
+                        forge tid_c = lt_ids_c[tr_ic + pc_tool_scroll];
+                        forge by_c = ty0_c + tr_ic * (tsz_c + tgap_c);
+                        forge active_tc = (tid_c == -1 && mixer_active()) || (tid_c == T_BRUSH && tool == T_BRUSH && !mixer_active()) || (tid_c >= 0 && tid_c != T_BRUSH && tool == tid_c);
+                        if (active_tc) {
+                            raster.fill_round_rect(lcv, bx_c as crystal, by_c as crystal, tsz_c as crystal, tsz_c as crystal, r_tbtn, acc_bg);
+                            raster.stroke_round_rect(lcv, bx_c as crystal, by_c as crystal, tsz_c as crystal, tsz_c as crystal, r_tbtn, 1.3, acc);
+                        }
+                        forge ic_cc = bar_ic; if (active_tc) { ic_cc = acc_act; }
+                        if (tid_c == -1 && doc.pixel_art) {
+                            ttf.draw_centered(lcv, oal.font_bold(), oal.dp(12), bx_c, tsz_c, by_c + oal.dp(22), "PX", ic_cc);
+                        } else if (tid_c == -1) {
+                            forge cxm_c = bx_c + tsz_c / 2; forge cym_c = by_c + tsz_c / 2;
+                            raster.fill_circle(lcv, (cxm_c - oal.dp(4)) as crystal, cym_c as crystal, oal.dp(6) as crystal, 2544598);
+                            raster.fill_circle(lcv, (cxm_c + oal.dp(4)) as crystal, cym_c as crystal, oal.dp(6) as crystal, 16434740);
+                        } else if (tid_c == T_LASSO) {
+                            raster.stroke_round_rect(lcv, (bx_c + oal.dp(8)) as crystal, (by_c + oal.dp(7)) as crystal, oal.dp(20) as crystal, oal.dp(15) as crystal, oal.dp(7) as crystal, 1.8, ic_cc);
+                            raster.stroke_line(lcv, (bx_c + oal.dp(15)) as crystal, (by_c + oal.dp(22)) as crystal, (bx_c + oal.dp(11)) as crystal, (by_c + oal.dp(29)) as crystal, 1.8, ic_cc);
+                        } else {
+                            _draw_svg(lcv, _tool_svg(tid_c), bx_c, by_c, tsz_c, tsz_c, ic_sz_c, ic_cc);
+                        }
+                        tr_ic++;
+                    }
+                    if (max_scr_c > 0) {
+                        forge sc_hc = sys.maxi(oal.dp(18), ((more_y_c - ty0_c) * max_vis_c) / t_total_c);
+                        forge sc_yc = ty0_c + ((more_y_c - oal.dp(6) - ty0_c - sc_hc) * pc_tool_scroll) / max_scr_c;
+                        canvas.fill_rect(lcv, lw - oal.dp(7), sc_yc, oal.dp(2), sc_hc, acc);
+                    }
+                    forge more_ac = (bal_open == BAL_TOOLS);
+                    if (more_ac) {
+                        raster.fill_round_rect(lcv, bx_c as crystal, more_y_c as crystal, tsz_c as crystal, more_h_c as crystal, r_tbtn, acc_bg);
+                        raster.stroke_round_rect(lcv, bx_c as crystal, more_y_c as crystal, tsz_c as crystal, more_h_c as crystal, r_tbtn, 1.2, acc);
+                    }
+                    forge mc_cc = bar_ic; if (more_ac) { mc_cc = acc_act; }
+                    ttf.draw_centered(lcv, oal.font_bold(), oal.dp(13), bx_c, tsz_c, more_y_c + oal.dp(18), "···", mc_cc);
+                    forge sw_szc = oal.dp(20);
+                    forge bg_xc = lw - sw_szc - oal.dp(10); forge bg_yc = sw_y_c + oal.dp(11);
+                    raster.fill_round_rect(lcv, bg_xc as crystal, bg_yc as crystal, sw_szc as crystal, sw_szc as crystal, _pc_r(6, 3), color.rgb(_pixel_ink(bg)));
+                    raster.stroke_round_rect(lcv, bg_xc as crystal, bg_yc as crystal, sw_szc as crystal, sw_szc as crystal, _pc_r(6, 3), 1.2, mut);
+                    forge fg_xc = oal.dp(10); forge fg_yc = sw_y_c;
+                    raster.fill_round_rect(lcv, fg_xc as crystal, fg_yc as crystal, sw_szc as crystal, sw_szc as crystal, _pc_r(6, 3), color.rgb(_pixel_ink(fg)));
+                    raster.stroke_round_rect(lcv, fg_xc as crystal, fg_yc as crystal, sw_szc as crystal, sw_szc as crystal, _pc_r(6, 3), 1.6, bar_ic);
+                    ttf.draw(lcv, oal.font_bold(), oal.dp(9), fg_xc + sw_szc + oal.dp(4), fg_yc + oal.dp(8), "X", mut);
+                    _pc_ldock_k0 = lk0; _pc_ldock_k1 = lk1; _pc_ldock_k2 = lk2; _pc_ldock_k3 = lk3; _pc_ldock_k4 = lk4;
+                }
+            }
+            if (_pc_ldock_buf != null) {
+                _opaque_blit(cv, rx, ly, _pc_ldock_buf, _pc_ldock_w, _pc_ldock_h);
+                l_cached = true;
+            }
+        }
+        if (!l_cached) {
         if (pc_rounded) {
             canvas.fill_rect(cv, rx, ly, lw, lh, _c_ws());
             raster.fill_round_rect(cv, (rx + oal.dp(5)) as crystal, (ly + oal.dp(6)) as crystal, (lw - oal.dp(10)) as crystal, (lh - oal.dp(12)) as crystal, r_rail, bar);
@@ -18200,7 +19660,7 @@ namespace sd {
                 raster.fill_circle(cv, (cxm - oal.dp(4)) as crystal, cym as crystal, oal.dp(6) as crystal, 2544598);
                 raster.fill_circle(cv, (cxm + oal.dp(4)) as crystal, cym as crystal, oal.dp(6) as crystal, 16434740);
             } else if (tid == T_LASSO) {
-                raster.stroke_round_rect(cv, (bx + oal.dp(8)) as crystal, (by + oal.dp(7)) as crystal, oal.dp(20) as crystal, oal.dp(15) as crystal, oal.dp(7) as crystal, 1.8, ic_c);
+                raster.stroke_round_rect(cv, (bx + oal.dp(8)) as crystal, (by + oal.dp(7)) as crystal, oal.dp(20) as crystal, (oal.dp(15)) as crystal, oal.dp(7) as crystal, 1.8, ic_c);
                 raster.stroke_line(cv, (bx + oal.dp(15)) as crystal, (by + oal.dp(22)) as crystal, (bx + oal.dp(11)) as crystal, (by + oal.dp(29)) as crystal, 1.8, ic_c);
             } else {
                 _draw_svg(cv, _tool_svg(tid), bx, by, tsz, tsz, ic_sz, ic_c);
@@ -18238,28 +19698,91 @@ namespace sd {
         raster.fill_round_rect(cv, fg_x as crystal, fg_y as crystal, sw_sz as crystal, sw_sz as crystal, _pc_r(6, 3), color.rgb(_pixel_ink(fg)));
         raster.stroke_round_rect(cv, fg_x as crystal, fg_y as crystal, sw_sz as crystal, sw_sz as crystal, _pc_r(6, 3), 1.6, bar_ic);
         ttf.draw(cv, oal.font_bold(), oal.dp(9), fg_x + sw_sz + oal.dp(4), fg_y + oal.dp(8), "X", mut);
+        }
 
-        // ── 4. Dock Direito Encaixavel & Redimensionavel (cards arredondados estilo Seadrawing!) ──
+        // ── 4. Dock Direito Encaixavel & Redimensionavel (com cache opaco quando o cursor esta na folha!) ──
         if (rw_p > 0) {
             forge rpx = rx + vp_w - rw_p;
-            if (pc_rounded) {
-                canvas.fill_rect(cv, rpx, ly, rw_p, lh, _c_ws());
-            } else {
-                canvas.fill_rect(cv, rpx, ly, rw_p, lh, bar);
-                canvas.fill_rect(cv, rpx, ly, 1, lh, bd);
-            }
-            // Alca visual discreta de redimensionamento da largura
-            if (_dh_in(mx, my, vp_w - rw_p - oal.dp(3), th, oal.dp(6), lh) || ui_drag == 40) {
-                canvas.fill_rect(cv, rpx, ly + oal.dp(8), oal.dp(2), lh - oal.dp(16), acc);
-            }
-            forge p_x = vp_w - rw_p + oal.dp(5);
-            forge p_w = rw_p - oal.dp(11);
-            forge pi = 0;
-            while (pi < 4) {
-                if (pc_p_vis[pi] != 0 && pc_p_flt[pi] == 0 && _pdr_h[pi] > 0) {
-                    _pc_paint_panel_box(cv, pi, rx, ry, p_x, _pdr_y[pi], p_w, _pdr_h[pi], false);
+            forge in_rdock = mx >= vp_w - rw_p - oal.dp(6) && my >= th && my <= vp_h - bh;
+            forge r_cached = false;
+            if (!in_rdock && ui_drag == 0 && rw_p > 0 && lh > 0 && rw_p * lh <= 1048576) {
+                forge act_bl = 0;
+                if (doc.count() > 0 && doc.active >= 0 && doc.active < doc.count()) { act_bl = doc.L_blend[doc.active]; }
+                forge rk0 = (rw_p & 4095) | ((lh & 4095) << 12) | ((oal.density_dpi & 1023) << 24);
+                forge rk1 = doc.version ^ ((doc.active & 1023) << 16) ^ ((doc.count() & 1023) << 26) ^ ((doc.active_text & 255) << 36) ^ ((doc.text_count() & 255) << 44);
+                forge rk2 = (_pixel_ink(fg) & 16777215) | ((_pixel_ink(bg) & 16777215) << 24);
+                forge rk3 = (tool & 63) | ((presets.active & 255) << 6) | ((brush_size_i() & 2047) << 14) |
+                            ((opacity_pct() & 127) << 25) | ((pc_br_tab & 7) << 32) | ((pc_br_cat & 15) << 35) |
+                            ((pc_br_view & 3) << 39) | ((layer_scroll & 1023) << 41);
+                forge rk4 = (flow_pct() & 127) | ((hardness_pct() & 127) << 7) | ((mix_pct() & 127) << 14) |
+                            ((grain_pct() & 127) << 21) | ((taper_pct() & 127) << 28) | ((layer_op_pct() & 127) << 35) |
+                            ((layer_lock() as stone) << 42) | ((doc.pixel_art as stone) << 43) |
+                            ((pc_rounded as stone) << 44) | ((pc_panel_bar as stone) << 45) | ((act_bl & 31) << 46);
+                forge rk5 = _c_bar() ^ (_c_accent() << 24) ^ ((dark_mode as stone) << 48) ^ ((canvas.rgba_order() as stone) << 49);
+                forge rk6 = (pc_p_vis[0] & 1) | ((pc_p_vis[1] & 1) << 1) | ((pc_p_vis[2] & 1) << 2) | ((pc_p_vis[3] & 1) << 3) |
+                            ((pc_p_col[0] & 1) << 4) | ((pc_p_col[1] & 1) << 5) | ((pc_p_col[2] & 1) << 6) | ((pc_p_col[3] & 1) << 7) |
+                            ((pc_p_flt[0] & 1) << 8) | ((pc_p_flt[1] & 1) << 9) | ((pc_p_flt[2] & 1) << 10) | ((pc_p_flt[3] & 1) << 11) |
+                            ((_pdr_h[1] & 4095) << 12) | ((_pdr_h[2] & 4095) << 24) | ((_pdr_h[3] & 4095) << 36);
+                forge rk7 = (doc.selected_count() & 63) | ((sys.roundi(_wh_h) & 511) << 6) |
+                            ((pc_br_scroll & 1023) << 15) | ((_pdr_h[0] & 4095) << 25);
+                if (_pc_rdock_buf == null || _pc_rdock_w != rw_p || _pc_rdock_h != lh ||
+                    _pc_rdock_k0 != rk0 || _pc_rdock_k1 != rk1 || _pc_rdock_k2 != rk2 || _pc_rdock_k3 != rk3 ||
+                    _pc_rdock_k4 != rk4 || _pc_rdock_k5 != rk5 || _pc_rdock_k6 != rk6 || _pc_rdock_k7 != rk7) {
+                    if (_pc_rdock_buf == null || _pc_rdock_w != rw_p || _pc_rdock_h != lh) {
+                        if (_pc_rdock_buf != null) { ofs_free(_pc_rdock_buf); }
+                        _pc_rdock_buf = canvas.alloc_pixels(rw_p, lh);
+                        _pc_rdock_w = rw_p; _pc_rdock_h = lh;
+                    }
+                    if (_pc_rdock_buf != null) {
+                        forge rcv: Canvas;
+                        rcv.width = rw_p; rcv.height = lh; rcv.buffer = _pc_rdock_buf;
+                        if (pc_rounded) {
+                            canvas.fill_rect(rcv, 0, 0, rw_p, lh, _c_ws());
+                        } else {
+                            canvas.fill_rect(rcv, 0, 0, rw_p, lh, bar);
+                            canvas.fill_rect(rcv, 0, 0, 1, lh, bd);
+                        }
+                        forge p_xc = vp_w - rw_p + oal.dp(5);
+                        forge p_wc = rw_p - oal.dp(11);
+                        forge sv_mx = cur_mx; forge sv_my = cur_my;
+                        cur_mx = -9999; cur_my = -9999;
+                        forge pic = 0;
+                        while (pic < 4) {
+                            if (pc_p_vis[pic] != 0 && pc_p_flt[pic] == 0 && _pdr_h[pic] > 0) {
+                                _pc_paint_panel_box(rcv, pic, 0 - (vp_w - rw_p), 0 - th, p_xc, _pdr_y[pic], p_wc, _pdr_h[pic], false);
+                            }
+                            pic++;
+                        }
+                        cur_mx = sv_mx; cur_my = sv_my;
+                        _pc_rdock_k0 = rk0; _pc_rdock_k1 = rk1; _pc_rdock_k2 = rk2; _pc_rdock_k3 = rk3;
+                        _pc_rdock_k4 = rk4; _pc_rdock_k5 = rk5; _pc_rdock_k6 = rk6; _pc_rdock_k7 = rk7;
+                    }
                 }
-                pi++;
+                if (_pc_rdock_buf != null) {
+                    _opaque_blit(cv, rpx, ly, _pc_rdock_buf, _pc_rdock_w, _pc_rdock_h);
+                    r_cached = true;
+                }
+            }
+            if (!r_cached) {
+                if (pc_rounded) {
+                    canvas.fill_rect(cv, rpx, ly, rw_p, lh, _c_ws());
+                } else {
+                    canvas.fill_rect(cv, rpx, ly, rw_p, lh, bar);
+                    canvas.fill_rect(cv, rpx, ly, 1, lh, bd);
+                }
+                // Alca visual discreta de redimensionamento da largura
+                if (_dh_in(mx, my, vp_w - rw_p - oal.dp(3), th, oal.dp(6), lh) || ui_drag == 40) {
+                    canvas.fill_rect(cv, rpx, ly + oal.dp(8), oal.dp(2), lh - oal.dp(16), acc);
+                }
+                forge p_x = vp_w - rw_p + oal.dp(5);
+                forge p_w = rw_p - oal.dp(11);
+                forge pi = 0;
+                while (pi < 4) {
+                    if (pc_p_vis[pi] != 0 && pc_p_flt[pi] == 0 && _pdr_h[pi] > 0) {
+                        _pc_paint_panel_box(cv, pi, rx, ry, p_x, _pdr_y[pi], p_w, _pdr_h[pi], false);
+                    }
+                    pi++;
+                }
             }
         }
 

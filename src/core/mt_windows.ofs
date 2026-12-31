@@ -1,0 +1,161 @@
+// Seadrawing — mt_windows: pool persistente de threads Win32 (SRWLOCK + CONDITION_VARIABLE).
+// Auto-detecta nucleos via GetSystemInfo (1..6 threads), zero CreateThread por quadro, zero vazamentos.
+
+claim rift, abyss
+
+extern vein CreateThread(sa: *stone, stack: stone, start: *stone, arg: *stone, flags: u32, tid: *stone) -> *stone
+extern vein CloseHandle(h: *stone) -> i32
+extern vein AcquireSRWLockExclusive(l: *stone) -> void
+extern vein ReleaseSRWLockExclusive(l: *stone) -> void
+extern vein WakeAllConditionVariable(c: *stone) -> void
+extern vein SleepConditionVariableSRW(c: *stone, l: *stone, ms: u32, flags: u32) -> i32
+extern vein GetSystemInfo(info: *stone) -> void
+
+namespace mt {
+    forge enabled: bool = true;
+    forge workers: stone = -1; // -1 = automatico (ncpu - 1, max 5 workers = 6 threads)
+
+    forge _pool_init: bool = false;
+    forge _spawned: stone = 0;
+    forge _auto_w: stone = 3;
+    forge _mtx: *stone = null;
+    forge _cv_go: *stone = null;
+    forge _cv_done: *stone = null;
+    forge _bands: stone = 0;
+    forge _job_fn: stone = 0;
+    forge _gen: stone = 0;
+    forge _rem: stone = 0;
+
+    forge _c_out: stone = 0;
+    forge _c_from: stone = 0;
+    forge _c_to: stone = 0;
+    forge _c_x0: stone = 0;
+    forge _c_x1: stone = 0;
+    forge _c_simple: bool = true;
+
+    abyss vein _worker_loop(arg: *stone) -> *stone {
+        forge id: stone = arg as stone;
+        forge my_gen: stone = 0;
+        while (true) {
+            AcquireSRWLockExclusive(_mtx);
+            while (_gen == my_gen) {
+                SleepConditionVariableSRW(_cv_go, _mtx, 4294967295 as u32, 0 as u32);
+            }
+            my_gen = _gen;
+            forge fn_addr = _job_fn;
+            forge by0 = sys.rd64(_bands, id * 2);
+            forge by1 = sys.rd64(_bands, id * 2 + 1);
+            ReleaseSRWLockExclusive(_mtx);
+
+            if (fn_addr != 0 && by1 > by0) {
+                forge cb = fn_addr as vein(stone, stone) -> void;
+                cb(by0, by1);
+            }
+
+            AcquireSRWLockExclusive(_mtx);
+            _rem = _rem - 1;
+            if (_rem == 0) { WakeAllConditionVariable(_cv_done); }
+            ReleaseSRWLockExclusive(_mtx);
+        }
+        return null;
+    }
+
+    abyss vein _start_pool() -> void {
+        if (_pool_init) { return; }
+        _pool_init = true;
+        // SYSTEM_INFO no Win64 tem dwNumberOfProcessors (u32) no offset 32 (indice u32 = 8)
+        forge sinfo = sys.zalloc(64);
+        forge ncpu = 4;
+        if (sinfo != 0) {
+            GetSystemInfo(sinfo as *stone);
+            ncpu = sys.rd32(sinfo, 8);
+            sys.free(sinfo);
+        }
+        if (ncpu < 1 || ncpu > 256) { ncpu = 4; }
+        _auto_w = sys.clampi(ncpu - 1, 0, 5);
+        if (_auto_w <= 0) { return; }
+        _bands = sys.zalloc(96);
+        _mtx = sys.zalloc(64) as *stone;
+        _cv_go = sys.zalloc(64) as *stone;
+        _cv_done = sys.zalloc(64) as *stone;
+        if (_bands == 0 || _mtx == null || _cv_go == null || _cv_done == null) { return; }
+        forge i = 1;
+        while (i <= _auto_w) {
+            forge h: *stone = CreateThread(null, 0, fault_addr(_worker_loop) as *stone, i as *stone, 0 as u32, null);
+            if (h != null) {
+                CloseHandle(h);
+                _spawned = _spawned + 1;
+            }
+            i++;
+        }
+    }
+
+    abyss vein parallel_y(fn_addr: stone, y0: stone, y1: stone, step: stone = 1) -> void {
+        if (fn_addr == 0 || y1 <= y0) { return; }
+        forge st = step;
+        if (st < 1) { st = 1; }
+        if (!enabled) {
+            forge cb0 = fn_addr as vein(stone, stone) -> void;
+            cb0(y0, y1);
+            return;
+        }
+        if (!_pool_init) { _start_pool(); }
+        forge nw = _auto_w;
+        if (workers >= 0) { nw = sys.clampi(workers, 0, 5); }
+        if (nw > _spawned) { nw = _spawned; }
+        if (nw <= 0 || (y1 - y0) < st * (nw + 2)) {
+            forge cb1 = fn_addr as vein(stone, stone) -> void;
+            cb1(y0, y1);
+            return;
+        }
+        forge nb = nw + 1;
+        forge h = y1 - y0;
+        forge b0_end = y0 + (((h / nb) / st) * st);
+        if (b0_end <= y0) { b0_end = y0 + st; }
+        forge cur = b0_end;
+
+        AcquireSRWLockExclusive(_mtx);
+        _job_fn = fn_addr;
+        forge bi = 1;
+        while (bi <= _spawned) {
+            if (bi <= nw && cur < y1) {
+                forge nxt = y1;
+                if (bi < nw) {
+                    nxt = y0 + ((((h * (bi + 1)) / nb) / st) * st);
+                    if (nxt <= cur) { nxt = cur + st; }
+                    if (nxt > y1) { nxt = y1; }
+                }
+                sys.wr64(_bands, bi * 2, cur);
+                sys.wr64(_bands, bi * 2 + 1, nxt);
+                cur = nxt;
+            } else {
+                sys.wr64(_bands, bi * 2, 0);
+                sys.wr64(_bands, bi * 2 + 1, 0);
+            }
+            bi++;
+        }
+        _rem = _spawned;
+        _gen = _gen + 1;
+        WakeAllConditionVariable(_cv_go);
+        ReleaseSRWLockExclusive(_mtx);
+
+        forge cb_main = fn_addr as vein(stone, stone) -> void;
+        cb_main(y0, b0_end);
+
+        AcquireSRWLockExclusive(_mtx);
+        while (_rem > 0) {
+            SleepConditionVariableSRW(_cv_done, _mtx, 4294967295 as u32, 0 as u32);
+        }
+        ReleaseSRWLockExclusive(_mtx);
+    }
+
+    vein _compose_tramp(by0: stone, by1: stone) -> void {
+        doc._compose_band(_c_out, _c_from, _c_to, _c_x0, by0, _c_x1, by1, _c_simple);
+    }
+
+    abyss vein compose_4(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone, simple: bool) -> void {
+        _c_out = out; _c_from = from; _c_to = to;
+        _c_x0 = x0; _c_x1 = x1; _c_simple = simple;
+        parallel_y(fault_addr(_compose_tramp) as stone, y0, y1, 1);
+    }
+}

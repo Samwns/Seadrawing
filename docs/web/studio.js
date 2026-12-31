@@ -201,7 +201,7 @@ async function start(){
   const enc=new TextEncoder(),lang=["pt","en","es","fr","de","it"].indexOf(navigator.language.slice(0,2));
   for(const dir of ["/tmp/.local/share/seadrawing","/data/user/0/com.samwns.seadrawing/files"]){
     h.store(dir+"/update-enabled.txt",enc.encode("0"));
-    h.store(dir+"/news-seen.txt",enc.encode("0.4.3.9.2"));
+    h.store(dir+"/news-seen.txt",enc.encode("0.4.3.9.4"));
     if(!h.files.has(dir+"/prefs.txt"))h.store(dir+"/prefs.txt",enc.encode("tut_home=1\ntut_studio=1\nlang="+(lang<0?1:lang)+"\n"));
   }
   set("sd__web_host",1);set("_oal_app_aberta",1);set("mt__enabled",0);set("oal__mobile_ui",+mobile());

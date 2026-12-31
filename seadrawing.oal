@@ -12,8 +12,8 @@
 use "src/oal/seadrawing.ofs"
 
 app "Seadrawing" "com.samwns.seadrawing"
-  version "0.4.3.9.2"
-  code "40313"
+  version "0.4.3.9.4"
+  code "40315"
   icon "assets/icon_512.png"
   assets "assets"
   orientation auto
@@ -1203,7 +1203,7 @@ screen config_page pad=0 gap=0
           frame.pc_pref
             text sd.lbl_cl_header()
             tabs
-              tab "v0.4.3.9.2" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.9.4" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
               tab "v0.4.3.9.1" selected=sd.cl_ver_is(12) -> sd.set_cl_ver(12)
               tab "v0.4.3.9" selected=sd.cl_ver_is(11) -> sd.set_cl_ver(11)
               tab "v0.4.3.8" selected=sd.cl_ver_is(10) -> sd.set_cl_ver(10)
@@ -1443,7 +1443,7 @@ screen config_page pad=0 gap=0
 
         if sd.cfg_tab_is(16)
           frame.pc_pref
-            text "Atualizações · Seadrawing v0.4.3.9.2"
+            text "Atualizações · Seadrawing v0.4.3.9.4"
             text sd.upd_status_text()
             if sd.update_bar()
               canvas draw=sd.paint_update height=10
@@ -1467,7 +1467,7 @@ screen config_page pad=0 gap=0
           frame.painel
             title sd.lbl_cl_header()
             tabs
-              tab "v0.4.3.9.2" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
+              tab "v0.4.3.9.4" selected=sd.cl_ver_is(0) -> sd.set_cl_ver(0)
               tab "v0.4.3.9.1" selected=sd.cl_ver_is(12) -> sd.set_cl_ver(12)
               tab "v0.4.3.9" selected=sd.cl_ver_is(11) -> sd.set_cl_ver(11)
               tab "v0.4.3.8" selected=sd.cl_ver_is(10) -> sd.set_cl_ver(10)
@@ -1833,7 +1833,7 @@ screen config_page pad=0 gap=0
               button sd.update_action_label() icon="download" -> sd.apply_update
 
           frame.painel
-            title "Seadrawing v0.4.3.9.2"
+            title "Seadrawing v0.4.3.9.4"
             button "Reportar problema · GitHub" -> sd.open_bug_report
             button "Arte do ícone · Nakimushi" -> sd.open_artist
             button sd.lbl_restore_def() icon="reload" -> sd.reset_settings

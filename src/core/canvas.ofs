@@ -356,7 +356,7 @@ namespace doc {
     // ── sujeira ──────────────────────────────────────────────────────────
     // Uma base (underlay) e opcionalmente um topo (overlay) por documento ativo.
     // Permite compor em O(1) ao pintar em qualquer camada (topo ou meio), inclusive com blend modes!
-    forge base_limit=128*1024*1024;
+    forge base_limit: stone = 128*1024*1024;
     forge _underlay=0; forge _underlay_owned=false;
     forge _overlay=0; forge _overlay_owned=false;
     forge _base_active: stone = -1;
@@ -369,6 +369,50 @@ namespace doc {
     // só leem estes vetores, até que a pilha ou sua aparência mude.
     forge _row_px: Array<stone> = [];
     forge _row_op: Array<stone> = [];
+    // Tabelas planas (sem Array/ofs_alloc nos workers) preenchidas na thread principal antes de mt.compose_4.
+    forge _mt_px: stone = 0;
+    forge _mt_op: stone = 0;
+    forge _mt_md: stone = 0;
+    forge _mt_cap: stone = 0;
+    forge _mt_n: stone = 0;
+    forge _mt_indexed: bool = false;
+    forge _mt_top_y0: stone = 0;
+    forge _mt_top_y1: stone = 0;
+
+    // Cache esparso de ladrilhos 128x128 (max 16 slots = <= 2 MB) para telas 4K/8K com dezenas de camadas
+    // quando a folha excede base_limit: mantem pincelada em O(1) independente do numero de camadas!
+    forge _tc_active: stone = -1;
+    forge _tc_count: stone = 0;
+    forge _tc_top: stone = 0;
+    forge _tc_has_ov: bool = false;
+    forge _tc_keys: stone = 0;   // 16 x stone: (ty << 20) | tx, -1 = vazio
+    forge _tc_age: stone = 0;    // 16 x stone: contador LRU
+    forge _tc_ul: stone = 0;     // 16 x 65536 bytes (1 MB)
+    forge _tc_ov: stone = 0;     // 16 x 65536 bytes (1 MB, alocado sob demanda)
+    forge _tc_tick: stone = 0;
+
+    vein _tc_drop() -> void {
+        if (_tc_keys != 0) { sys.free(_tc_keys); _tc_keys = 0; }
+        if (_tc_age != 0) { sys.free(_tc_age); _tc_age = 0; }
+        if (_tc_ul != 0) { sys.free(_tc_ul); _tc_ul = 0; }
+        if (_tc_ov != 0) { sys.free(_tc_ov); _tc_ov = 0; }
+        _tc_active = -1; _tc_count = 0; _tc_top = 0; _tc_has_ov = false; _tc_tick = 0;
+    }
+
+    vein _mt_ensure_cap(n: stone) -> bool {
+        if (n <= _mt_cap && _mt_px != 0) { return true; }
+        forge cap = n;
+        if (cap < 32) { cap = 32; }
+        if (_mt_px != 0) { sys.free(_mt_px); _mt_px = 0; }
+        if (_mt_op != 0) { sys.free(_mt_op); _mt_op = 0; }
+        if (_mt_md != 0) { sys.free(_mt_md); _mt_md = 0; }
+        _mt_px = sys.alloc(cap * 8);
+        _mt_op = sys.alloc(cap * 8);
+        _mt_md = sys.alloc(cap * 8);
+        if (_mt_px == 0 || _mt_op == 0 || _mt_md == 0) { _mt_cap = 0; return false; }
+        _mt_cap = cap;
+        return true;
+    }
     // Uma composição recém-alocada já é transparente. Não materializar
     // as linhas vazias ao ativar uma aba esparsa.
     forge blank_comp=false;
@@ -441,6 +485,7 @@ namespace doc {
         }
     }
     vein drop_underlay() -> void {
+        _tc_drop();
         if (_row_index!=0) { sys.free(_row_index); _row_index=0; _row_px=[]; _row_op=[]; }
         if (_underlay!=0 && _underlay_owned) { sys.free(_underlay); }
         _underlay=0; _underlay_owned=false;
@@ -755,51 +800,25 @@ namespace doc {
     }
 
     // ── composicao ──────────────────────────────────────────────────────
-    // trabalhador puro de uma faixa horizontal [y0, y1) (seguro para threads plume)
+    // trabalhador puro de uma faixa horizontal [y0, y1):
+    // ZERO alocacoes (sem Array/ofs_alloc), seguro para threads persistentes no Linux/Windows/Android,
+    // e mistura SWAR 64-bit sem divisao (/255 exato bit-a-bit)!
     vein _compose_band(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone, simple: bool) -> void {
-        forge use_split = out == comp && (_underlay != 0 || _overlay != 0) && from == 0 && to == _base_count && _base_active >= 0 && _base_active < to;
+        forge nv = _mt_n;
+        forge w = width;
+        forge swar_mask = 1095233372415; // 0x0000_00FF_00FF_00FF
+        forge swar_bias1 = 4295032833;   // (1<<32)|(1<<16)|1 -> floor(v/255) exato!
+        if (nv == 0) {
+            forge y = y0;
+            while (y < y1) {
+                sys.zero(out + (y * w + x0) * 4, (x1 - x0) * 4);
+                y++;
+            }
+            return;
+        }
         if (simple) {
-            // Pre-coleta camadas visiveis e opacidades inteiras (0..255) uma unica vez por faixa
-            forge v_px: Array<stone> = [];
-            forge v_op: Array<stone> = [];
-            forge li = from;
-            if (out == comp && _row_index != 0 && from == 0 && to == _base_count) {
-                v_px = _row_px; v_op = _row_op; li = to;
-            } else if (use_split) {
-                if (_underlay != 0) { ofs_array_push(v_px, _underlay); ofs_array_push(v_op, 255); }
-                if (L_vis[_base_active] != 0) {
-                    forge op_a = sys.clampi(sys.roundi(L_op[_base_active] * 255.0), 0, 255);
-                    if (op_a > 0) { ofs_array_push(v_px, L_px[_base_active]); ofs_array_push(v_op, op_a); }
-                }
-                if (_overlay != 0) {
-                    ofs_array_push(v_px, _overlay); ofs_array_push(v_op, 255);
-                    li = to;
-                } else {
-                    li = _base_active + 1;
-                }
-            }
-            while (li < to) {
-                if (L_vis[li] != 0) {
-                    forge opi = sys.clampi(sys.roundi(L_op[li] * 255.0), 0, 255);
-                    if (opi > 0) {
-                        ofs_array_push(v_px, L_px[li]);
-                        ofs_array_push(v_op, opi);
-                    }
-                }
-                li++;
-            }
-            forge nv = ofs_array_len(v_px);
-            forge w = width;
-            if (nv == 0) {
-                forge y = y0;
-                while (y < y1) {
-                    sys.zero(out + (y * w + x0) * 4, (x1 - x0) * 4);
-                    y++;
-                }
-                return;
-            }
-            if (nv == 1 && v_op[0] >= 255) {
-                forge b0 = v_px[0];
+            if (nv == 1 && sys.rd64(_mt_op, 0) >= 255) {
+                forge b0 = sys.rd64(_mt_px, 0);
                 forge y = y0;
                 while (y < y1) {
                     forge off = (y * w + x0) * 4;
@@ -808,11 +827,11 @@ namespace doc {
                 }
                 return;
             }
-            if (nv == 2 && v_op[0] >= 255) {
-                // Caminho ultrarrapido para o caso mais comum (Background + Layer 1)
-                forge b0 = v_px[0];
-                forge b1 = v_px[1];
-                forge op1 = v_op[1];
+            if (nv == 2 && sys.rd64(_mt_op, 0) >= 255) {
+                // Caminho ultrarrapido para o caso mais comum (Background + Layer 1 ou Underlay + Active)
+                forge b0 = sys.rd64(_mt_px, 0);
+                forge b1 = sys.rd64(_mt_px, 1);
+                forge op1 = sys.rd64(_mt_op, 1);
                 forge line_bytes=(x1-x0)*4;
                 forge y = y0;
                 while (y < y1) {
@@ -834,7 +853,7 @@ namespace doc {
                             if (sa == 0) {
                                 *fault_step(p_out, idx) = *fault_step(p_b0, idx);
                             } else {
-                                if (op1 < 255) { sa = (sa * op1) / 255; }
+                                if (op1 < 255) { forge _sv = sa * op1; sa = (_sv + 1 + (_sv >> 8)) >> 8; }
                                 if (sa >= 255) {
                                     *fault_step(p_out, idx) = s1 as u32;
                                 } else if (sa == 0) {
@@ -844,10 +863,11 @@ namespace doc {
                                     forge da = (dst >> 24) & 255;
                                     if (da >= 255) {
                                         forge inv = 255 - sa;
-                                        forge r = (((s1 >> 16) & 255) * sa + ((dst >> 16) & 255) * inv) / 255;
-                                        forge g = (((s1 >> 8) & 255) * sa + ((dst >> 8) & 255) * inv) / 255;
-                                        forge b = ((s1 & 255) * sa + (dst & 255) * inv) / 255;
-                                        *fault_step(p_out, idx) = (4278190080 | (r << 16) | (g << 8) | b) as u32;
+                                        forge s_sw = ((s1 & 16711680) << 16) | ((s1 & 65280) << 8) | (s1 & 255);
+                                        forge d_sw = ((dst & 16711680) << 16) | ((dst & 65280) << 8) | (dst & 255);
+                                        forge v = s_sw * sa + d_sw * inv;
+                                        forge t = v + swar_bias1 + ((v >> 8) & swar_mask);
+                                        *fault_step(p_out, idx) = (4278190080 | ((t >> 24) & 16711680) | ((t >> 16) & 65280) | ((t >> 8) & 255)) as u32;
                                     } else {
                                         *fault_step(p_out, idx) = (color.over(dst, (s1 & 16777215) | (sa << 24))) as u32;
                                     }
@@ -860,141 +880,147 @@ namespace doc {
                 }
                 return;
             }
-            // Em pilhas grandes o acesso por pixel a centenas de buffers
-            // expulsa a linha anterior do cache. Filtre linhas vazias uma
-            // vez por faixa, sem alterar a ordem ou o arredondamento.
-            forge indexed=out==comp && _row_index!=0 && from==0 && to==_base_count && nv>=12;
-            forge top_y0=0; forge top_y1=height;
-            if (indexed && have_spans()) {
-                top_y0=ink_spans[2*active]/(w*4);
-                top_y1=(ink_spans[2*active+1]+w*4-1)/(w*4);
-            }
-            forge rows: Array<stone> = [];
-            if (nv>=12) {
-                forge slot=0;
-                while (slot<sys.mini(nv,16)) { ofs_array_push(rows,0); slot++; }
-            }
+            // Pilha com 3+ camadas (sem alocacao de Array nos workers: usa mascara 64-bit para ate 64 camadas!)
+            forge indexed = _mt_indexed && nv >= 12;
+            forge top_y0 = _mt_top_y0;
+            forge top_y1 = _mt_top_y1;
+            forge use_mask = nv >= 12 && nv <= 63;
             forge y = y0;
             while (y < y1) {
                 forge row = y * w;
-                forge used=nv;
-                if (nv>=12) {
-                    forge cache=0; forge saved=0;
-                    if (indexed) { cache=_row_index+y*64; saved=sys.rd32(cache,0); }
-                    used=0;
-                    if (saved>0) {
-                        forge j=1;
-                        while (j<saved) {
-                            forge id=sys.rd32(cache,j);
-                            if (x1-x0<128 || !sys.blank_block(v_px[id]+(row+x0)*4,(x1-x0)*4)) {
-                                rows[used]=id; used++;
+                forge rmask: stone = 0;
+                forge used = nv;
+                forge single_slot = -1;
+                if (use_mask) {
+                    used = 0;
+                    forge cache = 0; forge saved = 0;
+                    if (indexed) { cache = _row_index + y * 64; saved = sys.rd32(cache, 0); }
+                    if (saved > 0) {
+                        forge j = 1;
+                        while (j < saved) {
+                            forge id = sys.rd32(cache, j);
+                            if (x1 - x0 < 128 || !sys.blank_block(sys.rd64(_mt_px, id) + (row + x0) * 4, (x1 - x0) * 4)) {
+                                rmask = rmask | (1 << id);
+                                single_slot = id;
+                                used++;
                             }
                             j++;
                         }
-                        // A camada superior pode ganhar tinta a cada amostra.
-                        if (y>=top_y0 && y<top_y1 && (x1-x0<128 || !sys.blank_block(v_px[nv-1]+(row+x0)*4,(x1-x0)*4))) {
-                            rows[used]=nv-1; used++;
+                        if (y >= top_y0 && y < top_y1 && (x1 - x0 < 128 || !sys.blank_block(sys.rd64(_mt_px, nv - 1) + (row + x0) * 4, (x1 - x0) * 4))) {
+                            rmask = rmask | (1 << (nv - 1));
+                            single_slot = nv - 1;
+                            used++;
                         }
                     } else {
-                        forge slot=0;
-                        while (slot<nv) {
-                            forge src=v_px[slot]+(row+x0)*4;
-                            if (sys.rd32(src,0)!=0 || !sys.solid32(src,(x1-x0)*4)) {
-                                if (used==ofs_array_len(rows)) { ofs_array_push(rows,slot); }
-                                else { rows[used]=slot; }
+                        forge slot = 0;
+                        while (slot < nv) {
+                            forge src = sys.rd64(_mt_px, slot) + (row + x0) * 4;
+                            if (sys.rd32(src, 0) != 0 || !sys.solid32(src, (x1 - x0) * 4)) {
+                                rmask = rmask | (1 << slot);
+                                single_slot = slot;
                                 used++;
                             }
                             slot++;
                         }
-                        if (indexed && x0==0 && x1==width) {
-                            forge below=used;
-                            if (below>0 && rows[below-1]==nv-1) { below--; }
-                            if (below<=15) {
-                                slot=0;
-                                while (slot<below) { sys.wr32(cache,slot+1,rows[slot]); slot++; }
-                                sys.wr32(cache,0,below+1);
+                        if (indexed && x0 == 0 && x1 == width) {
+                            forge below = used;
+                            if (below > 0 && ((rmask >> (nv - 1)) & 1) != 0) { below--; }
+                            if (below <= 15) {
+                                forge wpos = 1;
+                                slot = 0;
+                                while (slot < nv - 1) {
+                                    if (((rmask >> slot) & 1) != 0) {
+                                        sys.wr32(cache, wpos, slot);
+                                        wpos++;
+                                    }
+                                    slot++;
+                                }
+                                sys.wr32(cache, 0, below + 1);
                             }
                         }
                     }
-                }
-                if (used==0) {
-                    if (!blank_comp || out!=comp) {
-                        forge dst=out+(row+x0)*4;
-                        forge span=(x1-x0)*4;
-                        // Evite materializar páginas transparentes a cada troca de visibilidade.
-                        if (out!=comp || span<4096 || !sys.blank_block(dst,span)) {
-                            sys.zero(dst,span);
-                        }
-                    }
-                    y++; continue;
-                }
-                // Com uma contribuição a opacidade total, a única
-                // normalização necessária é zerar RGB sob alfa zero.
-                if (nv>=12 && used==1 && v_op[rows[0]]==255) {
-                    forge offset=(row+x0)*4;
-                    forge src=v_px[rows[0]]+offset;
-                    forge len=(x1-x0)*4;
-                    if (len>=512 && (sys.rd32(src,0)>>24)!=0 && sys.solid32(src,len)) {
-                        sys.copy(out+offset,src,len);
-                    } else {
-                        fracture {
-                            forge input=src as *u32;
-                            forge output=(out+offset) as *u32;
-                            forge k=0;
-                            while (k<x1-x0) {
-                                forge value=(*fault_step(input,k)) as stone;
-                                if ((value>>24)==0) { value=0; }
-                                *fault_step(output,k)=value as u32;
-                                k++;
+                    if (used == 0) {
+                        if (!blank_comp || out != comp) {
+                            forge dst = out + (row + x0) * 4;
+                            forge span = (x1 - x0) * 4;
+                            if (out != comp || span < 4096 || !sys.blank_block(dst, span)) {
+                                sys.zero(dst, span);
                             }
                         }
+                        y++; continue;
                     }
-                    y++; continue;
+                    if (used == 1 && sys.rd64(_mt_op, single_slot) == 255) {
+                        forge offset = (row + x0) * 4;
+                        forge src = sys.rd64(_mt_px, single_slot) + offset;
+                        forge len = (x1 - x0) * 4;
+                        if (len >= 512 && (sys.rd32(src, 0) >> 24) != 0 && sys.solid32(src, len)) {
+                            sys.copy(out + offset, src, len);
+                        } else {
+                            fracture {
+                                forge input = src as *u32;
+                                forge output = (out + offset) as *u32;
+                                forge k = 0;
+                                while (k < x1 - x0) {
+                                    forge value = (*fault_step(input, k)) as stone;
+                                    if ((value >> 24) == 0) { value = 0; }
+                                    *fault_step(output, k) = value as u32;
+                                    k++;
+                                }
+                            }
+                        }
+                        y++; continue;
+                    }
                 }
-                // Só reutilize a mistura se todas as entradas forem constantes no trecho.
-                forge uniform_row=nv>=12 && x1-x0>=512;
-                forge probe=0;
-                while (uniform_row && probe<used) {
-                    uniform_row=sys.solid32(v_px[rows[probe]]+(row+x0)*4,(x1-x0)*4);
-                    probe++;
+                forge uniform_row = use_mask && x1 - x0 >= 512;
+                if (uniform_row) {
+                    forge ps = 0;
+                    while (uniform_row && ps < nv) {
+                        if (((rmask >> ps) & 1) != 0) {
+                            uniform_row = sys.solid32(sys.rd64(_mt_px, ps) + (row + x0) * 4, (x1 - x0) * 4);
+                        }
+                        ps++;
+                    }
                 }
                 fracture {
                     forge p_out: *u32 = out as *u32;
+                    forge p_mpx: *stone = _mt_px as *stone;
+                    forge p_mop: *stone = _mt_op as *stone;
                     forge x = x0;
                     while (x < x1) {
                         forge i = row + x;
                         forge acc = 0;
-                        forge l = 0;
-                        while (l < used) {
-                            forge slot=l;
-                            if (nv>=12) { slot=rows[l]; }
-                            forge pb: *u32 = v_px[slot] as *u32;
-                            forge s = (*fault_step(pb, i)) as stone;
-                            forge sa = (s >> 24) & 255;
-                            if (sa != 0) {
-                                forge opi = v_op[slot];
-                                if (opi < 255) { sa = (sa * opi) / 255; }
-                                if (sa >= 255) {
-                                    acc = s;
-                                } else if (sa > 0) {
-                                    forge da = (acc >> 24) & 255;
-                                    if (da == 0) {
-                                        acc = (s & 16777215) | (sa << 24);
-                                    } else if (da >= 255) {
-                                        forge inv = 255 - sa;
-                                        forge r = (((s >> 16) & 255) * sa + ((acc >> 16) & 255) * inv) / 255;
-                                        forge g = (((s >> 8) & 255) * sa + ((acc >> 8) & 255) * inv) / 255;
-                                        forge b = ((s & 255) * sa + (acc & 255) * inv) / 255;
-                                        acc = 4278190080 | (r << 16) | (g << 8) | b;
-                                    } else {
-                                        acc = color.over(acc, (s & 16777215) | (sa << 24));
+                        forge slot = 0;
+                        while (slot < nv) {
+                            if (!use_mask || (((rmask >> slot) & 1) != 0)) {
+                                forge pb: *u32 = (*fault_step(p_mpx, slot)) as *u32;
+                                forge s = (*fault_step(pb, i)) as stone;
+                                forge sa = (s >> 24) & 255;
+                                if (sa != 0) {
+                                    forge opi = *fault_step(p_mop, slot);
+                                    if (opi < 255) { forge _sv = sa * opi; sa = (_sv + 1 + (_sv >> 8)) >> 8; }
+                                    if (sa >= 255) {
+                                        acc = s;
+                                    } else if (sa > 0) {
+                                        forge da = (acc >> 24) & 255;
+                                        if (da == 0) {
+                                            acc = (s & 16777215) | (sa << 24);
+                                        } else if (da >= 255) {
+                                            forge inv = 255 - sa;
+                                            forge s_sw = ((s & 16711680) << 16) | ((s & 65280) << 8) | (s & 255);
+                                            forge d_sw = ((acc & 16711680) << 16) | ((acc & 65280) << 8) | (acc & 255);
+                                            forge v = s_sw * sa + d_sw * inv;
+                                            forge t = v + swar_bias1 + ((v >> 8) & swar_mask);
+                                            acc = 4278190080 | ((t >> 24) & 16711680) | ((t >> 16) & 65280) | ((t >> 8) & 255);
+                                        } else {
+                                            acc = color.over(acc, (s & 16777215) | (sa << 24));
+                                        }
                                     }
                                 }
                             }
-                            l++;
+                            slot++;
                         }
                         if (uniform_row) {
-                            sys.fill32(out+i*4,x1-x0,acc);
+                            sys.fill32(out + i * 4, x1 - x0, acc);
                             break;
                         }
                         *fault_step(p_out, i) = acc as u32;
@@ -1005,64 +1031,29 @@ namespace doc {
             }
             return;
         }
-        // Caminho com modos de mesclagem em inteiros 0..255 (10x-30x mais rapido que float64)
-        forge b_px: Array<stone> = [];
-        forge b_op: Array<stone> = [];
-        forge b_md: Array<stone> = [];
-        forge li2 = from;
-        if (use_split) {
-            if (_underlay != 0) { ofs_array_push(b_px, _underlay); ofs_array_push(b_op, 255); ofs_array_push(b_md, 0); }
-            if (L_vis[_base_active] != 0) {
-                forge op_a2 = sys.clampi(sys.roundi(L_op[_base_active] * 255.0), 0, 255);
-                if (op_a2 > 0) { ofs_array_push(b_px, L_px[_base_active]); ofs_array_push(b_op, op_a2); ofs_array_push(b_md, L_blend[_base_active]); }
-            }
-            if (_overlay != 0) {
-                ofs_array_push(b_px, _overlay); ofs_array_push(b_op, 255); ofs_array_push(b_md, 0);
-                li2 = to;
-            } else {
-                li2 = _base_active + 1;
-            }
-        }
-        while (li2 < to) {
-            if (L_vis[li2] != 0) {
-                forge opi2 = sys.clampi(sys.roundi(L_op[li2] * 255.0), 0, 255);
-                if (opi2 > 0) {
-                    ofs_array_push(b_px, L_px[li2]);
-                    ofs_array_push(b_op, opi2);
-                    ofs_array_push(b_md, L_blend[li2]);
-                }
-            }
-            li2++;
-        }
-        forge nb = ofs_array_len(b_px);
-        forge w2 = width;
-        if (nb == 0) {
-            forge y = y0;
-            while (y < y1) {
-                sys.zero(out + (y * w2 + x0) * 4, (x1 - x0) * 4);
-                y++;
-            }
-            return;
-        }
+        // Caminho com modos de mesclagem em inteiros 0..255 + SWAR 64-bit no modo Normal (zero Array nos workers!)
         forge y = y0;
         while (y < y1) {
-            forge row = y * w2;
+            forge row = y * w;
             fracture {
                 forge p_out: *u32 = out as *u32;
+                forge p_mpx: *stone = _mt_px as *stone;
+                forge p_mop: *stone = _mt_op as *stone;
+                forge p_mmd: *stone = _mt_md as *stone;
                 forge x = x0;
                 while (x < x1) {
                     forge i = row + x;
                     forge acc = 0;
                     forge l = 0;
-                    while (l < nb) {
-                        forge pb: *u32 = b_px[l] as *u32;
+                    while (l < nv) {
+                        forge pb: *u32 = (*fault_step(p_mpx, l)) as *u32;
                         forge s = (*fault_step(pb, i)) as stone;
                         forge sa = (s >> 24) & 255;
                         if (sa != 0) {
-                            forge opi = b_op[l];
-                            if (opi < 255) { sa = (sa * opi) / 255; }
+                            forge opi = *fault_step(p_mop, l);
+                            if (opi < 255) { forge _sv = sa * opi; sa = (_sv + 1 + (_sv >> 8)) >> 8; }
                             if (sa > 0) {
-                                forge m = b_md[l];
+                                forge m = *fault_step(p_mmd, l);
                                 if (m == 0) {
                                     if (sa >= 255) {
                                         acc = s;
@@ -1072,10 +1063,11 @@ namespace doc {
                                             acc = (s & 16777215) | (sa << 24);
                                         } else if (da >= 255) {
                                             forge inv = 255 - sa;
-                                            forge r = (((s >> 16) & 255) * sa + ((acc >> 16) & 255) * inv) / 255;
-                                            forge g = (((s >> 8) & 255) * sa + ((acc >> 8) & 255) * inv) / 255;
-                                            forge b = ((s & 255) * sa + (acc & 255) * inv) / 255;
-                                            acc = 4278190080 | (r << 16) | (g << 8) | b;
+                                            forge s_sw = ((s & 16711680) << 16) | ((s & 65280) << 8) | (s & 255);
+                                            forge d_sw = ((acc & 16711680) << 16) | ((acc & 65280) << 8) | (acc & 255);
+                                            forge v = s_sw * sa + d_sw * inv;
+                                            forge t = v + swar_bias1 + ((v >> 8) & swar_mask);
+                                            acc = 4278190080 | ((t >> 24) & 16711680) | ((t >> 16) & 65280) | ((t >> 8) & 255);
                                         } else {
                                             acc = color.over(acc, (s & 16777215) | (sa << 24));
                                         }
@@ -1095,39 +1087,304 @@ namespace doc {
         }
     }
 
+    // Compoe um bloco [bx0..bx1, by0..by1) de camadas [from, to) num ladrilho local 128x128
+    vein _tc_bake_tile(dst_tile: stone, from: stone, to: stone, tx0: stone, ty0: stone, tw: stone, th: stone) -> void {
+        forge swar_mask = 1095233372415;
+        forge swar_bias1 = 4295032833;
+        forge w = width;
+        forge cnt = to - from;
+        if (!_mt_ensure_cap(cnt)) { return; }
+        forge n = 0;
+        forge li = from;
+        while (li < to) {
+            if (L_vis[li] != 0) {
+                forge opi = sys.clampi(sys.roundi(L_op[li] * 255.0), 0, 255);
+                if (opi > 0) {
+                    sys.wr64(_mt_px, n, ensure_layer(li));
+                    sys.wr64(_mt_op, n, opi);
+                    sys.wr64(_mt_md, n, L_blend[li]);
+                    n++;
+                }
+            }
+            li++;
+        }
+        if (n == 0) { sys.zero(dst_tile, 65536); return; }
+        fracture {
+            forge p_dst: *u32 = dst_tile as *u32;
+            forge p_mpx: *stone = _mt_px as *stone;
+            forge p_mop: *stone = _mt_op as *stone;
+            forge p_mmd: *stone = _mt_md as *stone;
+            forge ly = 0;
+            while (ly < th) {
+                forge sy = ty0 + ly;
+                forge srow = sy * w + tx0;
+                forge drow = ly * 128;
+                forge lx = 0;
+                while (lx < tw) {
+                    forge si = srow + lx;
+                    forge acc = 0;
+                    forge l = 0;
+                    while (l < n) {
+                        forge pb: *u32 = (*fault_step(p_mpx, l)) as *u32;
+                        forge s = (*fault_step(pb, si)) as stone;
+                        forge sa = (s >> 24) & 255;
+                        if (sa != 0) {
+                            forge opi = *fault_step(p_mop, l);
+                            if (opi < 255) { forge _sv = sa * opi; sa = (_sv + 1 + (_sv >> 8)) >> 8; }
+                            if (sa > 0) {
+                                forge m = *fault_step(p_mmd, l);
+                                if (m == 0) {
+                                    if (sa >= 255) { acc = s; }
+                                    else {
+                                        forge da = (acc >> 24) & 255;
+                                        if (da == 0) { acc = (s & 16777215) | (sa << 24); }
+                                        else if (da >= 255) {
+                                            forge inv = 255 - sa;
+                                            forge s_sw = ((s & 16711680) << 16) | ((s & 65280) << 8) | (s & 255);
+                                            forge d_sw = ((acc & 16711680) << 16) | ((acc & 65280) << 8) | (acc & 255);
+                                            forge v = s_sw * sa + d_sw * inv;
+                                            forge t = v + swar_bias1 + ((v >> 8) & swar_mask);
+                                            acc = 4278190080 | ((t >> 24) & 16711680) | ((t >> 16) & 65280) | ((t >> 8) & 255);
+                                        } else {
+                                            acc = color.over(acc, (s & 16777215) | (sa << 24));
+                                        }
+                                    }
+                                } else {
+                                    acc = color.blend_over_u8(acc, s, sa, m);
+                                }
+                            }
+                        }
+                        l++;
+                    }
+                    *fault_step(p_dst, drow + lx) = acc as u32;
+                    lx++;
+                }
+                ly++;
+            }
+        }
+    }
+
+    // Caminho O(1) por ladrilhos 128x128 para pinceladas em telas 4K/8K com dezenas de camadas quando base_limit e excedido.
+    vein _compose_tiled_stroke(x0: stone, y0: stone, x1: stone, y1: stone) -> bool {
+        if (active < 0 || active >= count() || count() < 3) { return false; }
+        forge has_ov = false;
+        forge i = active + 1;
+        while (i < count()) {
+            if (L_vis[i] != 0 && sys.roundi(L_op[i] * 255.0) > 0) {
+                if (L_blend[i] != 0) { return false; }
+                has_ov = true;
+            }
+            i++;
+        }
+        forge cur_px = ensure_layer(active);
+        if (_tc_keys == 0 || _tc_active != active || _tc_count != count() || _tc_top != cur_px || _tc_has_ov != has_ov) {
+            _tc_drop();
+            _tc_keys = sys.alloc(16 * 8);
+            _tc_age = sys.zalloc(16 * 8);
+            _tc_ul = sys.alloc(16 * 65536);
+            if (has_ov) { _tc_ov = sys.alloc(16 * 65536); }
+            if (_tc_keys == 0 || _tc_age == 0 || _tc_ul == 0 || (has_ov && _tc_ov == 0)) { _tc_drop(); return false; }
+            forge k = 0; while (k < 16) { sys.wr64(_tc_keys, k, -1); k++; }
+            _tc_active = active; _tc_count = count(); _tc_top = cur_px; _tc_has_ov = has_ov;
+        }
+        forge swar_mask = 1095233372415;
+        forge swar_bias1 = 4295032833;
+        forge act_vis = L_vis[active] != 0;
+        forge act_op = sys.clampi(sys.roundi(L_op[active] * 255.0), 0, 255);
+        forge act_md = L_blend[active];
+        forge w = width;
+        forge ty_a = y0 >> 7;
+        forge ty_b = (y1 - 1) >> 7;
+        forge tx_a = x0 >> 7;
+        forge tx_b = (x1 - 1) >> 7;
+        forge ty = ty_a;
+        while (ty <= ty_b) {
+            forge py0 = ty << 7;
+            forge py1 = sys.mini(py0 + 128, height);
+            forge cy0 = sys.maxi(y0, py0);
+            forge cy1 = sys.mini(y1, py1);
+            forge tx = tx_a;
+            while (tx <= tx_b) {
+                forge px0 = tx << 7;
+                forge px1 = sys.mini(px0 + 128, width);
+                forge cx0 = sys.maxi(x0, px0);
+                forge cx1 = sys.mini(x1, px1);
+                forge key = (ty << 20) | tx;
+                forge slot = -1;
+                forge oldest = 0;
+                forge oldest_age = 9223372036854775807;
+                forge k = 0;
+                while (k < 16) {
+                    forge kk = sys.rd64(_tc_keys, k);
+                    if (kk == key) { slot = k; break; }
+                    if (kk < 0) { oldest = k; oldest_age = -1; }
+                    else if (sys.rd64(_tc_age, k) < oldest_age) { oldest = k; oldest_age = sys.rd64(_tc_age, k); }
+                    k++;
+                }
+                if (slot < 0) {
+                    slot = oldest;
+                    sys.wr64(_tc_keys, slot, key);
+                    _tc_bake_tile(_tc_ul + slot * 65536, 0, active, px0, py0, px1 - px0, py1 - py0);
+                    if (has_ov) {
+                        _tc_bake_tile(_tc_ov + slot * 65536, active + 1, count(), px0, py0, px1 - px0, py1 - py0);
+                    }
+                }
+                _tc_tick++;
+                sys.wr64(_tc_age, slot, _tc_tick);
+                forge ul_t = _tc_ul + slot * 65536;
+                forge ov_t = 0;
+                if (has_ov) { ov_t = _tc_ov + slot * 65536; }
+                fracture {
+                    forge p_out: *u32 = comp as *u32;
+                    forge p_ul: *u32 = ul_t as *u32;
+                    forge p_act: *u32 = cur_px as *u32;
+                    forge p_ov: *u32 = ov_t as *u32;
+                    forge y = cy0;
+                    while (y < cy1) {
+                        forge drow = y * w;
+                        forge trow = (y - py0) * 128 - px0;
+                        forge x = cx0;
+                        while (x < cx1) {
+                            forge idx = drow + x;
+                            forge tidx = trow + x;
+                            forge acc = (*fault_step(p_ul, tidx)) as stone;
+                            if (act_vis && act_op > 0) {
+                                forge s = (*fault_step(p_act, idx)) as stone;
+                                forge sa = (s >> 24) & 255;
+                                if (sa != 0) {
+                                    if (act_op < 255) { forge _sv = sa * act_op; sa = (_sv + 1 + (_sv >> 8)) >> 8; }
+                                    if (sa > 0) {
+                                        if (act_md == 0) {
+                                            if (sa >= 255) { acc = s; }
+                                            else {
+                                                forge da = (acc >> 24) & 255;
+                                                if (da == 0) { acc = (s & 16777215) | (sa << 24); }
+                                                else if (da >= 255) {
+                                                    forge inv = 255 - sa;
+                                                    forge s_sw = ((s & 16711680) << 16) | ((s & 65280) << 8) | (s & 255);
+                                                    forge d_sw = ((acc & 16711680) << 16) | ((acc & 65280) << 8) | (acc & 255);
+                                                    forge v = s_sw * sa + d_sw * inv;
+                                                    forge t = v + swar_bias1 + ((v >> 8) & swar_mask);
+                                                    acc = 4278190080 | ((t >> 24) & 16711680) | ((t >> 16) & 65280) | ((t >> 8) & 255);
+                                                } else { acc = color.over(acc, (s & 16777215) | (sa << 24)); }
+                                            }
+                                        } else { acc = color.blend_over_u8(acc, s, sa, act_md); }
+                                    }
+                                }
+                            }
+                            if (has_ov) {
+                                forge s2 = (*fault_step(p_ov, tidx)) as stone;
+                                forge sa2 = (s2 >> 24) & 255;
+                                if (sa2 >= 255) { acc = s2; }
+                                else if (sa2 > 0) {
+                                    forge da2 = (acc >> 24) & 255;
+                                    if (da2 == 0) { acc = s2; }
+                                    else if (da2 >= 255) {
+                                        forge inv2 = 255 - sa2;
+                                        forge s_sw2 = ((s2 & 16711680) << 16) | ((s2 & 65280) << 8) | (s2 & 255);
+                                        forge d_sw2 = ((acc & 16711680) << 16) | ((acc & 65280) << 8) | (acc & 255);
+                                        forge v2 = s_sw2 * sa2 + d_sw2 * inv2;
+                                        forge t2 = v2 + swar_bias1 + ((v2 >> 8) & swar_mask);
+                                        acc = 4278190080 | ((t2 >> 24) & 16711680) | ((t2 >> 16) & 65280) | ((t2 >> 8) & 255);
+                                    } else { acc = color.over(acc, s2); }
+                                }
+                            }
+                            *fault_step(p_out, idx) = acc as u32;
+                            x++;
+                        }
+                        y++;
+                    }
+                }
+                tx++;
+            }
+            ty++;
+        }
+        return true;
+    }
+
     // compoe as camadas visiveis [from, to) no retangulo dado, em 'out'
-    // usa composicao multithread (4 faixas via plume) em areas grandes no Desktop!
+    // pre-coleta tabelas planas na thread principal (zero alocacoes nos workers!)
+    // e usa pool persistente 4-faixas em areas grandes + ladrilhos 128x128 em pinceladas 4K/8K!
     vein compose_into(out: stone, from: stone, to: stone, x0: stone, y0: stone, x1: stone, y1: stone) -> void {
         if (x0>=x1 || y0>=y1) { return; }
+        forge area = (x1 - x0) * (y1 - y0);
         forge use_split = out == comp && (_underlay != 0 || _overlay != 0) && from == 0 && to == _base_count && _base_active >= 0 && _base_active < to;
         forge use_row = out == comp && _row_index != 0 && from == 0 && to == _base_count;
-        forge simple = true;
-        if (use_split) {
-            if (L_vis[_base_active] != 0) {
-                ensure_layer(_base_active);
-                if (L_blend[_base_active] != 0) { simple = false; }
+        if (out == comp && !use_split && !use_row && from == 0 && to == count() && count() >= 3 && area <= 65536) {
+            if (_compose_tiled_stroke(x0, y0, x1, y1)) {
+                blank_comp = false;
+                return;
             }
-            if (_overlay == 0) {
+        }
+        forge cap_need = (to - from) + 4;
+        if (use_row && ofs_array_len(_row_px) > cap_need) { cap_need = ofs_array_len(_row_px); }
+        if (!_mt_ensure_cap(cap_need)) { return; }
+        forge simple = true;
+        forge n = 0;
+        if (use_row) {
+            forge rn = ofs_array_len(_row_px);
+            forge ri = 0;
+            while (ri < rn) {
+                sys.wr64(_mt_px, n, _row_px[ri]);
+                sys.wr64(_mt_op, n, _row_op[ri]);
+                sys.wr64(_mt_md, n, 0);
+                n++; ri++;
+            }
+        } else if (use_split) {
+            if (_underlay != 0) {
+                sys.wr64(_mt_px, n, _underlay); sys.wr64(_mt_op, n, 255); sys.wr64(_mt_md, n, 0); n++;
+            }
+            if (L_vis[_base_active] != 0) {
+                forge op_a = sys.clampi(sys.roundi(L_op[_base_active] * 255.0), 0, 255);
+                if (op_a > 0) {
+                    sys.wr64(_mt_px, n, ensure_layer(_base_active));
+                    sys.wr64(_mt_op, n, op_a);
+                    sys.wr64(_mt_md, n, L_blend[_base_active]);
+                    if (L_blend[_base_active] != 0) { simple = false; }
+                    n++;
+                }
+            }
+            if (_overlay != 0) {
+                sys.wr64(_mt_px, n, _overlay); sys.wr64(_mt_op, n, 255); sys.wr64(_mt_md, n, 0); n++;
+            } else {
                 forge li = _base_active + 1;
                 while (li < to) {
-                    if (L_vis[li] != 0 && sys.roundi(L_op[li] * 255.0) > 0) {
-                        ensure_layer(li);
-                        if (L_blend[li] != 0) { simple = false; }
+                    if (L_vis[li] != 0) {
+                        forge opi = sys.clampi(sys.roundi(L_op[li] * 255.0), 0, 255);
+                        if (opi > 0) {
+                            sys.wr64(_mt_px, n, ensure_layer(li));
+                            sys.wr64(_mt_op, n, opi);
+                            sys.wr64(_mt_md, n, L_blend[li]);
+                            if (L_blend[li] != 0) { simple = false; }
+                            n++;
+                        }
                     }
                     li++;
                 }
             }
-        } else if (!use_row) {
+        } else {
             forge li = from;
             while (li < to) {
-                if (L_vis[li] != 0 && sys.roundi(L_op[li] * 255.0) > 0) {
-                    ensure_layer(li);
-                    if (L_blend[li] != 0) { simple = false; }
+                if (L_vis[li] != 0) {
+                    forge opi = sys.clampi(sys.roundi(L_op[li] * 255.0), 0, 255);
+                    if (opi > 0) {
+                        sys.wr64(_mt_px, n, ensure_layer(li));
+                        sys.wr64(_mt_op, n, opi);
+                        sys.wr64(_mt_md, n, L_blend[li]);
+                        if (L_blend[li] != 0) { simple = false; }
+                        n++;
+                    }
                 }
                 li++;
             }
         }
-        forge area = (x1 - x0) * (y1 - y0);
+        _mt_n = n;
+        _mt_indexed = use_row;
+        _mt_top_y0 = 0; _mt_top_y1 = height;
+        if (use_row && have_spans()) {
+            _mt_top_y0 = ink_spans[2 * active] / (width * 4);
+            _mt_top_y1 = (ink_spans[2 * active + 1] + width * 4 - 1) / (width * 4);
+        }
         if (mt.enabled && area >= 65536 && (y1 - y0) >= 64) {
             mt.compose_4(out, from, to, x0, y0, x1, y1, simple);
         } else {
