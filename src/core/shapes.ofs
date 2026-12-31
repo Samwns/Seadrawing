@@ -21,7 +21,7 @@ namespace shapes {
         sys.wr32(buf, i, color.over(d, src));
     }
 
-    vein _locked() -> bool { return doc.L_lock[doc.active] != 0; }
+    vein _locked() -> bool { return (doc.L_lock[doc.active] & 1) != 0; }
 
     vein _disc(buf: stone, cx: crystal, cy: crystal, ht: crystal, c: stone, locked: bool) -> void {
         forge x0 = sys.floori(cx - ht);
@@ -63,6 +63,62 @@ namespace shapes {
                 forge qx = x0 + vx * t - px;
                 forge qy = y0 + vy * t - py;
                 if (qx * qx + qy * qy <= ht * ht) { blend_at(buf, px, py, c, locked); }
+                px++;
+            }
+            py++;
+        }
+        doc.touch(bx0, by0, bx1 + 1, by1 + 1);
+    }
+
+    // Linha reta com variacao de espessura/estilo (0=uniforme, 1=pontas finas, 2=afinar ponta, 3=tracejada)
+    vein line_var(x0: crystal, y0: crystal, x1: crystal, y1: crystal, c: stone, thickness: crystal, style: stone) -> void {
+        if (style <= 0) { line(x0, y0, x1, y1, c, thickness); return; }
+        forge buf = doc.cur();
+        forge locked = _locked();
+        forge ht = sys.maxf(thickness / 2.0, 0.5);
+        forge bx0 = sys.floori(sys.minf(x0, x1) - ht) - 2;
+        forge by0 = sys.floori(sys.minf(y0, y1) - ht) - 2;
+        forge bx1 = sys.ceili(sys.maxf(x0, x1) + ht) + 2;
+        forge by1 = sys.ceili(sys.maxf(y0, y1) + ht) + 2;
+        forge vx = x1 - x0;
+        forge vy = y1 - y0;
+        forge ll = vx * vx + vy * vy;
+        forge len = sys.sqrt(ll);
+        forge ca = (c >> 24) & 255;
+        forge crgb = c & 16777215;
+        forge dash_len = sys.maxf(thickness * 2.4, 8.0);
+        forge py = sys.maxi(by0, 0);
+        while (py <= sys.mini(by1, doc.height - 1)) {
+            forge px = sys.maxi(bx0, 0);
+            while (px <= sys.mini(bx1, doc.width - 1)) {
+                forge t = 0.0;
+                if (ll > 0.0) { t = sys.clampf(((px - x0) * vx + (py - y0) * vy) / ll, 0.0, 1.0); }
+                forge skip = false;
+                forge rad = ht;
+                if (style == 1) {
+                    // Pontas finas nos dois extremos (taper simetrico suave)
+                    forge s = sin(t * sys.PI);
+                    rad = sys.maxf(ht * (0.14 + 0.86 * sys.sqrt(sys.maxf(s, 0.0))), 0.5);
+                } else if (style == 2) {
+                    // Afinar da base (100%) ate a ponta final (12%)
+                    forge f = 1.0 - t;
+                    rad = sys.maxf(ht * (0.12 + 0.88 * f * f), 0.5);
+                } else if (style == 3 && len > 0.0) {
+                    forge seg = ((t * len) / dash_len) as stone;
+                    if ((seg & 1) == 1) { skip = true; }
+                }
+                if (!skip) {
+                    forge qx = x0 + vx * t - px;
+                    forge qy = y0 + vy * t - py;
+                    forge d2 = qx * qx + qy * qy;
+                    forge outer = rad + 0.75;
+                    if (d2 <= outer * outer) {
+                        forge d = sys.sqrt(d2);
+                        forge cov = sys.clampf(rad + 0.5 - d, 0.0, 1.0);
+                        forge a_out = sys.roundi(ca * cov);
+                        if (a_out > 0) { blend_at(buf, px, py, crgb | (a_out << 24), locked); }
+                    }
+                }
                 px++;
             }
             py++;

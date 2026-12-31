@@ -87,7 +87,7 @@ namespace sd {
     ];
 
     forge web_host = false;
-    forge APP_VERSION: obsidian = "0.4.3.9.4";
+    forge APP_VERSION: obsidian = "0.4.3.9.5";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -416,6 +416,16 @@ namespace sd {
     forge tolerance: stone = 16;
     forge symmetry: stone = 0;
     forge shape_filled: bool = false;
+    forge line_style: stone = 0;      // 0=Uniforme, 1=Pontas Finas, 2=Afinar Ponta, 3=Tracejada
+    forge txt_spacing: crystal = 0.0;
+    forge txt_lineh: crystal = 1.25;
+    forge _txt_opts_open: bool = false;
+    forge _txo_x: stone = 0; forge _txo_y: stone = 0; forge _txo_w: stone = 0;
+    forge _pc_est_x: stone = 0; forge _pc_est_w: stone = 0;
+    forge _ldrag_src: stone = -1; forge _ldrag_dst: stone = -1;
+    forge _ldrag_y0: stone = 0; forge _ldrag_on: bool = false;
+    forge _ldrag_ly0: stone = 0; forge _ldrag_lrh: stone = 34; forge _ldrag_rows: stone = 1;
+    forge _ldrag_mods: stone = 0;
     forge checker: bool = true;
     forge hud_visible: bool = true;
     forge brush_tab: stone = 0;
@@ -4585,15 +4595,20 @@ namespace sd {
                 i++;
                 continue;
             }
-            raster.fill_round_rect(cv, cx as crystal, cy as crystal, cw as crystal, ch as crystal, oal.dp(12) as crystal, _c_card_hi());
-            raster.stroke_round_rect(cv, cx as crystal, cy as crystal, cw as crystal, ch as crystal, oal.dp(12) as crystal, 1.2, _c_card_bd());
+            forge pw0 = NP_W[i];
+            forge ph0 = NP_H[i];
+            forge chosen_il = (new_w == pw0 && new_h == ph0);
+            forge card_bg = _c_card_hi();
+            forge card_bd = _c_card_bd();
+            forge card_bw = 1.2;
+            if (chosen_il) { card_bg = _c_accent_bg(); card_bd = _c_accent(); card_bw = 2.2; }
+            raster.fill_round_rect(cv, cx as crystal, cy as crystal, cw as crystal, ch as crystal, oal.dp(12) as crystal, card_bg);
+            raster.stroke_round_rect(cv, cx as crystal, cy as crystal, cw as crystal, ch as crystal, oal.dp(12) as crystal, card_bw, card_bd);
 
             // calcula forma proporcional real da folha dentro do topo do card
             forge box_h = ch - oal.dp(40);
             forge max_w = sys.mini(cw - oal.dp(24), oal.dp(64));
             forge max_h = sys.mini(box_h - oal.dp(12), oal.dp(56));
-            forge pw0 = NP_W[i];
-            forge ph0 = NP_H[i];
             forge sw = max_w;
             forge sh = max_h;
             if (pw0 * max_h >= ph0 * max_w) {
@@ -7882,18 +7897,56 @@ namespace sd {
 
     vein layer_lock() -> bool {
         if (doc.active < 0 || doc.active >= doc.count()) { return false; }
-        return doc.L_lock[doc.active] != 0;
+        return (doc.L_lock[doc.active] & 1) != 0;
     }
 
     vein set_layer_lock(v: stone) -> void {
         if (doc.active < 0 || doc.active >= doc.count()) { return; }
         history.push_layer_meta();
+        forge bit = sys.clampi(v, 0, 1);
         forge j = 0;
         while (j < doc.count()) {
-            if (doc.layer_selected(j)) { doc.L_lock[j] = sys.clampi(v,0,1); }
+            if (doc.layer_selected(j)) { doc.L_lock[j] = (doc.L_lock[j] & 2) | bit; }
             j++;
         }
         oal.refresh();
+    }
+
+    vein layer_edit_locked(i: stone) -> bool {
+        return doc.layer_locked(i);
+    }
+
+    vein toggle_layer_edit_lock(li: stone) -> void {
+        if (li < 0 || li >= doc.count()) { return; }
+        history.push_layer_meta();
+        forge nv = 2;
+        if ((doc.L_lock[li] & 2) != 0) { nv = 0; }
+        if (doc.layer_selected(li) && doc.selected_count() > 1) {
+            forge j = 0;
+            while (j < doc.count()) {
+                if (doc.layer_selected(j)) { doc.L_lock[j] = (doc.L_lock[j] & 1) | nv; }
+                j++;
+            }
+        } else {
+            doc.L_lock[li] = (doc.L_lock[li] & 1) | nv;
+        }
+        if (nv != 0) { oal.toast("Camada trancada"); }
+        else { oal.toast("Camada destrancada"); }
+        oal.redraw();
+    }
+
+    vein _draw_padlock_ic(cv: Canvas, cx: stone, cy: stone, locked: bool, col: stone) -> void {
+        forge bw = oal.dp(10); forge bh = oal.dp(7);
+        forge bx = cx - bw / 2; forge by = cy - oal.dp(1);
+        forge sw = oal.dp(6); forge sh = oal.dp(5);
+        forge sx = cx - sw / 2; forge sy = by - sh + oal.dp(1);
+        if (locked) {
+            raster.stroke_round_rect(cv, sx as crystal, sy as crystal, sw as crystal, (sh + oal.dp(2)) as crystal, (sw / 2) as crystal, 1.5, col);
+            raster.fill_round_rect(cv, bx as crystal, by as crystal, bw as crystal, bh as crystal, oal.dp(2) as crystal, col);
+        } else {
+            raster.stroke_round_rect(cv, (sx + oal.dp(2)) as crystal, (sy - oal.dp(1)) as crystal, sw as crystal, (sh + oal.dp(1)) as crystal, (sw / 2) as crystal, 1.3, col);
+            raster.stroke_round_rect(cv, bx as crystal, by as crystal, bw as crystal, bh as crystal, oal.dp(2) as crystal, 1.3, col);
+        }
     }
 
     vein select_layer(row: stone) -> void {
@@ -8015,6 +8068,7 @@ namespace sd {
 
     vein layer_clear() -> void {
         if (_type_selected()) { oal.toast("Rasterize o texto para editar pixels"); return; }
+        if (doc.any_selected_locked()) { oal.toast("Camada trancada"); return; }
         if (_tf_on) { _tf_commit(); }
         if (doc.selected_count() == 1) { history.push_layer_pixels(doc.active); }
         else { history.push(); }
@@ -8035,6 +8089,7 @@ namespace sd {
 
     vein layer_fill_fg() -> void {
         if (_type_selected()) { oal.toast("Rasterize o texto para editar pixels"); return; }
+        if (doc.any_selected_locked()) { oal.toast("Camada trancada"); return; }
         if (_tf_on) { _tf_commit(); }
         if (doc.selected_count() == 1) { history.push_layer_pixels(doc.active); }
         else { history.push(); }
@@ -8055,6 +8110,7 @@ namespace sd {
 
     vein layer_del() -> void {
         if (_type_selected()) { _type_action(3); return; }
+        if (doc.any_selected_locked()) { oal.toast("Destranque a camada antes de remover"); return; }
         if (_tf_on) { _tf_commit(); }
         if (doc.count() <= doc.selected_count()) {
             oal.toast("É preciso manter ao menos 1 camada");
@@ -8595,6 +8651,7 @@ namespace sd {
     vein layer_flip_stay(horizontal: bool) -> void {
         if (!has_doc()) { return; }
         if (_type_selected()) { oal.toast("Rasterize o texto para editar pixels"); return; }
+        if (doc.layer_locked(doc.active)) { oal.toast("Camada trancada"); return; }
         if (_tf_on) { _tf_commit(); }
         history.push_layer_pixels(doc.active);
         forge buf = doc.cur();
@@ -8689,6 +8746,8 @@ namespace sd {
         txt_shadow = doc.T_shadow[at] != 0;
         txt_align = doc.T_align[at];
         txt_rot = sys.clampi(sys.roundi(doc.T_rot[at] * 180.0 / sys.PI), -180, 180);
+        txt_spacing = doc.T_spacing[at];
+        txt_lineh = doc.T_lineh[at];
     }
 
     vein _write_text_style(at: stone) -> void {
@@ -8700,6 +8759,8 @@ namespace sd {
         doc.T_shadow[at] = txt_shadow as stone;
         doc.T_align[at] = txt_align;
         doc.T_rot[at] = txt_rot * sys.PI / 180.0;
+        doc.T_spacing[at] = txt_spacing;
+        doc.T_lineh[at] = txt_lineh;
     }
 
     vein _txt_sync_to_doc() -> void {
@@ -8782,9 +8843,15 @@ namespace sd {
         raster.stroke_line(cv, sx2 as crystal, sy2 as crystal, sx3 as crystal, sy3 as crystal, 1.3, acc);
         raster.stroke_line(cv, sx3 as crystal, sy3 as crystal, sx0 as crystal, sy0 as crystal, 1.3, acc);
 
-        // Placeholder discreto quando texto vazio + cursor de digitacao ao vivo "|"
+        // Placeholder centralizado dentro da caixa quando texto vazio + cursor de digitacao ao vivo "|"
         if (sys.len(doc.T_text[at]) == 0) {
-            ttf.draw(cv, oal.font(), oal.dp(12), sx0 + oal.dp(8), sy0 + oal.dp(20), "Digite seu texto...", _c_muted());
+            forge bx_l = sys.mini(sys.mini(sx0, sx1), sys.mini(sx2, sx3)) + oal.dp(6);
+            forge bx_r = sys.maxi(sys.maxi(sx0, sx1), sys.maxi(sx2, sx3)) - oal.dp(6);
+            forge by_m = (sys.mini(sys.mini(sy0, sy1), sys.mini(sy2, sy3)) + sys.maxi(sys.maxi(sy0, sy1), sys.maxi(sy2, sy3))) / 2;
+            forge bw_p = sys.maxi(bx_r - bx_l, oal.dp(24));
+            forge pfs = sys.clampi(sys.roundi(doc.T_size[at] * zoom * 0.42), oal.dp(10), oal.dp(16));
+            forge ptxt = ttf.ellipsize(oal.font(), pfs, "Digite seu texto...", bw_p);
+            ttf.draw_centered(cv, oal.font(), pfs, bx_l, bw_p, by_m + pfs / 3, ptxt, _c_muted());
         }
         if (txt_inline_on) { _paint_caret(cv,at,rx,ry); }
 
@@ -8845,6 +8912,97 @@ namespace sd {
         forge pad = oal.dp(5);
         forge k = sys.clampi(((tx - (_txt_bar_x + pad)) * 5) / sys.maxi(_txt_bar_w - pad * 2, 1), 0, 4);
         _type_action(k);
+        return true;
+    }
+
+    // Popover de Opcoes Avancadas de Texto no PC Studio (Espacamento, Entrelinha, Opacidade e Estilos)
+    vein _paint_txt_opts(cv: Canvas, rx: stone, ry: stone) -> void {
+        if (!_txt_opts_open || tool != T_TEXT || !is_pc_studio()) { return; }
+        forge pw = oal.dp(264);
+        forge ph = oal.dp(194);
+        forge px = sys.clampi(_desk_left_w() + oal.dp(14), oal.dp(8), sys.maxi(oal.dp(8), vp_w - _desk_right_w() - pw - oal.dp(8)));
+        forge py = _desk_top_h() + oal.dp(8);
+        _txo_x = px; _txo_y = py; _txo_w = pw;
+        forge x = rx + px; forge y = ry + py;
+        forge r = _pc_r(10, 5);
+        forge acc = _c_accent();
+        raster.fill_round_rect(cv, (x - oal.dp(2)) as crystal, (y + oal.dp(3)) as crystal, (pw + oal.dp(4)) as crystal, (ph + oal.dp(2)) as crystal, r, _argb(72, 0));
+        raster.fill_round_rect(cv, x as crystal, y as crystal, pw as crystal, ph as crystal, r, _c_card());
+        raster.stroke_round_rect(cv, x as crystal, y as crystal, pw as crystal, ph as crystal, r, 1.2, _c_bar_bd());
+        ttf.draw(cv, oal.font_bold(), oal.dp(11), x + oal.dp(12), y + oal.dp(20), "Opções de Texto", _c_ink());
+        ttf.draw_centered(cv, oal.font_bold(), oal.dp(12), x + pw - oal.dp(28), oal.dp(22), y + oal.dp(20), "×", _c_muted());
+        canvas.fill_rect(cv, x + oal.dp(10), y + oal.dp(28), pw - oal.dp(20), 1, _c_bar_bd());
+
+        forge sx = x + oal.dp(10); forge sw = pw - oal.dp(20);
+        forge sy = y + oal.dp(34); forge sh = oal.dp(30);
+        _pc_paint_slider(cv, sx, sy, sw, sh, (txt_spacing + 4.0) / 28.0, acc, "Espaçamento", sys.itos(sys.roundi(txt_spacing)) + " px");
+        _pc_paint_slider(cv, sx, sy + sh + oal.dp(2), sw, sh, (txt_lineh - 0.8) / 1.6, acc, "Entrelinha", sys.ftos(txt_lineh, 2) + "×");
+        _pc_paint_slider(cv, sx, sy + (sh + oal.dp(2)) * 2, sw, sh, opacity, acc, "Opacidade", sys.itos(opacity_pct()) + "%");
+
+        forge by = sy + (sh + oal.dp(2)) * 3 + oal.dp(6);
+        forge bw = (sw - oal.dp(8)) / 3;
+        forge bh = oal.dp(26);
+        forge slbls: Array<obsidian> = ["Negrito", "Itálico", "Sombra"];
+        forge svals: Array<bool> = [txt_bold, txt_italic, txt_shadow];
+        forge si = 0;
+        while (si < 3) {
+            forge bx = sx + si * (bw + oal.dp(4));
+            forge bgc = _c_bar(); forge fgc = _c_ink();
+            if (svals[si]) { bgc = acc; fgc = _c_accent_fg(); }
+            raster.fill_round_rect(cv, bx as crystal, by as crystal, bw as crystal, bh as crystal, oal.dp(5) as crystal, bgc);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), bx, bw, by + oal.dp(17), slbls[si], fgc);
+            si++;
+        }
+        forge by2 = by + bh + oal.dp(6);
+        forge bw2 = (sw - oal.dp(4)) / 2;
+        raster.fill_round_rect(cv, sx as crystal, by2 as crystal, bw2 as crystal, bh as crystal, oal.dp(5) as crystal, _c_card_hi());
+        ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), sx, bw2, by2 + oal.dp(17), "Redefinir", _c_muted());
+        raster.fill_round_rect(cv, (sx + bw2 + oal.dp(4)) as crystal, by2 as crystal, bw2 as crystal, bh as crystal, oal.dp(5) as crystal, _c_accent_bg());
+        ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), sx + bw2 + oal.dp(4), bw2, by2 + oal.dp(17), "Escolher Fonte...", _c_accent_on(_c_accent_bg()));
+    }
+
+    vein _hit_txt_opts(tx: stone, ty: stone, finger: stone) -> bool {
+        if (!_txt_opts_open || tool != T_TEXT || !is_pc_studio()) { return false; }
+        forge pw = _txo_w; forge ph = oal.dp(194);
+        if (pw <= 0 || tx < _txo_x || tx > _txo_x + pw || ty < _txo_y || ty > _txo_y + ph) {
+            _txt_opts_open = false; oal.redraw(); return false;
+        }
+        if (ty < _txo_y + oal.dp(28)) {
+            if (tx >= _txo_x + pw - oal.dp(32)) { _txt_opts_open = false; oal.redraw(); }
+            return true;
+        }
+        forge sx = _txo_x + oal.dp(10); forge sw = pw - oal.dp(20);
+        forge sy = _txo_y + oal.dp(34); forge sh = oal.dp(30);
+        if (ty >= sy && ty < sy + sh) {
+            ui_drag = 55; ui_fid = finger; _pc_apply_drag(tx, ty); return true;
+        }
+        if (ty >= sy + sh + oal.dp(2) && ty < sy + sh * 2 + oal.dp(2)) {
+            ui_drag = 56; ui_fid = finger; _pc_apply_drag(tx, ty); return true;
+        }
+        if (ty >= sy + (sh + oal.dp(2)) * 2 && ty < sy + (sh + oal.dp(2)) * 2 + sh) {
+            ui_drag = 57; ui_fid = finger; _pc_apply_drag(tx, ty); return true;
+        }
+        forge by = sy + (sh + oal.dp(2)) * 3 + oal.dp(6);
+        forge bh = oal.dp(26);
+        if (ty >= by && ty <= by + bh) {
+            forge bw = (sw - oal.dp(8)) / 3;
+            forge si = sys.clampi((tx - sx) / sys.maxi(bw + oal.dp(4), 1), 0, 2);
+            if (si == 0) { txt_bold = !txt_bold; }
+            else if (si == 1) { txt_italic = !txt_italic; }
+            else { txt_shadow = !txt_shadow; }
+            _txt_sync_to_doc(); oal.redraw(); return true;
+        }
+        forge by2 = by + bh + oal.dp(6);
+        if (ty >= by2 && ty <= by2 + bh) {
+            forge bw2 = (sw - oal.dp(4)) / 2;
+            if (tx < sx + bw2) {
+                txt_spacing = 0.0; txt_lineh = 1.25; txt_rot = 0; opacity = 1.0;
+                _txt_sync_to_doc(); oal.redraw();
+            } else {
+                _txt_opts_open = false; _font_begin();
+            }
+            return true;
+        }
         return true;
     }
 
@@ -14994,6 +15152,10 @@ namespace sd {
 
     // ── renderizacao principal do estudio ────────────────────────────────
     vein paint(rx: stone, ry: stone, rw: stone, rh: stone) -> void {
+        if (text.fallback_regular < 0) {
+            text.fallback_regular = oal.font();
+            text.fallback_bold = oal.font_bold();
+        }
         _sync_window_title();
         if (bal_dir < 0 && sys.now_ms()-bal_t0 >= 165) { _finish_close_bal(); }
         vp_x = rx;
@@ -15137,8 +15299,10 @@ namespace sd {
             }
         }
 
-        // contorno animado da selecao ativa (Formigas Marchando)
-        if (doc.sel != 0 && doc.sel_x1 > doc.sel_x0 && doc.sel_y1 > doc.sel_y0 && !replay_active) {
+        // contorno animado da selecao ativa (Formigas Marchando — mantem visivel durante Shift/Alt!)
+        forge has_ants = (doc.sel != 0 && doc.sel_x1 > doc.sel_x0 && doc.sel_y1 > doc.sel_y0) ||
+                         (_selection_old != 0 && _selection_old_x1 > _selection_old_x0 && _selection_old_y1 > _selection_old_y0);
+        if (has_ants && !replay_active) {
             if (!_tf_on && tool!=T_TEXT) { _paint_marching_ants(cv, rx, ry); }
             if (oal.mobile_ui && !stroke_active && bal_vis == 0 && _selection_actions()) {
                 _paint_sel_bar(cv, rx, ry);
@@ -15186,7 +15350,9 @@ namespace sd {
                     }
                 }
             } else if (stroke_tool == T_LINE || stroke_tool == T_GRADIENT || stroke_tool == T_MEASURE) {
-                raster.stroke_line(cv, ax as crystal, ay as crystal, bx as crystal, by as crystal, 2.0, _c_accent());
+                forge lw_p = 2.0;
+                if (stroke_tool == T_LINE) { lw_p = sys.clampf(brush.size * zoom, 1.5, 48.0); }
+                raster.stroke_line(cv, ax as crystal, ay as crystal, bx as crystal, by as crystal, lw_p, _argb(190, _c_accent()));
                 if (stroke_tool == T_MEASURE) {
                     forge mdx = drag_ex - drag_sx;
                     forge mdy = drag_ey - drag_sy;
@@ -15207,13 +15373,35 @@ namespace sd {
                 forge lh0 = sys.maxi(sys.absi(by - ay), 1);
                 forge pcol = _c_accent();
                 if (stroke_tool == T_CROP) { pcol = _c_amber(); }
-                raster.stroke_round_rect(cv, lx0 as crystal, ly0 as crystal, lw0 as crystal, lh0 as crystal, 1.0, 2.0, pcol);
+                if (stroke_tool == T_RECT && shape_filled) {
+                    raster.fill_round_rect(cv, lx0 as crystal, ly0 as crystal, lw0 as crystal, lh0 as crystal, 1.0, _argb(95, color.rgb(_pixel_ink(fg))));
+                }
+                forge rbw = 2.0;
+                if (stroke_tool == T_RECT && !shape_filled) { rbw = sys.clampf(brush.size * zoom, 1.5, 24.0); }
+                raster.stroke_round_rect(cv, lx0 as crystal, ly0 as crystal, lw0 as crystal, lh0 as crystal, 1.0, rbw, pcol);
             } else if (stroke_tool == T_ELLIPSE || stroke_tool == T_ELLSEL) {
                 forge lx0 = sys.mini(ax, bx);
                 forge ly0 = sys.mini(ay, by);
                 forge lw0 = sys.maxi(sys.absi(bx - ax), 1);
                 forge lh0 = sys.maxi(sys.absi(by - ay), 1);
-                raster.stroke_round_rect(cv, lx0 as crystal, ly0 as crystal, lw0 as crystal, lh0 as crystal, (sys.mini(lw0, lh0) / 2) as crystal, 2.0, _c_accent());
+                forge erad = (sys.mini(lw0, lh0) / 2) as crystal;
+                if (stroke_tool == T_ELLIPSE && shape_filled) {
+                    raster.fill_round_rect(cv, lx0 as crystal, ly0 as crystal, lw0 as crystal, lh0 as crystal, erad, _argb(95, color.rgb(_pixel_ink(fg))));
+                }
+                forge ebw = 2.0;
+                if (stroke_tool == T_ELLIPSE && !shape_filled) { ebw = sys.clampf(brush.size * zoom, 1.5, 24.0); }
+                raster.stroke_round_rect(cv, lx0 as crystal, ly0 as crystal, lw0 as crystal, lh0 as crystal, erad, ebw, _c_accent());
+            } else if (_brush_like(stroke_tool) && stab_on && stabilizer > 0) {
+                // Indicador visual ao vivo do Estabilizador (corda guia entre ponta real e cursor!)
+                forge sx_st = rx + _to_loc_xy_x(stab_x, stab_y);
+                forge sy_st = ry + _to_loc_xy_y(stab_x, stab_y);
+                forge ddx_st = bx - sx_st; forge ddy_st = by - sy_st;
+                if (ddx_st * ddx_st + ddy_st * ddy_st >= 9) {
+                    raster.stroke_line(cv, sx_st as crystal, sy_st as crystal, bx as crystal, by as crystal, 2.4, _argb(180, 0));
+                    raster.stroke_line(cv, sx_st as crystal, sy_st as crystal, bx as crystal, by as crystal, 1.4, _c_accent());
+                    raster.fill_circle(cv, sx_st as crystal, sy_st as crystal, oal.dp(3) as crystal, _c_accent());
+                    raster.stroke_round_rect(cv, (bx - oal.dp(4)) as crystal, (by - oal.dp(4)) as crystal, oal.dp(8) as crystal, oal.dp(8) as crystal, oal.dp(4) as crystal, 1.3, 16777215);
+                }
             }
         }
 
@@ -15331,9 +15519,11 @@ namespace sd {
         }
 
         if (blend_open || blend_progress > 0.0) { _paint_blend(cv,rx,ry); }
+        if (is_pc_studio() && _txt_opts_open && tool == T_TEXT) { _paint_txt_opts(cv, rx, ry); }
         if (is_pc_studio() && pc_fx_open) { _paint_pc_fx_overlay(cv, rx, ry); }
         if (is_pc_studio() && pc_menu_open >= 0) { _paint_pc_menu_dropdown(cv, rx, ry); }
-        if (is_desktop() && pop != 0) { _paint_pc_dialog(cv, rx, ry, rw, rh); }
+        if (!oal.mobile_ui && pop != 0) { _paint_pc_dialog(cv, rx, ry, rw, rh); }
+        if (!oal.mobile_ui && project_closing) { _paint_project_close_modal(cv, rx, ry, rw, rh); }
         // anel central de prévia ao vivo enquanto arrasta sliders de tamanho/opacidade
         if (ui_drag == 1 || ui_drag == 2 || ui_drag == 9 || ui_drag == 10 || ui_drag == 22 || ui_drag == 28 || ui_drag == 29 || ui_drag == 44 || ui_drag == 45) {
             forge cx = rx + rw / 2;
@@ -15454,7 +15644,17 @@ namespace sd {
 
     // ── Formigas Marchando (Marching Ants) + Barra Flutuante de Acoes da Selecao ──
     vein _paint_marching_ants(cv: Canvas, rx: stone, ry: stone) -> void {
-        if (doc.sel == 0 || doc.sel_x1 <= doc.sel_x0 || doc.sel_y1 <= doc.sel_y0) { return; }
+        forge borrowed = false;
+        if (doc.sel == 0 && _selection_old != 0 && _selection_old_x1 > _selection_old_x0 && _selection_old_y1 > _selection_old_y0) {
+            doc.sel = _selection_old; doc.sel_kind = _selection_kind;
+            doc.sel_x0 = _selection_old_x0; doc.sel_y0 = _selection_old_y0;
+            doc.sel_x1 = _selection_old_x1; doc.sel_y1 = _selection_old_y1;
+            borrowed = true;
+        }
+        if (doc.sel == 0 || doc.sel_x1 <= doc.sel_x0 || doc.sel_y1 <= doc.sel_y0) {
+            if (borrowed) { doc.sel = 0; doc.sel_kind = 0; }
+            return;
+        }
         forge phase = (sys.now_ms() / 90) % 10;
         forge swap_rb = canvas.rgba_order();
         forge w_px: u32 = (_pack_px(16777215, swap_rb)) as u32;
@@ -15484,11 +15684,13 @@ namespace sd {
                 if (sx1 >= rx && sx1 < rx + vp_w) { canvas.write_px(cv.buffer, iy * cv.width + sx1, pcol2 as stone); }
                 iy++;
             }
+            if (borrowed) { doc.sel = 0; doc.sel_kind = 0; }
             return;
         }
 
         // Contorno em cache para Elipse, Laco Livre e Varinha Magica (90 FPS no PC e Redmi Pad 2!)
         _ensure_ant_contour();
+        if (borrowed) { doc.sel = 0; doc.sel_kind = 0; }
         forge n = ofs_array_len(_ant_x);
         if (n <= 0) { return; }
         forge rot_on = sys.absf(view_rot) >= 0.001;
@@ -16942,6 +17144,13 @@ namespace sd {
         }
 
         if (_selection_tool() && _selection_begin(dx,dy)) { return; }
+        forge mutates_layer = _brush_like(tool) || tool == T_FILL || tool == T_LINE || tool == T_RECT || tool == T_ELLIPSE || tool == T_POLYGON || tool == T_POLYLINE || tool == T_GRADIENT || tool == T_MOVE || tool == T_TRANSFORM;
+        if (mutates_layer && doc.layer_locked(doc.active)) {
+            stroke_active = false; stroke_tool = -1;
+            oal.toast("Camada trancada — clique no cadeado para editar");
+            oal.redraw();
+            return;
+        }
         if (_brush_like(tool)) {
             if (_pixel_pen(tool) || tool == T_PATCH) { history.push_paint(); }
             else {
@@ -17256,9 +17465,26 @@ namespace sd {
         } else if (tl==T_PATCH) {
             _restore_pen();
         } else if (tl == T_LASSO) {
-            if (ofs_array_len(LAS_X) >= 3) {
+            forge l_n = ofs_array_len(LAS_X);
+            forge l_tiny = l_n < 3;
+            if (!l_tiny) {
+                forge lminx = LAS_X[0]; forge lmaxx = LAS_X[0]; forge lminy = LAS_Y[0]; forge lmaxy = LAS_Y[0];
+                forge li_l = 1;
+                while (li_l < l_n) {
+                    if (LAS_X[li_l] < lminx) { lminx = LAS_X[li_l]; }
+                    if (LAS_X[li_l] > lmaxx) { lmaxx = LAS_X[li_l]; }
+                    if (LAS_Y[li_l] < lminy) { lminy = LAS_Y[li_l]; }
+                    if (LAS_Y[li_l] > lmaxy) { lmaxy = LAS_Y[li_l]; }
+                    li_l++;
+                }
+                if (lmaxx - lminx < 3.0 && lmaxy - lminy < 3.0) { l_tiny = true; }
+            }
+            if (!l_tiny) {
                 doc.select_lasso(LAS_X, LAS_Y);
                 oal.toast(tr("Seleção por Laço criada", "Lasso selection created", "Selección Lazo creada", "Sélection Lasso créée", "Lasso-Auswahl erstellt", "Selezione Lazo creata"));
+            } else if (_selection_old == 0 && doc.sel != 0) {
+                doc.clear_selection();
+                oal.toast("Seleção desmarcada");
             }
             LAS_X = [];
             LAS_Y = [];
@@ -17268,7 +17494,7 @@ namespace sd {
                 pixel.pattern(doc.pixel_dither,_pixel_ink(bg));
                 pixel.begin_at(sys.floori(drag_sx),sys.floori(drag_sy),brush_size_i(),cur_color(),false,false);
                 pixel.to_cell(sys.floori(drag_ex),sys.floori(drag_ey));
-            } else { shapes.line(drag_sx, drag_sy, drag_ex, drag_ey, cur_color(), brush.size); }
+            } else { shapes.line_var(drag_sx, drag_sy, drag_ex, drag_ey, cur_color(), brush.size, line_style); }
             _rec_cmd("L|" + sys.itos(drag_sx as stone) + "|" + sys.itos(drag_sy as stone) + "|" + sys.itos(drag_ex as stone) + "|" + sys.itos(drag_ey as stone) + "|" + sys.itos(cur_color()) + "|" + sys.itos(sys.roundi(brush.size * 10.0)));
         } else if (tl == T_RECT) {
             history.push_layer_pixels(doc.active);
@@ -17291,11 +17517,25 @@ namespace sd {
             shapes.gradient(drag_sx, drag_sy, drag_ex, drag_ey, cur_color(), bg | 4278190080);
             _rec_cmd("G|" + sys.itos(drag_sx as stone) + "|" + sys.itos(drag_sy as stone) + "|" + sys.itos(drag_ex as stone) + "|" + sys.itos(drag_ey as stone) + "|" + sys.itos(cur_color()) + "|" + sys.itos(bg | 4278190080));
         } else if (tl == T_RECTSEL) {
-            doc.select_rect(drag_sx as stone, drag_sy as stone, drag_ex as stone, drag_ey as stone);
-            oal.toast("Seleção retangular");
+            if (sys.absf(drag_ex - drag_sx) < 2.0 && sys.absf(drag_ey - drag_sy) < 2.0) {
+                if (_selection_old == 0 && doc.sel != 0) {
+                    doc.clear_selection();
+                    oal.toast("Seleção desmarcada");
+                }
+            } else {
+                doc.select_rect(drag_sx as stone, drag_sy as stone, drag_ex as stone, drag_ey as stone);
+                oal.toast("Seleção retangular");
+            }
         } else if (tl == T_ELLSEL) {
-            doc.select_ellipse((drag_sx + drag_ex) / 2.0, (drag_sy + drag_ey) / 2.0, sys.absf(drag_ex - drag_sx) / 2.0, sys.absf(drag_ey - drag_sy) / 2.0);
-            oal.toast("Seleção elíptica");
+            if (sys.absf(drag_ex - drag_sx) < 2.0 && sys.absf(drag_ey - drag_sy) < 2.0) {
+                if (_selection_old == 0 && doc.sel != 0) {
+                    doc.clear_selection();
+                    oal.toast("Seleção desmarcada");
+                }
+            } else {
+                doc.select_ellipse((drag_sx + drag_ex) / 2.0, (drag_sy + drag_ey) / 2.0, sys.absf(drag_ex - drag_sx) / 2.0, sys.absf(drag_ey - drag_sy) / 2.0);
+                oal.toast("Seleção elíptica");
+            }
         } else if (tl == T_CROP) {
             forge x0 = sys.clampi(sys.mini(drag_sx as stone, drag_ex as stone), 0, doc.width - 1);
             forge y0 = sys.clampi(sys.mini(drag_sy as stone, drag_ey as stone), 0, doc.height - 1);
@@ -17966,8 +18206,9 @@ namespace sd {
             return false;
         }
 
-        if (is_desktop() && pop != 0) { _hit_pc_dialog(tx, ty, vp_w, vp_h); return true; }
+        if (!oal.mobile_ui && pop != 0) { _hit_pc_dialog(tx, ty, vp_w, vp_h); return true; }
         if (blend_open) { blend_owner = finger; _blend_move(0,tx,ty); return true; }
+        if (is_pc_studio() && _txt_opts_open && tool == T_TEXT && _hit_txt_opts(tx, ty, finger)) { return true; }
         if (is_pc_studio() && pc_menu_open >= 0) { _hit_pc_menu_dropdown(tx, ty); return true; }
         if (is_pc_studio() && pc_fx_open) {
             if (_hit_pc_fx_overlay(tx, ty, finger)) { return true; }
@@ -18345,6 +18586,30 @@ namespace sd {
             if (ui_drag == 30 && tx >= 0 && ty >= 0) { _preview_point(2, tx + vp_x - _bp_x, ty + vp_y - _bp_y); }
             if (_tf_on && (ui_drag == 44 || ui_drag == 45)) { _tf_render_live(false); }
             if (ui_drag==47 && _type_selected()) { _tl_capture(true); }
+            if (ui_drag == 53) {
+                if (_ldrag_on && _ldrag_src >= 0 && _ldrag_dst >= 0 && _ldrag_src != _ldrag_dst) {
+                    forge sw_a: Array<stone> = [];
+                    forge sw_b: Array<stone> = [];
+                    forge pm: Array<stone> = [];
+                    forge mk_i = 0; while (mk_i < doc.count()) { ofs_array_push(pm, doc.L_mark[mk_i]); mk_i++; }
+                    forge pa = doc.active;
+                    forge sc = _ldrag_src;
+                    if (_ldrag_dst > sc) {
+                        while (sc < _ldrag_dst) { ofs_array_push(sw_a, sc); ofs_array_push(sw_b, sc + 1); sc++; }
+                    } else {
+                        while (sc > _ldrag_dst) { ofs_array_push(sw_a, sc); ofs_array_push(sw_b, sc - 1); sc--; }
+                    }
+                    history.push_layer_swaps(sw_a, sw_b, pa, pm);
+                    if (doc.move_layer_to(_ldrag_src, _ldrag_dst)) {
+                        _vp_valid = false;
+                        _tl_capture(true);
+                    }
+                } else if (_ldrag_src >= 0 && _ldrag_src < doc.count()) {
+                    doc.select_layer(_ldrag_src, (_ldrag_mods & 5) != 0);
+                }
+                _ldrag_src = -1; _ldrag_dst = -1; _ldrag_on = false;
+            }
+            if (ui_drag == 54) { _prefs_save(); }
             ui_drag = 0;
             ui_fid = -1;
             oal.redraw();
@@ -19097,11 +19362,16 @@ namespace sd {
         return s;
     }
 
-    // Reserva pelo menos uma camada inteira acima dos botões do rodapé.
+    // Reserva controles + barra de funcoes no topo, logo acima da pilha de camadas!
     // O desenho e o mouse usam a mesma geometria nas janelas baixas.
     vein _pc_layer_list_y(h: stone) -> stone {
+        if (h < oal.dp(96)) { return oal.dp(28); }
+        if (h < oal.dp(122)) { return oal.dp(57); }
+        return oal.dp(83);
+    }
+    vein _pc_layer_bar_y(h: stone) -> stone {
         if (h < oal.dp(96)) { return oal.dp(2); }
-        if (h < oal.dp(122)) { return oal.dp(31); }
+        if (h < oal.dp(122)) { return oal.dp(29); }
         return oal.dp(55);
     }
     vein _pc_layer_controls_w(w: stone,h: stone) -> stone {
@@ -19173,10 +19443,9 @@ namespace sd {
             _pc_paint_slider(cv, rx + _pc_lop_x, r2y, _pc_lop_w, r2h, pct / 100.0, acc, op_label, sys.itos(pct) + "%");
         }
 
-        // 3. Rodape de acoes das camadas (+, Dup, Subir, Descer, Mesclar, Limpar, Excluir)
+        // 3. Barra de funcoes das camadas NO TOPO, logo acima da pilha de camadas (+, Dup, Subir, Descer, Mesclar, Excluir, Espelhar, Limpar)
         forge f_h = oal.dp(26);
-        forge f_y = y + h - f_h - oal.dp(2);
-        canvas.fill_rect(cv, x + oal.dp(4), f_y - 1, w - oal.dp(8), 1, bd);
+        forge f_y = y + _pc_layer_bar_y(h);
         forge bsz = oal.dp(21);
         forge bgap = oal.dp(3);
         forge lact_ic: Array<obsidian> = ["plus", "tabs", "shift", "download", "assets/merge-layers.svg", "trash"];
@@ -19207,14 +19476,15 @@ namespace sd {
             raster.fill_round_rect(cv, fl_x1 as crystal, fby as crystal, bsz as crystal, bsz as crystal, rc, acc_bg);
             _draw_flip_ic(cv, fl_x1 + bsz / 2, fby + bsz / 2, oal.dp(13), true, acc);
         }
-        // Botao Limpar compacto no rodape direito
+        // Botao Limpar compacto na barra de funcoes
         raster.fill_round_rect(cv, cl_x as crystal, (f_y + oal.dp(2)) as crystal, cl_w as crystal, bsz as crystal, rc, hi);
         forge action_name="Limpar";
         if (_type_selected()) { action_name="Editar"; }
         ttf.draw_centered(cv, oal.font_bold(), oal.dp(9), cl_x, cl_w, f_y + oal.dp(16), action_name, _c_amber());
+        canvas.fill_rect(cv, x + oal.dp(4), f_y + f_h, w - oal.dp(8), 1, bd);
 
-        // 4. Pilha de camadas com indicador FX visivel
-        forge lavail = f_y - ly0 - oal.dp(3);
+        // 4. Pilha de camadas com cadeado, FX e arraste livre com o mouse!
+        forge lavail = (y + h - oal.dp(4)) - ly0;
         forge lrh = oal.dp(34);
         forge lvis = sys.maxi(lavail / lrh, 1);
         forge lcnt = _ml_count();
@@ -19228,10 +19498,12 @@ namespace sd {
                 _type_row(cv,li-doc.count(),bx0,lry,pw,lrh);
             } else {
                 forge act_l = !_type_selected() && doc.layer_selected(li);
+                forge dragging_me = _ldrag_on && _ldrag_src == li;
                 forge rbg = bar; if (act_l) { rbg = acc_bg; }
+                if (dragging_me) { rbg = hi; }
                 raster.fill_round_rect(cv, bx0 as crystal, lry as crystal, pw as crystal, (lrh - oal.dp(2)) as crystal, rr, rbg);
-                if (act_l) {
-                    raster.stroke_round_rect(cv, bx0 as crystal, lry as crystal, pw as crystal, (lrh - oal.dp(2)) as crystal, rr, 1.2, acc);
+                if (act_l || dragging_me) {
+                    raster.stroke_round_rect(cv, bx0 as crystal, lry as crystal, pw as crystal, (lrh - oal.dp(2)) as crystal, rr, 1.3, acc);
                 }
                 // Olho a esquerda (padrao de programas de PC)
                 forge lfg = _c_icon_on(rbg); if (act_l) { lfg = _c_accent_on(rbg); }
@@ -19242,23 +19514,43 @@ namespace sd {
                 forge tx_th = bx0 + oal.dp(26);
                 _paint_layer_thumb(cv, li, tx_th, lry + oal.dp(3), lth, lth);
 
+                // Cadeado de trancar camada a direita + badge FX antes dele
+                forge lk_bw = oal.dp(22);
+                forge lk_x = bx0 + pw - lk_bw - oal.dp(3);
+                forge ed_lk = doc.layer_locked(li);
+                forge lk_col = mut;
+                if (ed_lk) {
+                    raster.fill_round_rect(cv, lk_x as crystal, (lry + oal.dp(5)) as crystal, lk_bw as crystal, (lrh - oal.dp(12)) as crystal, oal.dp(4) as crystal, acc_bg);
+                    lk_col = acc;
+                }
+                _draw_padlock_ic(cv, lk_x + lk_bw / 2, lry + lrh / 2, ed_lk, lk_col);
+
                 forge has_fx = doc.L_fx[li] != 0;
                 forge fx_bw = 0;
                 if (has_fx) { fx_bw = oal.dp(28); }
                 forge tx_nm = tx_th + lth + oal.dp(7);
-                forge max_nw = (bx0 + pw - oal.dp(6) - fx_bw) - tx_nm;
-                ttf.draw(cv, oal.font_bold(), oal.dp(10), tx_nm, lry + oal.dp(13), ttf.ellipsize(oal.font_bold(), oal.dp(10), doc.L_name[li], max_nw), lfg);
+                forge max_nw = (lk_x - oal.dp(4) - fx_bw) - tx_nm;
+                ttf.draw(cv, oal.font_bold(), oal.dp(10), tx_nm, lry + oal.dp(13), ttf.ellipsize(oal.font_bold(), oal.dp(10), doc.L_name[li], sys.maxi(max_nw, oal.dp(24))), lfg);
                 forge lsub = color.blend_name(doc.L_blend[li]) + " · " + sys.itos(sys.roundi(doc.L_op[li] * 100.0)) + "%";
-                if (doc.L_lock[li] != 0) { lsub = lsub + " · Alfa"; }
+                if ((doc.L_lock[li] & 1) != 0) { lsub = lsub + " · Alfa"; }
+                if (ed_lk) { lsub = lsub + " · Trancada"; }
                 if (has_fx) { lsub = lsub + " · " + _pc_layer_fx_tag(doc.L_fx[li]); }
-                ttf.draw(cv, oal.font(), oal.dp(9), tx_nm, lry + oal.dp(26), ttf.ellipsize(oal.font(), oal.dp(9), lsub, max_nw), mut);
+                ttf.draw(cv, oal.font(), oal.dp(9), tx_nm, lry + oal.dp(26), ttf.ellipsize(oal.font(), oal.dp(9), lsub, sys.maxi(max_nw, oal.dp(24))), mut);
 
                 if (has_fx) {
-                    forge fxx = bx0 + pw - fx_bw - oal.dp(4);
+                    forge fxx = lk_x - fx_bw - oal.dp(2);
                     forge fxy = lry + (lrh - oal.dp(18)) / 2;
                     raster.fill_round_rect(cv, fxx as crystal, fxy as crystal, (fx_bw - oal.dp(2)) as crystal, oal.dp(16) as crystal, oal.dp(3) as crystal, acc);
                     ttf.draw_centered(cv, oal.font_bold(), oal.dp(8), fxx, fx_bw - oal.dp(2), fxy + oal.dp(11), "FX", acc_fg);
                 }
+            }
+            // Linha indicadora roxa durante arraste livre de camada com o mouse!
+            if (_ldrag_on && _ldrag_dst == li && _ldrag_src != _ldrag_dst) {
+                forge ind_y = lry - 1;
+                if (_ldrag_dst < _ldrag_src) { ind_y = lry + lrh - oal.dp(2); }
+                canvas.fill_rect(cv, bx0, ind_y, pw, oal.dp(2), acc);
+                raster.fill_circle(cv, (bx0 + oal.dp(2)) as crystal, (ind_y + 1) as crystal, oal.dp(3) as crystal, acc);
+                raster.fill_circle(cv, (bx0 + pw - oal.dp(2)) as crystal, (ind_y + 1) as crystal, oal.dp(3) as crystal, acc);
             }
             lr++;
         }
@@ -19441,17 +19733,55 @@ namespace sd {
             _pc_sl2_x = ox - rx; _pc_sl2_w = oal.dp(116);
             _pc_paint_slider(cv, ox, t2y, oal.dp(116), t2h, opacity, acc, "Opac", sys.itos(opacity_pct()) + "%");
         } else if (tool == T_LINE || tool == T_RECT || tool == T_ELLIPSE || tool == T_POLYGON || tool == T_POLYLINE) {
-            _pc_sl1_x = ox - rx; _pc_sl1_w = oal.dp(124);
-            _pc_paint_slider(cv, ox, t2y, oal.dp(124), t2h, _size_to_t(brush.size), acc, "Borda", sys.itos(brush_size_i()) + " px");
-            ox = ox + oal.dp(130);
-            forge fw = oal.dp(92);
-            forge fbg = bar; forge ffg = mut;
-            if (shape_filled) { fbg = acc; ffg = acc_fg; }
-            raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(4)) as crystal, fw as crystal, (t2h - oal.dp(8)) as crystal, oal.dp(4) as crystal, fbg);
-            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), ox, fw, t2y + oal.dp(20), "Preenchida", ffg);
+            // Seletor rapido da forma (Retang. | Elipse | Linha) + Espessura + Contorno/Preenchida ou Variacao da Linha + Opac!
+            forge sh_lbls: Array<obsidian> = ["Retâng.", "Elipse", "Linha"];
+            forge sh_ids: Array<stone> = [T_RECT, T_ELLIPSE, T_LINE];
+            forge shi = 0;
+            while (shi < 3) {
+                forge shw = oal.dp(50);
+                forge shbg = bar; forge shfg = ink;
+                if (tool == sh_ids[shi]) { shbg = acc; shfg = acc_fg; }
+                raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(4)) as crystal, shw as crystal, (t2h - oal.dp(8)) as crystal, oal.dp(4) as crystal, shbg);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), ox, shw, t2y + oal.dp(20), sh_lbls[shi], shfg);
+                ox = ox + shw + oal.dp(3);
+                shi++;
+            }
+            ox = ox + oal.dp(4);
+            _pc_sl1_x = ox - rx; _pc_sl1_w = oal.dp(118);
+            _pc_paint_slider(cv, ox, t2y, oal.dp(118), t2h, _size_to_t(brush.size), acc, "Espess.", sys.itos(brush_size_i()) + " px");
+            ox = ox + oal.dp(124);
+            _pc_sl2_x = ox - rx; _pc_sl2_w = oal.dp(104);
+            _pc_paint_slider(cv, ox, t2y, oal.dp(104), t2h, opacity, acc, "Opac", sys.itos(opacity_pct()) + "%");
+            ox = ox + oal.dp(110);
+            if (tool == T_LINE) {
+                forge ls_lbls: Array<obsidian> = ["Uniforme", "Pontas", "Afinar", "Tracej."];
+                forge lsi = 0;
+                while (lsi < 4) {
+                    forge lsw = oal.dp(56);
+                    forge lsbg = bar; forge lsfg = ink;
+                    if (line_style == lsi) { lsbg = acc; lsfg = acc_fg; }
+                    raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(4)) as crystal, lsw as crystal, (t2h - oal.dp(8)) as crystal, oal.dp(4) as crystal, lsbg);
+                    ttf.draw_centered(cv, oal.font_bold(), oal.dp(9), ox, lsw, t2y + oal.dp(20), ls_lbls[lsi], lsfg);
+                    ox = ox + lsw + oal.dp(3);
+                    lsi++;
+                }
+            } else {
+                forge fw0 = oal.dp(64);
+                forge fbg0 = bar; forge ffg0 = ink;
+                if (!shape_filled) { fbg0 = acc; ffg0 = acc_fg; }
+                raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(4)) as crystal, fw0 as crystal, (t2h - oal.dp(8)) as crystal, oal.dp(4) as crystal, fbg0);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), ox, fw0, t2y + oal.dp(20), "Contorno", ffg0);
+                ox = ox + fw0 + oal.dp(3);
+                forge fw1 = oal.dp(74);
+                forge fbg1 = bar; forge ffg1 = ink;
+                if (shape_filled) { fbg1 = acc; ffg1 = acc_fg; }
+                raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(4)) as crystal, fw1 as crystal, (t2h - oal.dp(8)) as crystal, oal.dp(4) as crystal, fbg1);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), ox, fw1, t2y + oal.dp(20), "Preenchida", ffg1);
+                ox = ox + fw1 + oal.dp(4);
+            }
         } else {
             // Controles contextuais de Pincel / Borracha / Simetria
-            forge mx_w = oal.dp(96);
+            forge mx_w = oal.dp(92);
             forge m_on = mixer_active();
             if (doc.pixel_art) { m_on = _perfect_on(); }
             forge m_bg = bar; forge m_fg = ink; forge m_bd = bd;
@@ -19463,25 +19793,44 @@ namespace sd {
             } else {
                 ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), ox, mx_w, t2y + oal.dp(20), "Misturar (M)", m_fg);
             }
-            ox = ox + mx_w + oal.dp(8);
+            ox = ox + mx_w + oal.dp(6);
 
-            _pc_sl1_x = ox - rx; _pc_sl1_w = oal.dp(128);
+            // Desfazer / Refazer em destaque e faceis de clicar na Faixa 2!
+            forge ur_w = oal.dp(28);
+            forge ur_h = t2h - oal.dp(8);
+            forge ur_y = t2y + oal.dp(4);
+            forge u_bg = bar; if (_dh_in(mx, my, ox - rx, ur_y - ry, ur_w, ur_h)) { u_bg = hi; }
+            raster.fill_round_rect(cv, ox as crystal, ur_y as crystal, ur_w as crystal, ur_h as crystal, oal.dp(5) as crystal, u_bg);
+            raster.stroke_round_rect(cv, ox as crystal, ur_y as crystal, ur_w as crystal, ur_h as crystal, oal.dp(5) as crystal, 1.0, bd);
+            _draw_svg(cv, 34, ox, ur_y, ur_w, ur_h, oal.dp(15), acc_bar);
+            ox = ox + ur_w + oal.dp(3);
+            forge r_bg = bar; if (_dh_in(mx, my, ox - rx, ur_y - ry, ur_w, ur_h)) { r_bg = hi; }
+            raster.fill_round_rect(cv, ox as crystal, ur_y as crystal, ur_w as crystal, ur_h as crystal, oal.dp(5) as crystal, r_bg);
+            raster.stroke_round_rect(cv, ox as crystal, ur_y as crystal, ur_w as crystal, ur_h as crystal, oal.dp(5) as crystal, 1.0, bd);
+            _draw_svg(cv, 35, ox, ur_y, ur_w, ur_h, oal.dp(15), acc_bar);
+            ox = ox + ur_w + oal.dp(8);
+
+            _pc_sl1_x = ox - rx; _pc_sl1_w = oal.dp(120);
             forge sz_lbl = "Tam";
             if (tool == T_ERASER) { sz_lbl = "Borr."; }
-            _pc_paint_slider(cv, ox, t2y, oal.dp(128), t2h, _size_to_t(brush.size), acc, sz_lbl, sys.itos(brush_size_i()) + " px");
-            ox = ox + oal.dp(134);
+            _pc_paint_slider(cv, ox, t2y, oal.dp(120), t2h, _size_to_t(brush.size), acc, sz_lbl, sys.itos(brush_size_i()) + " px");
+            ox = ox + oal.dp(126);
 
-            _pc_sl2_x = ox - rx; _pc_sl2_w = oal.dp(116);
-            _pc_paint_slider(cv, ox, t2y, oal.dp(116), t2h, opacity, acc, "Opac", sys.itos(opacity_pct()) + "%");
-            ox = ox + oal.dp(122);
+            _pc_sl2_x = ox - rx; _pc_sl2_w = oal.dp(110);
+            _pc_paint_slider(cv, ox, t2y, oal.dp(110), t2h, opacity, acc, "Opac", sys.itos(opacity_pct()) + "%");
+            ox = ox + oal.dp(116);
 
-            forge est_w = oal.dp(82);
-            raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(4)) as crystal, est_w as crystal, (t2h - oal.dp(8)) as crystal, oal.dp(4) as crystal, bar);
-            raster.stroke_round_rect(cv, ox as crystal, (t2y + oal.dp(4)) as crystal, est_w as crystal, (t2h - oal.dp(8)) as crystal, oal.dp(4) as crystal, 1.0, bd);
-            forge clbl = "Estab: " + sys.itos(stabilizer);
-            if (doc.pixel_art) { clbl = "1 px"; }
-            ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), ox, est_w, t2y + oal.dp(20), clbl, mut);
-            ox = ox + est_w + oal.dp(8);
+            // Estabilizador com barra visual arrastavel (indicador visual claro do nivel 0..10!)
+            forge est_w = oal.dp(106);
+            _pc_est_x = ox - rx; _pc_est_w = est_w;
+            if (doc.pixel_art) {
+                raster.fill_round_rect(cv, ox as crystal, (t2y + oal.dp(4)) as crystal, oal.dp(56) as crystal, (t2h - oal.dp(8)) as crystal, oal.dp(4) as crystal, bar);
+                ttf.draw_centered(cv, oal.font_bold(), oal.dp(10), ox, oal.dp(56), t2y + oal.dp(20), "1 px", mut);
+                ox = ox + oal.dp(62);
+            } else {
+                _pc_paint_slider(cv, ox, t2y, est_w, t2h, (stabilizer * 1.0) / 10.0, acc, "Estab", sys.itos(stabilizer) + "/10");
+                ox = ox + est_w + oal.dp(6);
+            }
         }
 
         // Atalhos rapidos a direita na Faixa 2: -15° | 0° | +15° | Efeitos FX
@@ -19723,8 +20072,10 @@ namespace sd {
                             ((pc_p_col[0] & 1) << 4) | ((pc_p_col[1] & 1) << 5) | ((pc_p_col[2] & 1) << 6) | ((pc_p_col[3] & 1) << 7) |
                             ((pc_p_flt[0] & 1) << 8) | ((pc_p_flt[1] & 1) << 9) | ((pc_p_flt[2] & 1) << 10) | ((pc_p_flt[3] & 1) << 11) |
                             ((_pdr_h[1] & 4095) << 12) | ((_pdr_h[2] & 4095) << 24) | ((_pdr_h[3] & 4095) << 36);
+                forge act_lk = 0;
+                if (doc.active >= 0 && doc.active < doc.count()) { act_lk = doc.L_lock[doc.active] & 7; }
                 forge rk7 = (doc.selected_count() & 63) | ((sys.roundi(_wh_h) & 511) << 6) |
-                            ((pc_br_scroll & 1023) << 15) | ((_pdr_h[0] & 4095) << 25);
+                            ((pc_br_scroll & 1023) << 15) | ((_pdr_h[0] & 4095) << 25) | (act_lk << 37);
                 if (_pc_rdock_buf == null || _pc_rdock_w != rw_p || _pc_rdock_h != lh ||
                     _pc_rdock_k0 != rk0 || _pc_rdock_k1 != rk1 || _pc_rdock_k2 != rk2 || _pc_rdock_k3 != rk3 ||
                     _pc_rdock_k4 != rk4 || _pc_rdock_k5 != rk5 || _pc_rdock_k6 != rk6 || _pc_rdock_k7 != rk7) {
@@ -20251,7 +20602,7 @@ namespace sd {
         forge r2y = r1y + r1h + oal.dp(2);
         forge r2h = oal.dp(24);
         forge f_h = oal.dp(26);
-        forge f_y = by + bh - f_h - oal.dp(2);
+        forge f_y = by + _pc_layer_bar_y(bh);
         forge lpw = pw - oal.dp(12);
         forge bx0 = px + oal.dp(6);
 
@@ -20287,7 +20638,7 @@ namespace sd {
             ui_drag = 47; ui_fid = finger; _pc_apply_drag(tx, ty);
             return true;
         }
-        if (ty >= f_y) {
+        if (ty >= f_y && ty < f_y + f_h) {
             forge cl_w = oal.dp(46);
             if (tx >= px + pw - oal.dp(6) - cl_w) {
                 if (_type_selected()) { _type_action(0); return true; }
@@ -20313,7 +20664,7 @@ namespace sd {
         }
         forge ly0 = by + _pc_layer_list_y(bh);
         forge lrh = oal.dp(34);
-        forge rows = sys.maxi((f_y - ly0 - oal.dp(3)) / lrh, 1);
+        forge rows = sys.maxi((by + bh - oal.dp(4) - ly0) / lrh, 1);
         if (ty >= ly0 && ty < ly0 + rows * lrh) {
             forge lr = (ty - ly0) / lrh;
             forge lcnt = _ml_count();
@@ -20324,22 +20675,30 @@ namespace sd {
                 return true;
             }
             if (li >= 0 && li < doc.count()) {
-                if (tx > bx0 + oal.dp(24)) {
-                    if (_tf_on) { _tf_commit(); }
-                    if (tool==T_TEXT) { _leave_type(); _set_tool(T_BRUSH); }
-                    else { doc.active_text=-1; }
-                }
+                forge lk_bw = oal.dp(22);
+                forge lk_x = bx0 + lpw - lk_bw - oal.dp(3);
                 if (tx <= bx0 + oal.dp(24)) {
                     _eye_toggle(li);
                     doc.touch_all(); _tl_capture(true); _vp_valid = false;
-                } else if (doc.L_fx[li] != 0 && tx >= bx0 + lpw - oal.dp(32)) {
-                    doc.select_layer(li,(oal.key_mods & 1) != 0);
+                } else if (tx >= lk_x) {
+                    toggle_layer_edit_lock(li);
+                } else if (doc.L_fx[li] != 0 && tx >= lk_x - oal.dp(30)) {
+                    if (_tf_on) { _tf_commit(); }
+                    doc.select_layer(li,(oal.key_mods & 5) != 0);
                     forge fxk = 9;
                     if ((doc.L_fx[li] & 2) != 0) { fxk = 10; }
                     else if ((doc.L_fx[li] & 4) != 0) { fxk = 11; }
                     open_live_fx(fxk);
                 } else {
-                    doc.select_layer(li,(oal.key_mods & 1) != 0);
+                    if (_tf_on) { _tf_commit(); }
+                    if (tool==T_TEXT) { _leave_type(); _set_tool(T_BRUSH); }
+                    else { doc.active_text=-1; }
+                    // Inicia possivel arraste livre de camada (se soltar sem arrastar, seleciona com Shift/Ctrl!)
+                    _ldrag_src = li; _ldrag_dst = li;
+                    _ldrag_y0 = ty; _ldrag_on = false;
+                    _ldrag_ly0 = ly0; _ldrag_lrh = lrh; _ldrag_rows = rows;
+                    _ldrag_mods = oal.key_mods;
+                    ui_drag = 53; ui_fid = finger;
                 }
                 oal.redraw();
             }
@@ -20497,38 +20856,71 @@ namespace sd {
                 return true;
             }
             if (tool == T_LINE || tool == T_RECT || tool == T_ELLIPSE || tool == T_POLYGON || tool == T_POLYLINE) {
-                if (tx >= ox && tx <= ox + oal.dp(124)) {
-                    _pc_sl1_x = ox; _pc_sl1_w = oal.dp(124);
+                forge sh_ids_h: Array<stone> = [T_RECT, T_ELLIPSE, T_LINE];
+                forge shw_h = oal.dp(50);
+                forge shi_h = 0;
+                while (shi_h < 3) {
+                    if (tx >= ox && tx <= ox + shw_h) { pick_tool_stay(sh_ids_h[shi_h]); return true; }
+                    ox = ox + shw_h + oal.dp(3);
+                    shi_h++;
+                }
+                ox = ox + oal.dp(4);
+                if (tx >= ox && tx <= ox + oal.dp(118)) {
+                    _pc_sl1_x = ox; _pc_sl1_w = oal.dp(118);
                     ui_drag = 44; ui_fid = finger; _pc_apply_drag(tx, ty);
                     return true;
                 }
-                ox = ox + oal.dp(130);
-                if (tx >= ox && tx <= ox + oal.dp(92)) { shape_filled = !shape_filled; oal.redraw(); return true; }
+                ox = ox + oal.dp(124);
+                if (tx >= ox && tx <= ox + oal.dp(104)) {
+                    _pc_sl2_x = ox; _pc_sl2_w = oal.dp(104);
+                    ui_drag = 45; ui_fid = finger; _pc_apply_drag(tx, ty);
+                    return true;
+                }
+                ox = ox + oal.dp(110);
+                if (tool == T_LINE) {
+                    forge lsw_h = oal.dp(56);
+                    forge lsi_h = 0;
+                    while (lsi_h < 4) {
+                        if (tx >= ox && tx <= ox + lsw_h) { line_style = lsi_h; oal.redraw(); return true; }
+                        ox = ox + lsw_h + oal.dp(3);
+                        lsi_h++;
+                    }
+                } else {
+                    forge fw0_h = oal.dp(64);
+                    if (tx >= ox && tx <= ox + fw0_h) { shape_filled = false; oal.redraw(); return true; }
+                    ox = ox + fw0_h + oal.dp(3);
+                    forge fw1_h = oal.dp(74);
+                    if (tx >= ox && tx <= ox + fw1_h) { shape_filled = true; oal.redraw(); return true; }
+                }
                 return true;
             }
             // Pincel / Borracha
-            forge mx_w = oal.dp(96);
+            forge mx_w = oal.dp(92);
             if (tx >= ox && tx <= ox + mx_w) { toggle_mixer_brush(); return true; }
-            ox = ox + mx_w + oal.dp(8);
-            if (tx >= ox && tx <= ox + oal.dp(128)) {
-                _pc_sl1_x = ox; _pc_sl1_w = oal.dp(128);
+            ox = ox + mx_w + oal.dp(6);
+            forge ur_w = oal.dp(28);
+            if (tx >= ox && tx <= ox + ur_w) { undo(); return true; }
+            ox = ox + ur_w + oal.dp(3);
+            if (tx >= ox && tx <= ox + ur_w) { redo(); return true; }
+            ox = ox + ur_w + oal.dp(8);
+            if (tx >= ox && tx <= ox + oal.dp(120)) {
+                _pc_sl1_x = ox; _pc_sl1_w = oal.dp(120);
                 ui_drag = 44; ui_fid = finger; _pc_apply_drag(tx, ty);
                 return true;
             }
-            ox = ox + oal.dp(134);
-            if (tx >= ox && tx <= ox + oal.dp(116)) {
-                _pc_sl2_x = ox; _pc_sl2_w = oal.dp(116);
+            ox = ox + oal.dp(126);
+            if (tx >= ox && tx <= ox + oal.dp(110)) {
+                _pc_sl2_x = ox; _pc_sl2_w = oal.dp(110);
                 ui_drag = 45; ui_fid = finger; _pc_apply_drag(tx, ty);
                 return true;
             }
-            ox = ox + oal.dp(122);
-            if (tx >= ox && tx <= ox + oal.dp(82)) {
-                if (doc.pixel_art) { _set_tool(T_BRUSH); set_brush_size(1); return true; }
-                stabilizer = (stabilizer + 2) % 12;
-                if (stabilizer > 10) { stabilizer = 0; }
-                _prefs_save();
-                oal.toast("Estabilizador: " + sys.itos(stabilizer) + "/10");
-                oal.redraw();
+            ox = ox + oal.dp(116);
+            if (doc.pixel_art) {
+                if (tx >= ox && tx <= ox + oal.dp(56)) { _set_tool(T_BRUSH); set_brush_size(1); return true; }
+            } else if (tx >= ox && tx <= ox + oal.dp(106)) {
+                _pc_est_x = ox; _pc_est_w = oal.dp(106);
+                ui_drag = 54; ui_fid = finger; _pc_apply_drag(tx, ty);
+                return true;
             }
             return true;
         }
@@ -20775,6 +21167,32 @@ namespace sd {
         if (ui_drag == 52) {
             forge t = sys.clampf(((tx - _pc_fx_sl_x) * 1.0) / (sys.maxi(_pc_fx_sl_w, 1) * 1.0), 0.0, 1.0);
             _pc_fx_set_slider(_pc_fx_sl_idx, t);
+            return;
+        }
+        if (ui_drag == 53 && _ldrag_src >= 0) {
+            if (!_ldrag_on && sys.absi(ty - _ldrag_y0) >= oal.dp(6)) { _ldrag_on = true; }
+            if (_ldrag_on) {
+                forge lr_d = sys.clampi((ty - _ldrag_ly0) / sys.maxi(_ldrag_lrh, 1), 0, sys.maxi(_ldrag_rows - 1, 0));
+                forge li_d = _ml_count() - 1 - (lr_d + layer_scroll);
+                _ldrag_dst = sys.clampi(li_d, 0, doc.count() - 1);
+                oal.redraw();
+            }
+            return;
+        }
+        if (ui_drag == 54) {
+            forge t = sys.clampf(((tx - _pc_est_x) * 1.0) / (sys.maxi(_pc_est_w, 1) * 1.0), 0.0, 1.0);
+            stabilizer = sys.clampi(sys.roundi(t * 10.0), 0, 10);
+            oal.redraw();
+            return;
+        }
+        if (ui_drag == 55 || ui_drag == 56 || ui_drag == 57) {
+            forge sx = _txo_x + oal.dp(10); forge sw = sys.maxi(_txo_w - oal.dp(20), 1);
+            forge t = sys.clampf(((tx - sx) * 1.0) / (sw * 1.0), 0.0, 1.0);
+            if (ui_drag == 55) { txt_spacing = sys.roundi(t * 28.0 - 4.0) * 1.0; }
+            else if (ui_drag == 56) { txt_lineh = 0.8 + t * 1.6; }
+            else { opacity = sys.clampf(t, 0.05, 1.0); }
+            _txt_sync_to_doc();
+            oal.redraw();
             return;
         }
     }

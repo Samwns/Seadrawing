@@ -188,7 +188,8 @@ namespace io {
             part = part + "      \"visible\": " + json.bool_s(doc.L_vis[i] != 0) + ",\n";
             part = part + "      \"opacity\": " + doc.L_op[i] + ",\n";
             part = part + "      \"blend_mode\": " + json.str(color.blend_key(doc.L_blend[i])) + ",\n";
-            part = part + "      \"alpha_locked\": " + json.bool_s(doc.L_lock[i] != 0) + ",\n";
+            part = part + "      \"alpha_locked\": " + json.bool_s((doc.L_lock[i] & 1) != 0) + ",\n";
+            if ((doc.L_lock[i] & 2) != 0) { part = part + "      \"locked\": true,\n"; }
             if (doc.L_fx[i] != 0) { part = part + "      \"fx_mask\": " + sys.itos(doc.L_fx[i]) + ",\n"; }
             part = part + "      \"filename\": \"layer_" + i + ".png\"\n    }";
             // Evitar copiar o manifesto inteiro para cada campo de cada camada.
@@ -324,7 +325,9 @@ namespace io {
             ofs_array_push(vis, json.get_bool(L, "visible", true) as stone);
             ofs_array_push(ops, sys.clampf(json.get_num(L, "opacity", 1.0),0.0,1.0));
             ofs_array_push(blends, color.blend_from_key(json.get_str(L, "blend_mode", "Normal")));
-            ofs_array_push(locks, json.get_bool(L, "alpha_locked", false) as stone);
+            forge lk_v = json.get_bool(L, "alpha_locked", false) as stone;
+            if (json.get_bool(L, "locked", false)) { lk_v = lk_v | 2; }
+            ofs_array_push(locks, lk_v);
             ofs_array_push(fxs, sys.clampi(json.get_num(L, "fx_mask", 0.0) as stone, 0, 255));
             i++;
         }

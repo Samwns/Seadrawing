@@ -716,6 +716,43 @@ namespace doc {
         forge td = L_thumb_dirty[i]; L_thumb_dirty[i] = L_thumb_dirty[j]; L_thumb_dirty[j] = td;
     }
 
+    vein layer_locked(i: stone) -> bool {
+        return i >= 0 && i < count() && (L_lock[i] & 2) != 0;
+    }
+
+    vein any_selected_locked() -> bool {
+        forge i = 0;
+        while (i < count()) {
+            if (layer_selected(i) && (L_lock[i] & 2) != 0) { return true; }
+            i++;
+        }
+        return false;
+    }
+
+    vein move_layer_to(src: stone, dst: stone) -> bool {
+        if (src < 0 || src >= count() || dst < 0 || dst >= count() || src == dst) { return false; }
+        forge cur = src;
+        if (dst > cur) {
+            while (cur < dst) {
+                forge mk = L_mark[cur]; L_mark[cur] = L_mark[cur + 1]; L_mark[cur + 1] = mk;
+                _swap(cur, cur + 1);
+                if (active == cur) { active = cur + 1; }
+                else if (active == cur + 1) { active = cur; }
+                cur++;
+            }
+        } else {
+            while (cur > dst) {
+                forge mk = L_mark[cur]; L_mark[cur] = L_mark[cur - 1]; L_mark[cur - 1] = mk;
+                _swap(cur, cur - 1);
+                if (active == cur) { active = cur - 1; }
+                else if (active == cur - 1) { active = cur; }
+                cur--;
+            }
+        }
+        touch_all();
+        return true;
+    }
+
     // insere a camada no indice 'at' (move a ultima ate la)
     vein insert_layer(at: stone, name: obsidian, buf: stone) -> void {
         push_layer(name, buf);
@@ -1727,7 +1764,7 @@ namespace doc {
     // ── edicao de pixels da camada ativa ────────────────────────────────
     vein fill_active(c: stone) -> void {
         forge b = cur();
-        forge locked = L_lock[active] != 0;
+        forge locked = (L_lock[active] & 1) != 0;
         forge n = npix();
         forge i = 0;
         while (i < n) {

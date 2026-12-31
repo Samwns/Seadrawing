@@ -617,7 +617,7 @@ namespace sd {
         forge y=ry+_tabs_y(); forge w=_tabs_w();
         canvas.fill_rect(cv,rx,y,vp_w,h,_c_bar());
         forge base=y+h/2+oal.dp(4);
-        if (project_closing) {
+        if (project_closing && oal.mobile_ui) {
             forge cw=sys.mini(vp_w/3,oal.dp(120));
             forge names: Array<obsidian> = ["Salvar e fechar","Descartar","Cancelar"];
             forge left=rx+vp_w-3*cw;
@@ -671,9 +671,79 @@ namespace sd {
         ttf.draw_centered(cv,oal.font_bold(),oal.dp(11),right-h-oal.dp(32),h+oal.dp(32),base,"Abrir",_c_ink());
     }
 
+    // Modal centralizado "Deseja sair do projeto?" no PC Studio
+    vein _paint_project_close_modal(cv: Canvas, rx: stone, ry: stone, rw: stone, rh: stone) -> void {
+        if (!project_closing || oal.mobile_ui) { return; }
+        raster.fill_round_rect(cv, rx as crystal, ry as crystal, rw as crystal, rh as crystal, 0.0, _argb(150, 0));
+        forge dw = sys.mini(rw - oal.dp(40), oal.dp(400));
+        forge dh = oal.dp(136);
+        forge dx = rx + (rw - dw) / 2;
+        forge dy = ry + (rh - dh) / 2;
+        forge rad = _pc_r(12, 6);
+        forge acc = _c_accent();
+        raster.fill_round_rect(cv, (dx - oal.dp(2)) as crystal, (dy + oal.dp(3)) as crystal, (dw + oal.dp(4)) as crystal, (dh + oal.dp(2)) as crystal, rad, _argb(80, 0));
+        raster.fill_round_rect(cv, dx as crystal, dy as crystal, dw as crystal, dh as crystal, rad, _c_card());
+        raster.stroke_round_rect(cv, dx as crystal, dy as crystal, dw as crystal, dh as crystal, rad, 1.3, _c_bar_bd());
+
+        forge ttl = tr("Deseja sair do projeto?", "Leave this project?", "¿Salir del proyecto?", "Quitter ce projet ?", "Projekt verlassen?", "Uscire dal progetto?");
+        ttf.draw_centered(cv, oal.font_bold(), oal.dp(15), dx + oal.dp(14), dw - oal.dp(28), dy + oal.dp(34), ttl, _c_ink());
+        forge sub = ttf.ellipsize(oal.font(), oal.dp(11), proj_name, dw - oal.dp(32));
+        ttf.draw_centered(cv, oal.font(), oal.dp(11), dx + oal.dp(16), dw - oal.dp(32), dy + oal.dp(56), sub, _c_muted());
+        canvas.fill_rect(cv, dx + oal.dp(16), dy + oal.dp(68), dw - oal.dp(32), 1, _c_bar_bd());
+
+        forge pad = oal.dp(18);
+        forge gap = oal.dp(8);
+        forge bw = (dw - pad * 2 - gap * 2) / 3;
+        forge bh = oal.dp(34);
+        forge by = dy + oal.dp(82);
+        forge mx = cur_mx - rx;
+        forge my = cur_my - ry;
+        forge lbls: Array<obsidian> = [
+            tr("Salvar", "Save", "Guardar", "Enregistrer", "Speichern", "Salva"),
+            tr("Descartar", "Discard", "Descartar", "Ignorer", "Verwerfen", "Scarta"),
+            tr("Cancelar", "Cancel", "Cancelar", "Annuler", "Abbrechen", "Annulla")
+        ];
+        forge j = 0;
+        while (j < 3) {
+            forge bx = dx + pad + j * (bw + gap);
+            forge hov = _dh_in(mx, my, bx - rx, by - ry, bw, bh);
+            forge bgc = _c_card_hi(); forge fgc = _c_ink();
+            if (j == 0) { bgc = acc; fgc = _c_accent_fg(); }
+            else if (j == 1) { fgc = _c_danger(); }
+            if (hov && j != 0) { bgc = _c_accent_bg(); }
+            raster.fill_round_rect(cv, bx as crystal, by as crystal, bw as crystal, bh as crystal, oal.dp(7) as crystal, bgc);
+            ttf.draw_centered(cv, oal.font_bold(), oal.dp(11), bx, bw, by + oal.dp(21), lbls[j], fgc);
+            j++;
+        }
+    }
+
     vein _hit_projects(x: stone,y: stone) -> bool {
         forge h=_tabs_h();
         if (h<=0 || project_idx<0 || replay_active || bal_vis!=0 || pc_menu_open>=0 || pc_fx_open) { return false; }
+        if (project_closing && !oal.mobile_ui) {
+            forge dw = sys.mini(vp_w - oal.dp(40), oal.dp(400));
+            forge dh = oal.dp(136);
+            forge dx = (vp_w - dw) / 2;
+            forge dy = (vp_h - dh) / 2;
+            if (x < dx || x > dx + dw || y < dy || y > dy + dh) {
+                _project_close_action(2);
+                return true;
+            }
+            forge pad = oal.dp(18);
+            forge gap = oal.dp(8);
+            forge bw = (dw - pad * 2 - gap * 2) / 3;
+            forge bh = oal.dp(34);
+            forge by = dy + oal.dp(82);
+            if (y >= by && y <= by + bh) {
+                forge j = 0;
+                while (j < 3) {
+                    forge bx = dx + pad + j * (bw + gap);
+                    if (x >= bx && x <= bx + bw) { _project_close_action(j); return true; }
+                    j++;
+                }
+            }
+            return true;
+        }
         if (y<_tabs_y() || y>=_tabs_y()+h) { return project_closing; }
         if (project_closing) {
             forge cw=sys.mini(vp_w/3,oal.dp(120));

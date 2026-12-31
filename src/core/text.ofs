@@ -34,6 +34,8 @@ namespace text {
     // ── fontes (carregadas sob demanda; -1 = indisponivel) ──────────────
     forge _font_ids: Array<stone> = [];
     forge FD: obsidian = "/usr/share/fonts/";
+    forge fallback_regular: stone = -1;
+    forge fallback_bold: stone = -1;
 
     vein _first(a: obsidian, b: obsidian, c: obsidian) -> stone {
         forge f = -1;
@@ -44,6 +46,44 @@ namespace text {
         if (f < 0 && sys.exists(b)) { f = ttf.load(b); }
         if (f < 0 && sys.exists(c)) { f = ttf.load(c); }
         return f;
+    }
+
+    vein _windows_fallback(fam: stone, bold: bool, it: bool) -> stone {
+        forge wf = "C:/Windows/Fonts/";
+        if (fam == 1) {
+            if (bold && it) { return _first(wf + "georgiaz.ttf", wf + "timesbi.ttf", wf + "georgia.ttf"); }
+            if (bold) { return _first(wf + "georgiab.ttf", wf + "timesbd.ttf", wf + "georgia.ttf"); }
+            if (it) { return _first(wf + "georgiai.ttf", wf + "timesi.ttf", wf + "georgia.ttf"); }
+            return _first(wf + "georgia.ttf", wf + "times.ttf", wf + "cambria.ttc");
+        }
+        if (fam == 2 || fam == 5) {
+            if (bold) { return _first(wf + "consolab.ttf", wf + "courbd.ttf", wf + "consola.ttf"); }
+            if (it) { return _first(wf + "consolai.ttf", wf + "couri.ttf", wf + "consola.ttf"); }
+            return _first(wf + "consola.ttf", wf + "cour.ttf", wf + "lucon.ttf");
+        }
+        if (fam == 3) {
+            return _first(wf + "impact.ttf", wf + "ariblk.ttf", wf + "segoeuib.ttf");
+        }
+        if (fam == 6) {
+            return _first(wf + "gabriola.ttf", wf + "segoepr.ttf", wf + "georgiai.ttf");
+        }
+        if (bold && it) { return _first(wf + "segoeuiz.ttf", wf + "arialbi.ttf", wf + "calibriz.ttf"); }
+        if (bold) { return _first(wf + "segoeuib.ttf", wf + "arialbd.ttf", wf + "calibrib.ttf"); }
+        if (it) { return _first(wf + "segoeuii.ttf", wf + "ariali.ttf", wf + "calibrii.ttf"); }
+        return _first(wf + "segoeui.ttf", wf + "arial.ttf", wf + "calibri.ttf");
+    }
+
+    vein _linux_extra(fam: stone, bold: bool, it: bool) -> stone {
+        if (fam == 1) {
+            if (bold) { return _first("truetype/dejavu/DejaVuSerif-Bold.ttf", "TTF/DejaVuSerif-Bold.ttf", "truetype/liberation/LiberationSerif-Bold.ttf"); }
+            return _first("truetype/dejavu/DejaVuSerif.ttf", "TTF/DejaVuSerif.ttf", "truetype/liberation/LiberationSerif-Regular.ttf");
+        }
+        if (fam == 2 || fam == 5) {
+            if (bold) { return _first("truetype/dejavu/DejaVuSansMono-Bold.ttf", "TTF/DejaVuSansMono-Bold.ttf", "truetype/liberation/LiberationMono-Bold.ttf"); }
+            return _first("truetype/dejavu/DejaVuSansMono.ttf", "TTF/DejaVuSansMono.ttf", "truetype/liberation/LiberationMono-Regular.ttf");
+        }
+        if (bold) { return _first("truetype/dejavu/DejaVuSans-Bold.ttf", "TTF/DejaVuSans-Bold.ttf", "truetype/liberation/LiberationSans-Bold.ttf"); }
+        return _first("truetype/dejavu/DejaVuSans.ttf", "TTF/DejaVuSans.ttf", "truetype/liberation/LiberationSans-Regular.ttf");
     }
 
     vein _android_fallback(fam: stone, bold: bool, it: bool) -> stone {
@@ -92,7 +132,14 @@ namespace text {
         } else {
             f = _first("rsms-inter-fonts/Inter-Regular.ttf", sans, "google-droid-sans-fonts/DroidSans.ttf");
         }
+        if (f < 0) { f = _linux_extra(fam, bold, it); }
+        if (f < 0) { f = _windows_fallback(fam, bold, it); }
         if (f < 0) { f = _android_fallback(fam, bold, it); }
+        if (f < 0) { f = _first("DejaVuSans-Bold.ttf", "DejaVuSans.ttf", "assets/DejaVuSans.ttf"); }
+        if (f < 0) {
+            if ((bold || fam == 3) && fallback_bold >= 0) { f = fallback_bold; }
+            else if (fallback_regular >= 0) { f = fallback_regular; }
+        }
         return f;
     }
 
@@ -144,10 +191,18 @@ namespace text {
         return false;
     }
 
+    vein _utf8_count(s: obsidian) -> stone {
+        forge i = 0; forge n = sys.len(s); forge c = 0;
+        while (i < n) { _utf8_cp(s, i); i = _u8_next; c++; }
+        return c;
+    }
+
     // ── medida ──────────────────────────────────────────────────────────
     vein _line_w(t: stone, f: stone, sz: stone, s: obsidian) -> crystal {
-        if (doc.T_family[t] == 4) { return sys.len(s) * 6.0 * sys.maxi(sz / 8, 1); }
-        if (f < 0) { return sys.len(s) * sz * 0.6; }
+        if (doc.T_family[t] == 4 || f < 0) {
+            forge sc = sys.maxi(sz / 8, 1);
+            return _utf8_count(s) * (6.0 * sc + doc.T_spacing[t]);
+        }
         forge sp = doc.T_spacing[t];
         if (sp == 0.0 && !_has_emoji(s)) { return ttf.width(f, sz, s) * 1.0; }
         // com espacamento ou emojis coloridos: soma por codepoint UTF-8
@@ -184,8 +239,13 @@ namespace text {
             i++;
         }
         forge lh = sz * doc.T_lineh[t];
-        box_w = sys.maxf(mw, 30.0);
-        box_h = sys.maxf(ofs_array_len(lines) * lh, sz * 1.0);
+        if (sys.len(doc.T_text[t]) == 0) {
+            box_w = sys.maxf(sz * 4.5, 168.0);
+        } else {
+            // Folga horizontal evita cortar a ultima letra em italico/negrito ou kerning.
+            box_w = sys.maxf(mw + sys.maxf(sz * 0.14, 4.0), 30.0);
+        }
+        box_h = sys.maxf(ofs_array_len(lines) * lh, sz * 1.15);
         if (doc.T_w[t] > 0.0) { box_w = doc.T_w[t]; }
         if (doc.T_h[t] > 0.0) { box_h = sys.maxf(doc.T_h[t], box_h); }
     }
@@ -197,25 +257,97 @@ namespace text {
     forge out_w: stone = 0;
     forge out_h: stone = 0;
 
+    // Mapeia codepoints latinos acentuados (UTF-8) para ASCII base + diacritico na fonte 5x7
+    forge _px_acc: stone = 0;
+    vein _pixel_base(cp: stone) -> stone {
+        _px_acc = 0;
+        if (cp >= 32 && cp < 123) { return cp; }
+        if (cp == 225) { _px_acc = 1; return 97; }   // á
+        if (cp == 224) { _px_acc = 2; return 97; }   // à
+        if (cp == 226) { _px_acc = 3; return 97; }   // â
+        if (cp == 227) { _px_acc = 4; return 97; }   // ã
+        if (cp == 228) { _px_acc = 5; return 97; }   // ä
+        if (cp == 233) { _px_acc = 1; return 101; }  // é
+        if (cp == 232) { _px_acc = 2; return 101; }  // è
+        if (cp == 234) { _px_acc = 3; return 101; }  // ê
+        if (cp == 235) { _px_acc = 5; return 101; }  // ë
+        if (cp == 237) { _px_acc = 1; return 105; }  // í
+        if (cp == 236) { _px_acc = 2; return 105; }  // ì
+        if (cp == 238) { _px_acc = 3; return 105; }  // î
+        if (cp == 239) { _px_acc = 5; return 105; }  // ï
+        if (cp == 243) { _px_acc = 1; return 111; }  // ó
+        if (cp == 242) { _px_acc = 2; return 111; }  // ò
+        if (cp == 244) { _px_acc = 3; return 111; }  // ô
+        if (cp == 245) { _px_acc = 4; return 111; }  // õ
+        if (cp == 246) { _px_acc = 5; return 111; }  // ö
+        if (cp == 250) { _px_acc = 1; return 117; }  // ú
+        if (cp == 249) { _px_acc = 2; return 117; }  // ù
+        if (cp == 251) { _px_acc = 3; return 117; }  // û
+        if (cp == 252) { _px_acc = 5; return 117; }  // ü
+        if (cp == 231) { _px_acc = 6; return 99; }   // ç
+        if (cp == 241) { _px_acc = 4; return 110; }  // ñ
+        if (cp == 193) { _px_acc = 1; return 65; }   // Á
+        if (cp == 192) { _px_acc = 2; return 65; }   // À
+        if (cp == 194) { _px_acc = 3; return 65; }   // Â
+        if (cp == 195) { _px_acc = 4; return 65; }   // Ã
+        if (cp == 196) { _px_acc = 5; return 65; }   // Ä
+        if (cp == 201) { _px_acc = 1; return 69; }   // É
+        if (cp == 200) { _px_acc = 2; return 69; }   // È
+        if (cp == 202) { _px_acc = 3; return 69; }   // Ê
+        if (cp == 205) { _px_acc = 1; return 73; }   // Í
+        if (cp == 211) { _px_acc = 1; return 79; }   // Ó
+        if (cp == 212) { _px_acc = 3; return 79; }   // Ô
+        if (cp == 213) { _px_acc = 4; return 79; }   // Õ
+        if (cp == 218) { _px_acc = 1; return 85; }   // Ú
+        if (cp == 199) { _px_acc = 6; return 67; }   // Ç
+        if (cp == 209) { _px_acc = 4; return 78; }   // Ñ
+        return 32;
+    }
+
     vein pixel_line(cv: Canvas,s: obsidian,x: stone,top: stone,sc: stone) -> void {
         forge i = 0;
-        while (i < sys.len(s)) {
-            forge code = sys.ch(s, i);
-            forge gi = 0;
-            if (code >= 32 && code < 123) { gi = code - 32; }
+        forge n = sys.len(s);
+        forge gx = x;
+        while (i < n) {
+            forge cp = _utf8_cp(s, i);
+            i = _u8_next;
+            forge base = _pixel_base(cp);
+            forge gi = base - 32;
             forge col = 0;
             while (col < 5) {
                 forge bits = shapes.FONT[gi * 5 + col];
                 forge row = 0;
                 while (row < 7) {
                     if ((bits & (1 << row)) != 0) {
-                        canvas.fill_rect(cv, x + i * 6 * sc + col * sc, top + row * sc, sc, sc, 16777215);
+                        canvas.fill_rect(cv, gx + col * sc, top + (row + 2) * sc, sc, sc, 16777215);
                     }
                     row++;
                 }
                 col++;
             }
-            i++;
+            // Diacriticos nitidos (1=agudo, 2=grave, 3=circunflexo, 4=til, 5=trema, 6=cedilha)
+            if (_px_acc == 1) {
+                canvas.fill_rect(cv, gx + 3 * sc, top, sc, sc, 16777215);
+                canvas.fill_rect(cv, gx + 2 * sc, top + sc, sc, sc, 16777215);
+            } else if (_px_acc == 2) {
+                canvas.fill_rect(cv, gx + 1 * sc, top, sc, sc, 16777215);
+                canvas.fill_rect(cv, gx + 2 * sc, top + sc, sc, sc, 16777215);
+            } else if (_px_acc == 3) {
+                canvas.fill_rect(cv, gx + 2 * sc, top, sc, sc, 16777215);
+                canvas.fill_rect(cv, gx + 1 * sc, top + sc, sc, sc, 16777215);
+                canvas.fill_rect(cv, gx + 3 * sc, top + sc, sc, sc, 16777215);
+            } else if (_px_acc == 4) {
+                canvas.fill_rect(cv, gx + 1 * sc, top, sc, sc, 16777215);
+                canvas.fill_rect(cv, gx + 2 * sc, top, sc, sc, 16777215);
+                canvas.fill_rect(cv, gx + 3 * sc, top + sc, sc, sc, 16777215);
+            } else if (_px_acc == 5) {
+                canvas.fill_rect(cv, gx + 1 * sc, top, sc, sc, 16777215);
+                canvas.fill_rect(cv, gx + 3 * sc, top, sc, sc, 16777215);
+            } else if (_px_acc == 6) {
+                canvas.fill_rect(cv, gx + 2 * sc, top + 9 * sc, sc, sc, 16777215);
+                canvas.fill_rect(cv, gx + 1 * sc, top + 10 * sc, sc, sc, 16777215);
+            }
+            gx = gx + 6 * sc;
         }
     }
 
@@ -444,7 +576,7 @@ namespace text {
             forge x = 0;
             while (x < out_w) {
                 forge s = sys.rd32(out_buf, y * out_w + x);
-                if ((s >> 24) != 0) { shapes.blend_at(buf, out_x + x, out_y + y, s, doc.L_lock[doc.active] != 0); }
+                if ((s >> 24) != 0) { shapes.blend_at(buf, out_x + x, out_y + y, s, (doc.L_lock[doc.active] & 1) != 0); }
                 x++;
             }
             y++;

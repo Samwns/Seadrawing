@@ -1,8 +1,50 @@
 const FALLBACK_CHANGELOGS = [
   {
-    "version": "v0.4.3.9.4",
+    "version": "v0.4.3.9.5",
     "date": "2026-12-31",
     "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "title": {
+      "pt": "PC Studio: camadas arrastáveis + cadeado, Texto UTF-8, Seleção e Formas",
+      "en": "PC Studio: drag-drop layers & lock, UTF-8 Text fix, Selection & Shapes",
+      "es": "PC Studio: capas arrastrables + candado, Texto UTF-8, Selección y Formas"
+    },
+    "items": [
+      {
+        "kind": "new",
+        "pt": "Camadas no PC Studio com arraste livre pelo mouse, barra de funções no topo acima das camadas, cadeado individual para trancar edição (salvo em .sdraw) e multi-seleção com Ctrl+clique ou Shift+clique.",
+        "en": "PC Studio Layers with mouse drag-and-drop reordering, top action toolbar right above the layer stack, per-layer edit padlock (saved in .sdraw) and Ctrl+click / Shift+click multi-select.",
+        "es": "Capas en PC Studio con arrastre libre, barra de funciones arriba de las capas, candado por capa (guardado en .sdraw) y selección múltiple con Ctrl+clic o Shift+clic."
+      },
+      {
+        "kind": "fix",
+        "pt": "Ferramenta de Texto corrigida no Windows e Linux: fontes nativas do sistema + fallback TTF garantido, acentos UTF-8 (até na fonte Pixel Art), sem cortar o final da frase, placeholder centralizado e painel Opções.",
+        "en": "Fixed Text tool on Windows and Linux: native system fonts + guaranteed TTF fallback, UTF-8 accents (including Pixel Art font), no end-of-line clipping, centered placeholder and Options panel.",
+        "es": "Herramienta de Texto corregida en Windows y Linux: fuentes nativas + fallback TTF, acentos UTF-8 (también en Pixel Art), sin recortes al final, texto modelo centrado y panel Opciones."
+      },
+      {
+        "kind": "fix",
+        "pt": "Seleção desativa com 1 clique, Shift/Alt mantêm a seleção atual visível durante o laço, visor visual dos 4 modos (Subst. | + | − | ∩) e botões claros Inverter e Limpar Sel.",
+        "en": "1-click selection clear, Shift/Alt keep existing marching ants visible while lassoing, live 4-mode visor (Replace | + | − | ∩) and clear Invert / Clear Selection buttons.",
+        "es": "1 clic desactiva la selección, Shift/Alt mantienen el contorno visible al usar el lazo, visor de 4 modos (Sust. | + | − | ∩) y botones claros Invertir y Limpiar Sel."
+      },
+      {
+        "kind": "improved",
+        "pt": "Formas com Contorno/Preenchida + Espessura, Linha Reta com 4 variações (Uniforme, Pontas Finas, Afinar e Tracejada), Desfazer/Refazer maiores, Estabilizador com slider visual + corda guia, modais centralizados e contorno na Nova Tela.",
+        "en": "Shapes Outline/Filled + Thickness, Straight Line with 4 styles (Uniform, Tapered, Fade-out, Dashed), prominent Undo/Redo, Stabilizer slider + live pull-string, centered Exit modals and highlighted New Canvas preset.",
+        "es": "Formas Contorno/Relleno + Grosor, Línea Recta con 4 estilos, Deshacer/Rehacer destacados, Estabilizador visual + cuerda guía, modales centrados y borde en Nueva Tela."
+      }
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.5"
+  },
+  {
+    "version": "v0.4.3.9.4",
+    "date": "2026-12-31",
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
@@ -840,7 +882,7 @@ const I18N = {
     compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.4 · Animação 2D prevista para a v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.5 · Animação 2D prevista para a v0.5.",
     road_alt: "Roadmap do Seadrawing",
     road_done: "Concluído",
     road_now: "Atual",
@@ -917,7 +959,7 @@ const I18N = {
     compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.4 · 2D animation is planned for v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.5 · 2D animation is planned for v0.5.",
     road_alt: "Seadrawing roadmap",
     road_done: "Completed",
     road_now: "Current",
@@ -994,7 +1036,7 @@ const I18N = {
     compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.4 · Animación 2D prevista para la v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.5 · Animación 2D prevista para la v0.5.",
     road_alt: "Hoja de ruta de Seadrawing",
     road_done: "Completado",
     road_now: "Actual",

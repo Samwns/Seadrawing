@@ -2,9 +2,11 @@
 // Em janelas estreitas, as ações ocupam uma segunda linha acima das abas.
 namespace sd {
     forge _sel_tools: Array<obsidian> = ["Retâng.","Elipse","Laço","Varinha"];
-    forge _sel_commands: Array<obsidian> = ["Mover","Transformar","+ Camada","Recortar","Copiar","Colar","Inverter","Limpar","Contorno","Desmarcar","Tudo"];
+    forge _sel_commands: Array<obsidian> = ["Mover","Transformar","+ Camada","Recortar","Copiar","Colar","Inverter","Apagar","Contorno","Limpar Sel.","Tudo"];
     forge _sel_order: Array<stone> = [10,0,8,1,2,3,4,5,6,7,9];
-    forge _sel_width: Array<stone> = [50,77,66,60,50,46,55,49,65,74,43];
+    forge _sel_width: Array<stone> = [50,77,66,60,50,46,58,52,65,78,43];
+    forge _sel_mode_lbls: Array<obsidian> = ["Subst.","+","−","∩"];
+    forge _sel_mode_w: Array<stone> = [48,26,26,26];
     forge _type_commands: Array<obsidian> = ["Editar","Transformar","Duplicar","Excluir","Concluir","Rasterizar"];
     forge _type_order: Array<stone> = [0,1,2,3,5,4];
     forge _type_width: Array<stone> = [52,80,65,54,70,72];
@@ -75,6 +77,9 @@ namespace sd {
                 }
                 i++; x=x+w+gap;
             }
+            forge opt_st = 0; if (_txt_opts_open) { opt_st = 2; }
+            if (_option(cv,draw,x,y,oal.dp(58),mx,my,"Opções",opt_st)) { _txt_opts_open=!_txt_opts_open; oal.redraw(); return; }
+            x=x+oal.dp(62);
         } else if (_selection_tool()) {
             forge ids: Array<stone> = [T_RECTSEL,T_ELLSEL,T_LASSO,T_WAND];
             while (i<4) {
@@ -90,8 +95,18 @@ namespace sd {
                 }
                 x=x+oal.dp(110);
             }
-            if (_option(cv,draw,x,y,oal.dp(76),mx,my,_selection_label(),1)) { _selection_cycle(); return; }
-            x=x+oal.dp(80);
+            // Visor visual dos 4 modos da selecao (destaca ao vivo quando segura Shift/Alt!)
+            forge eff_m = _selection_effective_mode();
+            forge mi_s = 0;
+            while (mi_s < 4) {
+                forge mw_s = oal.dp(_sel_mode_w[mi_s]);
+                forge mst = 0;
+                if (eff_m == mi_s) { mst = 2; }
+                else if (selection_mode == mi_s) { mst = 1; }
+                if (_option(cv,draw,x,y,mw_s,mx,my,_sel_mode_lbls[mi_s],mst)) { _selection_set_mode(mi_s); return; }
+                x = x + mw_s + gap;
+                mi_s++;
+            }
         }
         if (_context_wrap()) {
             y=y+oal.dp(32);

@@ -4,6 +4,14 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.9.5] — 2026-12-31 · Melhorias do PC Studio
+
+- **Camadas no PC Studio:** reordenação livre arrastando com o mouse (com linha indicadora e undo leve), barra de funções movida para o topo logo acima da pilha de camadas, botão de **Cadeado** em cada camada para trancar contra edição (independente da Trava Alfa e salvo em `.sdraw`) e seleção múltipla com **`Ctrl+clique`** ou **`Shift+clique`**.
+- **Ferramenta de Texto corrigida:** suporte nativo às fontes do Windows (`C:/Windows/Fonts/`) e fallback garantido para TTF do app, suporte a acentos UTF-8 (`é`, `ã`, `ç`...) inclusive na fonte Pixel Art, medição sem cortar o fim da frase, placeholder `"Digite seu texto..."` centralizado dentro da caixa vazia e novo painel **`Opções`** (Espaçamento, Entrelinha, Opacidade e estilos).
+- **Seleção e Laço:** 1 único clique sem arrasto desativa a seleção, correção do desaparecimento das formigas marchando ao segurar `Shift`/`Alt`, visor direto dos 4 modos (**`Subst.` | `+` | `−` | `∩`**) com destaque ao vivo e botões claros **`Inverter`**, **`Apagar`** e **`Limpar Sel.`**.
+- **Formas, Linha Reta, Desfazer/Refazer e Estabilizador:** seletor rápido **`Retâng.` | `Elipse` | `Linha`**, sliders **`Espess.`** e **`Opac`**, toggle claro **`Contorno` / `Preenchida`** com prévia ao vivo, **4 estilos de variação na Linha Reta** (`Uniforme`, `Pontas` finas, `Afinar` e `Tracej.`), botões **Desfazer/Refazer** maiores na faixa de opções e **Estabilizador** com slider visual + corda guia ao vivo no canvas.
+- **Modais e Nova Tela no PC:** diálogos **"Deseja sair do projeto?"** e **"Sair do Estúdio"** centralizados no meio da tela, e contorno de destaque roxo no card de tamanho selecionado na tela **Nova Tela**.
+
 ## [v0.4.3.9.4] — 2026-12-31 · Linux, Windows e Android
 
 - Motor de renderização otimizado para **1–3 ms** em PC (1080p e 2.5K), notebooks fracos (dual-core e single-core com 50 camadas) e celulares Full HD+ (`1080×2352` em 2K e 4K pouca RAM), sem remover nem alterar nenhuma funcionalidade.

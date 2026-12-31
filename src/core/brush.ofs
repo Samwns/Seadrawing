@@ -210,7 +210,7 @@ namespace brush {
         forge selm = 0;
         if (buf == 0) {
             if (history.pending != 0) { history.before_stamp(x0,y0,x1,y1); }
-            locked = doc.L_lock[doc.active] != 0;
+            locked = (doc.L_lock[doc.active] & 1) != 0;
             buf = doc.cur();
             selm = doc.sel;
         }

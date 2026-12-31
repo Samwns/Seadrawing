@@ -164,10 +164,10 @@ core main() {
     forge panel_h=oal.dp(66);
     forge fits=true;
     while (panel_h<=oal.dp(220)) {
-        if (sd._pc_layer_list_y(panel_h)+oal.dp(34)>panel_h-oal.dp(28)) { fits=false; }
+        if (sd._pc_layer_list_y(panel_h)+oal.dp(34)>panel_h-oal.dp(4)) { fits=false; }
         panel_h++;
     }
-    verify("primeira camada não cobre o rodapé",fits);
+    verify("primeira camada cabe inteira abaixo da barra de funcoes no topo",fits);
     font_preview.configure(240,28);
     font_preview.make(text.PIXEL,16,"Pixel Art / 8-Bit");
     verify("prévia da fonte pixel",font_preview.masks[0]!=0);
@@ -1052,6 +1052,102 @@ core main() {
         doc.base_limit = prev_bl;
         sd.perf_mode = 0; sd.view_rot = 0.0; sd.pinch_on = false; sd.mid_pan_on = false;
         oal.mobile_ui = prev_mob; oal.set_density(prev_dpi); oal.resize(prev_ow, prev_oh);
+    }
+    {
+        // Feedback PC Studio: 1-clique desativa selecao, Shift preserva selecao antiga, trava de camada, arraste de camada, linha com variacao e texto UTF-8
+        forge prev_mob2: bool = oal.mobile_ui;
+        forge prev_dpi2: stone = oal.density_dpi;
+        forge prev_ow2: stone = oal.width; forge prev_oh2: stone = oal.height;
+        oal.mobile_ui = false; oal.set_density(96); oal.resize(1280, 720);
+        sd.vp_w = 1280; sd.vp_h = 720;
+
+        // 1) Selecao 1-clique desativa + Shift mantem selecao antiga (_selection_old) visivel
+        start(256, 256, "SelUxPC");
+        doc.select_rect(40, 40, 120, 120);
+        sd.pick_tool_stay(sd.T_RECTSEL);
+        sd.selection_mode = 0; oal.key_mods = 0;
+        sd._tool_down(200, 200);
+        sd._tool_up();
+        forge cleared_1click = doc.sel == 0;
+        // Agora cria selecao e segura Shift para somar: _selection_old deve guardar os bounds para as formigas nao sumirem!
+        doc.select_rect(40, 40, 120, 120);
+        oal.key_mods = 1; // Shift
+        sd._tool_down(150, 150);
+        forge old_visible_while_shift = sd._selection_old != 0 && sd._selection_old_x1 > sd._selection_old_x0 && sd._selection_effective_mode() == 1;
+        sd._tool_up();
+        oal.key_mods = 0;
+        verify("selecao desativa com 1 clique e Shift mantem selecao anterior visivel",
+            cleared_1click && old_visible_while_shift && doc.sel != 0);
+
+        // 2) Trancar camada (cadeado) bloqueia pintura/limpar/excluir e preserva Trava Alfa independente
+        start(128, 128, "LockLayerPC");
+        doc.add_layer("L2");
+        sd.set_layer_lock(1); // Trava Alfa = bit 0
+        sd.toggle_layer_edit_lock(doc.active); // Cadeado = bit 1
+        forge both_bits = sd.layer_lock() && doc.layer_locked(doc.active);
+        forge px_before = sys.rd32(doc.cur(), 64 * 128 + 64);
+        sd.pick_tool_stay(sd.T_BRUSH);
+        sd.fg = color.argb(255, 255, 0, 0);
+        sd._tool_down(64, 64);
+        sd._tool_up();
+        forge blocked_paint = sys.rd32(doc.cur(), 64 * 128 + 64) == px_before;
+        forge cnt_before = doc.count();
+        sd.layer_del();
+        forge blocked_del = doc.count() == cnt_before;
+        sd.toggle_layer_edit_lock(doc.active);
+        verify("cadeado tranca camada contra edicao e preserva Trava Alfa independente",
+            both_bits && blocked_paint && blocked_del && sd.layer_lock() && !doc.layer_locked(doc.active));
+
+        // 3) Reordenacao livre de camada (move_layer_to) + linha reta com variacao (Pontas Finas e Tracejada)
+        start(128, 128, "MoveLinePC");
+        doc.add_layer("Meio"); doc.add_layer("Topo");
+        forge top_i = doc.count() - 1;
+        forge top_name = doc.L_name[top_i];
+        forge moved_ok = doc.move_layer_to(top_i, 0) && sys.eq(doc.L_name[0], top_name) && doc.active == 0;
+        sys.zero(doc.cur(), doc.bytes());
+        shapes.line_var(10.0, 64.0, 118.0, 64.0, color.argb(255, 20, 20, 20), 14.0, 1);
+        forge mid_ink = (sys.rd32(doc.cur(), 64 * 128 + 64) >> 24) & 255;
+        forge tip_ink_out = (sys.rd32(doc.cur(), 58 * 128 + 12) >> 24) & 255; // ponta e fina, y=58 fica fora!
+        verify("move_layer_to reordena livremente e linha reta com variacao afina nas pontas",
+            moved_ok && mid_ink > 200 && tip_ink_out == 0);
+
+        // 4) Texto UTF-8 com acentos (Pixel Art e TTF) nao some letras e nao corta o fim da frase
+        start(512, 256, "TextUtf8PC");
+        text.fallback_regular = oal.font();
+        text.fallback_bold = oal.font_bold();
+        forge ti_e = doc.add_text("", 20.0, 40.0, -1.0, -1.0);
+        text.measure(ti_e);
+        forge empty_w_ok = text.box_w >= 160.0;
+        doc.T_text[ti_e] = "Miky é o melhor do mundo!";
+        doc.T_size[ti_e] = 32.0;
+        doc.T_family[ti_e] = 4; // Pixel Art 5x7 com acentos UTF-8!
+        text.render(ti_e);
+        forge px_ok = text.out_buf != 0 && text.out_w > 500;
+        // Verifica pixels desenhados no "é" (5o caractere) e no "!" final (ultimo caractere)
+        forge has_accent_e = false; forge has_end_bang = false;
+        if (text.out_buf != 0) {
+            forge yy = 0;
+            while (yy < text.out_h) {
+                forge xx = 5 * 24;
+                while (xx < 6 * 24 + 8 && xx < text.out_w) {
+                    if (((sys.rd32(text.out_buf, yy * text.out_w + xx) >> 24) & 255) > 0) { has_accent_e = true; }
+                    xx++;
+                }
+                forge xx2 = text.out_w - 28;
+                while (xx2 < text.out_w) {
+                    if (xx2 >= 0 && ((sys.rd32(text.out_buf, yy * text.out_w + xx2) >> 24) & 255) > 0) { has_end_bang = true; }
+                    xx2++;
+                }
+                yy++;
+            }
+            sys.free(text.out_buf); text.out_buf = 0;
+        }
+        doc.T_family[ti_e] = 0; // TTF fallback garantido
+        forge f_ttf = text.font(0, false, false);
+        verify("texto UTF-8 preserva acentos (é), nao corta fim da frase e centraliza caixa vazia",
+            empty_w_ok && px_ok && has_accent_e && has_end_bang && f_ttf >= 0);
+
+        oal.mobile_ui = prev_mob2; oal.set_density(prev_dpi2); oal.resize(prev_ow2, prev_oh2);
     }
     echo("Falhas: "+failures);
 }

@@ -182,7 +182,7 @@ namespace fill {
         forge h = doc.height;
         forge target = sys.rd32(buf, y * w + x);
         if (target == c && level==0) { return; }
-        forge locked = doc.L_lock[doc.active] != 0;
+        forge locked = (doc.L_lock[doc.active] & 1) != 0;
         forge n = doc.npix();
         forge mask = sys.zalloc(n);
         if (mask == 0) { return; }

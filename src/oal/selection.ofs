@@ -4,6 +4,10 @@ namespace sd {
     forge _selection_op = 0;
     forge _selection_old = 0;
     forge _selection_kind = 0;
+    forge _selection_old_x0 = 0;
+    forge _selection_old_y0 = 0;
+    forge _selection_old_x1 = 0;
+    forge _selection_old_y1 = 0;
 
     vein _selection_tool() -> bool {
         return tool==T_RECTSEL || tool==T_ELLSEL || tool==T_LASSO || tool==T_WAND;
@@ -11,11 +15,23 @@ namespace sd {
     vein _selection_actions() -> bool {
         return (_selection_tool() || tool==T_MOVE) && doc.sel!=0 && doc.sel_x1>doc.sel_x0 && !_tf_on;
     }
+    vein _selection_effective_mode() -> stone {
+        forge m = selection_mode;
+        if ((oal.key_mods & 9) == 9) { return 3; }
+        if ((oal.key_mods & 8) != 0) { return 2; }
+        if ((oal.key_mods & 1) != 0) { return 1; }
+        return m;
+    }
     vein _selection_label() -> obsidian {
-        if (selection_mode==1) { return "+ Somar"; }
-        if (selection_mode==2) { return "− Subtrair"; }
-        if (selection_mode==3) { return "Interseção"; }
+        forge m = _selection_effective_mode();
+        if (m==1) { return "+ Somar"; }
+        if (m==2) { return "− Subtrair"; }
+        if (m==3) { return "∩ Intersec."; }
         return "Substituir";
+    }
+    vein _selection_set_mode(m: stone) -> void {
+        selection_mode = sys.clampi(m, 0, 3);
+        oal.toast("Seleção · " + _selection_label()); oal.redraw();
     }
     vein _selection_cycle() -> void {
         selection_mode=(selection_mode+1)%4;
@@ -23,10 +39,7 @@ namespace sd {
     }
     vein _selection_begin(dx: crystal,dy: crystal) -> bool {
         if (doc.sel==0) { return false; }
-        _selection_op=selection_mode;
-        if ((oal.key_mods & 1)!=0) { _selection_op=1; }
-        if ((oal.key_mods & 8)!=0) { _selection_op=2; }
-        if ((oal.key_mods & 9)==9) { _selection_op=3; }
+        _selection_op=_selection_effective_mode();
         if (_selection_op==0) {
             if (tool!=T_WAND && doc.selected(sys.floori(dx),sys.floori(dy))) {
                 stroke_tool=T_MOVE;
@@ -36,13 +49,18 @@ namespace sd {
             return false;
         }
         _selection_old=doc.sel; _selection_kind=doc.sel_kind;
+        _selection_old_x0=doc.sel_x0; _selection_old_y0=doc.sel_y0;
+        _selection_old_x1=doc.sel_x1; _selection_old_y1=doc.sel_y1;
         doc.sel=0; doc.sel_kind=0;
         return false;
     }
     vein _selection_finish(cancelled: bool) -> void {
         if (_selection_old==0) { return; }
         if (cancelled || doc.sel==0) {
-            doc.clear_selection(); doc.sel=_selection_old; doc.sel_kind=_selection_kind;
+            doc.clear_selection();
+            doc.sel=_selection_old; doc.sel_kind=_selection_kind;
+            doc.sel_x0=_selection_old_x0; doc.sel_y0=_selection_old_y0;
+            doc.sel_x1=_selection_old_x1; doc.sel_y1=_selection_old_y1;
         } else {
             forge i=0;
             while (i<doc.npix()) {
@@ -56,7 +74,8 @@ namespace sd {
             }
             doc.sel_kind=3; sys.free(_selection_old);
         }
-        _selection_old=0; doc.update_sel_bounds();
+        _selection_old=0; _selection_old_x0=0; _selection_old_y0=0; _selection_old_x1=0; _selection_old_y1=0;
+        doc.update_sel_bounds();
         if (doc.sel_x1<=doc.sel_x0) { doc.clear_selection(); }
         oal.redraw();
     }

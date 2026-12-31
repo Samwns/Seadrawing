@@ -65,7 +65,7 @@ namespace pixel {
         if (x0>=x1 || y0>=y1) { return; }
         forge wide=right-left+1; forge high=bottom-top+1;
         forge ins_w=wide-2*size; forge ins_h=high-2*size;
-        forge locked=doc.L_lock[doc.active]!=0;
+        forge locked=(doc.L_lock[doc.active] & 1)!=0;
         forge buf=doc.cur();
         forge j=y0;
         while (j<y1) {
@@ -93,7 +93,7 @@ namespace pixel {
         forge y0 = cy - side / 2;
         forge x1 = sys.mini(x0 + side, doc.width);
         forge y1 = sys.mini(y0 + side, doc.height);
-        forge locked = doc.L_lock[doc.active] != 0;
+        forge locked = (doc.L_lock[doc.active] & 1) != 0;
         forge j = sys.maxi(y0,0);
         while (j < y1) {
             forge i = sys.maxi(x0,0);
