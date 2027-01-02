@@ -218,6 +218,15 @@ img { max-width: 100%; display: block; }
   max-width: 42ch;
   margin: 24px 0 28px;
 }
+.hero-total-dl {
+  font-size: .86rem;
+  color: var(--muted);
+  margin: -14px 0 10px;
+}
+.hero-total-dl strong {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
 .hero-cta { display: flex; flex-wrap: wrap; gap: 16px 26px; align-items: center; }
 .download-count {
   border-left: 1px solid rgba(255, 255, 255, .4);

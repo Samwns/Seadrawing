@@ -1418,17 +1418,25 @@ let downloadCurrent;
 function renderDownloadCount() {
   const lang = document.documentElement.lang;
   if (downloadCurrent != null) {
+    const curNumber = downloadCurrent.toLocaleString(lang);
     const curEl = document.getElementById("downloads-current");
-    if (curEl) curEl.textContent = downloadCurrent.toLocaleString(lang);
+    if (curEl) curEl.textContent = curNumber;
+    const hero = document.getElementById("hero-downloads");
+    if (hero) {
+      hero.textContent = curNumber + " " + t("dl_current");
+      hero.title = (document.querySelector("[data-release]")?.textContent || "") + " — " + t("dl_current");
+      hero.hidden = false;
+    }
   }
   if (downloadCount == null) return;
   const number = downloadCount.toLocaleString(lang);
   downloadsTotal.textContent = number;
-  const hero = document.getElementById("hero-downloads");
-  if (hero) {
-    hero.textContent = number + " " + t("nav_downloads").toLowerCase();
-    hero.title = t("total");
-    hero.hidden = false;
+  const heroTotal = document.getElementById("hero-downloads-total");
+  if (heroTotal) {
+    const strong = document.createElement("strong");
+    strong.textContent = number;
+    heroTotal.replaceChildren(strong, " " + t("total").toLowerCase());
+    heroTotal.hidden = false;
   }
 }
 
