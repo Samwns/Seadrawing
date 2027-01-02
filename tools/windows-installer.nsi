@@ -5,7 +5,7 @@
 !include "FileFunc.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.4.3.9.6"
+  !define APP_VERSION "0.4.3.9.7"
 !endif
 !ifndef EXE_SOURCE
   !define EXE_SOURCE "build/seadrawing-windows-x64-portable.exe"

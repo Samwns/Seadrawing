@@ -1,6 +1,6 @@
 const FALLBACK_CHANGELOGS = [
   {
-    "version": "v0.4.3.9.6",
+    "version": "v0.4.3.9.7",
     "date": "2026-12-31",
     "latest": true,
     "platforms": [
@@ -39,7 +39,7 @@ const FALLBACK_CHANGELOGS = [
         "es": "Formas Contorno/Relleno + Grosor, Línea Recta con 4 estilos, Deshacer/Rehacer destacados, Estabilizador visual + cuerda guía, modales centrados y borde en Nueva Tela."
       }
     ],
-    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.6"
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.7"
   },
   {
     "version": "v0.4.3.9.4",
@@ -882,12 +882,12 @@ const I18N = {
     compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.6 · Animação 2D prevista para a v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.7 · Animação 2D prevista para a v0.5.",
     road_alt: "Roadmap do Seadrawing",
     road_done: "Concluído",
     road_now: "Atual",
     gallery: "Galeria", gallery_title: "Galeria · Seadrawing",
-    report: "Reportar problema", total: "Downloads acumulados",
+    report: "Reportar problema", total: "Downloads totais", dl_current: "nesta versão",
     road_planned: "Planejado",
     road_t0: "Camadas e ferramentas",
     road_d0: "Pinte em camadas, combine cores com 14 modos de mesclagem e use a trava alfa para preservar a transparência.",
@@ -959,12 +959,12 @@ const I18N = {
     compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.6 · 2D animation is planned for v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.7 · 2D animation is planned for v0.5.",
     road_alt: "Seadrawing roadmap",
     road_done: "Completed",
     road_now: "Current",
     gallery: "Gallery", gallery_title: "Gallery · Seadrawing",
-    report: "Report a bug", total: "Total downloads",
+    report: "Report a bug", total: "Total downloads", dl_current: "this version",
     road_planned: "Planned",
     road_t0: "Layers and tools",
     road_d0: "Paint in layers, combine colors with 14 blend modes and lock alpha to preserve transparency.",
@@ -1036,12 +1036,12 @@ const I18N = {
     compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.6 · Animación 2D prevista para la v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.7 · Animación 2D prevista para la v0.5.",
     road_alt: "Hoja de ruta de Seadrawing",
     road_done: "Completado",
     road_now: "Actual",
     gallery: "Galería", gallery_title: "Galería · Seadrawing",
-    report: "Informar de un error", total: "Descargas totales",
+    report: "Informar de un error", total: "Descargas totales", dl_current: "en esta versión",
     road_planned: "Previsto",
     road_t0: "Capas y herramientas",
     road_d0: "Pinta en capas, combina colores con 14 modos de fusión y bloquea el alfa para conservar la transparencia.",
@@ -1414,9 +1414,15 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 let downloadCount;
+let downloadCurrent;
 function renderDownloadCount() {
+  const lang = document.documentElement.lang;
+  if (downloadCurrent != null) {
+    const curEl = document.getElementById("downloads-current");
+    if (curEl) curEl.textContent = downloadCurrent.toLocaleString(lang);
+  }
   if (downloadCount == null) return;
-  const number = downloadCount.toLocaleString(document.documentElement.lang);
+  const number = downloadCount.toLocaleString(lang);
   downloadsTotal.textContent = number;
   const hero = document.getElementById("hero-downloads");
   if (hero) {
@@ -1449,25 +1455,43 @@ async function showDownloads(el) {
   const cached = localStorage.getItem("sd_download_count");
   if (cached && /^\d+$/.test(cached)) {
     downloadCount = Number(cached);
-    renderDownloadCount();
   }
+  const cachedCur = localStorage.getItem("sd_download_current");
+  if (cachedCur && /^\d+$/.test(cachedCur)) {
+    downloadCurrent = Number(cachedCur);
+  }
+  if (downloadCount != null || downloadCurrent != null) renderDownloadCount();
   try {
     let count = 0;
+    let currentCount = 0;
+    let currentTag = document.querySelector("[data-release]")?.textContent?.trim() || "";
+    let matchedCurrent = false;
     for (let page = 1; ; page++) {
       const response = await fetch("https://api.github.com/repos/Samwns/Seadrawing/releases?per_page=100&page=" + page);
       if (!response.ok) throw new Error("GitHub");
       const releases = await response.json();
-      if (page === 1) syncDownloadLinks(releases);
+      if (page === 1) {
+        syncDownloadLinks(releases);
+        currentTag = document.querySelector("[data-release]")?.textContent?.trim() || currentTag;
+      }
       for (const release of releases) {
+        let relCount = 0;
         for (const asset of release.assets) {
-          if (!/sha256|checksum|\.txt$/i.test(asset.name)) count += asset.download_count;
+          if (!/sha256|checksum|\.txt$/i.test(asset.name)) relCount += asset.download_count;
+        }
+        count += relCount;
+        if (!matchedCurrent && currentTag && release.tag_name === currentTag) {
+          currentCount = relCount;
+          matchedCurrent = true;
         }
       }
       if (releases.length < 100) break;
     }
     downloadCount = count;
+    downloadCurrent = currentCount;
     renderDownloadCount();
     localStorage.setItem("sd_download_count", String(count));
+    localStorage.setItem("sd_download_current", String(currentCount));
   } catch {
     if (downloadCount != null) return;
     const badge = new Image();

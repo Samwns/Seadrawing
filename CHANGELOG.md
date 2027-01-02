@@ -4,6 +4,11 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.9.7] — 2027-01-02 · Correção da miniatura piscando no PC e Instalador Windows com arte da Naki
+
+- **Correção no PC Studio:** eliminado o quadrado quadriculado (miniatura da camada ativa) que piscava sobre a barra de ferramentas à esquerda ao desenhar com pincel ou lápis — o cache do dock direito agora converte as coordenadas da miniatura para a posição real da tela.
+- **Instalador Windows x64 aprimorado:** adicionada tela de opções marcáveis (Atalho na Área de Trabalho, Menu Iniciar e associação `.sdraw`), banners com a arte da Naki embutidos e link direto para visitar o site e apoiar o Seadrawing (LivePix, Ko-fi e Patreon).
+
 ## [v0.4.3.9.6] — 2027-01-01 · Importação universal de imagens e Windows Instalador/Portable
 
 - **Importação de camada de imagem (`+` → `Imagem`) corrigida para todos os formatos:** suporte a **JPEG Progressivo (SOF2)** e **JPEG CMYK/YCCK** em todas as plataformas; no Android, o seletor aceita qualquer `image/*` (HEIC/HEIF, AVIF, WebP lossy/lossless, PNG 16-bit, JPEG progressivo, GIF, BMP, TGA, QOI, TIFF, PSD, etc.), reduz automaticamente fotos maiores que 16 MP (48/50/108 MP) sem erro e aplica a rotação **EXIF** correta.

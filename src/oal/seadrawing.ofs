@@ -87,7 +87,7 @@ namespace sd {
     ];
 
     forge web_host = false;
-    forge APP_VERSION: obsidian = "0.4.3.9.6";
+    forge APP_VERSION: obsidian = "0.4.3.9.7";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -11122,6 +11122,8 @@ namespace sd {
     forge _pc_rdock_k0: stone = -1; forge _pc_rdock_k1: stone = -1; forge _pc_rdock_k2: stone = -1;
     forge _pc_rdock_k3: stone = -1; forge _pc_rdock_k4: stone = -1; forge _pc_rdock_k5: stone = -1;
     forge _pc_rdock_k6: stone = -1; forge _pc_rdock_k7: stone = -1;
+    forge _pc_rdock_tx: stone = 0; forge _pc_rdock_ty: stone = 0; forge _pc_rdock_tsz: stone = 0;
+    forge _pc_rdock_cap: bool = false;
 
     vein _hud_cache_free() -> void {
         if (_qsl_buf != null) { ofs_free(_qsl_buf); _qsl_buf = null; _qsl_bw = 0; _qsl_bh = 0; _qsl_k0 = -1; }
@@ -11957,7 +11959,7 @@ namespace sd {
     // ── miniatura real de camada (cache 48x48: zero leitura 4K por quadro e nao acorda camadas frias!) ──
     vein _paint_layer_thumb(cv: Canvas, li: stone, x: stone, y: stone, w: stone, h: stone) -> void {
         if (li < 0 || li >= doc.count()) { return; }
-        if (stroke_active && li==doc.active && w==h) { _ink_thumb_x=x; _ink_thumb_y=y; _ink_thumb_sz=w; }
+        if ((stroke_active || _pc_rdock_cap) && li==doc.active && w==h) { _ink_thumb_x=x; _ink_thumb_y=y; _ink_thumb_sz=w; }
         forge src = doc.thumb_of(li);
         forge dw = doc.THUMB_SZ;
         forge dh = doc.THUMB_SZ;
@@ -20092,6 +20094,8 @@ namespace sd {
                         forge p_wc = rw_p - oal.dp(11);
                         forge sv_mx = cur_mx; forge sv_my = cur_my;
                         cur_mx = -9999; cur_my = -9999;
+                        _pc_rdock_cap = true;
+                        _ink_thumb_sz = 0;
                         forge pic = 0;
                         while (pic < 4) {
                             if (pc_p_vis[pic] != 0 && pc_p_flt[pic] == 0 && _pdr_h[pic] > 0) {
@@ -20099,6 +20103,15 @@ namespace sd {
                             }
                             pic++;
                         }
+                        _pc_rdock_cap = false;
+                        if (_ink_thumb_sz > 0) {
+                            _pc_rdock_tx = _ink_thumb_x + rpx;
+                            _pc_rdock_ty = _ink_thumb_y + ly;
+                            _pc_rdock_tsz = _ink_thumb_sz;
+                        } else {
+                            _pc_rdock_tsz = 0;
+                        }
+                        _ink_thumb_sz = 0;
                         cur_mx = sv_mx; cur_my = sv_my;
                         _pc_rdock_k0 = rk0; _pc_rdock_k1 = rk1; _pc_rdock_k2 = rk2; _pc_rdock_k3 = rk3;
                         _pc_rdock_k4 = rk4; _pc_rdock_k5 = rk5; _pc_rdock_k6 = rk6; _pc_rdock_k7 = rk7;
@@ -20106,6 +20119,11 @@ namespace sd {
                 }
                 if (_pc_rdock_buf != null) {
                     _opaque_blit(cv, rpx, ly, _pc_rdock_buf, _pc_rdock_w, _pc_rdock_h);
+                    if (stroke_active && _pc_rdock_tsz > 0) {
+                        _ink_thumb_x = _pc_rdock_tx;
+                        _ink_thumb_y = _pc_rdock_ty;
+                        _ink_thumb_sz = _pc_rdock_tsz;
+                    }
                     r_cached = true;
                 }
             }

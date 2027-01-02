@@ -1,8 +1,38 @@
 [
   {
+    "version": "v0.4.3.9.7",
+    "date": "2027-01-02",
+    "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "title": {
+      "pt": "Fix da miniatura piscando no PC + Instalador Windows com arte da Naki",
+      "en": "PC Studio flashing thumbnail fix + Windows Installer with Naki artwork",
+      "es": "Corrección de miniatura parpadeante en PC + Instalador Windows con arte de Naki"
+    },
+    "items": [
+      {
+        "kind": "fix",
+        "pt": "Eliminado o quadrado quadriculado (miniatura da camada ativa) que piscava na barra de ferramentas esquerda ao desenhar com pincel/lápis no PC Studio.",
+        "en": "Fixed the active layer thumbnail square flashing over the left toolbar while drawing with brush/pencil in PC Studio.",
+        "es": "Eliminado el cuadrado cuadriculado (miniatura de la capa activa) que parpadeaba en la barra izquierda al dibujar en PC Studio."
+      },
+      {
+        "kind": "improved",
+        "pt": "Instalador Windows x64 com banners da arte da Naki, tela de opções marcáveis (Área de Trabalho, Menu Iniciar e associação .sdraw) e link para o site e Apoie.",
+        "en": "Windows x64 Installer updated with Naki artwork banners, selectable options page (Desktop shortcut, Start Menu, .sdraw association) and support site link.",
+        "es": "Instalador Windows x64 con banners del arte de Naki, página de opciones marcables (Escritorio, Menú Inicio y asociación .sdraw) y enlace al sitio de apoyo."
+      }
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.7"
+  },
+  {
     "version": "v0.4.3.9.6",
     "date": "2027-01-01",
-    "latest": true,
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",
