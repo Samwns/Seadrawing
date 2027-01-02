@@ -105,6 +105,7 @@ namespace image {
 
     vein decode(b: stone, n: stone, path: obsidian) -> stone {
         last_error = "";
+        if (b == 0 || n < 4) { last_error = "arquivo de imagem vazio ou muito curto"; return 0; }
         forge b0 = mem.rd8(b, 0);
         forge b1 = mem.rd8(b, 1);
         forge b2 = mem.rd8(b, 2);
@@ -130,7 +131,11 @@ namespace image {
         else if (b0 == 113 && b1 == 111 && b2 == 105 && b3 == 102) { r = imgfmt.decode_qoi(b, n); fmt = "QOI"; }
         else if ((b0 == 73 && b1 == 73 && b2 == 42) || (b0 == 77 && b1 == 77 && b3 == 42)) { r = imgfmt.decode_tiff(b, n); fmt = "TIFF"; }
         else if (b0 == 80 && b1 >= 49 && b1 <= 54) { r = imgfmt.decode_pnm(b, n); fmt = "PNM"; }
-        else if (ofs_str_eq(ext(path), "tga") || ofs_str_eq(ext(path), "vda") || ofs_str_eq(ext(path), "icb")) { r = imgfmt.decode_tga(b, n); fmt = "TGA"; }
+        else if (b0 == 82 && b1 == 73 && b2 == 70 && b3 == 70) {
+            forge wp = webp.decode(b, n);
+            if (wp == 0) { last_error = "WebP: " + webp.last_error; return 0; }
+            return _done(wp, webp.width, webp.height, "WebP");
+        }
         else if (b0 == 0 && b1 == 0 && (b2 == 1 || b2 == 2) && b3 == 0 && n > 22 && mem.rd8(b, 4) + mem.rd8(b, 5) > 0 && mem.rd8(b, 9) == 0) { r = imgfmt.decode_ico(b, n); fmt = "ICO"; }
         else if (b0 == 56 && b1 == 66 && b2 == 80 && b3 == 83) {
             if (!psd.load(path)) { last_error = "PSD: " + psd.last_error; return 0; }
@@ -138,15 +143,10 @@ namespace image {
             if (pc == 0 && ofs_array_len(psd.L_px) > 0) { pc = mem.alloc(psd.width * psd.height * 4); mem.copy(pc, psd.L_px[ofs_array_len(psd.L_px) - 1], psd.width * psd.height * 4); }
             return _done(pc, psd.width, psd.height, "PSD");
         }
-        else if (ofs_str_eq(ext(path), "tga") || ofs_str_eq(ext(path), "vda") || ofs_str_eq(ext(path), "icb")) { r = imgfmt.decode_tga(b, n); fmt = "TGA"; }
-        else if (b0 == 82 && b1 == 73 && b2 == 70 && b3 == 70) {
-            forge wp = webp.decode(b, n);
-            if (wp == 0) { last_error = "WebP: " + webp.last_error; return 0; }
-            return _done(wp, webp.width, webp.height, "WebP");
-        }
         else if ((n >= 8 && b0 == 67 && b1 == 83 && b2 == 70 && b3 == 67 && mem.rd8(b, 4) == 72 && mem.rd8(b, 5) == 85 && mem.rd8(b, 6) == 78 && mem.rd8(b, 7) == 75) || ofs_str_eq(ext(path), "clip")) {
             return _decode_clip(b, n);
         }
+        else if (ofs_str_eq(ext(path), "tga") || ofs_str_eq(ext(path), "vda") || ofs_str_eq(ext(path), "icb")) { r = imgfmt.decode_tga(b, n); fmt = "TGA"; }
         else { last_error = "formato de imagem desconhecido"; return 0; }
         if (r == 0) { last_error = fmt + ": " + imgfmt.last_error; return 0; }
         return _done(r, imgfmt.width, imgfmt.height, fmt);

@@ -1,8 +1,50 @@
 [
   {
+    "version": "v0.4.3.9.6",
+    "date": "2027-01-01",
+    "latest": true,
+    "platforms": [
+      "Linux",
+      "Windows",
+      "Android"
+    ],
+    "title": {
+      "pt": "Importação universal de imagens + Windows Instalador e Portable",
+      "en": "Universal image layer import + Windows Installer & Portable",
+      "es": "Importación universal de imágenes + Instalador y Portable para Windows"
+    },
+    "items": [
+      {
+        "kind": "fix",
+        "pt": "Importar imagem como camada agora aceita todos os formatos: JPEG progressivo (SOF2), JPEG CMYK/YCCK, WebP, PNG, HEIC/HEIF, AVIF, BMP, GIF, TGA, QOI, TIFF e PSD, com redução automática para fotos >16 MP e correção de rotação EXIF no Android.",
+        "en": "Image layer import now supports all formats: progressive JPEG (SOF2), CMYK/YCCK JPEG, WebP, PNG, HEIC/HEIF, AVIF, BMP, GIF, TGA, QOI, TIFF and PSD, with automatic downscaling for >16 MP phone photos and EXIF orientation fix on Android.",
+        "es": "Importar imagen como capa ahora acepta todos los formatos: JPEG progresivo (SOF2), JPEG CMYK/YCCK, WebP, PNG, HEIC/HEIF, AVIF, BMP, GIF, TGA, QOI, TIFF y PSD, con reducción automática para fotos >16 MP y corrección EXIF en Android."
+      },
+      {
+        "kind": "fix",
+        "pt": "Executável Windows x64 corrigido como aplicativo Windows GUI nativo (sem janela preta de console), com ícone oficial, manifesto DPI-aware (PerMonitorV2) e recursos embutidos para rodar de qualquer pasta.",
+        "en": "Fixed Windows x64 executable as a native Windows GUI app (no console window), with embedded app icon, PerMonitorV2 DPI-aware manifest and bundled resources to run standalone anywhere.",
+        "es": "Ejecutable Windows x64 corregido como aplicación Windows GUI nativa (sin consola), con ícono oficial, manifiesto DPI-aware y recursos integrados."
+      },
+      {
+        "kind": "new",
+        "pt": "Novo Instalador Windows (setup.exe) e versão Portable (portable.exe) substituindo o antigo pacote ZIP, com atalhos, associação .sdraw e auto-atualização integrada.",
+        "en": "New Windows Installer (setup.exe) and standalone Portable (portable.exe) replacing the old ZIP archive, with shortcuts, .sdraw file association and integrated auto-updates.",
+        "es": "Nuevo Instalador Windows (setup.exe) y versión Portable (portable.exe) reemplazando el antiguo ZIP, con accesos directos, asociación .sdraw y auto-actualización."
+      },
+      {
+        "kind": "fix",
+        "pt": "Zoom e pan no PC sem pixelização em todos os modos (inclusive Economia e níveis exatos de 50% e 25%), mantendo filtragem mipmap + bilinear 1×1 contínua.",
+        "en": "Eliminated PC zoom and pan pixelation across all performance modes (including Economy and exact 50%/25% zoom levels) with continuous 1×1 mipmap + bilinear filtering.",
+        "es": "Zoom y desplazamiento en PC sin pixelación en todos los modos (incluido Economía y niveles de 50% y 25%), manteniendo filtrado mipmap + bilineal 1×1 continuo."
+      }
+    ],
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.6"
+  },
+  {
     "version": "v0.4.3.9.5",
     "date": "2026-12-31",
-    "latest": true,
+    "latest": false,
     "platforms": [
       "Linux",
       "Windows",

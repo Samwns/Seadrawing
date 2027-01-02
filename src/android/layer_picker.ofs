@@ -5,21 +5,14 @@ attach {F:image_transfer.ofs}
 namespace layer_picker {
     vein finish(e: stone,act: stone) -> void { nj.call(e,act,"finish","()V",0,0); }
     vein failed(e: stone,act: stone) -> void {
-        notices.toast(e,act,nj.str(e,"Não foi possível ler a imagem. Use até 16 MP e 32 MB."));
+        notices.toast(e,act,nj.str(e,"Não foi possível ler a imagem selecionada."));
         finish(e,act);
     }
     vein launch(e: stone,act: stone) -> bool {
         forge picker_intent=nj.make(e,"android/content/Intent","(Ljava/lang/String;)V",nj.str(e,"android.intent.action.OPEN_DOCUMENT"),0,0);
-        forge types=image_transfer.strings(e,5);
-        if (picker_intent==0 || types==0) { return false; }
-        image_transfer.set_string(e,types,0,"image/png");
-        image_transfer.set_string(e,types,1,"image/jpeg");
-        image_transfer.set_string(e,types,2,"image/webp");
-        image_transfer.set_string(e,types,3,"image/bmp");
-        image_transfer.set_string(e,types,4,"image/gif");
+        if (picker_intent==0) { return false; }
         nj.call(e,picker_intent,"addCategory","(Ljava/lang/String;)Landroid/content/Intent;",nj.str(e,"android.intent.category.OPENABLE"),0);
         nj.call(e,picker_intent,"setType","(Ljava/lang/String;)Landroid/content/Intent;",nj.str(e,"image/*"),0);
-        nj.call(e,picker_intent,"putExtra","(Ljava/lang/String;[Ljava/lang/String;)Landroid/content/Intent;",nj.str(e,"android.intent.extra.MIME_TYPES"),types);
         return nj.call(e,act,"startActivityForResult","(Landroid/content/Intent;I)V",picker_intent,1)!=0;
     }
     vein begin(e: stone,act: stone,uri: stone) -> bool {

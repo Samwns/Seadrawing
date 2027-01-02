@@ -6,6 +6,6 @@ dest=${2:?diretório final}
 version=$(cat VERSION)
 [[ $version =~ ^[0-9]+(\.[0-9]+){2,4}(-rc[1-9][0-9]*)?$ ]] || exit 1
 mkdir -p "$dest"
-for suffix in android-arm64.apk windows-x64.{exe,zip} linux-x86_64{,.tar.gz,.AppImage,.deb}; do
+for suffix in android-arm64.apk windows-x64-setup.exe windows-x64-portable.exe linux-x86_64{,.tar.gz,.AppImage,.deb}; do
     cp -p "$src/seadrawing-$suffix" "$dest/Seadrawing-v$version-$suffix"
 done

@@ -49,7 +49,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang lld llvm curl jq zip unzip squashfs-tools gcc-mingw-w64-x86-64 \
+            clang lld llvm curl jq zip unzip squashfs-tools gcc-mingw-w64-x86-64 nsis \
             libx11-dev libxext-dev libfreetype6-dev libfontconfig1-dev \
             libwayland-dev libxkbcommon-dev
 
@@ -137,13 +137,10 @@ jobs:
           echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  build/runtime" | sha256sum -c -
           tools/package-linux.sh build/runtime dist
 
-      - name: Build Windows x64 (.exe)
+      - name: Build Windows x64 (Portable + Installer)
         run: |
-          tools/build-windows.sh dist/seadrawing-windows-x64.exe
-          mkdir -p win-pkg/Seadrawing
-          cp dist/seadrawing-windows-x64.exe win-pkg/Seadrawing/seadrawing.exe
-          cp -r assets CHANGELOG.md win-pkg/Seadrawing/
-          (cd win-pkg && zip -qr ../dist/seadrawing-windows-x64.zip Seadrawing)
+          tools/build-windows.sh dist/seadrawing-windows-x64-portable.exe
+          tools/package-windows-installer.sh dist/seadrawing-windows-x64-portable.exe dist/seadrawing-windows-x64-setup.exe
 
       - name: Setup Android SDK/NDK & Build Android ARM64 APK
         run: |

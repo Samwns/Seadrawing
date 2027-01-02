@@ -48,14 +48,14 @@ Estudio multiplataforma de pintura y dibujo digital (Linux + Windows Desktop + M
 
 | Plataforma | Descarga Directa |
 |---|---|
-| **Linux (x86_64)** | [Seadrawing-v0.4.3.9.5-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.5/Seadrawing-v0.4.3.9.5-linux-x86_64) |
-| **Windows (x64)** | [Seadrawing-v0.4.3.9.5-windows-x64.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.5/Seadrawing-v0.4.3.9.5-windows-x64.exe) · [Seadrawing-v0.4.3.9.5-windows-x64.zip](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.5/Seadrawing-v0.4.3.9.5-windows-x64.zip) |
-| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9.5-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.5/Seadrawing-v0.4.3.9.5-android-arm64.apk) |
-| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.5/SHA256SUMS.txt) |
+| **Linux (x86_64)** | [Seadrawing-v0.4.3.9.6-linux-x86_64](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.6/Seadrawing-v0.4.3.9.6-linux-x86_64) |
+| **Windows (x64)** | [Seadrawing-v0.4.3.9.6-windows-x64-setup.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.6/Seadrawing-v0.4.3.9.6-windows-x64-setup.exe) · [Seadrawing-v0.4.3.9.6-windows-x64-portable.exe](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.6/Seadrawing-v0.4.3.9.6-windows-x64-portable.exe) |
+| **Android (ARM64 APK)** | [Seadrawing-v0.4.3.9.6-android-arm64.apk](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.6/Seadrawing-v0.4.3.9.6-android-arm64.apk) |
+| **Checksums** | [SHA256SUMS.txt](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.6/SHA256SUMS.txt) |
 
 ## v0.4.3.5 · Pixel Art
 
-[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.5/Seadrawing-v0.4.3.9.5-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.5/Seadrawing-v0.4.3.9.5-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
+[AppImage](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.6/Seadrawing-v0.4.3.9.6-linux-x86_64.AppImage) · [Debian / Ubuntu](https://github.com/Samwns/Seadrawing/releases/download/v0.4.3.9.6/Seadrawing-v0.4.3.9.6-linux-x86_64.deb) · [GitHub Issues](https://samwns.github.io/Seadrawing/report.html)
 
 ## Novedades de la v0.4.2
 
@@ -106,7 +106,7 @@ ofs run tests/core_test.ofs                                       # ejecutar pru
 - [x] **v0.4.3.7** — Proyectos en pestañas, texto editable y transformación táctil
 - [x] **v0.4.3.9** — Pincel e historial más ligeros, exportación a la galería de Android y actualizaciones desde la aplicación en Windows y Linux.
 - [x] **v0.4.3.9.1** — Zoom/rotación y composición de 3+ capas más fluidos, paginación de capas frías, `onTrimMemory` en Android, APK más ligero y soporte de actualizaciones de fix.
-- [x] **v0.4.3.9.5** — Relleno sin halo blanco, Timelapse centrado, gestos móviles hasta 7,8× más rápidos (caché HUD + blit adaptativo), Voltear Capa/Lienzo en el panel Capas (`Shift+M`/`Shift+H` en PC) y Mezclar colores + Borrador en 1 toque en modos Limpio y Completo.
+- [x] **v0.4.3.9.6** — Relleno sin halo blanco, Timelapse centrado, gestos móviles hasta 7,8× más rápidos (caché HUD + blit adaptativo), Voltear Capa/Lienzo en el panel Capas (`Shift+M`/`Shift+H` en PC) y Mezclar colores + Borrador en 1 toque en modos Limpio y Completo.
 - [x] **v0.4.3.8 · Android** — Imágenes como capas, flechas uniformes, botón de enfoque móvil y cierre de pestañas corregido
 - [ ] **v0.5 — Animación 2D (Ilustración y Pixel Art)** — Línea de tiempo, papel cebolla y exportación en GIF y MP4
 - [ ] **v0.6 — Capas Vectoriales y Plugins:** Trazos vectoriales y extensiones personalizadas

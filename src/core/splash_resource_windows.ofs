@@ -3,13 +3,16 @@ attach {F:win32win.ofs}
 attach {F:../../lib/image.ofs}
 
 namespace splash_resource {
-    // O recurso RCDATA 101 é o PNG original, mantido pelo carregador do Windows.
+    // Recursos RCDATA: 101 = icon_crop.png, 102 = icon_512.png (mantidos pelo carregador do Windows).
     abyss vein load(name: obsidian) -> stone {
-        if (!sys.eq(name,"icon_crop.png")) { return 0; }
+        forge rid = 0;
+        if (sys.eq(name,"icon_crop.png")) { rid = 101; }
+        else if (sys.eq(name,"icon_512.png")) { rid = 102; }
+        else { return 0; }
         forge k = win32win._k32;
         if (k == 0) { return 0; }
         forge find = win32win._fn(k,"FindResourceW") as vein(stone,stone,stone) -> stone;
-        forge res = find(0,101,10);
+        forge res = find(0,rid,10);
         if (res == 0) { return 0; }
         forge size = win32win._c2(win32win._fn(k,"SizeofResource"),0,res);
         if (size < 8) { return 0; }

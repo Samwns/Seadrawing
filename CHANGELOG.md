@@ -4,6 +4,13 @@ Todas as mudanças notáveis do **Seadrawing** estão documentadas neste arquivo
 
 ---
 
+## [v0.4.3.9.6] — 2027-01-01 · Importação universal de imagens e Windows Instalador/Portable
+
+- **Importação de camada de imagem (`+` → `Imagem`) corrigida para todos os formatos:** suporte a **JPEG Progressivo (SOF2)** e **JPEG CMYK/YCCK** em todas as plataformas; no Android, o seletor aceita qualquer `image/*` (HEIC/HEIF, AVIF, WebP lossy/lossless, PNG 16-bit, JPEG progressivo, GIF, BMP, TGA, QOI, TIFF, PSD, etc.), reduz automaticamente fotos maiores que 16 MP (48/50/108 MP) sem erro e aplica a rotação **EXIF** correta.
+- **Windows x64 corrigido (Instalador + Portable, sem ZIP):** executável compilado como aplicativo **Windows GUI** nativo (sem janela de console atrás do estúdio), com ícone multi-resolução embutido, manifesto DPI-aware (`PerMonitorV2`) para Windows 10/11, `VERSIONINFO` e recursos gráficos integrados.
+- **Novo Instalador Windows (`windows-x64-setup.exe`) e versão Portable (`windows-x64-portable.exe`):** instalador NSIS leve sem necessidade de privilégios de administrador (com atalhos no Menu Iniciar/Área de Trabalho, associação `.sdraw`, desinstalador e compatibilidade total com auto-atualizações) substituindo o antigo `.zip`.
+- **Zoom e movimento nítidos também no PC (todos os modos):** eliminados os blocos 2×2 pixelizados durante pan/zoom no modo Economia e o desligamento do anti-aliasing nos níveis exatos de 50% e 25%, mantendo a pirâmide mipmap + bilinear 1×1 contínua sem pulos visuais ao parar o movimento.
+
 ## [v0.4.3.9.5] — 2026-12-31 · Melhorias do PC Studio
 
 - **Camadas no PC Studio:** reordenação livre arrastando com o mouse (com linha indicadora e undo leve), barra de funções movida para o topo logo acima da pilha de camadas, botão de **Cadeado** em cada camada para trancar contra edição (independente da Trava Alfa e salvo em `.sdraw`) e seleção múltipla com **`Ctrl+clique`** ou **`Shift+clique`**.

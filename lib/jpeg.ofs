@@ -4,10 +4,10 @@
 //   forge px = jpeg.load("foto.jpg")     // 0 se falhar (jpeg.last_error)
 //   // px: jpeg.width * jpeg.height pixels u32 0xAARRGGBB (alfa 255); libere com mem.free
 //
-// Suporta: baseline e "extended" sequencial Huffman 8 bits (SOF0/SOF1), tons de
-// cinza e YCbCr, amostragem 4:4:4, 4:2:2, 4:2:0 (qualquer H/V ate 2... 4),
-// tabelas de quantizacao 8/16 bits, intervalos de reinicio (DRI/RSTn).
-// Nao suporta: progressivo (SOF2), aritmetico, 12 bits, CMYK.
+// Suporta: baseline, extended sequencial (SOF0/SOF1) e progressivo (SOF2)
+// Huffman 8 bits, tons de cinza, YCbCr e CMYK/YCCK (Adobe), amostragem 4:4:4,
+// 4:2:2, 4:2:0, varreduras intercaladas e nao-intercaladas, tabelas de
+// quantizacao 8/16 bits e intervalos de reinicio (DRI/RSTn).
 //
 // Codificacao (baseline, 4:2:0, tabelas do Anexo K escaladas pela qualidade):
 //   jpeg.save("saida.jpg", px, w, h, 90)     // alfa composto sobre branco
@@ -49,7 +49,12 @@ namespace jpeg {
     forge C_pred: Array<stone> = [];
     forge C_plane: Array<stone> = [];
     forge C_stride: Array<stone> = [];
+    forge C_coef: Array<stone> = [];
+    forge C_bw: Array<stone> = [];
+    forge C_bh: Array<stone> = [];
     forge _restart: stone = 0;
+    forge _eobrun: stone = 0;
+    forge _adobe_tr: stone = -1;
 
     forge _cos: Array<crystal> = [];
     forge _blk: stone = 0;      // 64 stone (coeficientes)
@@ -186,35 +191,7 @@ namespace jpeg {
         return -1;
     }
 
-    // decodifica um bloco 8x8 do componente c e grava em (bx, by) do plano
-    vein _block(c: stone, bx: stone, by: stone) -> bool {
-        forge i = 0;
-        while (i < 64) { mem.wr64(_blk, i, 0); i++; }
-        forge td = C_td[c];
-        forge ta = 4 + C_ta[c];
-        forge s = _decode(td);
-        if (s < 0) { return false; }
-        forge diff = _extend(_receive(s), s);
-        forge dc = C_pred[c] + diff;
-        C_pred[c] = dc;
-        forge qb = C_tq[c] * 64;
-        mem.wr64(_blk, 0, dc * mem.rd64(_q, qb));
-        forge k = 1;
-        while (k < 64) {
-            forge rs = _decode(ta);
-            if (rs < 0) { return false; }
-            forge r = rs >> 4;
-            forge sz = rs & 15;
-            if (sz == 0) {
-                if (r == 15) { k = k + 16; } else { k = 64; }
-            } else {
-                k = k + r;
-                if (k > 63) { return false; }
-                forge v = _extend(_receive(sz), sz);
-                mem.wr64(_blk, ZZ[k], v * mem.rd64(_q, qb + k));
-                k++;
-            }
-        }
+    vein _idct_block(c: stone, bx: stone, by: stone) -> void {
         // IDCT separavel: linhas -> _tmp, colunas -> plano
         forge y = 0;
         while (y < 8) {
@@ -252,7 +229,172 @@ namespace jpeg {
             }
             x2++;
         }
+    }
+
+    // decodifica um bloco 8x8 baseline do componente c e grava em (bx, by) do plano
+    vein _block(c: stone, bx: stone, by: stone) -> bool {
+        forge i = 0;
+        while (i < 64) { mem.wr64(_blk, i, 0); i++; }
+        forge td = C_td[c];
+        forge ta = 4 + C_ta[c];
+        forge s = _decode(td);
+        if (s < 0) { return false; }
+        forge diff = _extend(_receive(s), s);
+        forge dc = C_pred[c] + diff;
+        C_pred[c] = dc;
+        forge qb = C_tq[c] * 64;
+        mem.wr64(_blk, 0, dc * mem.rd64(_q, qb));
+        forge k = 1;
+        while (k < 64) {
+            forge rs = _decode(ta);
+            if (rs < 0) { return false; }
+            forge r = rs >> 4;
+            forge sz = rs & 15;
+            if (sz == 0) {
+                if (r == 15) { k = k + 16; } else { k = 64; }
+            } else {
+                k = k + r;
+                if (k > 63) { return false; }
+                forge v = _extend(_receive(sz), sz);
+                mem.wr64(_blk, ZZ[k], v * mem.rd64(_q, qb + k));
+                k++;
+            }
+        }
+        _idct_block(c, bx, by);
         return true;
+    }
+
+    vein _prog_dc_first(c: stone, bidx: stone, al: stone) -> bool {
+        forge s = _decode(C_td[c]);
+        if (s < 0) { return false; }
+        forge diff = _extend(_receive(s), s);
+        forge dc = C_pred[c] + diff;
+        C_pred[c] = dc;
+        mem.wr64(C_coef[c], bidx * 64, dc << al);
+        return true;
+    }
+
+    vein _prog_dc_refine(c: stone, bidx: stone, al: stone) -> bool {
+        if (_bit() != 0) {
+            forge cf = C_coef[c];
+            mem.wr64(cf, bidx * 64, mem.rd64(cf, bidx * 64) | (1 << al));
+        }
+        return true;
+    }
+
+    vein _prog_ac_first(c: stone, bidx: stone, ss: stone, se: stone, al: stone) -> bool {
+        if (_eobrun > 0) { _eobrun--; return true; }
+        forge ta = 4 + C_ta[c];
+        forge cf = C_coef[c];
+        forge base = bidx * 64;
+        forge k = ss;
+        while (k <= se) {
+            forge rs = _decode(ta);
+            if (rs < 0) { return false; }
+            forge r = rs >> 4;
+            forge sz = rs & 15;
+            if (sz == 0) {
+                if (r == 15) { k = k + 16; }
+                else {
+                    _eobrun = (1 << r) + _receive(r) - 1;
+                    break;
+                }
+            } else {
+                k = k + r;
+                if (k > se) { return false; }
+                forge v = _extend(_receive(sz), sz);
+                mem.wr64(cf, base + ZZ[k], v << al);
+                k++;
+            }
+        }
+        return true;
+    }
+
+    vein _prog_ac_refine(c: stone, bidx: stone, ss: stone, se: stone, al: stone) -> bool {
+        forge p1 = 1 << al;
+        forge m1 = 0 - p1;
+        forge ta = 4 + C_ta[c];
+        forge cf = C_coef[c];
+        forge base = bidx * 64;
+        forge k = ss;
+        if (_eobrun == 0) {
+            while (k <= se) {
+                forge rs = _decode(ta);
+                if (rs < 0) { return false; }
+                forge r = rs >> 4;
+                forge sz = rs & 15;
+                forge v = 0;
+                if (sz != 0) {
+                    if (sz != 1) { return false; }
+                    if (_bit() != 0) { v = p1; } else { v = m1; }
+                } else if (r != 15) {
+                    _eobrun = (1 << r) + _receive(r);
+                    break;
+                }
+                while (k <= se) {
+                    forge zi = base + ZZ[k];
+                    forge cur = mem.rd64(cf, zi);
+                    if (cur != 0) {
+                        if (_bit() != 0) {
+                            if ((cur & p1) == 0) {
+                                if (cur > 0) { mem.wr64(cf, zi, cur + p1); }
+                                else { mem.wr64(cf, zi, cur + m1); }
+                            }
+                        }
+                    } else {
+                        if (r == 0) {
+                            if (v != 0) { mem.wr64(cf, zi, v); }
+                            k++;
+                            break;
+                        }
+                        r--;
+                    }
+                    k++;
+                }
+            }
+        }
+        if (_eobrun > 0) {
+            while (k <= se) {
+                forge zi = base + ZZ[k];
+                forge cur = mem.rd64(cf, zi);
+                if (cur != 0) {
+                    if (_bit() != 0) {
+                        if ((cur & p1) == 0) {
+                            if (cur > 0) { mem.wr64(cf, zi, cur + p1); }
+                            else { mem.wr64(cf, zi, cur + m1); }
+                        }
+                    }
+                }
+                k++;
+            }
+            _eobrun--;
+        }
+        return true;
+    }
+
+    vein _skip_rst(nc: stone) -> void {
+        _nb = 0;
+        while (_p + 1 < _n && !(mem.rd8(_b, _p) == 255 && mem.rd8(_b, _p + 1) >= 208 && mem.rd8(_b, _p + 1) <= 215)) { _p++; }
+        if (_p + 1 < _n) { _p = _p + 2; }
+        _marker = false;
+        forge z = 0;
+        while (z < nc) { C_pred[z] = 0; z++; }
+        _eobrun = 0;
+    }
+
+    vein _sync_next_marker() -> stone {
+        // Avanca ate o proximo marcador valido (0xFF seguido de byte != 0x00 e != 0xFF)
+        while (_p + 1 < _n) {
+            if (mem.rd8(_b, _p) == 255) {
+                forge nx = mem.rd8(_b, _p + 1);
+                if (nx == 0) { _p = _p + 2; continue; }
+                if (nx == 255) { _p++; continue; }
+                if (nx >= 208 && nx <= 215) { _p = _p + 2; continue; }
+                return _p;
+            }
+            _p++;
+        }
+        return _n;
     }
 
     vein _clamp8(v: stone) -> stone {
@@ -279,23 +421,41 @@ namespace jpeg {
         C_pred = [];
         C_plane = [];
         C_stride = [];
+        C_coef = [];
+        C_bw = [];
+        C_bh = [];
         _restart = 0;
+        _eobrun = 0;
+        _adobe_tr = -1;
         width = 0;
         height = 0;
         forge p = 2;
         forge hmax = 1;
         forge vmax = 1;
-        forge done = false;
-        while (!done) {
-            if (p + 4 > n) { return _fail("fim inesperado"); }
+        forge progressive = false;
+        forge planes_ready = false;
+        forge scans_done = 0;
+        forge mcux = 0;
+        forge mcuy = 0;
+        while (p + 2 <= n) {
             if (mem.rd8(b, p) != 255) { p++; continue; }
             forge m = mem.rd8(b, p + 1);
             if (m == 255) { p++; continue; }
             if (m == 216 || (m >= 208 && m <= 215) || m == 1) { p = p + 2; continue; }
-            if (m == 217) { return _fail("EOI antes dos dados"); }
+            if (m == 217) {
+                if (scans_done == 0) { _free_planes(); return _fail("EOI antes dos dados"); }
+                break;
+            }
+            if (p + 4 > n) { break; }
             forge len = _u16(p + 2);
+            if (len < 2 || p + 2 + len > n) { break; }
             forge seg = p + 4;
-            if (m == 219) {
+            if (m == 238 && len >= 14) {
+                // APP14 Adobe: "Adobe" + ... + transform no byte 11
+                if (mem.rd8(b, seg) == 65 && mem.rd8(b, seg + 1) == 100 && mem.rd8(b, seg + 2) == 111 && mem.rd8(b, seg + 3) == 98 && mem.rd8(b, seg + 4) == 101) {
+                    _adobe_tr = mem.rd8(b, seg + 11);
+                }
+            } else if (m == 219) {
                 forge q = seg;
                 while (q < p + 2 + len) {
                     forge pq = mem.rd8(b, q) >> 4;
@@ -310,12 +470,13 @@ namespace jpeg {
                     }
                     if (pq == 0) { q = q + 64; } else { q = q + 128; }
                 }
-            } else if (m == 192 || m == 193) {
-                if (mem.rd8(b, seg) != 8) { return _fail("so 8 bits por amostra"); }
+            } else if (m == 192 || m == 193 || m == 194) {
+                if (mem.rd8(b, seg) != 8) { _free_planes(); return _fail("so 8 bits por amostra"); }
+                progressive = (m == 194);
                 height = _u16(seg + 1);
                 width = _u16(seg + 3);
                 forge nc = mem.rd8(b, seg + 5);
-                if (nc != 1 && nc != 3) { return _fail("so 1 ou 3 componentes (CMYK nao)"); }
+                if (nc != 1 && nc != 3 && nc != 4) { _free_planes(); return _fail("numero de componentes nao suportado"); }
                 forge i = 0;
                 while (i < nc) {
                     forge o = seg + 6 + i * 3;
@@ -330,83 +491,205 @@ namespace jpeg {
                     if (C_v[i] > vmax) { vmax = C_v[i]; }
                     i++;
                 }
-            } else if (m == 194 || m == 198 || m == 202 || m == 201 || m == 195) {
-                return _fail("JPEG progressivo/aritmetico/sem perdas nao suportado");
+            } else if (m == 198 || m == 202 || m == 201 || m == 195) {
+                _free_planes();
+                return _fail("JPEG aritmetico/sem perdas nao suportado");
             } else if (m == 196) {
-                if (!_dht(seg, len - 2)) { return _fail("tabela Huffman invalida"); }
+                if (!_dht(seg, len - 2)) { _free_planes(); return _fail("tabela Huffman invalida"); }
             } else if (m == 221) {
                 _restart = _u16(seg);
             } else if (m == 218) {
-                if (width == 0) { return _fail("SOS antes do SOF"); }
+                if (width == 0 || height == 0) { _free_planes(); return _fail("SOS antes do SOF"); }
+                forge nc2 = ofs_array_len(C_id);
+                if (!planes_ready) {
+                    mcux = (width + 8 * hmax - 1) / (8 * hmax);
+                    mcuy = (height + 8 * vmax - 1) / (8 * vmax);
+                    forge c0 = 0;
+                    while (c0 < nc2) {
+                        forge bw = mcux * C_h[c0];
+                        forge bh = mcuy * C_v[c0];
+                        forge st = bw * 8;
+                        ofs_array_push(C_bw, bw);
+                        ofs_array_push(C_bh, bh);
+                        ofs_array_push(C_stride, st);
+                        ofs_array_push(C_plane, mem.zalloc(st * bh * 8));
+                        if (progressive) { ofs_array_push(C_coef, mem.zalloc(bw * bh * 64 * 8)); }
+                        else { ofs_array_push(C_coef, 0); }
+                        c0++;
+                    }
+                    planes_ready = true;
+                }
                 forge ns = mem.rd8(b, seg);
+                forge S_comp: Array<stone> = [];
                 forge j = 0;
                 while (j < ns) {
                     forge cid = mem.rd8(b, seg + 1 + j * 2);
                     forge tt = mem.rd8(b, seg + 2 + j * 2);
                     forge ci = 0;
-                    while (ci < ofs_array_len(C_id)) {
-                        if (C_id[ci] == cid) { C_td[ci] = tt >> 4; C_ta[ci] = tt & 15; }
+                    while (ci < nc2) {
+                        if (C_id[ci] == cid) {
+                            C_td[ci] = tt >> 4;
+                            C_ta[ci] = tt & 15;
+                            ofs_array_push(S_comp, ci);
+                            break;
+                        }
                         ci++;
                     }
                     j++;
                 }
-                if (ns != ofs_array_len(C_id)) { return _fail("varredura parcial (nao intercalada) nao suportada"); }
-                p = p + 2 + len;
-                done = true;
-            }
-            if (!done) { p = p + 2 + len; }
-        }
-        // planos por componente (em blocos de MCU inteiros)
-        forge mcux = (width + 8 * hmax - 1) / (8 * hmax);
-        forge mcuy = (height + 8 * vmax - 1) / (8 * vmax);
-        forge nc2 = ofs_array_len(C_id);
-        forge c = 0;
-        while (c < nc2) {
-            forge st = mcux * C_h[c] * 8;
-            ofs_array_push(C_stride, st);
-            ofs_array_push(C_plane, mem.zalloc(st * mcuy * C_v[c] * 8));
-            c++;
-        }
-        _p = p;
-        _nb = 0;
-        _marker = false;
-        forge todo = 0;
-        forge my = 0;
-        while (my < mcuy) {
-            forge mx = 0;
-            while (mx < mcux) {
-                if (_restart > 0 && todo == _restart) {
-                    // RSTn: alinha, pula o marcador, zera os preditores
-                    _nb = 0;
-                    while (_p + 1 < _n && !(mem.rd8(_b, _p) == 255 && mem.rd8(_b, _p + 1) >= 208 && mem.rd8(_b, _p + 1) <= 215)) { _p++; }
-                    _p = _p + 2;
-                    _marker = false;
-                    forge z = 0;
-                    while (z < nc2) { C_pred[z] = 0; z++; }
-                    todo = 0;
-                }
-                c = 0;
-                while (c < nc2) {
-                    forge vy = 0;
-                    while (vy < C_v[c]) {
-                        forge hx = 0;
-                        while (hx < C_h[c]) {
-                            if (!_block(c, mx * C_h[c] + hx, my * C_v[c] + vy)) {
-                                _free_planes();
-                                return _fail("dados Huffman corrompidos");
+                if (ofs_array_len(S_comp) != ns) { _free_planes(); return _fail("componente SOS invalido"); }
+                forge ss = mem.rd8(b, seg + 1 + ns * 2);
+                forge se = mem.rd8(b, seg + 2 + ns * 2);
+                forge ahal = mem.rd8(b, seg + 3 + ns * 2);
+                forge ah = ahal >> 4;
+                forge al = ahal & 15;
+                _p = p + 2 + len;
+                _nb = 0;
+                _marker = false;
+                _eobrun = 0;
+                forge z0 = 0;
+                while (z0 < nc2) { C_pred[z0] = 0; z0++; }
+                forge todo = 0;
+                if (!progressive) {
+                    if (ns == 1) {
+                        forge sc = S_comp[0];
+                        forge bw1 = (width * C_h[sc] + 8 * hmax - 1) / (8 * hmax);
+                        forge bh1 = (height * C_v[sc] + 8 * vmax - 1) / (8 * vmax);
+                        forge by1 = 0;
+                        while (by1 < bh1) {
+                            forge bx1 = 0;
+                            while (bx1 < bw1) {
+                                if (_restart > 0 && todo == _restart) { _skip_rst(nc2); todo = 0; }
+                                if (!_block(sc, bx1, by1)) { _free_planes(); return _fail("dados Huffman corrompidos"); }
+                                todo++;
+                                bx1++;
                             }
-                            hx++;
+                            by1++;
                         }
-                        vy++;
+                    } else {
+                        forge my = 0;
+                        while (my < mcuy) {
+                            forge mx = 0;
+                            while (mx < mcux) {
+                                if (_restart > 0 && todo == _restart) { _skip_rst(nc2); todo = 0; }
+                                forge si = 0;
+                                while (si < ns) {
+                                    forge c = S_comp[si];
+                                    forge vy = 0;
+                                    while (vy < C_v[c]) {
+                                        forge hx = 0;
+                                        while (hx < C_h[c]) {
+                                            if (!_block(c, mx * C_h[c] + hx, my * C_v[c] + vy)) {
+                                                _free_planes();
+                                                return _fail("dados Huffman corrompidos");
+                                            }
+                                            hx++;
+                                        }
+                                        vy++;
+                                    }
+                                    si++;
+                                }
+                                todo++;
+                                mx++;
+                            }
+                            my++;
+                        }
                     }
-                    c++;
+                } else {
+                    // JPEG Progressivo (SOF2)
+                    if (ns == 1) {
+                        forge sc = S_comp[0];
+                        forge bw1 = (width * C_h[sc] + 8 * hmax - 1) / (8 * hmax);
+                        forge bh1 = (height * C_v[sc] + 8 * vmax - 1) / (8 * vmax);
+                        forge stride_b = C_bw[sc];
+                        forge by1 = 0;
+                        while (by1 < bh1) {
+                            forge bx1 = 0;
+                            while (bx1 < bw1) {
+                                if (_restart > 0 && todo == _restart) { _skip_rst(nc2); todo = 0; }
+                                forge bidx = by1 * stride_b + bx1;
+                                forge ok = true;
+                                if (ss == 0 && se == 0) {
+                                    if (ah == 0) { ok = _prog_dc_first(sc, bidx, al); }
+                                    else { ok = _prog_dc_refine(sc, bidx, al); }
+                                } else {
+                                    if (ah == 0) { ok = _prog_ac_first(sc, bidx, ss, se, al); }
+                                    else { ok = _prog_ac_refine(sc, bidx, ss, se, al); }
+                                }
+                                if (!ok) { _free_planes(); return _fail("dados progressivos corrompidos"); }
+                                todo++;
+                                bx1++;
+                            }
+                            by1++;
+                        }
+                    } else {
+                        forge my = 0;
+                        while (my < mcuy) {
+                            forge mx = 0;
+                            while (mx < mcux) {
+                                if (_restart > 0 && todo == _restart) { _skip_rst(nc2); todo = 0; }
+                                forge si = 0;
+                                while (si < ns) {
+                                    forge c = S_comp[si];
+                                    forge stride_b = C_bw[c];
+                                    forge vy = 0;
+                                    while (vy < C_v[c]) {
+                                        forge hx = 0;
+                                        while (hx < C_h[c]) {
+                                            forge bidx = (my * C_v[c] + vy) * stride_b + (mx * C_h[c] + hx);
+                                            forge ok = true;
+                                            if (ah == 0) { ok = _prog_dc_first(c, bidx, al); }
+                                            else { ok = _prog_dc_refine(c, bidx, al); }
+                                            if (!ok) { _free_planes(); return _fail("dados progressivos corrompidos"); }
+                                            hx++;
+                                        }
+                                        vy++;
+                                    }
+                                    si++;
+                                }
+                                todo++;
+                                mx++;
+                            }
+                            my++;
+                        }
+                    }
                 }
-                todo++;
-                mx++;
+                scans_done++;
+                p = _sync_next_marker();
+                if (!progressive && ns == nc2) { break; }
+                continue;
             }
-            my++;
+            p = p + 2 + len;
         }
-        // cor (amostragem por vizinho mais proximo)
+        if (scans_done == 0 || !planes_ready) { _free_planes(); return _fail("nenhuma imagem encontrada no JPEG"); }
+        forge nc2 = ofs_array_len(C_id);
+        if (progressive) {
+            forge cp = 0;
+            while (cp < nc2) {
+                forge bw = C_bw[cp];
+                forge bh = C_bh[cp];
+                forge cf = C_coef[cp];
+                forge qb = C_tq[cp] * 64;
+                forge by = 0;
+                while (by < bh) {
+                    forge bx = 0;
+                    while (bx < bw) {
+                        forge base = (by * bw + bx) * 64;
+                        forge kk = 0;
+                        while (kk < 64) {
+                            forge zi = ZZ[kk];
+                            mem.wr64(_blk, zi, mem.rd64(cf, base + zi) * mem.rd64(_q, qb + kk));
+                            kk++;
+                        }
+                        _idct_block(cp, bx, by);
+                        bx++;
+                    }
+                    by++;
+                }
+                cp++;
+            }
+        }
+        // cor (amostragem bilinear centrada)
         forge out = mem.alloc(width * height * 4);
         forge y = 0;
         while (y < height) {
@@ -415,6 +698,28 @@ namespace jpeg {
                 forge yy = mem.rd8(C_plane[0], (y * C_v[0] / vmax) * C_stride[0] + x * C_h[0] / hmax);
                 if (nc2 == 1) {
                     mem.wr32(out, y * width + x, (255 << 24) | (yy << 16) | (yy << 8) | yy);
+                } else if (nc2 == 4) {
+                    forge c1 = _chroma(1, x, y, hmax, vmax);
+                    forge c2 = _chroma(2, x, y, hmax, vmax);
+                    forge k4 = _chroma(3, x, y, hmax, vmax);
+                    forge r = 0;
+                    forge g = 0;
+                    forge bl = 0;
+                    if (_adobe_tr == 0) {
+                        r = (yy * k4) / 255;
+                        g = (c1 * k4) / 255;
+                        bl = (c2 * k4) / 255;
+                    } else {
+                        forge cb = c1 - 128;
+                        forge cr = c2 - 128;
+                        forge cc = 255 - _clamp8(yy + ((91881 * cr + 32768) >> 16));
+                        forge mm = 255 - _clamp8(yy - ((22554 * cb + 46802 * cr - 32768) >> 16));
+                        forge yk = 255 - _clamp8(yy + ((116130 * cb + 32768) >> 16));
+                        r = ((255 - cc) * k4) / 255;
+                        g = ((255 - mm) * k4) / 255;
+                        bl = ((255 - yk) * k4) / 255;
+                    }
+                    mem.wr32(out, y * width + x, (255 << 24) | (_clamp8(r) << 16) | (_clamp8(g) << 8) | _clamp8(bl));
                 } else {
                     forge cb = _chroma(1, x, y, hmax, vmax) - 128;
                     forge cr = _chroma(2, x, y, hmax, vmax) - 128;
@@ -472,6 +777,11 @@ namespace jpeg {
         forge i = 0;
         while (i < ofs_array_len(C_plane)) { mem.free(C_plane[i]); i++; }
         C_plane = [];
+        i = 0;
+        while (i < ofs_array_len(C_coef)) { mem.free(C_coef[i]); i++; }
+        C_coef = [];
+        C_bw = [];
+        C_bh = [];
     }
 
     vein load(path: obsidian) -> stone {

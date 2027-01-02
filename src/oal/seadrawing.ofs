@@ -87,7 +87,7 @@ namespace sd {
     ];
 
     forge web_host = false;
-    forge APP_VERSION: obsidian = "0.4.3.9.5";
+    forge APP_VERSION: obsidian = "0.4.3.9.6";
     forge REPO_SLUG: obsidian = "Samwns/Seadrawing";
 
     forge QUICK_COLORS: Array<stone> = [
@@ -1208,7 +1208,7 @@ namespace sd {
         if (mode==7) { return fontbook.accepts(name); }
         if (mode == 6 || mode==8 || mode==9) {
             forge n = sys.lower(name);
-            return sys.ends_with(n,".png") || sys.ends_with(n,".jpg") || sys.ends_with(n,".jpeg") || sys.ends_with(n,".webp") || sys.ends_with(n,".bmp");
+            return sys.ends_with(n,".png") || sys.ends_with(n,".jpg") || sys.ends_with(n,".jpeg") || sys.ends_with(n,".jfif") || sys.ends_with(n,".webp") || sys.ends_with(n,".bmp") || sys.ends_with(n,".gif") || sys.ends_with(n,".tga") || sys.ends_with(n,".vda") || sys.ends_with(n,".icb") || sys.ends_with(n,".qoi") || sys.ends_with(n,".tif") || sys.ends_with(n,".tiff") || sys.ends_with(n,".ppm") || sys.ends_with(n,".pgm") || sys.ends_with(n,".pbm") || sys.ends_with(n,".pnm") || sys.ends_with(n,".ico") || sys.ends_with(n,".cur") || sys.ends_with(n,".psd") || sys.ends_with(n,".clip") || sys.ends_with(n,".heic") || sys.ends_with(n,".heif") || sys.ends_with(n,".avif");
         }
         if (mode == 4) {
             return sys.ends_with(name, ".sbrush") || sys.ends_with(name, ".gbr") || sys.ends_with(name, ".png") || sys.ends_with(name, ".PNG") || sys.ends_with(name, ".jpg") || sys.ends_with(name, ".jpeg") || sys.ends_with(name, ".webp") || sys.ends_with(name, ".json");
@@ -14128,13 +14128,12 @@ namespace sd {
         forge rotated = sys.absf(view_rot) >= 0.002;
 
         // Seleciona nivel da piramide mipmap em TODOS os modos (Auto, Economia e Qualidade Maxima!):
-        // elimina linhas picotadas e a travada de 100ms do _view_area em telas 4K/8K!
+        // elimina linhas picotadas e a travada de 100ms do _view_area em telas 4K/8K no PC e Mobile!
         forge src_buf = comp;
         forge src_w = dw;
         forge src_h = dh;
         forge mip_scale = 1;
-        forge mip_thr = 0.68;
-        if (perf_mode == 2) { mip_thr = 0.60; }
+        forge mip_thr = 0.72;
         if (allow_mip && aa_view && !pixels && zoom < mip_thr) {
             forge need_mip = 1;
             if (zoom < mip_thr * 0.25) { need_mip = 3; }
@@ -14149,20 +14148,16 @@ namespace sd {
         forge inv_scale = 1.0 / (mip_scale * 1.0);
         forge mip_bias = mip_off * inv_scale;
 
-        // Mantem 1x1 nitido com AA + mipmap mesmo durante pan/zoom/rotacao (sem blocos 4x4/3x3 pixelizados).
-        // Apenas o modo Economia explicito (perf_mode == 1) reduz para passo 2x2 no gesto.
-        forge economy_fast = fast_nav && perf_mode == 1;
-        forge use_aa = aa_view && !pixels && !economy_fast && (sys.absf(eff_z - 1.0) > 0.01 || rotated);
+        // Mantem 1x1 nitido com AA + mipmap em TODOS os modos (PC e Mobile, incluindo Economia),
+        // durante pan, zoom e rotacao (sem blocos 2x2 pixelizados e sem desligar AA em 50%/25%).
+        forge use_aa = aa_view && !pixels && (mip_scale > 1 || sys.absf(zoom - 1.0) > 0.002 || rotated);
         forge use_area = false;
-        if (use_aa && mip_scale == 1 && zoom < 0.88 && !fast_nav) {
-            if (!allow_mip || (perf_mode == 2 && zoom < 0.60)) {
-                use_area = (!stroke_active || _brush_like(stroke_tool) || perf_mode == 2 || oal.mobile_ui);
-            }
+        if (use_aa && !allow_mip && mip_scale == 1 && zoom < 0.88 && !fast_nav) {
+            use_area = (!stroke_active || _brush_like(stroke_tool) || perf_mode == 2 || oal.mobile_ui);
         }
-        forge draft = economy_fast;
+        forge draft = false;
         forge draft_step = 1;
-        if (draft) { draft_step = 2; }
-        forge pure_draft = draft && !use_aa && !use_area && !grid;
+        forge pure_draft = false;
 
         if (!rotated) {
             forge cw = sys.maxi(sys.roundi(dw * zoom), 1);

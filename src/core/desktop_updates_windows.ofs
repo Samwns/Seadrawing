@@ -68,7 +68,7 @@ namespace desktop_updates {
         abyss { remove_icon(); }
         return true;
     }
-    vein suffix() -> obsidian { return "windows-x64.exe"; }
+    vein suffix() -> obsidian { return "windows-x64-portable.exe"; }
     abyss vein _copy_w(s: obsidian) -> stone {
         forge n=(sys.len(s)+1)*2;
         forge p=sys.zalloc(n);

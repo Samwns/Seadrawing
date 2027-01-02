@@ -1,6 +1,6 @@
 const FALLBACK_CHANGELOGS = [
   {
-    "version": "v0.4.3.9.5",
+    "version": "v0.4.3.9.6",
     "date": "2026-12-31",
     "latest": true,
     "platforms": [
@@ -39,7 +39,7 @@ const FALLBACK_CHANGELOGS = [
         "es": "Formas Contorno/Relleno + Grosor, Línea Recta con 4 estilos, Deshacer/Rehacer destacados, Estabilizador visual + cuerda guía, modales centrados y borde en Nueva Tela."
       }
     ],
-    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.5"
+    "releaseUrl": "https://github.com/Samwns/Seadrawing/releases/tag/v0.4.3.9.6"
   },
   {
     "version": "v0.4.3.9.4",
@@ -882,7 +882,7 @@ const I18N = {
     compile_head: "Compilar o código-fonte com OFS 3.0",
     ofs_site_link: "Site oficial da OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.5 · Animação 2D prevista para a v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.6 · Animação 2D prevista para a v0.5.",
     road_alt: "Roadmap do Seadrawing",
     road_done: "Concluído",
     road_now: "Atual",
@@ -959,7 +959,7 @@ const I18N = {
     compile_head: "Build from source with OFS 3.0",
     ofs_site_link: "Official OFS Website ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.5 · 2D animation is planned for v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.6 · 2D animation is planned for v0.5.",
     road_alt: "Seadrawing roadmap",
     road_done: "Completed",
     road_now: "Current",
@@ -1036,7 +1036,7 @@ const I18N = {
     compile_head: "Compilar el código fuente con OFS 3.0",
     ofs_site_link: "Sitio oficial de OFS ↗",
     road_title: "Roadmap",
-    road_sub: "Linux / Windows / Android v0.4.3.9.5 · Animación 2D prevista para la v0.5.",
+    road_sub: "Linux / Windows / Android v0.4.3.9.6 · Animación 2D prevista para la v0.5.",
     road_alt: "Hoja de ruta de Seadrawing",
     road_done: "Completado",
     road_now: "Actual",
